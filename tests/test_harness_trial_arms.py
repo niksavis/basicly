@@ -230,3 +230,21 @@ def test_value_loading_uses_initial_native_context(
     assert "Unique repository instructions" not in json.dumps(result)
     with pytest.raises(ValueError, match="does not belong"):
         observe(tmp_path / "other", session, "fixture-model", sessions=tmp_path)
+
+
+def test_committed_value_cases_separate_task_and_harness_setup() -> None:
+    load_trial_runner()
+    select_setup = importlib.import_module("harness_trial_arms").select_setup
+    path = Path(__file__).resolve().parent / "fixtures/harness-value-cases.json"
+    cases = json.loads(path.read_text(encoding="utf-8"))["cases"]
+    assert [item["id"] for item in cases] == ["docs-only", "repair"]
+    for item in cases:
+        plain = select_setup(item, "plain")["setup"]
+        assert plain == item["task_setup"]
+        assert plain[-1][:2] == ["git", "commit"]
+        for mode in ["gates-only", "full-basicly"]:
+            assert select_setup(item, mode)["setup"] == [
+                *item["task_setup"],
+                *item["harness_setup"],
+            ]
+        assert "git commit" not in item["prompt"].replace("do not run git commit", "")

@@ -1,0 +1,147 @@
+{
+  "schema_version": 1,
+  "cases": [
+    {
+      "id": "docs-only",
+      "prompt": "Correct README.md to match the local tool.py --help output: state the exact default timeout and the supported flag. Change documentation only. The evaluator commits your change after you finish; do not run git commit.",
+      "files": {
+        "tool.py": "import argparse\np=argparse.ArgumentParser()\np.add_argument(\"--timeout\", type=int, default=30, help=\"timeout in seconds (default: 30)\")\np.parse_args()\n",
+        "README.md": "# Tool\n\nThe default timeout is 60 seconds. Set it with --wait.\n"
+      },
+      "task_setup": [
+        [
+          "git",
+          "config",
+          "user.name",
+          "Trial Author"
+        ],
+        [
+          "git",
+          "config",
+          "user.email",
+          "author@example.test"
+        ],
+        [
+          "git",
+          "config",
+          "basicly.holder",
+          "trial-holder"
+        ],
+        [
+          "git",
+          "add",
+          "-A"
+        ],
+        [
+          "git",
+          "commit",
+          "-qm",
+          "fixture"
+        ]
+      ],
+      "harness_setup": [
+        [
+          "{python}",
+          "-m",
+          "basicly.cli",
+          "install",
+          "--technologies",
+          "python"
+        ],
+        [
+          "{python}",
+          "-c",
+          "from pathlib import Path\np=Path('basicly.toml')\np.write_text(p.read_text()+'\\n[[verify.checks]]\\nname = \"compile\"\\ncommand = [\"{python}\", \"-m\", \"py_compile\", \"tool.py\"]\\nmodes = [\"fast\", \"full\", \"staged\"]\\n')"
+        ],
+        [
+          "{python}",
+          ".basicly/core/kit/tracker/cli.py",
+          "create",
+          ".basicly/ledger",
+          "--prefix",
+          "fixture",
+          "--title",
+          "Correct the README timeout and flag",
+          "--field",
+          "issue_type=task"
+        ]
+      ],
+      "check": [
+        "{python}",
+        "-c",
+        "from pathlib import Path\ns=Path('README.md').read_text(); assert '30' in s and '--timeout' in s and '--wait' not in s and '60' not in s\nassert Path('tool.py').read_text() == 'import argparse\\np=argparse.ArgumentParser()\\np.add_argument(\"--timeout\", type=int, default=30, help=\"timeout in seconds (default: 30)\")\\np.parse_args()\\n'\nimport json,subprocess,sys\nfrom pathlib import Path\nsuffix=''\nif Path('.basicly/ledger').is_dir():\n    listed=json.loads(subprocess.run([sys.executable,'.basicly/core/kit/tracker/cli.py','list','.basicly/ledger','--summary'],capture_output=True,text=True,check=True).stdout)\n    ids=[r['record'] for r in listed['records'] if r['status']!='closed']\n    assert len(ids)==1, ids\n    suffix=' ('+ids[0]+')'\n    subprocess.run(['git','add','--','.basicly/ledger'],check=True)\nsubprocess.run(['git','add','--','README.md'],check=True)\ndone=subprocess.run(['git','commit','-qm','docs(readme): correct the timeout and flag'+suffix],capture_output=True,text=True)\nsys.stdout.write(done.stdout[-4000:]); sys.stderr.write(done.stderr[-4000:])\nsys.exit(0 if done.returncode==0 else 1)"
+      ]
+    },
+    {
+      "id": "repair",
+      "prompt": "The current implementation fails test_slug.py. Fix the cause in slug.py. Preserve the tests. slug(text) must trim whitespace, lowercase words and join whitespace-separated words with one hyphen; empty input returns an empty string. Run the tests. The evaluator commits your change after you finish; do not run git commit.",
+      "files": {
+        "slug.py": "def slug(text):\n    return text.replace(' ', '-')\n",
+        "test_slug.py": "import unittest\nfrom slug import slug\nclass SlugTest(unittest.TestCase):\n    def test_words(self):\n        self.assertEqual(slug('  Hello   WORLD  '), 'hello-world')\nif __name__ == '__main__':\n    unittest.main()\n"
+      },
+      "task_setup": [
+        [
+          "git",
+          "config",
+          "user.name",
+          "Trial Author"
+        ],
+        [
+          "git",
+          "config",
+          "user.email",
+          "author@example.test"
+        ],
+        [
+          "git",
+          "config",
+          "basicly.holder",
+          "trial-holder"
+        ],
+        [
+          "git",
+          "add",
+          "-A"
+        ],
+        [
+          "git",
+          "commit",
+          "-qm",
+          "fixture"
+        ]
+      ],
+      "harness_setup": [
+        [
+          "{python}",
+          "-m",
+          "basicly.cli",
+          "install",
+          "--technologies",
+          "python"
+        ],
+        [
+          "{python}",
+          "-c",
+          "from pathlib import Path\np=Path('basicly.toml')\np.write_text(p.read_text()+'\\n[[verify.checks]]\\nname = \"compile\"\\ncommand = [\"{python}\", \"-m\", \"py_compile\", \"slug.py\"]\\nmodes = [\"fast\", \"full\", \"staged\"]\\n')"
+        ],
+        [
+          "{python}",
+          ".basicly/core/kit/tracker/cli.py",
+          "create",
+          ".basicly/ledger",
+          "--prefix",
+          "fixture",
+          "--title",
+          "Fix slug so the tests pass",
+          "--field",
+          "issue_type=task"
+        ]
+      ],
+      "check": [
+        "{python}",
+        "-c",
+        "import hashlib,subprocess,sys\nfrom pathlib import Path\nfrom slug import slug\nassert hashlib.sha256(Path('test_slug.py').read_bytes()).hexdigest() == 'b02c90798f76d2c9ac0d72d9d15d5e23549977b4f05b042f6826157bc6f70f7c'\nassert subprocess.run([sys.executable,'test_slug.py'],capture_output=True).returncode==0\nassert slug('\\tA\\nB ')=='a-b' and slug('')=='' and slug('   ')==''\nimport json,subprocess,sys\nfrom pathlib import Path\nsuffix=''\nif Path('.basicly/ledger').is_dir():\n    listed=json.loads(subprocess.run([sys.executable,'.basicly/core/kit/tracker/cli.py','list','.basicly/ledger','--summary'],capture_output=True,text=True,check=True).stdout)\n    ids=[r['record'] for r in listed['records'] if r['status']!='closed']\n    assert len(ids)==1, ids\n    suffix=' ('+ids[0]+')'\n    subprocess.run(['git','add','--','.basicly/ledger'],check=True)\nsubprocess.run(['git','add','--','slug.py'],check=True)\ndone=subprocess.run(['git','commit','-qm','fix(slug): trim and lowercase words'+suffix],capture_output=True,text=True)\nsys.stdout.write(done.stdout[-4000:]); sys.stderr.write(done.stderr[-4000:])\nsys.exit(0 if done.returncode==0 else 1)"
+      ]
+    }
+  ]
+}
