@@ -285,29 +285,22 @@ def test_a_decision_on_a_project_record_is_accepted_by_that_project(repo: Path) 
         accept.check(text, "app-8", "app", ACTION, lambda: T0)
 
 
-def test_a_record_the_workspace_ledger_lacks_names_the_project_record_flag(repo: Path) -> None:
+def test_a_record_write_the_ledger_refuses_names_its_repository_and_the_flag(
+    tmp_path_factory: pytest.TempPathFactory,
+) -> None:
+    other = tmp_path_factory.mktemp("terminal")
+    (other / record.TRACKER_CLI).parent.mkdir(parents=True)
+    (other / record.TRACKER_CLI).write_text("", encoding="utf-8")
+
     def refuse(_argv: list[str]) -> str:
         raise log.RefusedError("the tracker refused: the ledger holds no record app-7")
 
-    with pytest.raises(log.RefusedError, match=r"or run orch from the repository that holds"):
-        record.Tracker(repo, refuse).comment("app-7", "text")
-
-
-def test_a_record_write_from_a_second_repository_names_the_repository_it_resolved(
-    repo: Path, tmp_path_factory: pytest.TempPathFactory
-) -> None:
-    other = tmp_path_factory.mktemp("terminal")
-    cli_file = other / record.TRACKER_CLI
-    cli_file.parent.mkdir(parents=True)
-    cli_file.write_text("", encoding="utf-8")
-
-    def refuse(_argv: list[str]) -> str:
-        raise log.RefusedError("the tracker refused: the ledger holds no record dev-7")
-
     with pytest.raises(log.RefusedError) as refused:
-        record.Tracker(other, refuse).comment("dev-7", "text")
-    assert f"orch wrote to the ledger of the repository {other}," in str(refused.value)
-    assert str(repo) not in str(refused.value)
+        record.Tracker(other, refuse).comment("app-7", "text")
+    said = str(refused.value)
+    assert f"orch wrote to the ledger of the repository {other}," in said
+    assert said.endswith("or run orch from the repository that holds the record")
+    assert "--project-record" in said
 
 
 def test_start_requires_a_role() -> None:
