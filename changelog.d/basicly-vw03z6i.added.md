@@ -1,0 +1,1 @@
+- **`orch cleanup-check` shows what a delete would lose.** For each path it prints the git status, the commits on no remote branch and the repositories that borrow its objects, and exits 1 when it finds any. It runs only read-only git (basicly-vw03z6i).

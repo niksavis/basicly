@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import importlib
+from dataclasses import replace
 from datetime import timedelta
 from pathlib import Path
 
@@ -58,3 +59,63 @@ def test_a_relay_without_its_entry_stamp_is_refused(repo: Path) -> None:
 def test_a_text_that_is_no_relay_is_refused() -> None:
     with pytest.raises(log.RefusedError, match="not a relayed decision"):
         accept.check("go ahead", "x-0", "app", ACTION, _at(0))
+
+
+void = importlib.import_module("orch_relay.void")
+pr_head = importlib.import_module("orch_relay.pr_head")
+STAMP = "2026-11-19T09:00:00+00:00"
+
+
+def test_a_voided_relay_is_refused_and_names_the_changed_fact(
+    repo: Path, tmp_path_factory: pytest.TempPathFactory
+) -> None:
+    root = tmp_path_factory.mktemp("orchestrator")
+    text = _relay(repo)
+    seen = accept.Seen(_at(10), lambda stamp: void.reason(root, stamp))
+    assert accept.check(text, "x-0", "app", ACTION, seen).startswith("accepted")
+    assert void.mark(root, STAMP, "the PR path runs local tests") == (
+        f"[void {STAMP}] the PR path runs local tests"
+    )
+    with pytest.raises(log.RefusedError, match="was voided: the PR path runs local tests"):
+        accept.check(text, "x-0", "app", ACTION, seen)
+    with pytest.raises(log.RefusedError, match="give the entry stamp of the relay"):
+        void.mark(root, "11:33", "why")
+
+
+def test_a_decision_lists_the_facts_it_rests_on_and_is_still_accepted(repo: Path) -> None:
+    facts = ("ntiyc0p is on main at 9117c610", "the lane engine holds 9117c610")
+    text = writer(repo, FakeTracker([])).decide(act("ci-edit"), replace(decision(), facts=facts))
+    assert "Facts it rests on:\n- ntiyc0p is on main at 9117c610\n- the lane engine" in text
+    assert accept.check(text, "x-0", "app", ACTION, _at(10)).startswith("accepted")
+
+
+@pytest.mark.parametrize(
+    ("action", "head", "refusal"),
+    [
+        ("push the fix to PR 89\ngit push origin harness/x", "", "without --pr-head"),
+        (
+            "push to PR #89\ngit push origin HEAD:harness/x",
+            "pr/x/abc",
+            "refuses the push of harness/x",
+        ),
+        ("push to pull request 89\ngit push origin HEAD:refs/heads/pr/x/abc", "pr/x/abc", None),
+        ("git push origin harness/x", "", None),
+    ],
+)
+def test_a_push_to_a_pull_request_must_name_its_head_branch(
+    action: str, head: str, refusal: str | None
+) -> None:
+    if refusal is None:
+        pr_head.check(action, head)
+        return
+    with pytest.raises(log.RefusedError, match=refusal):
+        pr_head.check(action, head)
+
+
+def test_orch_decide_refuses_a_pull_request_push_without_its_head(repo: Path) -> None:
+    pushed = act("push")
+    pushed = type(pushed)("push", "x-0", "app", "push to PR 89\ngit push origin harness/x")
+    with pytest.raises(log.RefusedError, match="without --pr-head"):
+        writer(repo, FakeTracker([])).decide(pushed, decision())
+    text = writer(repo, FakeTracker([])).decide(pushed, decision(pr_head="harness/x"))
+    assert "Pull request head: harness/x" in text
