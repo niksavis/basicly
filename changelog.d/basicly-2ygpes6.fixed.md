@@ -1,0 +1,1 @@
+- **The tracker names the placeholder that leaves a record owing Context or criteria.** A record whose description or criteria hold text such as `<risk>` or `TODO` is still written, and its remedy now names each placeholder text and says to put literal angle-bracket text in backticks or reword it. (basicly-2ygpes6)
