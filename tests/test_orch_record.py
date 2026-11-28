@@ -42,12 +42,15 @@ class FakeTracker:
         return ""
 
 
+def _stub_tracker(folder: Path) -> Path:
+    (folder / record.TRACKER_CLI).parent.mkdir(parents=True)
+    (folder / record.TRACKER_CLI).write_text("", encoding="utf-8")
+    return folder
+
+
 @pytest.fixture
 def repo(tmp_path: Path) -> Path:
-    cli = tmp_path / record.TRACKER_CLI
-    cli.parent.mkdir(parents=True)
-    cli.write_text("", encoding="utf-8")
-    return tmp_path
+    return _stub_tracker(tmp_path)
 
 
 def writer(repo: Path, fake: FakeTracker) -> Any:
@@ -285,12 +288,21 @@ def test_a_decision_on_a_project_record_is_accepted_by_that_project(repo: Path) 
         accept.check(text, "app-8", "app", ACTION, lambda: T0)
 
 
-def test_a_record_the_workspace_ledger_lacks_names_the_project_record_flag(repo: Path) -> None:
+def test_a_record_write_the_ledger_refuses_names_its_repository_and_the_flag(
+    repo: Path, tmp_path_factory: pytest.TempPathFactory
+) -> None:
+    other = _stub_tracker(tmp_path_factory.mktemp("terminal"))
+
     def refuse(_argv: list[str]) -> str:
         raise log.RefusedError("the tracker refused: the ledger holds no record app-7")
 
-    with pytest.raises(log.RefusedError, match=r"with --project-record$"):
-        record.Tracker(repo, refuse).comment("app-7", "text")
+    with pytest.raises(log.RefusedError) as refused:
+        record.Tracker(other, refuse).comment("app-7", "text")
+    said = str(refused.value)
+    assert f"orch wrote to the ledger of the repository {other}," in said
+    assert said.endswith("or run orch from the repository that holds the record")
+    assert "--project-record" in said
+    assert str(repo) not in said
 
 
 def test_start_requires_a_role() -> None:

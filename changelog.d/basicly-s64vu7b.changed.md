@@ -1,0 +1,1 @@
+- **A refused orch record write names the repository it resolved.** When the ledger holds no such record, the refusal names the repository orch wrote to and says to run orch from the repository that holds the record (basicly-s64vu7b).
