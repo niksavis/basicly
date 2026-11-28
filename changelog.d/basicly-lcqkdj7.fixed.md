@@ -1,1 +1,0 @@
-- **A landing refuses to run a lane engine older than its base, and names a dead lock.** When the merge runs from a lane whose head lacks the base commit, it stops before any check, names both commits and prints the rebase command. A landing lock whose process is gone is named with `basicly worktree unlock --lane LANE`. (basicly-lcqkdj7)
