@@ -47,12 +47,19 @@ def _record(record_id: str, status: str) -> dict[str, object]:
     }
 
 
-def hold(root: Path, *, opened: Iterable[str] = (), closed: Iterable[str] = ()) -> None:
-    records = [
-        *(_record(record_id, "open") for record_id in [*named_records(root), *opened]),
-        *(_record(record_id, "closed") for record_id in closed),
-    ]
+def import_records(root: Path, held: Iterable[tuple[str, str]]) -> None:
+    records = [_record(record_id, status) for record_id, status in held]
     export = "".join(json.dumps(record, sort_keys=True) + "\n" for record in records)
     migrate = _migrate()
     snapshot = migrate.parse_snapshot(export, name="status-fixture")
     migrate.import_snapshot(root / ".basicly" / "ledger", snapshot, clock=lambda: 1_000_000_000.0)
+
+
+def hold(root: Path, *, opened: Iterable[str] = (), closed: Iterable[str] = ()) -> None:
+    import_records(
+        root,
+        [
+            *((record_id, "open") for record_id in [*named_records(root), *opened]),
+            *((record_id, "closed") for record_id in closed),
+        ],
+    )
