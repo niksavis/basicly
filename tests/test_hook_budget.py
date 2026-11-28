@@ -115,3 +115,9 @@ def test_a_one_file_change_selects_only_seconds_long_local_checks() -> None:
         "release-notes",
         "corpus-drift",
     }
+
+
+def test_waivers_runs_in_full_only_and_no_longer_in_the_local_hooks() -> None:
+    waivers = next(check for check in _checks() if check["name"] == "waivers")
+
+    assert waivers.get("modes") == ["full"]

@@ -1,0 +1,1 @@
+- **The waivers census no longer runs in the local git hooks.** It runs in mode full only, and as a local-only check every landing still runs it, so a docs-only commit or push is faster (basicly-pyi864n).

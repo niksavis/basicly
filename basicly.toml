@@ -609,7 +609,7 @@ inputs = [
 [[verify.checks]]
 name = "waivers"
 command = ["uv", "run", "python", ".scripts/check_waivers.py"]
-modes = ["fast", "full"]
+modes = ["full"]
 
 # Release-note debt, as a per-record ratchet (basicly-7phc). `changelog.d` refuses a
 # fragment that is empty or misnamed, so every check it had bound on a fragment that
