@@ -1,10 +1,13 @@
 from __future__ import annotations
 
 import ctypes
+import json
 import os
 import stat
 import sys
+import tempfile
 import threading
+import uuid
 import warnings
 from collections.abc import Callable, Iterator
 from contextlib import contextmanager
@@ -27,6 +30,10 @@ _ANNOUNCED: set[str] = set()
 _CACHE: dict[Path, tuple[tuple[int, ...], bytes]] = {}
 _CACHE_BYTES = 64 * 1024 * 1024
 _CACHE_FILES = 64
+
+CHILD_ENV = "BASICLY_TEST_READ_GUARD"
+CHILD_DIR = Path(__file__).resolve().parent / "child_guard"
+_FLAGS = Path(tempfile.mkdtemp(prefix="basicly-read-guard-"))
 
 
 def _native_resolver() -> Callable[[str | os.PathLike[str]], str] | None:
@@ -123,7 +130,7 @@ def _audit(event: str, args: tuple[object, ...]) -> None:
             candidate == prefix or candidate.startswith(prefix + os.sep)
             for candidate in (opened, os.path.normcase(_RESOLVE(path)))
         ):
-            pytest.fail(f"{node} reads the live ledger; mark it live_ledger so it runs fresh")
+            pytest.fail(_refusal(node))
     if not _writes(mode, flags):
         return
     with _LOCK:
@@ -204,11 +211,38 @@ def report(watch: Watch) -> None:
 sys.addaudithook(_audit)
 
 
+def _refusal(nodeid: str) -> str:
+    return f"{nodeid} reads the live ledger; mark it live_ledger so it runs fresh"
+
+
+@contextmanager
+def _children_guarded(prefixes: tuple[str, ...]) -> Iterator[Path]:
+    flag = _FLAGS / uuid.uuid4().hex
+    saved = {name: os.environ.get(name) for name in (CHILD_ENV, "PYTHONPATH")}
+    os.environ[CHILD_ENV] = json.dumps({"prefixes": list(prefixes), "flag": str(flag)})
+    os.environ["PYTHONPATH"] = os.pathsep.join(
+        part for part in (str(CHILD_DIR), saved["PYTHONPATH"]) if part
+    )
+    try:
+        yield flag
+    finally:
+        for name, value in saved.items():
+            if value is None:
+                os.environ.pop(name, None)
+            else:
+                os.environ[name] = value
+
+
 @contextmanager
 def independent_of(root: Path, nodeid: str) -> Iterator[None]:
-    guard = (_key(root.resolve()), nodeid)
+    prefix = _key(root.resolve())
+    guard = (prefix, nodeid)
     _READ_GUARDS.append(guard)
     try:
-        yield
+        with _children_guarded(tuple({prefix, _key(root)})) as flag:
+            yield
     finally:
         _READ_GUARDS.remove(guard)
+    if flag.exists():
+        flag.unlink()
+        pytest.fail(_refusal(nodeid))

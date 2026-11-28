@@ -334,3 +334,46 @@ def test_a_reusable_test_cannot_read_its_live_ledger(tmp_path: Path) -> None:
     ):
         path.read_text()
     assert path.read_text() == "fixture\n"
+
+
+READ_SCRIPT = "import pathlib, sys\nprint(pathlib.Path(sys.argv[1]).read_text(), end='')\n"
+
+
+def _guarded_ledger(tmp_path: Path) -> Path:
+    ledger = tmp_path / "ledger"
+    ledger.mkdir()
+    (ledger / "events-0001.jsonl").write_text("fixture\n")
+    return ledger
+
+
+def test_a_child_process_that_reads_the_live_ledger_fails_the_test(tmp_path: Path) -> None:
+    ledger = _guarded_ledger(tmp_path)
+
+    with (
+        pytest.raises(pytest.fail.Exception, match="reusable-test reads the live ledger"),
+        ledger_guard.independent_of(ledger, "reusable-test"),
+    ):
+        subprocess.run(
+            [sys.executable, "-c", READ_SCRIPT, str(ledger / "events-0001.jsonl")],
+            check=True,
+            capture_output=True,
+            text=True,
+        )
+
+
+def test_a_child_process_that_reads_only_a_fixture_ledger_passes(tmp_path: Path) -> None:
+    ledger = _guarded_ledger(tmp_path)
+    fixture = tmp_path / "fixture.jsonl"
+    fixture.write_text("own\n")
+    outer = os.environ.get(ledger_guard.CHILD_ENV)
+
+    with ledger_guard.independent_of(ledger, "reusable-test"):
+        read = subprocess.run(
+            [sys.executable, "-c", READ_SCRIPT, str(fixture)],
+            check=True,
+            capture_output=True,
+            text=True,
+        )
+
+    assert read.stdout == "own\n"
+    assert os.environ.get(ledger_guard.CHILD_ENV) == outer
