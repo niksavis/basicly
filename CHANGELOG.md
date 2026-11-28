@@ -6,6 +6,13 @@ to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+This release makes landings safe to run on this machine and makes the tracker and orch explain their refusals. A landing no longer runs a local test set, refuses a lane engine older than its base and names a lock whose process is gone. `basicly install --overwrite-scaffolds` no longer replaces a scaffold you edited. The Orchestrator must run `orch brief` first, and `orch start` needs `--role`.
+
+- Landing: a local-only pytest check is not run in a landing, and a failed local check prints its redacted detail, last lines and log path (basicly-ntiyc0p). A landing from a lane whose head lacks the base commit stops before any check, and a dead lock holder is named with the unlock command (basicly-lcqkdj7).
+- Install: the bare `--overwrite-scaffolds` refuses before any write when a scaffold was edited, and a named file keeps its old text in a backup (basicly-3vp4pv1).
+- Tracker: the remedy names the placeholder text that leaves a record owing (basicly-2ygpes6), and the write seam names every verb it accepts (basicly-i1qclzg).
+- Orchestrator: `orch brief` comes first (basicly-i64gkax), `orch start` needs `--role` (basicly-sn2i491) and starts workers through the session adapter (basicly-aq3oty2), `orch approve` takes the owner's own words for a gate exception (basicly-aed6ydf), `--project-record` covers housed projects (basicly-n0imjbe), the guard hook refuses `core.hooksPath` (basicly-xtq1ndq), and refusals name every failing risk and the resolved repository (basicly-pdbwf9u, basicly-s64vu7b). `orch send --order` says "printed, not sent" (basicly-4fp1vv3). The orchestration skill gains a "Checks before you act" list (basicly-d3hmlqh).
+
 ## v0.51.0 - 2026-11-27
 
 Delta: v0.50.0..v0.51.0
