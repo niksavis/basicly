@@ -38,31 +38,11 @@ def _command(check: dict[str, Any]) -> str:
     return " ".join(command) if isinstance(command, list) else str(command)
 
 
-def _ledger_only(check: dict[str, Any]) -> bool:
-    inputs = [str(glob) for glob in check.get("inputs") or []]
-    return (
-        bool(check.get("local_only"))
-        and bool(inputs)
-        and all(
-            glob.startswith((
-                ".basicly/ledger",
-                "basicly.d/",
-                "pyproject.toml",
-                "basicly.toml",
-                "uv.lock",
-            ))
-            for glob in inputs
-        )
-    )
-
-
 def test_no_local_check_runs_a_test_suite_or_a_whole_repo_type_check() -> None:
     offenders = [
         check["name"]
         for check in _checks()
-        if set(check.get("modes") or []) & set(LOCAL)
-        and TEST_RUN.search(_command(check))
-        and not _ledger_only(check)
+        if set(check.get("modes") or []) & set(LOCAL) and TEST_RUN.search(_command(check))
     ]
 
     assert offenders == [], f"move these checks to mode full, CI runs them: {offenders}"
@@ -86,7 +66,6 @@ def test_the_kit_pre_commit_and_pre_push_specs_run_no_test_suite() -> None:
         "ledger-fsck",
         "marker-families",
         "ledger-bodies",
-        "pytest-live-ledger",
     ],
 )
 def test_a_ledger_only_check_runs_on_a_ledger_waiver_or_config_commit_only(name: str) -> None:
@@ -116,6 +95,17 @@ def test_a_one_file_change_selects_only_seconds_long_local_checks() -> None:
         "release-notes",
         "corpus-drift",
     }
+
+
+def test_the_live_ledger_tests_run_in_full_only_and_ledger_fsck_stays_in_fast() -> None:
+    fast = {check["name"] for check in _checks() if "fast" in (check.get("modes") or [])}
+    live = next(check for check in _checks() if check["name"] == "pytest-live-ledger")
+    fsck = next(check for check in _checks() if check["name"] == "ledger-fsck")
+
+    assert live.get("modes") == ["full"]
+    assert "pytest-live-ledger" not in fast
+    assert "ledger-fsck" in fast
+    assert ".basicly/ledger" in (fsck.get("inputs") or [])
 
 
 def test_waivers_runs_in_full_only_and_no_longer_in_the_local_hooks() -> None:

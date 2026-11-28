@@ -368,14 +368,12 @@ def test_guidance_edit_selects_the_wording_tests_in_ci(path: str, selected: bool
         ("src/basicly/ui.py", False),
     ],
 )
-def test_only_a_ledger_or_waiver_edit_selects_the_live_ledger_tests_in_the_hook(
+def test_only_a_ledger_or_waiver_edit_selects_the_live_ledger_tests(
     path: str, selected: bool
 ) -> None:
     root = Path(__file__).parent.parent
     check = next(
-        check
-        for check in load_verify_config(root).for_mode("fast")
-        if check.name == "pytest-live-ledger"
+        check for check in load_verify_config(root).checks if check.name == "pytest-live-ledger"
     )
     assert check.local_only
     assert set(check.inputs) == {".basicly/ledger", "basicly.d/*.toml", "pyproject.toml", "uv.lock"}
