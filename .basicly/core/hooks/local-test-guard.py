@@ -5,7 +5,7 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from local_runs import ALLOWED, changed_files, refusal
+from local_runs import ALLOWED, changed_files, planned_files, refusal
 
 BLOCK_EXIT_CODE = 2
 
@@ -21,7 +21,8 @@ def main() -> int:
     command = args.get("command") if isinstance(args, dict) else None
     if not isinstance(command, str):
         return 0
-    found = refusal(command, changed_files(Path(str(payload.get("cwd") or "."))))
+    cwd = Path(str(payload.get("cwd") or "."))
+    found = refusal(command, changed_files(cwd), lambda: planned_files(cwd))
     if found:
         print(
             f"local-test-guard: refusing {found}. Local runs stay small: {ALLOWED}", file=sys.stderr

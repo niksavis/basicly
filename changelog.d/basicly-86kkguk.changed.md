@@ -1,0 +1,1 @@
+- **The local-test guard refuses a run over a test file the branch did not change.** A single-file `pytest` run is allowed when git shows the file changed, staged or untracked, when it differs from the merge-base with `origin/main`, or when an in-progress record you hold plans it in review; otherwise the guard names the file and the allowed form (basicly-86kkguk).
