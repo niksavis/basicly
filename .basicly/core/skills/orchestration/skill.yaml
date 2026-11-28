@@ -62,6 +62,14 @@ instructions: |
   4. The start prompt holds the goal, the ordered record ids, the limits, the report protocol and the items that stay with the person.
   5. Silent session: after 60 minutes without a report, read its tracker and git log, then send a reminder. After 30 more minutes, record `silent since <time>` and tell the person. Go on with the other sessions.
 
+  ## Checks before you act
+
+  1. An idle notice is no report. Run `orch status` before you act on one, and treat a notice older than your last order to that session as no report.
+  2. Never disable or redirect hooks, not even in a read-only command: no `core.hooksPath` setting and no `--no-verify`. The orch guard hook refuses a command that sets `core.hooksPath`.
+  3. Before a proposal deletes a path or runs git gc on it, record for each path its git status, its commits on no remote branch and every repository whose objects/info/alternates file names it. Propose no delete or gc from folder sizes alone.
+  4. Run every workspace tracker write with an explicit working folder or an absolute ledger path. One call's working folder can become the default of later calls.
+  5. Name a commit by its full 40-character hash in every proof command. `gh run list --commit` with a short hash prints an empty list.
+
   ## Guiding a project session
 
   1. Test the largest risk before work that depends on it.

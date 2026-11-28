@@ -289,8 +289,25 @@ def test_a_record_the_workspace_ledger_lacks_names_the_project_record_flag(repo:
     def refuse(_argv: list[str]) -> str:
         raise log.RefusedError("the tracker refused: the ledger holds no record app-7")
 
-    with pytest.raises(log.RefusedError, match=r"with --project-record$"):
+    with pytest.raises(log.RefusedError, match=r"or run orch from the repository that holds"):
         record.Tracker(repo, refuse).comment("app-7", "text")
+
+
+def test_a_record_write_from_a_second_repository_names_the_repository_it_resolved(
+    repo: Path, tmp_path_factory: pytest.TempPathFactory
+) -> None:
+    other = tmp_path_factory.mktemp("terminal")
+    cli_file = other / record.TRACKER_CLI
+    cli_file.parent.mkdir(parents=True)
+    cli_file.write_text("", encoding="utf-8")
+
+    def refuse(_argv: list[str]) -> str:
+        raise log.RefusedError("the tracker refused: the ledger holds no record dev-7")
+
+    with pytest.raises(log.RefusedError) as refused:
+        record.Tracker(other, refuse).comment("dev-7", "text")
+    assert f"orch wrote to the ledger of the repository {other}," in str(refused.value)
+    assert str(repo) not in str(refused.value)
 
 
 def test_start_requires_a_role() -> None:

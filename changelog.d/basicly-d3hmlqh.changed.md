@@ -1,0 +1,1 @@
+- **The orchestration skill has a "Checks before you act" list.** It says to run `orch status` before acting on an idle notice, to check git state before a cleanup proposal, to name full commit hashes in proofs and to run workspace tracker writes with an explicit folder (basicly-d3hmlqh).

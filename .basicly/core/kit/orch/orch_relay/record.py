@@ -33,6 +33,7 @@ class Tracker:
             )
         self.base = [sys.executable, str(cli)]
         self.ledger = str(repo / LEDGER)
+        self.repo = str(repo)
         self.runner = runner
 
     def active_records(self) -> list[dict[str, object]]:
@@ -64,9 +65,10 @@ class Tracker:
             if NO_RECORD not in str(refused):
                 raise
             raise RefusedError(
-                f"{refused}; --record names a record of {self.ledger} only, and without it "
-                "orch uses the orchestration record. Name a housed project's record "
-                "with --project-record"
+                f"{refused}; orch wrote to the ledger of the repository {self.repo}, "
+                f"and --record names a record of {self.ledger} only; without it orch uses "
+                "the orchestration record. Name a housed project's record with --project-record, "
+                "or run orch from the repository that holds the record"
             ) from None
 
 

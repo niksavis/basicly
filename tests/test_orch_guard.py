@@ -73,3 +73,32 @@ def test_refuses_a_write_inside_a_linked_worktree_of_a_project(
     message = hook.refusal(event(workspace, lane / "src" / "app.py"))
     assert message is not None
     assert str(lane) in message
+
+
+def bash(workspace: Path, command: str, **extra: object) -> dict[str, object]:
+    return {
+        "hook_event_name": "PreToolUse",
+        "tool_name": "Bash",
+        "tool_input": {"command": command},
+        "cwd": str(workspace),
+        "agent_type": "orchestrator",
+        **extra,
+    }
+
+
+@pytest.mark.parametrize(
+    "command",
+    [
+        "git -c core.hooksPath=/dev/null log -1",
+        "git config core.hooksPath /tmp/none",
+        "GIT_CONFIG_PARAMETERS=\"'core.hookspath=x'\" git status",
+    ],
+)
+def test_refuses_an_orchestrator_command_that_sets_the_hooks_path(
+    workspace: Path, command: str
+) -> None:
+    assert hook.refusal(bash(workspace, command)) == hook.HOOKS_REFUSAL
+
+
+def test_allows_an_orchestrator_git_command_that_leaves_the_hooks_alone(workspace: Path) -> None:
+    assert hook.refusal(bash(workspace, "git -C project log -1 --format=%H")) is None
