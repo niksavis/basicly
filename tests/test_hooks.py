@@ -87,6 +87,8 @@ def test_manifest_lists_every_catalog_hook() -> None:
         "git-env-check",
         "discard-guard",
         "local-test-guard",
+        "local-test-guard-codex",
+        "local-test-guard-copilot",
         "headroom-guard",
         "commit-msg-script",
         "tracker-commit-msg-script",
