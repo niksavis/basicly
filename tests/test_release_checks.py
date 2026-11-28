@@ -53,3 +53,26 @@ def test_release_checks_run_the_record_checks_and_the_live_ledger_tests_only_on_
     assert live == (
         [["uv", "run", "pytest", "-n", "4", "-m", "live_ledger"]] if "run" in said else []
     )
+
+
+def test_release_checks_run_no_pytest_check_but_the_live_ledger_tests_on_four_workers(
+    repo: Path,
+) -> None:
+    config = repo / "basicly.toml"
+    before = config.read_text(encoding="utf-8") if config.exists() else ""
+    config.write_text(
+        before + '\n[[verify.checks]]\nname = "pytest-records"\n'
+        'command = ["pytest", "-q", "-m", "records"]\nmodes = ["full"]\nlocal_only = true\n'
+        f'\n[[verify.checks]]\nname = "{release_checks.LIVE_LEDGER}"\n'
+        'command = ["pytest", "-n", "{workers}", "-m", "live_ledger"]\n'
+        'modes = ["full"]\nlocal_only = true\n',
+        encoding="utf-8",
+    )
+    _git(repo, "add", "-A")
+    _git(repo, "commit", "-m", "chore: declare a second local pytest check")
+    ran: list[list[str]] = []
+
+    outcome = release_checks.run_checks(repo, lambda argv, _cwd: ran.append(list(argv)) or 0)
+
+    assert "pytest checks: not run, CI runs them: pytest-records" in outcome.lines
+    assert ran == [["uv", "run", "pytest", "-n", "4", "-m", "live_ledger"]]

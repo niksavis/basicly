@@ -35,8 +35,16 @@ def _git(root: Path, *args: str) -> str | None:
     return done.stdout if done.returncode == 0 else None
 
 
+def runs_pytest(check: VerifyCheck) -> bool:
+    return "pytest" in check.command[:3]
+
+
 def record_checks(checks: Sequence[VerifyCheck]) -> list[VerifyCheck]:
-    return [check for check in checks if check.local_only and check.name != LIVE_LEDGER]
+    return [
+        check
+        for check in checks
+        if check.local_only and check.name != LIVE_LEDGER and not runs_pytest(check)
+    ]
 
 
 def last_tag(root: Path) -> str:
@@ -78,6 +86,12 @@ def run_checks(root: Path, run: Run = execute) -> Outcome:
         ok, said = _timed(check, root, run)
         passed = passed and ok
         lines.append(f"record check {check.name}: {said}")
+    if skipped := [
+        check.name
+        for check in checks
+        if check.local_only and check.name != LIVE_LEDGER and runs_pytest(check)
+    ]:
+        lines.append(f"pytest checks: not run, CI runs them: {', '.join(skipped)}")
     live = next((check for check in checks if check.name == LIVE_LEDGER), None)
     if live is None:
         lines.append(f"live-ledger tests: not declared, no {LIVE_LEDGER} check in the config")
