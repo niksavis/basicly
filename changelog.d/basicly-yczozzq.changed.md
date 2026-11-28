@@ -1,0 +1,1 @@
+- **The live-ledger tests no longer run in the local git hooks.** pytest-live-ledger runs in mode full only. `basicly release-checks` still runs it before a cut, and ledger-fsck still checks the ledger on each commit that changes it (basicly-yczozzq).
