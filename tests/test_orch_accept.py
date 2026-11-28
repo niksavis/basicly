@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import importlib
+import re
 from dataclasses import replace
 from datetime import timedelta
 from pathlib import Path
@@ -119,3 +120,23 @@ def test_orch_decide_refuses_a_pull_request_push_without_its_head(repo: Path) ->
         writer(repo, FakeTracker([])).decide(pushed, decision())
     text = writer(repo, FakeTracker([])).decide(pushed, decision(pr_head="harness/x"))
     assert "Pull request head: harness/x" in text
+
+
+uses = importlib.import_module("orch_relay.uses")
+
+
+def test_a_second_accept_of_the_same_relay_is_refused_and_names_the_first_use(
+    repo: Path, tmp_path_factory: pytest.TempPathFactory
+) -> None:
+    root = tmp_path_factory.mktemp("orchestrator")
+    text = _relay(repo)
+    seen = accept.Seen(_at(10), claimed=lambda stamp: uses.claim(root, stamp, _at(10)))
+
+    with pytest.raises(log.RefusedError, match="exact action"):
+        accept.check(text, "x-0", "app", ACTION.replace("v1.2.0", "v1.2.1"), seen)
+    assert accept.check(text, "x-0", "app", ACTION, seen).startswith("accepted")
+    with pytest.raises(
+        log.RefusedError,
+        match=re.escape(f"the relay of {STAMP} was already accepted at 2026-11-19T09:10:00+00:00"),
+    ):
+        accept.check(text, "x-0", "app", ACTION, seen)

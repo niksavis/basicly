@@ -72,10 +72,15 @@ def _not_voided(_stamp: str) -> str | None:
     return None
 
 
+def _not_claimed(_stamp: str) -> str | None:
+    return None
+
+
 @dataclass(frozen=True)
 class Seen:
     clock: Clock = utc_now
     voided: Callable[[str], str | None] = _not_voided
+    claimed: Callable[[str], str | None] = _not_claimed
 
 
 def check(text: str, record: str, repo: str, action: str, clock: Clock | Seen = utc_now) -> str:
@@ -106,5 +111,8 @@ def check(text: str, record: str, repo: str, action: str, clock: Clock | Seen = 
         raise _refuse(f"the stamp {when.isoformat()} is in the future")
     if now > until:
         raise _refuse(f"it expired at {until.isoformat(timespec='minutes')}")
+    first = seen.claimed(when.isoformat())
+    if first is not None:
+        raise _refuse(f"the relay of {when.isoformat()} was already accepted at {first}")
     ends = until.isoformat(timespec="minutes")
     return f"accepted {kind} for {record} in {repo}: good for one use until {ends}"
