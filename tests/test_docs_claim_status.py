@@ -7,6 +7,8 @@ from pathlib import Path
 import pytest
 import yaml
 
+from basicly import tracker
+from tests import status_records
 from tests.doc_blocks import block_body, cells
 
 REPO = Path(__file__).resolve().parents[1]
@@ -73,10 +75,10 @@ def test_the_rendered_view_carries_every_row_of_its_source_and_no_others() -> No
     assert rendered == _source_rows(REPO)
 
 
-@pytest.mark.live_ledger
 def test_check_names_the_view_when_a_source_row_moves_and_fix_repairs_it(
     work_repo: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
+    status_records.hold(work_repo, opened=["basicly-ctdz"])
     _edit_source(
         work_repo,
         "- name: Projection drift gate run by CI\n    status: shipped",
@@ -95,10 +97,10 @@ def test_check_names_the_view_when_a_source_row_moves_and_fix_repairs_it(
     assert _run(work_repo, "--check") == 0
 
 
-@pytest.mark.live_ledger
 def test_a_status_edited_in_the_rendered_table_is_refused(
     work_repo: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
+    status_records.hold(work_repo)
     path = work_repo / STATUS_MD
     text = path.read_text(encoding="utf-8")
     path.write_text(
@@ -117,10 +119,10 @@ def test_a_status_edited_in_the_rendered_table_is_refused(
     assert "| Worktree isolation per unit of work | shipped |" in path.read_text(encoding="utf-8")
 
 
-@pytest.mark.live_ledger
 def test_a_capability_graded_by_two_rows_is_refused(
     work_repo: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
+    status_records.hold(work_repo)
     _edit_source(
         work_repo,
         "- name: Worktree isolation per unit of work\n    status: shipped",
@@ -132,10 +134,10 @@ def test_a_capability_graded_by_two_rows_is_refused(
     assert "is graded by two rows" in capsys.readouterr().err
 
 
-@pytest.mark.live_ledger
 def test_a_status_outside_the_architecture_vocabulary_is_refused(
     work_repo: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
+    status_records.hold(work_repo)
     _edit_source(
         work_repo,
         "- name: Single-track loop driven identically by any supported agent\n    status: shipped",
@@ -196,21 +198,43 @@ def test_a_decision_records_own_status_column_is_not_read_as_a_grading() -> None
     assert "Status" in next(header for _, header, _ in tables if header[:2] == ["Id", "Title"])
 
 
-@pytest.mark.live_ledger
 def test_a_row_that_promises_work_and_names_no_record_is_refused(
     work_repo: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
+    status_records.hold(work_repo)
     _edit_source(work_repo, "    record: basicly-imnu.13\n", "")
 
     assert _run(work_repo, "--check") == 1
     assert "Behavioural efficacy evals" in capsys.readouterr().err
 
 
-@pytest.mark.live_ledger
 def test_a_row_naming_a_closed_record_is_refused_as_already_held(
     work_repo: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
+    status_records.hold(work_repo, closed=["basicly-askx4j"])
     _edit_source(work_repo, "    record: basicly-imnu.13\n", "    record: basicly-askx4j\n")
 
     assert _run(work_repo, "--check") == 1
     assert "basicly-askx4j, which is closed" in capsys.readouterr().err
+
+
+def test_the_fixture_holds_every_open_record_the_status_source_names(work_repo: Path) -> None:
+    status_records.hold(work_repo)
+    views = tracker.all_views(work_repo)
+    named = status_records.named_records(work_repo)
+
+    assert named
+    assert [
+        record
+        for record in named
+        if str(getattr(views.get(record), "status", "")) in {"", "closed"}
+    ] == []
+    assert status.render_status_view(work_repo)
+
+
+def test_a_status_record_the_fixture_does_not_hold_is_refused(work_repo: Path) -> None:
+    status_records.hold(work_repo)
+    _edit_source(work_repo, "    record: basicly-imnu.13\n", "    record: basicly-zz9none\n")
+
+    with pytest.raises(claims.ClaimError, match="does not hold"):
+        status.render_status_view(work_repo)
