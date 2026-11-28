@@ -1,0 +1,1 @@
+- **`basicly check` refuses a verify check that puts a test run or a whole-folder fixer into the git hooks.** A check in mode fast or staged that runs pytest, vitest, jest or `npm test`, a `fix_command` that runs a test runner, and a `fix_command` that names a folder are each refused by name, with the change to make (basicly-cgy5s8z).

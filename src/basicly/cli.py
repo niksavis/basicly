@@ -88,6 +88,7 @@ from . import (
     user_skills,
     validate_gate,
     verify,
+    verify_hook_lint,
     verify_shard,
     working_set,
     worktree,
@@ -494,7 +495,7 @@ def cmd_check(_args: argparse.Namespace) -> int:
     ]
     sys.stderr.write("".join(f"{problem}\n" for problem in workflow_problems))
     paths = load_project_paths(repo_root)
-    if _report_provenance_notes(repo_root, paths):
+    if verify_hook_lint.refused(repo_root) or _report_provenance_notes(repo_root, paths):
         return 1
     fragments, targets = _load_context(repo_root, paths)
     planned = plan_outputs(fragments, targets, repo_root)
