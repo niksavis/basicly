@@ -7,6 +7,7 @@ from pathlib import Path
 from typing import Any
 
 import pytest
+import yaml
 
 ROOT = Path(__file__).resolve().parents[1]
 HOOKS = ROOT / ".basicly" / "core" / "hooks"
@@ -121,3 +122,54 @@ def test_waivers_runs_in_full_only_and_no_longer_in_the_local_hooks() -> None:
     waivers = next(check for check in _checks() if check["name"] == "waivers")
 
     assert waivers.get("modes") == ["full"]
+
+
+def _fix_command(check: dict[str, Any]) -> list[str]:
+    return [str(part) for part in check.get("fix_command") or []]
+
+
+def _folder_args(check: dict[str, Any], root: Path) -> list[str]:
+    return [
+        f"{check['name']}: {part}" for part in _fix_command(check)[1:] if (root / part).is_dir()
+    ]
+
+
+def test_a_fix_command_that_names_a_folder_is_found(tmp_path: Path) -> None:
+    (tmp_path / "mods").mkdir()
+    check = {"name": "fmt", "fix_command": ["prettier", "--write", "mods", "eslint.config.mjs"]}
+
+    assert _folder_args(check, tmp_path) == ["fmt: mods"]
+
+
+def _hook_commands() -> list[tuple[str, str]]:
+    found = []
+    for path in (ROOT / "lefthook.yml", ROOT / ".basicly" / "lefthook.yml"):
+        data = yaml.safe_load(path.read_text(encoding="utf-8")) or {}
+        for stage in ("pre-commit", "pre-push"):
+            for name, spec in ((data.get(stage) or {}).get("commands") or {}).items():
+                found.append((f"{path.name} {stage} {name}", str((spec or {}).get("run") or "")))
+    return found
+
+
+@pytest.mark.parametrize(
+    "command", ["uv run pytest -q", "npm test", "npm run test", "pnpm test", "vitest run", "jest"]
+)
+def test_the_test_runner_pattern_sees_each_runner(command: str) -> None:
+    assert TEST_RUN.search(command)
+
+
+def test_no_fix_command_runs_a_test_runner_or_names_a_folder() -> None:
+    runners = [
+        check["name"] for check in _checks() if TEST_RUN.search(" ".join(_fix_command(check)))
+    ]
+    folders = [found for check in _checks() for found in _folder_args(check, ROOT)]
+
+    assert runners == [], f"a fix command runs a test runner: {runners}"
+    assert folders == [], f"a fix command names a folder instead of the staged files: {folders}"
+
+
+def test_no_pre_commit_or_pre_push_command_runs_a_test_runner() -> None:
+    commands = _hook_commands()
+    found = [name for name, run in commands if TEST_RUN.search(run)]
+
+    assert commands and found == []
