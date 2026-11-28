@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import importlib.util
 import json
+import os
 import subprocess  # nosec B404
 import sys
 from pathlib import Path
@@ -93,3 +94,48 @@ def test_the_hook_blocks_a_bash_call_and_prints_the_allowed_command(tmp_path: Pa
     assert done.returncode == 2
     assert "pytest with no test file runs the whole suite" in done.stderr
     assert "uv run basicly verify --mode staged --affected" in done.stderr
+
+
+def test_one_unchanged_test_file_is_refused_unless_changed_or_planned() -> None:
+    command = "uv run pytest tests/test_a.py -q"
+    rule = _rule()
+
+    assert "the unchanged test file tests/test_a.py" in str(rule.refusal(command, frozenset()))
+    assert rule.refusal(command, frozenset({"tests/test_a.py"})) is None
+    assert rule.refusal(command, frozenset(), lambda: frozenset({"tests/test_a.py"})) is None
+
+
+def _git(root: Path, *args: str) -> None:
+    subprocess.run(  # nosec B603 B607
+        ["git", "-c", "user.name=t", "-c", "user.email=t@example.invalid", *args],
+        cwd=root,
+        check=True,
+        capture_output=True,
+        env={key: value for key, value in os.environ.items() if not key.startswith("GIT_")},
+    )
+
+
+def test_changed_files_hold_the_branch_diff_and_the_staged_files(tmp_path: Path) -> None:
+    for name in ("test_old.py", "test_branch.py", "test_staged.py"):
+        (tmp_path / "tests").mkdir(exist_ok=True)
+        (tmp_path / "tests" / name).write_text("x = 1\n", encoding="utf-8")
+    _git(tmp_path, "init", "-q", "-b", "main")
+    _git(tmp_path, "add", "-A")
+    _git(tmp_path, "commit", "-q", "-m", "base")
+    _git(tmp_path, "update-ref", "refs/remotes/origin/main", "HEAD")
+    (tmp_path / "tests" / "test_branch.py").write_text("x = 2\n", encoding="utf-8")
+    _git(tmp_path, "commit", "-q", "-am", "branch")
+    (tmp_path / "tests" / "test_staged.py").write_text("x = 3\n", encoding="utf-8")
+    _git(tmp_path, "add", "tests/test_staged.py")
+
+    changed = _rule().changed_files(tmp_path)
+
+    assert changed == frozenset({"tests/test_branch.py", "tests/test_staged.py"})
+
+
+def test_a_planned_review_command_names_its_test_file() -> None:
+    review = json.dumps({
+        "checks": [{"command": ["uv", "run", "pytest", "tests/test_a.py::test_one", "-q"]}]
+    })
+
+    assert _rule()._planned_commands(review) == ["tests/test_a.py"]
