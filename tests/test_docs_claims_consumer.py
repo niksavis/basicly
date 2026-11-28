@@ -6,6 +6,8 @@ from pathlib import Path
 
 import pytest
 
+from tests import status_records
+
 REPO = Path(__file__).resolve().parents[1]
 
 
@@ -60,9 +62,9 @@ def test_a_missing_subcommand_of_a_real_group_is_caught(
     assert "basicly loop teleport" in capsys.readouterr().err
 
 
-@pytest.mark.live_ledger
 def test_prose_naming_the_tool_is_not_read_as_a_command_claim(work_repo: Path) -> None:
 
+    status_records.hold(work_repo)
     path = work_repo / "README.md"
     path.write_text(path.read_text(encoding="utf-8") + "\nbasicly deploys nothing.\n", "utf-8")
 
@@ -82,11 +84,11 @@ def test_prose_naming_the_tool_is_not_read_as_a_command_claim(work_repo: Path) -
         ("a doubled space", "`basicly  deploy`\n", True),
     ],
 )
-@pytest.mark.live_ledger
 def test_only_shell_formatted_spans_are_read_as_claims(
     work_repo: Path, label: str, markdown: str, flagged: bool
 ) -> None:
 
+    status_records.hold(work_repo)
     path = work_repo / "README.md"
     path.write_text(path.read_text(encoding="utf-8") + "\n" + markdown, encoding="utf-8")
 
@@ -103,11 +105,11 @@ def test_only_shell_formatted_spans_are_read_as_claims(
         ("basicly check", False),
     ],
 )
-@pytest.mark.live_ledger
 def test_a_trailing_word_is_judged_against_what_the_command_accepts(
     work_repo: Path, invocation: str, flagged: bool
 ) -> None:
 
+    status_records.hold(work_repo)
     path = work_repo / "README.md"
     path.write_text(
         path.read_text(encoding="utf-8") + f"\n```sh\n{invocation}\n```\n", encoding="utf-8"

@@ -7,6 +7,7 @@ from pathlib import Path
 import pytest
 import yaml
 
+from tests import status_records
 from tests.doc_blocks import block_body, cells
 
 REPO = Path(__file__).resolve().parents[1]
@@ -33,9 +34,11 @@ def _run(root: Path, mode: str) -> int:
     return claims.main([mode, "--root", str(root)])
 
 
-@pytest.mark.live_ledger
-def test_check_passes_on_the_committed_tree(capsys: pytest.CaptureFixture[str]) -> None:
-    assert _run(REPO, "--check") == 0
+def test_check_passes_on_the_committed_tree(
+    work_repo: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    status_records.hold(work_repo)
+    assert _run(work_repo, "--check") == 0
     captured = capsys.readouterr()
     assert captured.err == "", captured.err
     assert "current" in captured.out
@@ -56,8 +59,8 @@ def test_check_names_the_block_and_file_when_a_generated_block_drifts(
     assert "[always-on-sizes]" in err
 
 
-@pytest.mark.live_ledger
 def test_fix_regenerates_a_drifted_block_and_the_check_then_passes(work_repo: Path) -> None:
+    status_records.hold(work_repo)
     path = work_repo / SKILLS_README
     original = path.read_text(encoding="utf-8")
     path.write_text(original.replace("| `no-comments` |", "| `no-nope` |"), encoding="utf-8")
@@ -101,9 +104,9 @@ def test_check_reports_a_missing_marker_pair_instead_of_skipping_it(
     assert "[catalog-hooks]" in capsys.readouterr().err
 
 
-@pytest.mark.live_ledger
 def test_fix_preserves_a_crlf_file_line_by_line(work_repo: Path) -> None:
 
+    status_records.hold(work_repo)
     path = work_repo / HOOKS_README
     crlf = path.read_text(encoding="utf-8").replace("\n", "\r\n")
     path.write_bytes(crlf.replace("`pre-push`", "`stale-stage`").encode("utf-8"))
