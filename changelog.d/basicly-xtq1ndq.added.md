@@ -1,1 +1,0 @@
-- **The orch guard hook refuses a command that sets `core.hooksPath`.** In the Orchestrator session a Bash command that turns hooks off or redirects them is refused before it runs, and the orchestration skill says never to disable hooks, even in a read-only command (basicly-xtq1ndq).
