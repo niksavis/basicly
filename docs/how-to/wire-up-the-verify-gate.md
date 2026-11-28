@@ -68,7 +68,7 @@ They are pyright, wired-or-deleted, bandit, mermaid, guidance-wording, docs-inde
 The kit hooks markdownlint and kit-boundary now read only the staged files, and catalog-lint runs only when a catalog path is staged.
 markdownlint lints the staged Markdown files that match the `globs` of your `.markdownlint-cli2` configuration; with no `globs`, it lints every staged Markdown file.
 The scaffolded consumer CI (`basicly-gates.yml`) has no full-scope markdownlint step, so commit-time Markdown lint now covers only staged files; add `npx --no-install markdownlint-cli2` to your CI to keep a whole-repository lint (basicly-ye1n3em).
-docs-claims, waivers, release-notes and corpus-drift stay in `fast`: they read records and are `local_only`, so CI cannot run them.
+docs-claims, release-notes and corpus-drift stay in `fast`: they read records, and release-notes and corpus-drift are `local_only`, so CI cannot run them. waivers runs in `full` only and is `local_only`, so every landing runs it and the local hooks do not.
 
 ## Scope a check to what it reads
 

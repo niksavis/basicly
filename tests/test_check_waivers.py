@@ -161,4 +161,5 @@ def test_the_census_is_wired_to_something_that_runs_it() -> None:
 
     assert "waivers" in checks
     assert checks["waivers"].command[-1].endswith("check_waivers.py")
-    assert "fast" in checks["waivers"].modes
+    assert checks["waivers"].modes == frozenset({"full"})
+    assert checks["waivers"].local_only
