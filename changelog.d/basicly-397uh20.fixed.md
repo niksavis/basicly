@@ -1,0 +1,1 @@
+- **`orch accept` refuses a relay it has already accepted.** It records the entry stamp of each accepted one-use decision or approval in the Orchestrator store, and a second accept of the same stamp is refused with the time of the first use. A refused accept does not use up the relay (basicly-397uh20).

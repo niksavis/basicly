@@ -20,6 +20,7 @@ from orch_relay import (
     owner_delete,
     record,
     start,
+    uses,
     void,
 )
 from orch_state import commands, relay_guard, start_steps, store
@@ -161,7 +162,10 @@ def _read(args: argparse.Namespace, cwd: Path, environ: dict[str, str]) -> str |
     if args.group == "accept":
         text = sys.stdin.read() if args.file == "-" else Path(args.file).read_text(encoding="utf-8")
         root = store.find(cwd, environ)
-        seen = accept.Seen(voided=lambda stamp: void.reason(root, stamp))
+        seen = accept.Seen(
+            voided=lambda stamp: void.reason(root, stamp),
+            claimed=lambda stamp: uses.claim(root, stamp),
+        )
         return accept.check(text, args.record, args.repo, args.action, seen)
     if args.group == "brief":
         tracker = record.Tracker(log.repo_root(cwd))
