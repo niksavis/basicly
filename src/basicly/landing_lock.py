@@ -64,8 +64,28 @@ def holder(repo_root: Path, now: Callable[[], float] = time.time) -> Holder | No
     )
 
 
-def refusal(found: Holder) -> str:
+def _alive(pid: int) -> bool:
+    try:
+        os.kill(pid, 0)
+    except ProcessLookupError:
+        return False
+    except PermissionError:
+        return True
+    return True
+
+
+def gone(found: Holder, alive: Callable[[int], bool] = _alive) -> bool:
+    return found.pid is not None and not alive(found.pid)
+
+
+def refusal(found: Holder, alive: Callable[[int], bool] = _alive) -> str:
     minutes = found.age_s / 60
+    if gone(found, alive):
+        return (
+            f"the landing lock held by {found.lane} ({found.record}, pid {found.pid}) has no "
+            f"live process: pid {found.pid} is gone, so no landing runs; nothing was taken; "
+            f"remove it with {UNLOCK.format(lane=found.lane)}"
+        )
     if found.age_s > LIMIT_S:
         return (
             f"the landing lock held by {found.lane} ({found.record}, pid {found.pid}) is "
@@ -93,7 +113,7 @@ def hold(
         found = holder(repo_root)
         if found is None:
             continue
-        if found.age_s > LIMIT_S or time.monotonic() - started >= wait_s:
+        if found.age_s > LIMIT_S or gone(found) or time.monotonic() - started >= wait_s:
             raise LandingLockedError(refusal(found))
         sleep(POLL_S)
     try:

@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import json
 import os
+import subprocess
 import time
 from pathlib import Path
 
@@ -29,6 +30,27 @@ def test_a_second_landing_is_refused_naming_the_holder_and_its_age(tmp_path: Pat
     assert f"pid {os.getpid()}" in text
     assert "min old" in text
     assert not (tmp_path / landing_lock.LOCK_FILE).exists()
+
+
+def test_a_lock_whose_process_is_gone_is_named_with_the_unlock_command(tmp_path: Path) -> None:
+    dead = subprocess.Popen(["true"])
+    dead.wait()
+    path = tmp_path / landing_lock.LOCK_FILE
+    path.parent.mkdir(parents=True)
+    path.write_text(json.dumps({"lane": "lane-a", "record": "acme-1", "pid": dead.pid}), "utf-8")
+    slept: list[float] = []
+
+    with (
+        pytest.raises(landing_lock.LandingLockedError) as refused,
+        landing_lock.hold(tmp_path, lane="lane-b", record="acme-2", wait_s=600, sleep=slept.append),
+    ):
+        pytest.fail("a landing took a lock another lane holds")
+
+    text = str(refused.value)
+    assert slept == []
+    assert f"pid {dead.pid} is gone" in text
+    assert "basicly worktree unlock --lane lane-a" in text
+    assert path.exists()
 
 
 def test_a_waiting_landing_takes_the_lock_once_the_holder_releases_it(tmp_path: Path) -> None:

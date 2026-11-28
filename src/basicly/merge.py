@@ -743,6 +743,8 @@ def merge_worktree(  # noqa: PLR0913 — one keyword per independent landing inp
         commit_tracker_state(repo_root, bead, on_retry=retried.append)
     _assert_base_ready(repo_root, session.base)
     clock.mark("tracker-commit")
+    if stale := stale_lane_engine(session):
+        return clock.close(MergeResult(name, "not-ready", stale))
 
     try:
         landed = _replay_verify_merge(
@@ -757,6 +759,26 @@ def merge_worktree(  # noqa: PLR0913 — one keyword per independent landing inp
     if retried:
         landed = replace(landed, detail=f"{landed.detail}; {retried[0]}")
     return clock.close(landed)
+
+
+ENGINE_DIR = Path(__file__).resolve().parent
+
+
+def stale_lane_engine(session: Session, engine: Path = ENGINE_DIR) -> str:
+    lane = session.path.resolve()
+    if not engine.resolve().is_relative_to(lane):
+        return ""
+    held = git(["merge-base", "--is-ancestor", session.base, "HEAD"], cwd=lane, check=False)
+    if held.returncode == 0:
+        return ""
+    head = git(["rev-parse", "HEAD"], cwd=lane, check=False).stdout.strip()
+    base = git(["rev-parse", session.base], cwd=lane, check=False).stdout.strip()
+    rebase = shlex.join(["git", "-C", str(lane), "rebase", session.base])
+    return (
+        f"the landing engine runs from lane {session.name} at {head}, which does not contain "
+        f"{session.base} at {base}, so it would run landing code older than the base; nothing "
+        f"was checked or pushed; rebase the lane first: {rebase}, then run the merge again"
+    )
 
 
 def _engine_preflight(
