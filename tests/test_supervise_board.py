@@ -197,6 +197,7 @@ def test_a_failed_emission_costs_one_line_and_never_the_beat(
     assert not (work_repo / board_snapshot.SNAPSHOT_FILE).exists()
 
 
+@pytest.mark.live_ledger
 def test_one_emission_stays_inside_the_beat_it_rides(
     work_repo: Path, record_property: Callable[[str, object], None]
 ) -> None:
@@ -210,6 +211,7 @@ def test_one_emission_stays_inside_the_beat_it_rides(
     assert took < supervise.HEARTBEAT_INTERVAL_S
 
 
+@pytest.mark.live_ledger
 def test_the_tick_carries_every_derivation_the_idle_board_carries(work_repo: Path) -> None:
 
     idle: dict[str, Any] = board_facts.document(work_repo)
@@ -226,6 +228,7 @@ def test_the_tick_carries_every_derivation_the_idle_board_carries(work_repo: Pat
     assert ticked["repo"] == idle["repo"]
 
 
+@pytest.mark.live_ledger
 def test_in_flight_carries_one_card_per_adopted_lane(
     work_repo: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -249,6 +252,7 @@ def test_the_session_section_is_omitted_once_the_lock_is_gone_and_lanes_reads_em
     assert document["lanes"] == []
 
 
+@pytest.mark.live_ledger
 def test_a_running_lane_carries_the_agent_model_and_start_of_the_dispatch_that_spawned_it(
     work_repo: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -266,6 +270,7 @@ def test_a_running_lane_carries_the_agent_model_and_start_of_the_dispatch_that_s
     assert "context_used" not in card
 
 
+@pytest.mark.live_ledger
 def test_a_finished_lane_keeps_no_live_value_from_the_dispatch_that_ended(
     work_repo: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -288,6 +293,7 @@ def _no_standings() -> Iterator[None]:
     supervise.clear_standings()
 
 
+@pytest.mark.live_ledger
 def test_a_standing_the_pass_published_reaches_the_card_and_still_validates(
     work_repo: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -305,6 +311,7 @@ def test_a_standing_the_pass_published_reaches_the_card_and_still_validates(
     assert ruling.unknown == (), ruling.summary
 
 
+@pytest.mark.live_ledger
 def test_the_landing_lane_is_published_before_the_call_that_takes_minutes(
     work_repo: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -318,6 +325,7 @@ def test_the_landing_lane_is_published_before_the_call_that_takes_minutes(
     assert "state_since" in card, "a landing with no stamp cannot be timed on the wall"
 
 
+@pytest.mark.live_ledger
 def test_a_state_the_schema_does_not_permit_is_dropped_rather_than_published(
     work_repo: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -327,6 +335,3 @@ def test_a_state_the_schema_does_not_permit_is_dropped_rather_than_published(
     assert "state" not in card
     assert "state_detail" not in card
     assert board_schema.verdict(work_repo, _document(work_repo)).exit_code == 0
-
-
-pytestmark = pytest.mark.live_ledger

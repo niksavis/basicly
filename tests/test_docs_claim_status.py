@@ -73,6 +73,7 @@ def test_the_rendered_view_carries_every_row_of_its_source_and_no_others() -> No
     assert rendered == _source_rows(REPO)
 
 
+@pytest.mark.live_ledger
 def test_check_names_the_view_when_a_source_row_moves_and_fix_repairs_it(
     work_repo: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
@@ -94,6 +95,7 @@ def test_check_names_the_view_when_a_source_row_moves_and_fix_repairs_it(
     assert _run(work_repo, "--check") == 0
 
 
+@pytest.mark.live_ledger
 def test_a_status_edited_in_the_rendered_table_is_refused(
     work_repo: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
@@ -115,6 +117,7 @@ def test_a_status_edited_in_the_rendered_table_is_refused(
     assert "| Worktree isolation per unit of work | shipped |" in path.read_text(encoding="utf-8")
 
 
+@pytest.mark.live_ledger
 def test_a_capability_graded_by_two_rows_is_refused(
     work_repo: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
@@ -129,6 +132,7 @@ def test_a_capability_graded_by_two_rows_is_refused(
     assert "is graded by two rows" in capsys.readouterr().err
 
 
+@pytest.mark.live_ledger
 def test_a_status_outside_the_architecture_vocabulary_is_refused(
     work_repo: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
@@ -192,6 +196,7 @@ def test_a_decision_records_own_status_column_is_not_read_as_a_grading() -> None
     assert "Status" in next(header for _, header, _ in tables if header[:2] == ["Id", "Title"])
 
 
+@pytest.mark.live_ledger
 def test_a_row_that_promises_work_and_names_no_record_is_refused(
     work_repo: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
@@ -201,6 +206,7 @@ def test_a_row_that_promises_work_and_names_no_record_is_refused(
     assert "Behavioural efficacy evals" in capsys.readouterr().err
 
 
+@pytest.mark.live_ledger
 def test_a_row_naming_a_closed_record_is_refused_as_already_held(
     work_repo: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
@@ -208,6 +214,3 @@ def test_a_row_naming_a_closed_record_is_refused_as_already_held(
 
     assert _run(work_repo, "--check") == 1
     assert "basicly-askx4j, which is closed" in capsys.readouterr().err
-
-
-pytestmark = pytest.mark.live_ledger

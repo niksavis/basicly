@@ -60,6 +60,7 @@ def test_a_missing_subcommand_of_a_real_group_is_caught(
     assert "basicly loop teleport" in capsys.readouterr().err
 
 
+@pytest.mark.live_ledger
 def test_prose_naming_the_tool_is_not_read_as_a_command_claim(work_repo: Path) -> None:
 
     path = work_repo / "README.md"
@@ -81,6 +82,7 @@ def test_prose_naming_the_tool_is_not_read_as_a_command_claim(work_repo: Path) -
         ("a doubled space", "`basicly  deploy`\n", True),
     ],
 )
+@pytest.mark.live_ledger
 def test_only_shell_formatted_spans_are_read_as_claims(
     work_repo: Path, label: str, markdown: str, flagged: bool
 ) -> None:
@@ -101,6 +103,7 @@ def test_only_shell_formatted_spans_are_read_as_claims(
         ("basicly check", False),
     ],
 )
+@pytest.mark.live_ledger
 def test_a_trailing_word_is_judged_against_what_the_command_accepts(
     work_repo: Path, invocation: str, flagged: bool
 ) -> None:
@@ -111,6 +114,3 @@ def test_a_trailing_word_is_judged_against_what_the_command_accepts(
     )
 
     assert (_run(work_repo, "--check") == 1) is flagged, invocation
-
-
-pytestmark = pytest.mark.live_ledger

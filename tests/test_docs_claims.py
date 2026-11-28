@@ -56,6 +56,7 @@ def test_check_names_the_block_and_file_when_a_generated_block_drifts(
     assert "[always-on-sizes]" in err
 
 
+@pytest.mark.live_ledger
 def test_fix_regenerates_a_drifted_block_and_the_check_then_passes(work_repo: Path) -> None:
     path = work_repo / SKILLS_README
     original = path.read_text(encoding="utf-8")
@@ -100,6 +101,7 @@ def test_check_reports_a_missing_marker_pair_instead_of_skipping_it(
     assert "[catalog-hooks]" in capsys.readouterr().err
 
 
+@pytest.mark.live_ledger
 def test_fix_preserves_a_crlf_file_line_by_line(work_repo: Path) -> None:
 
     path = work_repo / HOOKS_README
@@ -286,6 +288,3 @@ def test_prose_reworded_past_the_anchor_fails_loudly_rather_than_asserting_nothi
     err = capsys.readouterr().err
     assert "[skill-work-types]" in err
     assert "anchor 'leaf types' not found" in err
-
-
-pytestmark = pytest.mark.live_ledger
