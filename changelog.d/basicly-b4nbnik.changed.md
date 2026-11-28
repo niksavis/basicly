@@ -1,0 +1,1 @@
+- **`basicly release-checks` runs no pytest check except the live-ledger tests.** It names each other local pytest check as not run, because CI runs them, and it runs the live-ledger tests on at most 4 workers when their inputs changed since the last tag (basicly-b4nbnik).
