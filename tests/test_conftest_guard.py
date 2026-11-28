@@ -377,3 +377,30 @@ def test_a_child_process_that_reads_only_a_fixture_ledger_passes(tmp_path: Path)
 
     assert read.stdout == "own\n"
     assert os.environ.get(ledger_guard.CHILD_ENV) == outer
+
+
+def test_only_the_pytest_inputs_tests_run_without_the_child_guard_path() -> None:
+    tests = Path(__file__).resolve().parent
+    users = sorted(
+        path.relative_to(tests).as_posix()
+        for path in tests.rglob("*.py")
+        if "children_unguarded(" in path.read_text(encoding="utf-8")
+    )
+
+    assert users == ["ledger_guard.py", "test_conftest_guard.py", "test_pytest_inputs.py"]
+
+
+def test_a_child_naming_the_ledger_fails_a_test_without_the_child_guard_path(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    ledger = _guarded_ledger(tmp_path)
+
+    with (
+        pytest.raises(pytest.fail.Exception, match="reusable-test reads the live ledger"),
+        ledger_guard.children_unguarded(monkeypatch, ledger, "reusable-test"),
+    ):
+        subprocess.run(
+            [sys.executable, "-c", READ_SCRIPT, str(ledger / "events-0001.jsonl")],
+            check=True,
+            capture_output=True,
+        )

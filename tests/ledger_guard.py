@@ -26,6 +26,7 @@ _WRITE_FLAGS = os.O_WRONLY | os.O_RDWR | os.O_APPEND | os.O_CREAT | os.O_TRUNC
 _LOCK = threading.Lock()
 _WATCHES: list[Watch] = []
 _READ_GUARDS: list[tuple[str, str]] = []
+_CHILD_WATCHES: list[list[tuple[str, str]]] = []
 _ANNOUNCED: set[str] = set()
 _CACHE: dict[Path, tuple[tuple[int, ...], bytes]] = {}
 _CACHE_BYTES = 64 * 1024 * 1024
@@ -119,6 +120,11 @@ def _writes(mode: object, flags: object) -> bool:
 
 def _audit(event: str, args: tuple[object, ...]) -> None:
 
+    if event == "subprocess.Popen" and _CHILD_WATCHES:
+        argv = args[1] if isinstance(args[1], list | tuple) else [args[1]]
+        started = (" ".join(str(part) for part in argv), str(args[2] or Path.cwd()))
+        for watch in _CHILD_WATCHES:
+            watch.append(started)
     if event != "open" or not (_READ_GUARDS or _WATCHES):
         return
     path, mode, flags = args
@@ -246,3 +252,28 @@ def independent_of(root: Path, nodeid: str) -> Iterator[None]:
     if flag.exists():
         flag.unlink()
         pytest.fail(_refusal(nodeid))
+
+
+@contextmanager
+def children_unguarded(
+    monkeypatch: pytest.MonkeyPatch, ledger: Path, nodeid: str
+) -> Iterator[list[tuple[str, str]]]:
+    kept = [
+        part
+        for part in os.environ.get("PYTHONPATH", "").split(os.pathsep)
+        if part and part != str(CHILD_DIR)
+    ]
+    monkeypatch.delenv(CHILD_ENV, raising=False)
+    if kept:
+        monkeypatch.setenv("PYTHONPATH", os.pathsep.join(kept))
+    else:
+        monkeypatch.delenv("PYTHONPATH", raising=False)
+    started: list[tuple[str, str]] = []
+    _CHILD_WATCHES.append(started)
+    try:
+        yield started
+    finally:
+        _CHILD_WATCHES.remove(started)
+    for command, cwd in started:
+        if any(str(path) in f"{command} {cwd}" for path in (ledger, ledger.resolve())):
+            pytest.fail(_refusal(nodeid))

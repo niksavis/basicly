@@ -5,10 +5,25 @@ import os
 import subprocess
 import sys
 from pathlib import Path
+from typing import TYPE_CHECKING
 
 import pytest
 
 from basicly import checkout, hook_python, pyright_inputs, pytest_inputs, verify
+from tests import ledger_guard
+
+if TYPE_CHECKING:
+    from collections.abc import Iterator
+
+LIVE_LEDGER = Path(__file__).resolve().parents[1] / ".basicly" / "ledger"
+
+
+@pytest.fixture(autouse=True)
+def _pytest_inputs_runs_without_the_child_guard_path(
+    monkeypatch: pytest.MonkeyPatch, request: pytest.FixtureRequest
+) -> Iterator[None]:
+    with ledger_guard.children_unguarded(monkeypatch, LIVE_LEDGER, request.node.nodeid):
+        yield
 
 
 @pytest.fixture

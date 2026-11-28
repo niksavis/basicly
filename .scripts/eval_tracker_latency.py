@@ -133,7 +133,7 @@ def measure(repo: Path, ledger: Path, samples: int) -> dict[str, Any]:
             str(ledger.resolve()),
             str(samples),
         ],
-        cwd=repo,
+        cwd=ledger.resolve().parent,
     )
     return json.loads(done.stdout)
 
