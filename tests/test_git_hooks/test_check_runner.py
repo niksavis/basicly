@@ -418,3 +418,39 @@ def test_a_clean_tracked_generated_file_is_restaged_after_a_mechanical_fix(
     _load_check_runner().apply_fixes(repo, "fast")
     assert generated.read_text() == "fresh"
     assert _staged_text(repo, "generated.txt") == "fresh"
+
+
+_RECORDER = (
+    "import sys, pathlib\npathlib.Path('fixer-args.txt').write_text(' '.join(sys.argv[1:]))\n"
+)
+
+
+def test_a_fixer_runs_only_for_the_staged_files_its_check_covers(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    repo = tmp_path / "repo"
+    (repo / "src").mkdir(parents=True)
+    _git(repo, "init", "-b", "main")
+    (repo / "rec.py").write_text(_RECORDER, encoding="utf-8")
+    python = Path(sys.executable).as_posix()
+    _write_config(
+        repo,
+        "[[verify.checks]]\n"
+        'name = "fmt"\n'
+        f'command = ["{python}", "-c", "pass"]\n'
+        f'fix_command = ["{python}", "rec.py", "--write"]\n'
+        'modes = ["fast"]\n'
+        'inputs = ["src/**"]\n',
+    )
+    (repo / "README.md").write_text("docs\n", encoding="utf-8")
+    _git(repo, "add", "README.md")
+    module = _load_check_runner()
+
+    module.apply_fixes(repo, "fast")
+    assert not (repo / "fixer-args.txt").exists()
+
+    (repo / "src" / "a.py").write_text("a = 1\n", encoding="utf-8")
+    _git(repo, "add", "src/a.py")
+    module.apply_fixes(repo, "fast")
+    assert (repo / "fixer-args.txt").read_text(encoding="utf-8") == "--write src/a.py"
+    assert "auto-fix fmt: 1 staged file(s)" in capsys.readouterr().out
