@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+from collections.abc import Callable
+from dataclasses import dataclass
 from datetime import datetime, timedelta
 
 from orch_lessons.log import Clock, RefusedError, utc_now
@@ -66,7 +68,18 @@ def _stamp(head: str, kind: str, lines: list[str]) -> datetime:
     return when
 
 
-def check(text: str, record: str, repo: str, action: str, clock: Clock = utc_now) -> str:
+def _not_voided(_stamp: str) -> str | None:
+    return None
+
+
+@dataclass(frozen=True)
+class Seen:
+    clock: Clock = utc_now
+    voided: Callable[[str], str | None] = _not_voided
+
+
+def check(text: str, record: str, repo: str, action: str, clock: Clock | Seen = utc_now) -> str:
+    seen = clock if isinstance(clock, Seen) else Seen(clock)
     lines = [line.rstrip() for line in text.strip().splitlines()]
     head = lines[0] if lines else ""
     kind = next((name for mark, name in KINDS.items() if head.startswith(mark)), None)
@@ -77,6 +90,9 @@ def check(text: str, record: str, repo: str, action: str, clock: Clock = utc_now
             f"the {kind} names no {'rule and its date' if kind == 'decision' else 'words'}"
         )
     when = _stamp(head, kind, lines)
+    why = seen.voided(when.isoformat())
+    if why is not None:
+        raise _refuse(f"the relay of {when.isoformat()} was voided: {why}")
     head_lines = lines[: lines.index(ACTION)] if ACTION in lines else lines
     if _value(head_lines, messages.PROJECT_RECORD) != record.strip():
         _same("record", _value(lines, "Record:"), record)
@@ -84,7 +100,7 @@ def check(text: str, record: str, repo: str, action: str, clock: Clock = utc_now
     _same("exact action", _action(lines), action)
     if messages.UNTIL_LANDED in lines:
         return f"accepted {kind} for {record} in {repo}: good for this exact diff until it lands"
-    now = clock()
+    now = seen.clock()
     until = when + timedelta(minutes=messages.VALID_FOR_MINUTES)
     if when - now > EARLY:
         raise _refuse(f"the stamp {when.isoformat()} is in the future")

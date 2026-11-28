@@ -8,7 +8,7 @@ from orch_state import relay_guard, store
 
 BRIEFED = "briefed_at"
 STARTED = "started_at"
-GATED = frozenset({"decide", "approve", "send", "report", "start"})
+GATED = frozenset({"decide", "approve", "send", "report", "start", "void"})
 OPEN = (
     "orch status",
     "orch state set",
