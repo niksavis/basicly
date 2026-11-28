@@ -139,3 +139,64 @@ def test_a_planned_review_command_names_its_test_file() -> None:
     })
 
     assert _rule()._planned_commands(review) == ["tests/test_a.py"]
+
+
+def _hook(payload: dict[str, Any]) -> subprocess.CompletedProcess[str]:
+    return subprocess.run(  # nosec B603
+        [sys.executable, str(HOOKS / "local-test-guard.py")],
+        input=json.dumps(payload),
+        capture_output=True,
+        text=True,
+        encoding="utf-8",
+        check=False,
+    )
+
+
+def test_a_codex_shell_call_is_refused_with_the_claude_text(tmp_path: Path) -> None:
+    done = _hook({
+        "hook_event_name": "PreToolUse",
+        "tool_name": "Bash",
+        "tool_input": {"command": "uv run pytest"},
+        "cwd": str(tmp_path),
+    })
+
+    assert done.returncode == 2
+    assert "pytest with no test file runs the whole suite" in done.stderr
+
+
+@pytest.mark.parametrize(
+    "arguments", [{"command": "uv run pytest -q"}, json.dumps({"command": "uv run pytest -q"})]
+)
+def test_a_copilot_shell_call_is_denied_with_the_same_reason(
+    tmp_path: Path, arguments: object
+) -> None:
+    done = _hook({"toolName": "bash", "toolArgs": arguments, "cwd": str(tmp_path)})
+    decision = json.loads(done.stdout)
+
+    assert done.returncode == 2
+    assert decision["permissionDecision"] == "deny"
+    assert "pytest with no test file runs the whole suite" in decision["permissionDecisionReason"]
+    assert decision["permissionDecisionReason"] == done.stderr.strip()
+
+
+def test_a_copilot_call_of_another_tool_passes(tmp_path: Path) -> None:
+    done = _hook({
+        "toolName": "edit",
+        "toolArgs": {"command": "uv run pytest"},
+        "cwd": str(tmp_path),
+    })
+
+    assert done.returncode == 0
+    assert done.stdout == ""
+
+
+def test_a_leading_cd_makes_the_guard_read_that_checkout(tmp_path: Path) -> None:
+    lane = tmp_path / "lane"
+    (lane / "tests").mkdir(parents=True)
+    _git(lane, "init", "-q", "-b", "main")
+    (lane / "tests" / "test_new.py").write_text("x = 1\n", encoding="utf-8")
+    command = f"cd {lane} && uv run pytest tests/test_new.py -q"
+
+    done = _hook({"tool_name": "Bash", "tool_input": {"command": command}, "cwd": str(tmp_path)})
+
+    assert done.returncode == 0, done.stderr

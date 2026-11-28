@@ -87,7 +87,10 @@ basicly-codex-pretooluse:
         PYTHONIOENCODING: utf-8
         BASICLY_HOOK_SPECS: '[{"id": "protect-generated-codex", "script": ".basicly/core/hooks/protect-generated.py",
           "stage": "pretooluse", "pass_filenames": false, "always_run": false, "files":
-          "", "manager": "codex", "technologies": [], "matcher": "apply_patch"}]'
+          "", "manager": "codex", "technologies": [], "matcher": "apply_patch"}, {"id":
+          "local-test-guard-codex", "script": ".basicly/core/hooks/local-test-guard.py",
+          "stage": "pretooluse", "pass_filenames": false, "always_run": false, "files":
+          "", "manager": "codex", "technologies": [], "matcher": "Bash"}]'
         BASICLY_FOLD_COMMAND: '["uvx", "--from", "https://github.com/niksavis/basicly/releases/download/v0.52.0/basicly-0.52.0-py3-none-any.whl",
           "basicly", "tracker", "fold"]'
 basicly-codex-sessionstart:
@@ -191,6 +194,21 @@ pre-push:
         BASICLY_FOLD_COMMAND: '["uvx", "--from", "https://github.com/niksavis/basicly/releases/download/v0.52.0/basicly-0.52.0-py3-none-any.whl",
           "basicly", "tracker", "fold"]'
   follow: true
+basicly-copilot-pretooluse:
+  commands:
+    basicly-dispatch:
+      run: uv run --no-project --no-python-downloads python -X utf8 ".basicly/core/hooks/lefthook-runtime.py"
+        dispatch
+      use_stdin: true
+      env:
+        UV_PYTHON: '>=3.14'
+        PYTHONUTF8: '1'
+        PYTHONIOENCODING: utf-8
+        BASICLY_HOOK_SPECS: '[{"id": "local-test-guard-copilot", "script": ".basicly/core/hooks/local-test-guard.py",
+          "stage": "pretooluse", "pass_filenames": false, "always_run": false, "files":
+          "", "manager": "copilot", "technologies": [], "matcher": ""}]'
+        BASICLY_FOLD_COMMAND: '["uvx", "--from", "https://github.com/niksavis/basicly/releases/download/v0.52.0/basicly-0.52.0-py3-none-any.whl",
+          "basicly", "tracker", "fold"]'
 basicly-claude-posttooluse:
   commands:
     basicly-dispatch:
