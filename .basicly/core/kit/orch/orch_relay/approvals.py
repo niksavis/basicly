@@ -159,7 +159,8 @@ def ask(asker: Asker, tool_name: object, tool_input: object) -> dict[str, object
         if (found := _taken(asker.base, ident)) is not None:
             return _decided(asker.base, question, found, tool_name, tool_input)
         asker.sleep(POLL)
-    if _claim(_answer_path(asker.base, ident), {"id": ident, "answer": "timed-out"}):
+    timed_out: dict[str, object] = {"id": ident, "answer": "timed-out"}
+    if _claim(_answer_path(asker.base, ident), timed_out):
         _write(_question_path(asker.base, ident), {**question, "status": "timed-out"})
         return _deny(f"no answer from the Orchestrator within {asker.wait:g} s, so it is denied")
     found = _taken(asker.base, ident) or {"answer": "deny"}
@@ -243,7 +244,7 @@ def answer(base: Path, ident: str, given: str, reason: str) -> dict[str, object]
     if question.get("status") != "waiting" or _expired(question):
         state = "expired" if question.get("status") == "waiting" else question.get("status")
         raise RefusedError(f"question {ident} is {state}, so it takes no answer")
-    value = {"id": ident, "answer": given, "reason": store.clean(reason)}
+    value: dict[str, object] = {"id": ident, "answer": given, "reason": store.clean(reason)}
     if not _claim(_answer_path(base, ident), value):
         raise RefusedError(f"question {ident} already has an answer; an answer is good once")
     return question
