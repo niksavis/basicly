@@ -25,7 +25,7 @@ from orch_relay import (
 )
 from orch_state import commands, relay_guard, start_steps, store
 
-from orch_lessons import doctor, log
+from orch_lessons import doctor, log, retro
 
 START_TIMEOUT = 180
 
@@ -77,7 +77,9 @@ def _lesson_parsers(groups: argparse._SubParsersAction) -> None:
     export = many.add_parser("export")
     export.add_argument("--target", type=Path, required=True)
     export.add_argument("--out", required=True)
-    many.add_parser("end-session")
+    end = many.add_parser("end-session")
+    end.add_argument("--record", help="default: the orchestration record")
+    retro.add_parser(groups)
 
 
 def _relay_parsers(groups: argparse._SubParsersAction) -> None:
@@ -246,6 +248,7 @@ DIRECT = {
     "delegate": run_delegate,
     "start": run_start,
     "void": run_void,
+    "retro": retro.run,
     "cleanup-check": lambda args, _cwd, _environ: git_state.run(args),
     "owner-delete": lambda args, _cwd, _environ: print(owner_delete.run(args)) or 0,
 }
@@ -327,6 +330,8 @@ def run(argv: list[str], cwd: Path, environ: dict[str, str]) -> int:
         return 1 if report.failed else 0
     root = log.find_root(cwd, environ)
     scan = log.scanner(log.repo_root(cwd))
+    if (args.group, args.action) == ("lessons", "end-session"):
+        retro.require(cwd, environ, args.record)
     if (args.group, args.action) in WRITES:
         print(
             WRITES[args.group, args.action](
