@@ -6,6 +6,8 @@ to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+This release makes parallel agent sessions claim work without failing. A joined claim no longer takes over a slow but working share, so concurrent claims under CPU load land instead of ending unsettled (basicly-w4wq0qt). `basicly verify --ci --shard` keeps listed tests in shards of their own (basicly-7c7x4se). The local-test guard now runs in Codex and Copilot sessions and refuses a run over an unchanged test file (basicly-1co00la, basicly-86kkguk). `basicly check` refuses a verify check that puts tests or a whole-folder fixer into the git hooks (basicly-cgy5s8z). orch gains `cleanup-check`, `owner-delete`, decision facts and a one-use `accept` (basicly-vw03z6i, basicly-mws2d57, basicly-i290mll, basicly-397uh20).
+
 ## v0.52.0 - 2026-11-28
 
 Delta: v0.51.0..v0.52.0
