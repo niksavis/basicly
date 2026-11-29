@@ -127,3 +127,61 @@ def test_a_retro_with_a_new_and_a_delivered_improvement_lets_the_session_end(
     assert lines[0].startswith("[retro ") and "Session: Orchestrator (s1)" in lines
     assert "Improvements: proj: kit-new, kit-done" in lines and "Refusals: 3" in lines
     assert cli.run(["lessons", "end-session"], repo, SESSION) == 0
+
+
+EARLY = "2026-11-18T17:00:00+00:00"
+SEND = (
+    "send",
+    "--order",
+    "--to",
+    "dev",
+    "--record",
+    "dev-1",
+    "--goal",
+    "g",
+    "--limits",
+    "l",
+    "--proof",
+    "p",
+)
+
+
+def _previous(repo: Path, flagged: bool) -> None:
+    store = importlib.import_module("orch_state.store")
+    fields: dict[str, object] = {"name": "Orchestrator", "started_at": EARLY}
+    if flagged:
+        fields["retro_required"] = True
+    store.save(repo / ".orchestrator", "s0", fields, lambda: T0)
+    store.save(repo / ".orchestrator", "s1", {"briefed_at": START}, lambda: T0)
+
+
+@pytest.mark.usefixtures("orchestrator")
+def test_a_previous_session_with_no_retro_locks_send_until_a_retro_names_it(repo: Path) -> None:
+    _previous(repo, flagged=True)
+    with pytest.raises(log.RefusedError, match=r"--for-session s0"):
+        cli.run(list(SEND), repo, SESSION)
+
+    argv = ["retro", "add", "--repo", "proj", "--improvements", "kit-old", "--refusals", "0"]
+    assert cli.run([*argv, "--for-session", "s0"], repo, SESSION) == 0
+    assert cli.run(list(SEND), repo, SESSION) == 0
+    store = importlib.import_module("orch_state.store")
+    saved = store.read(store.session_path(repo / ".orchestrator", "s1"))
+    assert saved["retro_checked"] == "s0"
+
+
+@pytest.mark.usefixtures("orchestrator")
+def test_a_retro_for_a_previous_session_refuses_an_id_filed_after_this_session_started(
+    repo: Path,
+) -> None:
+    _previous(repo, flagged=True)
+    argv = ["retro", "add", "--repo", "proj", "--improvements", "kit-new", "--refusals", "0"]
+    with pytest.raises(log.RefusedError, match=r"created after the calling session started"):
+        cli.run([*argv, "--for-session", "s0"], repo, SESSION)
+    with pytest.raises(log.RefusedError, match=r"--for-session s0"):
+        cli.run(list(SEND), repo, SESSION)
+
+
+@pytest.mark.usefixtures("orchestrator")
+def test_a_previous_session_from_before_this_kit_does_not_lock(repo: Path) -> None:
+    _previous(repo, flagged=False)
+    assert cli.run(list(SEND), repo, SESSION) == 0
