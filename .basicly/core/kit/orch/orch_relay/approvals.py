@@ -132,7 +132,7 @@ def ask(asker: Asker, tool_name: object, tool_input: object) -> dict[str, object
         "record": asker.record,
         "tool": tool_name,
         "path": str(target),
-        "workdir": str(asker.workdir),
+        "workdir": str(asker.workdir.resolve()),
         "status": "waiting",
     }
     _write(_question_path(asker.base, ident), question)
@@ -283,11 +283,17 @@ def summary(base: Path, session: str) -> str:
     return "approvals: " + ", ".join(f"{name} {count}" for name, count in sorted(counts.items()))
 
 
-def _answered(question: dict[str, object], given: str, reason: str, session: str) -> str:
+def lane_relative(question: dict[str, object]) -> str:
+    path, workdir = Path(str(question["path"])), Path(str(question["workdir"]))
+    return path.relative_to(workdir).as_posix() if path.is_relative_to(workdir) else path.name
+
+
+def answered(question: dict[str, object], given: str, reason: str, session: str) -> str:
     why = f", reason: {store.clean(reason)}" if reason else ""
     return (
         f"[delegate approval {question['id']}, session {question['session']}] "
-        f"{question['tool']} {question['path']}: {given} by the Orchestrator{why}. {session}"
+        f"{question['tool']} {lane_relative(question)} in the lane: {given} by the "
+        f"Orchestrator{why}. {session}"
     )
 
 
@@ -309,7 +315,7 @@ def run(args: argparse.Namespace, cwd: Path, environ: dict[str, str]) -> int:
         return 0 if found else 1
     session = relay_guard.check("approval answer", cwd, environ)
     question = answer(base, args.id, args.answer, args.reason)
-    text = _answered(question, args.answer, args.reason, session)
+    text = answered(question, args.answer, args.reason, session)
     repo = log.repo_root(cwd)
     hit = log.scanner(repo)(text)
     if hit:

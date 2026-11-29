@@ -175,3 +175,14 @@ def test_answer_runs_only_in_the_orchestrator_session(world: SimpleNamespace) ->
 
     with pytest.raises(log.RefusedError, match="runs only in the session named Orchestrator"):
         approvals.run(args, world.lane, environ)
+
+
+def test_the_record_comment_names_the_path_inside_the_lane_only(world: SimpleNamespace) -> None:
+    _answer_on_first_wait(world, "allow")
+    approvals.ask(world.asker, "Write", {"file_path": "docs/a.txt", "content": "x"})
+    (question,) = approvals.questions(world.base)
+
+    text = approvals.answered(question, "allow", "ok", "Session: Orchestrator (abc)")
+
+    assert "Write docs/a.txt in the lane: allow by the Orchestrator, reason: ok." in text
+    assert str(world.lane) not in text
