@@ -13,6 +13,7 @@ SUITE = "pytest"
 OPTION = "--shard"
 FORM = "K/N, with 1 <= K <= N"
 WEIGHTS = Path("tests") / "shard_weights.json"
+APART = Path("tests") / "shard_apart.json"
 CHECK_PREFIX = "check:"
 JUNIT_DIR = Path("build") / "shard-junit"
 UNKNOWN_CHECK_S = 1.0
@@ -33,14 +34,33 @@ def load_weights(path: Path) -> dict[str, float]:
     return {str(key): float(value) for key, value in json.loads(path.read_text("utf-8")).items()}
 
 
+def load_apart(path: Path) -> frozenset[str]:
+    if not path.is_file():
+        return frozenset()
+    return frozenset(str(nodeid) for nodeid in json.loads(path.read_text("utf-8")))
+
+
 def suite_weights(weights: dict[str, float]) -> dict[str, float]:
     return {key: value for key, value in weights.items() if not key.startswith(CHECK_PREFIX)}
 
 
-def plan(weights: dict[str, float], total: int) -> tuple[dict[str, int], list[float]]:
+def plan(
+    weights: dict[str, float], total: int, apart: frozenset[str] = frozenset()
+) -> tuple[dict[str, int], list[float]]:
+    if len(apart) > total:
+        raise ValueError(
+            f"{len(apart)} tests in {APART.as_posix()} must each run in their own shard, "
+            f"but only {total} shards exist; remove tests from {APART.as_posix()} or add shards"
+        )
     loads = [0.0] * total
     placed: dict[str, int] = {}
-    for nodeid, weight in sorted(weights.items(), key=lambda item: (-item[1], item[0])):
+    for nodeid in sorted(apart, key=lambda name: (-weights.get(name, 0.0), name)):
+        free = [shard for shard in range(total) if shard not in placed.values()]
+        target = min(free, key=lambda shard: (loads[shard], shard))
+        loads[target] += weights.get(nodeid, 0.0)
+        placed[nodeid] = target
+    rest = ((k, v) for k, v in weights.items() if k not in apart)
+    for nodeid, weight in sorted(rest, key=lambda item: (-item[1], item[0])):
         target = min(range(total), key=lambda shard: (loads[shard], shard))
         loads[target] += weight
         placed[nodeid] = target
@@ -52,9 +72,13 @@ def split(check: VerifyCheck) -> bool:
 
 
 def place_checks(
-    checks: tuple[VerifyCheck, ...], total: int, weights: dict[str, float], cores: int
+    checks: tuple[VerifyCheck, ...],
+    total: int,
+    weights: dict[str, float],
+    cores: int,
+    apart: frozenset[str] = frozenset(),
 ) -> dict[str, int]:
-    _, loads = plan(suite_weights(weights), total)
+    _, loads = plan(suite_weights(weights), total, apart)
     wall = [load / max(1, cores) for load in loads]
     placed: dict[str, int] = {}
     others = [check for check in checks if not split(check)]
@@ -82,12 +106,13 @@ def _suite_options(index: int, total: int) -> tuple[str, ...]:
 
 def select(
     checks: tuple[VerifyCheck, ...],
-    index: int,
-    total: int,
+    shard: tuple[int, int],
     weights: dict[str, float] | None = None,
     cores: int | None = None,
+    apart: frozenset[str] = frozenset(),
 ) -> tuple[VerifyCheck, ...]:
-    placed = place_checks(checks, total, weights or {}, cores or os.process_cpu_count() or 1)
+    index, total = shard
+    placed = place_checks(checks, total, weights or {}, cores or os.process_cpu_count() or 1, apart)
     return tuple(
         replace(check, command=(*check.command, *_suite_options(index, total)))
         if split(check)

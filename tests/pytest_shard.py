@@ -8,6 +8,7 @@ import pytest
 from basicly import verify_shard
 
 WEIGHTS_FILE = Path(__file__).resolve().parent / "shard_weights.json"
+APART_FILE = Path(__file__).resolve().parent.parent / verify_shard.APART
 OPTION = verify_shard.OPTION
 
 
@@ -22,8 +23,10 @@ def load_weights(path: Path = WEIGHTS_FILE) -> dict[str, float]:
     return verify_shard.suite_weights(verify_shard.load_weights(path))
 
 
-def plan(weights: dict[str, float], total: int) -> dict[str, int]:
-    return verify_shard.plan(weights, total)[0]
+def plan(
+    weights: dict[str, float], total: int, apart: frozenset[str] = frozenset()
+) -> dict[str, int]:
+    return verify_shard.plan(weights, total, apart)[0]
 
 
 def shard_of(nodeid: str, placed: dict[str, int], total: int) -> int:
@@ -45,7 +48,8 @@ def pytest_collection_modifyitems(config: pytest.Config, items: list[pytest.Item
         return
     index, total = parse(value)
     weights = load_weights()
-    placed = plan(weights, total)
+    collected = {item.nodeid for item in items}
+    placed = plan(weights, total, verify_shard.load_apart(APART_FILE) & collected)
     kept = [item for item in items if shard_of(item.nodeid, placed, total) == index - 1]
     dropped = [item for item in items if shard_of(item.nodeid, placed, total) != index - 1]
     if dropped:

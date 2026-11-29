@@ -1,0 +1,1 @@
+- **`basicly verify --ci --shard` keeps listed tests in shards of their own.** No two tests named in `tests/shard_apart.json` share a CI shard, and the suite and the check placement read the same list. A list longer than the shard count is refused by name. Here, the load-sensitive claim tests no longer run beside the heavy concurrency tests (basicly-7c7x4se).
