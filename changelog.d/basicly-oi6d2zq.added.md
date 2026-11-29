@@ -1,1 +1,0 @@
-- **`orch decide --pr-head` checks a pull request push.** A decision that pushes to a pull request must name its head branch, and the pushed branch must equal it (basicly-oi6d2zq).

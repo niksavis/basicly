@@ -6,7 +6,45 @@ to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## v0.53.0 - 2026-11-29
+
+Delta: v0.52.0..v0.53.0
+
 This release makes parallel agent sessions claim work without failing. A joined claim no longer takes over a slow but working share, so concurrent claims under CPU load land instead of ending unsettled (basicly-w4wq0qt). `basicly verify --ci --shard` keeps listed tests in shards of their own (basicly-7c7x4se). The local-test guard now runs in Codex and Copilot sessions and refuses a run over an unchanged test file (basicly-1co00la, basicly-86kkguk). `basicly check` refuses a verify check that puts tests or a whole-folder fixer into the git hooks (basicly-cgy5s8z). orch gains `cleanup-check`, `owner-delete`, decision facts and a one-use `accept` (basicly-vw03z6i, basicly-mws2d57, basicly-i290mll, basicly-397uh20).
+
+### Added
+
+- **The local-test guard also runs in Codex and Copilot sessions.** Codex runs it on its Bash tool, and Copilot on its bash and powershell tools, where it denies with `permissionDecision: "deny"` and the same reason. A command that starts with `cd DIR &&` is now checked against that checkout (basicly-1co00la).
+
+- **`basicly check` refuses a verify check that puts a test run or a whole-folder fixer into the git hooks.** A check in mode fast or staged that runs pytest, vitest, jest or `npm test`, a `fix_command` that runs a test runner, and a `fix_command` that names a folder are each refused by name, with the change to make (basicly-cgy5s8z).
+
+- **Decisions name their facts, and a changed fact voids a relay.** `orch decide --fact` lists the facts; `orch void --stamp` voids an open relay, and `orch accept` refuses it (basicly-i290mll).
+
+- **`orch owner-delete` writes a verify-first delete script for the owner.** The script checks every archive before it deletes anything; the kit itself deletes nothing (basicly-mws2d57).
+
+- **`orch decide --pr-head` checks a pull request push.** A decision that pushes to a pull request must name its head branch, and the pushed branch must equal it (basicly-oi6d2zq).
+
+- **`orch cleanup-check` shows what a delete would lose.** For each path it prints the git status, the commits on no remote branch and the repositories that borrow its objects, and exits 1 when it finds any. It runs only read-only git (basicly-vw03z6i).
+
+### Changed
+
+- **`basicly verify --ci --shard` keeps listed tests in shards of their own.** No two tests named in `tests/shard_apart.json` share a CI shard, and the suite and the check placement read the same list. A list longer than the shard count is refused by name. Here, the load-sensitive claim tests no longer run beside the heavy concurrency tests (basicly-7c7x4se).
+
+- **The local-test guard refuses a run over a test file the branch did not change.** A single-file `pytest` run is allowed when git shows the file changed, staged or untracked, when it differs from the merge-base with `origin/main`, or when an in-progress record you hold plans it in review; otherwise the guard names the file and the allowed form (basicly-86kkguk).
+
+- **`basicly release-checks` runs no pytest check except the live-ledger tests.** It names each other local pytest check as not run, because CI runs them, and it runs the live-ledger tests on at most 4 workers when their inputs changed since the last tag (basicly-b4nbnik).
+
+- **The waivers census no longer runs in the local git hooks.** It runs in mode full only, and as a local-only check every landing still runs it, so a docs-only commit or push is faster (basicly-pyi864n).
+
+- **The live-ledger tests no longer run in the local git hooks.** pytest-live-ledger runs in mode full only. `basicly release-checks` still runs it before a cut, and ledger-fsck still checks the ledger on each commit that changes it (basicly-yczozzq).
+
+### Fixed
+
+- **`orch accept` refuses a relay it has already accepted.** It records the entry stamp of each accepted one-use decision or approval in the Orchestrator store, and a second accept of the same stamp is refused with the time of the first use. A refused accept does not use up the relay (basicly-397uh20).
+
+- **A pre-commit fixer runs only for the staged files its check covers.** When no staged file matches a check's inputs, its fix command no longer runs, and when files match, only those files are passed and one line names the fixer. A docs-only commit in a consumer no longer reformats whole folders (basicly-lw88b8p).
+
+- **A joined claim no longer takes over a slow but working share.** The share that leads on a clone now writes its progress stamp before and after each git step, so the other sessions on that clone take over only when one git step has made no progress for 5 s. Under CPU load, concurrent claims land again instead of ending unsettled (exit 4) (basicly-w4wq0qt).
 
 ## v0.52.0 - 2026-11-28
 

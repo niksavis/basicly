@@ -1,1 +1,0 @@
-- **`orch owner-delete` writes a verify-first delete script for the owner.** The script checks every archive before it deletes anything; the kit itself deletes nothing (basicly-mws2d57).

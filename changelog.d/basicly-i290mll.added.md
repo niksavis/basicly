@@ -1,1 +1,0 @@
-- **Decisions name their facts, and a changed fact voids a relay.** `orch decide --fact` lists the facts; `orch void --stamp` voids an open relay, and `orch accept` refuses it (basicly-i290mll).
