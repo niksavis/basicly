@@ -6,7 +6,17 @@ to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## v0.54.0 - 2026-11-29
+
+Delta: v0.53.0..v0.54.0
+
 This release makes the Orchestrator record a retrospective in every session. `orch retro add` writes one retro comment on the orchestration record and refuses improvement ids that do not exist, lack the label `orchestration-kit` or predate the session, and `orch lessons end-session` refuses an Orchestrator session without one (basicly-gdrqq3r). When a session ends without a retro anyway, the next Orchestrator session cannot relay until `orch retro add --for-session` records it (basicly-79gdxnz).
+
+### Added
+
+- **A missed retrospective locks the next Orchestrator session.** When the previous Orchestrator session ended with no retro comment, `orch decide`, `approve`, `send`, `report`, `start` and `void` refuse until `orch retro add --for-session S` records it. Its ids must be created between that session's start and the current one. Sessions from older kits do not lock (basicly-79gdxnz).
+
+- **`orch retro add` records a session retrospective, and the Orchestrator cannot end a session without one.** It writes one retro comment on the orchestration record and refuses an improvement id that does not exist, lacks the label `orchestration-kit` or predates the session. `orch lessons end-session` refuses the Orchestrator session that has no retro comment (basicly-gdrqq3r).
 
 ## v0.53.0 - 2026-11-29
 
