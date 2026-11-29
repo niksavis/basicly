@@ -1,0 +1,238 @@
+from __future__ import annotations
+
+import importlib
+import json
+import shutil
+import sys
+from datetime import UTC, datetime
+from pathlib import Path
+
+import pytest
+
+REPO = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(REPO / ".basicly" / "core" / "kit" / "orch"))
+
+log = importlib.import_module("orch_lessons.log")
+cli = importlib.import_module("orch_lessons.cli")
+goals = importlib.import_module("orch_state.goals")
+runner = importlib.import_module("runner")
+
+NOW = datetime(2026, 11, 29, 18, 30, tzinfo=UTC)
+DAY = "2026-11-29"
+SESSION = {"ORCH_SESSION_ID": "s1", "CLAUDE_CODE_SESSION_ID": "s1"}
+GOAL = "deliver orch goal set"
+PROOF = "gh pr list --repo owner/proj --state merged"
+SET = ("goal", "set", "--repo", "proj", "--goal", GOAL, "--proof", PROOF)
+
+
+@pytest.fixture
+def repo(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
+    (tmp_path / ".git").mkdir()
+    (tmp_path / "proj" / ".git").mkdir(parents=True)
+    hooks = tmp_path / ".basicly" / "core" / "hooks"
+    hooks.mkdir(parents=True)
+    shutil.copy(REPO / ".basicly" / "core" / "hooks" / "secret-scan.py", hooks / "secret-scan.py")
+    log.init(tmp_path / ".orchestrator" / "lessons")
+    store = importlib.import_module("orch_state.store")
+    started = "2026-11-29T18:00:00+00:00"
+    fields = {
+        "name": "Orchestrator",
+        "started_at": started,
+        "briefed_at": "2026-11-29T18:01:00+00:00",
+    }
+    store.save(tmp_path / ".orchestrator", "s1", fields, lambda: NOW)
+    monkeypatch.setattr(log, "utc_now", lambda: NOW)
+    return tmp_path
+
+
+@pytest.fixture
+def notes(monkeypatch: pytest.MonkeyPatch) -> list[dict[str, object]]:
+    record = importlib.import_module("orch_relay.record")
+    held: list[dict[str, object]] = []
+
+    class Fake:
+        def __init__(self, _repo: Path) -> None:
+            pass
+
+        def active_records(self) -> list[dict[str, object]]:
+            return [{"record": "dev-1", "fields": {"title": "orchestration-record: today"}}]
+
+        def notes(self, _name: str) -> list[dict[str, object]]:
+            return list(held)
+
+        def comments(self, _name: str) -> list[str]:
+            return [str(note["text"]) for note in held]
+
+        def comment(self, _name: str, text: str) -> None:
+            held.append({"id": f"dev-1#ev-{len(held) + 1}", "at": NOW.isoformat(), "text": text})
+
+    monkeypatch.setattr(record, "Tracker", Fake)
+    return held
+
+
+def answer(
+    monkeypatch: pytest.MonkeyPatch, state: str = "confirmed", sign: str | None = None
+) -> list[list[str]]:
+    calls: list[list[str]] = []
+
+    def call(argv: list[str], _timeout: float) -> object:
+        calls.append(argv)
+        given = argv[argv.index("--digest") + 1]
+        reply = {
+            "state": state,
+            "digest": sign if sign is not None else given,
+            "source": "fake-board",
+            "at": "2026-11-29T18:29:00+00:00",
+            "words": "yes, this goal",
+        }
+        return runner.Done(0, json.dumps(reply), "")
+
+    monkeypatch.setattr(runner, "bounded", call)
+    return calls
+
+
+def adapter(repo: Path) -> Path:
+    path = repo / ".orchestrator" / "bin" / "confirm"
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text("fake", encoding="utf-8")
+    return path
+
+
+def test_no_confirmation_source_refuses_and_names_the_remedy(
+    repo: Path, notes: list[dict[str, object]], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    calls = answer(monkeypatch)
+
+    with pytest.raises(
+        log.RefusedError, match=r"no confirmation source at .*bin.confirm.*Install one"
+    ):
+        cli.run(list(SET), repo, SESSION)
+
+    assert notes == [] and calls == []
+
+
+@pytest.mark.parametrize(
+    "case",
+    [
+        ("pending", None, 2, None),
+        ("refused", None, None, "the owner refused this goal"),
+        ("confirmed", "0" * 64, None, "the digest differs"),
+        ("maybe", None, None, "the state 'maybe'"),
+    ],
+)
+def test_pending_refused_or_mismatched_answer_writes_no_goal(
+    repo: Path,
+    notes: list[dict[str, object]],
+    monkeypatch: pytest.MonkeyPatch,
+    case: tuple[str, str | None, int | None, str | None],
+) -> None:
+    state, sign, code, message = case
+    adapter(repo)
+    answer(monkeypatch, state, sign)
+
+    if message is None:
+        assert cli.run(list(SET), repo, SESSION) == code
+    else:
+        with pytest.raises(log.RefusedError, match=message):
+            cli.run(list(SET), repo, SESSION)
+
+    assert notes == []
+
+
+@pytest.mark.parametrize(
+    ("proof", "message"),
+    [
+        ("true proj", "starts with true"),
+        ("echo proj", "starts with echo"),
+        ("git -C proj status; true", "shell operator"),
+        ("git -C proj log | head", "shell operator"),
+        ("git -C proj log $(id)", "shell operator"),
+        ("ls proj", "runs ls"),
+        ("git -C other status", "does not name the repository proj"),
+    ],
+)
+def test_bad_proof_is_refused(
+    repo: Path,
+    notes: list[dict[str, object]],
+    monkeypatch: pytest.MonkeyPatch,
+    proof: str,
+    message: str,
+) -> None:
+    adapter(repo)
+    calls = answer(monkeypatch)
+    argv = ["goal", "set", "--repo", "proj", "--goal", GOAL, "--proof", proof]
+
+    with pytest.raises(log.RefusedError, match=message):
+        cli.run(argv, repo, SESSION)
+
+    assert notes == [] and calls == []
+
+
+def test_second_goal_of_the_day_is_refused_and_replace_names_the_replaced_event(
+    repo: Path, notes: list[dict[str, object]], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    adapter(repo)
+    calls = answer(monkeypatch)
+    assert cli.run(list(SET), repo, SESSION) == 0
+    again = ["goal", "set", "--repo", "proj", "--goal", "a new goal", "--proof", PROOF]
+
+    with pytest.raises(log.RefusedError, match=r"has a goal of today \(dev-1#ev-1\).*--replace"):
+        cli.run(again, repo, SESSION)
+    assert cli.run([*again, "--replace"], repo, SESSION) == 0
+
+    assert len(notes) == 2 and len(calls) == 2
+    assert str(notes[1]["text"]).startswith(
+        f"[goal {DAY} proj replaces dev-1#ev-1]\nGoal: a new goal"
+    )
+    assert [goal.text for goal in goals.of_day(notes, DAY)] == ["a new goal"]
+
+
+def test_replace_with_no_goal_of_today_is_refused(
+    repo: Path, notes: list[dict[str, object]], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    adapter(repo)
+    answer(monkeypatch)
+
+    with pytest.raises(log.RefusedError, match="no goal of today to replace"):
+        cli.run([*SET, "--replace"], repo, SESSION)
+
+    assert notes == []
+
+
+def test_confirmed_goal_is_written_and_briefed(
+    repo: Path,
+    notes: list[dict[str, object]],
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    path = adapter(repo)
+    calls = answer(monkeypatch)
+
+    assert cli.run(list(SET), repo, SESSION) == 0
+    notes.append({"id": "dev-1#ev-2", "at": NOW.isoformat(), "text": "[handover later] goal"})
+    capsys.readouterr()
+    assert cli.run(["brief"], repo, SESSION) == 0
+
+    sign = goals.digest("proj", DAY, GOAL, PROOF)
+    assert calls == [
+        [
+            str(path),
+            "goal",
+            "--repo",
+            "proj",
+            "--day",
+            DAY,
+            "--goal",
+            GOAL,
+            "--proof",
+            PROOF,
+            "--digest",
+            sign,
+        ]
+    ]
+    lines = str(notes[0]["text"]).splitlines()
+    assert lines[0] == f"[goal {DAY} proj]"
+    assert f"Digest: {sign}" in lines and "Words: yes, this goal" in lines
+    shown = capsys.readouterr().out
+    assert f"goals of today (1):\n- proj: {GOAL} | proof: {PROOF} | state: set" in shown
+    assert shown.index("goals of today") < shown.index("owner items")

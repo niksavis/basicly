@@ -24,7 +24,7 @@ from orch_relay import (
     uses,
     void,
 )
-from orch_state import commands, relay_guard, start_steps, store
+from orch_state import commands, goals, relay_guard, start_steps, store
 
 from orch_lessons import doctor, log, retro
 
@@ -82,6 +82,7 @@ def _lesson_parsers(groups: argparse._SubParsersAction) -> None:
     end = many.add_parser("end-session")
     end.add_argument("--record", help="default: the orchestration record")
     retro.add_parser(groups)
+    goals.add_parser(groups)
 
 
 def _relay_parsers(groups: argparse._SubParsersAction) -> None:
@@ -174,8 +175,11 @@ def _read(args: argparse.Namespace, cwd: Path, environ: dict[str, str]) -> str |
     if args.group == "brief":
         tracker = record.Tracker(log.repo_root(cwd))
         found = record.find(tracker)
-        shown = brief.notes(tracker.notes(found))
-        rendered = brief.render(found, shown, commands.session_lines(cwd, environ))
+        held = tracker.notes(found)
+        today = goals.brief_lines(held, log.utc_now().date().isoformat())
+        rendered = brief.render(
+            found, brief.notes(held), commands.session_lines(cwd, environ), goals=today
+        )
         start_steps.mark(cwd, environ)
         return rendered
     return None
@@ -252,6 +256,7 @@ DIRECT = {
     "start": run_start,
     "void": run_void,
     "retro": retro.run,
+    "goal": goals.run,
     "cleanup-check": lambda args, _cwd, _environ: git_state.run(args),
     "owner-delete": lambda args, _cwd, _environ: print(owner_delete.run(args)) or 0,
 }
