@@ -1,0 +1,10 @@
+[
+  "tests/test_bulk_load.py::test_proof_t_bulk_small_load_sees_every_event_and_empties_every_queue",
+  "tests/test_claim_load.py::test_a_small_real_load_makes_claims_in_every_session_and_one_holder_per_record",
+  "tests/test_integration_loop.py::test_a_sub_task_is_not_closed_by_a_sibling_whose_id_extends_it",
+  "tests/test_kit_vault_claim_burst.py::test_thirty_six_burst_claims_on_nine_clones_answer_before_thirty_seconds[False]",
+  "tests/test_kit_vault_claim_burst.py::test_thirty_six_burst_claims_on_nine_clones_answer_before_thirty_seconds[True]",
+  "tests/test_kit_vault_hooks.py::test_proof_t_agents_eight_sessions_in_three_worktrees_land_each_event_once",
+  "tests/test_kit_vault_hooks.py::test_proof_t_no_code_write_a_thousand_writes_and_hooks_leave_the_code_clone_clean",
+  "tests/test_kit_vault_share.py::test_proof_t_writers_sixteen_processes_share_fifty_clones_and_each_event_lands_once"
+]

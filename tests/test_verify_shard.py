@@ -28,7 +28,7 @@ CHECKS = (
 
 @pytest.mark.parametrize("total", [1, 2, 3, 5, 8])
 def test_every_check_other_than_the_suite_runs_whole_in_exactly_one_shard(total: int) -> None:
-    shards = [verify_shard.select(CHECKS, index, total) for index in range(1, total + 1)]
+    shards = [verify_shard.select(CHECKS, (index, total)) for index in range(1, total + 1)]
     others = [check for shard in shards for check in shard if check.name != "pytest"]
     assert sorted(check.name for check in others) == sorted(
         check.name for check in CHECKS if check.name != "pytest"
@@ -37,7 +37,7 @@ def test_every_check_other_than_the_suite_runs_whole_in_exactly_one_shard(total:
 
 
 def test_every_shard_runs_its_own_part_of_the_suite() -> None:
-    shards = [verify_shard.select(CHECKS, index, 3) for index in (1, 2, 3)]
+    shards = [verify_shard.select(CHECKS, (index, 3)) for index in (1, 2, 3)]
     suites = [check.command for shard in shards for check in shard if check.name == "pytest"]
     assert suites == [
         (
@@ -54,7 +54,7 @@ def test_every_shard_runs_its_own_part_of_the_suite() -> None:
 
 
 def test_a_shard_of_the_suite_is_never_reused_as_the_full_suite_proof() -> None:
-    (sharded,) = (c for c in verify_shard.select(CHECKS, 1, 8) if c.name == "pytest")
+    (sharded,) = (c for c in verify_shard.select(CHECKS, (1, 8)) if c.name == "pytest")
     assert not pytest_inputs.supported_command(sharded.command, "full")
 
 
@@ -85,7 +85,7 @@ def test_no_shard_gets_two_heavy_checks_while_another_has_none(total: int) -> No
     counts = [
         sum(
             c.name in {h.name for h in HEAVY}
-            for c in verify_shard.select(checks, k, total, COSTS, 4)
+            for c in verify_shard.select(checks, (k, total), COSTS, 4)
         )
         for k in range(1, total + 1)
     ]
@@ -118,3 +118,54 @@ def test_the_committed_weights_name_only_known_checks() -> None:
 def test_a_malformed_shard_names_the_correct_command(value: str) -> None:
     with pytest.raises(ValueError, match="basicly verify --mode full --ci --shard 2/8"):
         verify_shard.parse(value)
+
+
+def test_tests_listed_apart_each_run_in_their_own_shard() -> None:
+    weights = {"tests/test_big.py::test_big": 300.0} | {
+        f"tests/test_load.py::test_load_{n}": 40.0 for n in range(3)
+    }
+    apart = frozenset(f"tests/test_load.py::test_load_{n}" for n in range(3))
+    together, _ = verify_shard.plan(weights, 2)
+    placed, loads = verify_shard.plan(weights, 3, apart)
+
+    assert len({together[name] for name in apart}) < len(apart)
+    assert len({placed[name] for name in apart}) == len(apart)
+    assert set(placed) == set(weights)
+    assert sum(loads) == sum(weights.values())
+
+
+def test_more_tests_apart_than_shards_is_refused_by_name() -> None:
+    apart = frozenset(f"tests/test_load.py::test_load_{n}" for n in range(3))
+
+    with pytest.raises(ValueError, match=r"3 tests in tests/shard_apart\.json .* only 2 shards"):
+        verify_shard.plan({}, 2, apart)
+
+
+def test_the_check_placement_reads_the_same_apart_list_as_the_suite() -> None:
+    weights = {"tests/test_big.py::test_big": 300.0} | {
+        f"tests/test_load.py::test_load_{n}": 40.0 for n in range(3)
+    }
+    apart = frozenset(f"tests/test_load.py::test_load_{n}" for n in range(3))
+    checks = (SUITE, *HEAVY[:3])
+    _, loads = verify_shard.plan(weights, 3, apart)
+    lightest = loads.index(min(loads))
+
+    chosen = verify_shard.place_checks(checks, 3, weights, 4, apart)
+
+    assert chosen[HEAVY[0].name] == lightest
+
+
+def test_the_committed_apart_list_names_weighted_tests_that_fit_the_shards() -> None:
+    root = Path(__file__).resolve().parent.parent
+    apart = verify_shard.load_apart(root / verify_shard.APART)
+    weights = verify_shard.load_weights(root / verify_shard.WEIGHTS)
+    text = (WORKFLOWS / "quality-gates.yml").read_text(encoding="utf-8")
+    (total,) = set(re.findall(r"--shard \$\{\{ matrix\.shard \}\}/(\d+)", text))
+
+    assert (
+        "tests/test_claim_load.py::test_a_small_real_load_makes_claims_in_every_session_and_one_holder_per_record"
+        in apart
+    )
+    assert apart <= set(weights)
+    placed, _ = verify_shard.plan(verify_shard.suite_weights(weights), int(total), apart)
+    assert len({placed[name] for name in apart}) == len(apart)

@@ -8,6 +8,7 @@ import pytest
 from basicly import verify_shard
 
 WEIGHTS_FILE = Path(__file__).resolve().parent / "shard_weights.json"
+APART_FILE = Path(__file__).resolve().parent.parent / verify_shard.APART
 OPTION = verify_shard.OPTION
 
 
@@ -23,7 +24,7 @@ def load_weights(path: Path = WEIGHTS_FILE) -> dict[str, float]:
 
 
 def plan(weights: dict[str, float], total: int) -> dict[str, int]:
-    return verify_shard.plan(weights, total)[0]
+    return verify_shard.plan(weights, total, verify_shard.load_apart(APART_FILE))[0]
 
 
 def shard_of(nodeid: str, placed: dict[str, int], total: int) -> int:
