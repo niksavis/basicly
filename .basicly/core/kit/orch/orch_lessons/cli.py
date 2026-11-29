@@ -256,6 +256,7 @@ DIRECT = {
 
 def run_relay(args: argparse.Namespace, cwd: Path, environ: dict[str, str]) -> int | None:
     start_steps.gate(args.group, cwd, environ)
+    retro.lock(args.group, cwd, environ)
     if (direct := DIRECT.get(args.group)) is not None:
         return direct(args, cwd, environ)
     if (shown := _read(args, cwd, environ)) is not None:
