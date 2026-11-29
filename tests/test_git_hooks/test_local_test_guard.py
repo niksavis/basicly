@@ -29,6 +29,9 @@ REFUSED = [
     "uv run pytest tests 2>&1",
     "uv run pytest -q > out.txt",
     "uv run pytest tests/test_a.py tests/test_b.py -q 2>/dev/null",
+    "taskset -c 16-31 uv run pytest -q",
+    "taskset --cpu-list=0-15 uv run pytest tests -q",
+    "taskset 0xff pytest",
 ]
 
 ALLOWED = [
@@ -45,6 +48,7 @@ ALLOWED = [
     "rg -n pytest docs",
     "echo 'npm test' > note.txt",
     "git commit -m 'run pytest later'",
+    "taskset -c 16-31 uv run pytest tests/test_a.py -q",
 ]
 
 
@@ -200,3 +204,41 @@ def test_a_leading_cd_makes_the_guard_read_that_checkout(tmp_path: Path) -> None
     done = _hook({"tool_name": "Bash", "tool_input": {"command": command}, "cwd": str(tmp_path)})
 
     assert done.returncode == 0, done.stderr
+
+
+def test_a_held_open_record_plans_its_checks_after_its_lane_merged(tmp_path: Path) -> None:
+    held = {
+        "checks": [{"command": ["uv", "run", "pytest", "tests/test_goal.py", "-q", "-k", "name"]}]
+    }
+    other = {"checks": [{"command": ["uv", "run", "pytest", "tests/test_other.py"]}]}
+    records = [
+        {
+            "record": "x-1",
+            "status": "open",
+            "fields": {"assignee": "ann", "process_review": json.dumps(held)},
+        },
+        {
+            "record": "x-2",
+            "status": "open",
+            "fields": {"assignee": "bob", "process_review": json.dumps(other)},
+        },
+    ]
+    cli = tmp_path / ".basicly" / "core" / "kit" / "tracker" / "cli.py"
+    cli.parent.mkdir(parents=True)
+    cli.write_text(
+        "import json, sys\n"
+        f"records = {records!r}\n"
+        "wanted = [sys.argv[i + 1] for i, a in enumerate(sys.argv) if a == '--status']\n"
+        "shown = [r for r in records if r['status'] in wanted]\n"
+        "print(json.dumps({'records': shown}))\n",
+        encoding="utf-8",
+    )
+    _git(tmp_path, "init", "-q", "-b", "main")
+    _git(tmp_path, "config", "basicly.holder", "ann")
+    rule = _rule()
+
+    planned = rule.planned_files(tmp_path)
+
+    assert planned == frozenset({"tests/test_goal.py"})
+    command = "uv run pytest tests/test_goal.py -q -k name"
+    assert rule.refusal(command, frozenset(), lambda: planned) is None
