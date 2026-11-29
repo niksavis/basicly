@@ -1,1 +1,0 @@
-- `orch goal set --repo NAME --goal TEXT --proof COMMAND [--replace]` stores one owner-confirmed goal per workspace project per day on the orchestration record, through the confirmation source `.orchestrator/bin/confirm`; with none it refuses and names the remedy. `orch brief` prints today's goals.
