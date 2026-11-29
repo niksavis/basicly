@@ -1,0 +1,1 @@
+- **A joined claim no longer takes over a slow but working share.** The share that leads on a clone now writes its progress stamp before and after each git step, so the other sessions on that clone take over only when one git step has made no progress for 5 s. Under CPU load, concurrent claims land again instead of ending unsettled (exit 4) (basicly-w4wq0qt).
