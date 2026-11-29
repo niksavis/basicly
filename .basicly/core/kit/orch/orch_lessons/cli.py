@@ -11,6 +11,7 @@ from orch_automode import commands as automode
 from orch_pace import commands as pace
 from orch_relay import (
     accept,
+    approvals,
     brief,
     classes,
     delegate,
@@ -49,6 +50,7 @@ def parser() -> argparse.ArgumentParser:
     _lesson_parsers(groups)
     install.add_parser(groups)
     delegate.add_parser(groups)
+    approvals.add_parser(groups)
     groups.add_parser("doctor")
     _relay_parsers(groups)
     commands.add_parsers(groups)
@@ -246,6 +248,7 @@ DIRECT = {
     "install": run_install,
     "send": run_send,
     "delegate": run_delegate,
+    "approval": approvals.run,
     "start": run_start,
     "void": run_void,
     "retro": retro.run,

@@ -78,6 +78,7 @@ def _args(**given: Any) -> SimpleNamespace:
         "tier": None,
         "read_only": False,
         "billing": None,
+        "approvals": None,
         **given,
     })
 
@@ -258,7 +259,7 @@ def test_list_prints_each_adapter_with_its_origin_and_capabilities(
     lines = delegate.listing(_args(prompt=None))
 
     assert lines == [
-        "claude  built-in  names_session resumes_read_only read_only lane_edits",
+        "claude  built-in  names_session resumes_read_only read_only lane_edits asks_approvals",
         "codex  built-in  read_only lane_edits",
         "copilot  built-in  names_session resumes_read_only read_only lane_edits",
         "viewer  plugin viewer_kit:Adapter  names_session resumes_read_only read_only",
