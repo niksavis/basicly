@@ -186,3 +186,73 @@ def test_the_record_comment_names_the_path_inside_the_lane_only(world: SimpleNam
 
     assert "Write docs/a.txt in the lane: allow by the Orchestrator, reason: ok." in text
     assert str(world.lane) not in text
+
+
+class Ledger:
+    def __init__(self, fail: bool = False) -> None:
+        self.fail = fail
+        self.comments: list[tuple[Path, str, str]] = []
+
+    def __call__(self, repo: Path) -> Ledger:
+        self.repo = repo
+        return self
+
+    def comment(self, record: str, text: str) -> None:
+        if self.fail:
+            raise log.RefusedError("the ledger holds no record app-x1")
+        self.comments.append((self.repo, record, text))
+
+
+def _orchestrator(world: SimpleNamespace, tmp_path: Path) -> dict[str, str]:
+    sessions = world.base / "sessions"
+    sessions.mkdir(parents=True)
+    (sessions / "orch-1.json").write_text(json.dumps({"name": "Orchestrator"}), encoding="utf-8")
+    elsewhere = tmp_path / "elsewhere"
+    elsewhere.mkdir()
+    (elsewhere / ".basicly" / "core" / "hooks").mkdir(parents=True)
+    return {"ORCH_STATE_ROOT": str(world.base), "CLAUDE_CODE_SESSION_ID": "orch-1"}
+
+
+def _waiting_question(world: SimpleNamespace, repo: Path) -> str:
+    asker = approvals.Asker(world.base, "s-1", "app-x1", world.lane, 0, repo=repo)
+    approvals.ask(asker, "Write", {"file_path": "a.txt", "content": "x"})
+    (question,) = approvals.questions(world.base)
+    path = world.base / "approvals" / f"{question['id']}.json"
+    path.write_text(json.dumps({**question, "status": "waiting"}), encoding="utf-8")
+    return str(question["id"])
+
+
+def test_the_answer_comment_goes_to_the_repository_of_the_question(
+    world: SimpleNamespace, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    environ = _orchestrator(world, tmp_path)
+    repo = tmp_path / "project"
+    ident = _waiting_question(world, repo)
+    monkeypatch.setattr(approvals.log, "scanner", lambda _repo: lambda _text: None)
+    ledger = Ledger()
+    args = SimpleNamespace(action="answer", id=ident, answer="allow", reason="ok")
+
+    code = approvals.run(args, tmp_path / "elsewhere", environ, ledger)
+
+    assert code == 0
+    assert [(r, rec) for r, rec, _ in ledger.comments] == [(repo, "app-x1")]
+
+
+def test_a_failed_comment_says_the_answer_stands_and_exits_by_name(
+    world: SimpleNamespace,
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    environ = _orchestrator(world, tmp_path)
+    ident = _waiting_question(world, tmp_path / "project")
+    monkeypatch.setattr(approvals.log, "scanner", lambda _repo: lambda _text: None)
+    args = SimpleNamespace(action="answer", id=ident, answer="deny", reason="")
+
+    code = approvals.run(args, tmp_path / "elsewhere", environ, Ledger(fail=True))
+
+    shown = capsys.readouterr()
+    assert code == approvals.COMMENT_FAILED
+    assert f"answer: deny on question {ident} is written and in force" in shown.out
+    assert "the answer stands, but the comment on app-x1" in shown.err
+    assert (world.base / "approvals" / f"{ident}.answer.json").exists()

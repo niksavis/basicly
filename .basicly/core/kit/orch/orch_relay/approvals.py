@@ -29,6 +29,7 @@ POLL = 0.5
 ANSWERS = ("allow", "deny")
 PROTOCOL = "2025-06-18"
 ID_LENGTH = 12
+COMMENT_FAILED = 4
 SLICE_RULE = (
     "orch approval sends only Write and Edit requests for paths inside the delegate's "
     "working directory to the Orchestrator (decided by the orchestrator, 2026-11-29, "
@@ -57,6 +58,7 @@ class Asker:
     wait: float = WAIT
     clock: Clock = time.monotonic
     sleep: Sleep = time.sleep
+    repo: Path | None = None
 
 
 def add_parser(groups: argparse._SubParsersAction) -> None:
@@ -67,6 +69,7 @@ def add_parser(groups: argparse._SubParsersAction) -> None:
     serve.add_argument("--record", required=True)
     serve.add_argument("--workdir", required=True)
     serve.add_argument("--wait", type=float, default=WAIT)
+    serve.add_argument("--repo")
     actions.add_parser("list", help="the questions that wait for an answer")
     wait = actions.add_parser("wait", help="block until a question waits, then print it")
     wait.add_argument("--timeout", type=float, default=WAIT)
@@ -134,6 +137,7 @@ def ask(asker: Asker, tool_name: object, tool_input: object) -> dict[str, object
         "tool": tool_name,
         "path": str(target),
         "workdir": str(asker.workdir.resolve()),
+        "repo": str(asker.repo) if asker.repo else "",
         "status": "waiting",
     }
     _write(_question_path(asker.base, ident), question)
@@ -265,6 +269,7 @@ def config(asker: Asker) -> str:
     argv = ["-c", "import sys; from orch_lessons.cli import main; sys.exit(main())"]
     argv += ["approval", "serve", "--session", asker.session, "--record", asker.record]
     argv += ["--workdir", str(asker.workdir), "--wait", f"{asker.wait:g}"]
+    argv += ["--repo", str(asker.repo)] if asker.repo else []
     env = {store.ROOT_ENV: str(asker.base), "PYTHONPATH": str(kit)}
     server = {"type": "stdio", "command": sys.executable, "args": argv, "env": env}
     return json.dumps({"mcpServers": {SERVER: server}})
@@ -298,12 +303,23 @@ def answered(question: dict[str, object], given: str, reason: str, session: str)
     )
 
 
-def run(args: argparse.Namespace, cwd: Path, environ: dict[str, str]) -> int:
+def _record_repo(question: dict[str, object], cwd: Path) -> Path:
+    given = str(question.get("repo") or "")
+    return Path(given) if given else log.repo_root(cwd)
+
+
+def run(
+    args: argparse.Namespace,
+    cwd: Path,
+    environ: dict[str, str],
+    tracker: Callable[[Path], record.Tracker] = record.Tracker,
+) -> int:
     base = store.find(cwd, environ)
     if base is None:
         raise RefusedError(f"orch approval needs the orchestrator store; set {store.ROOT_ENV}")
     if args.action == "serve":
-        asker = Asker(base, args.session, args.record, Path(args.workdir), args.wait)
+        repo = Path(args.repo) if args.repo else None
+        asker = Asker(base, args.session, args.record, Path(args.workdir), args.wait, repo=repo)
         serve(asker, sys.stdin, sys.stdout)
         return 0
     if args.action == "list":
@@ -316,11 +332,21 @@ def run(args: argparse.Namespace, cwd: Path, environ: dict[str, str]) -> int:
         return 0 if found else 1
     session = relay_guard.check("approval answer", cwd, environ)
     question = answer(base, args.id, args.answer, args.reason)
+    print(f"answer: {args.answer} on question {args.id} is written and in force")
     text = answered(question, args.answer, args.reason, session)
-    repo = log.repo_root(cwd)
-    hit = log.scanner(repo)(text)
-    if hit:
-        text = f"[delegate approval {question['id']}] {args.answer}; withheld by scanner rule {hit}"
-    record.Tracker(repo).comment(str(question["record"]), text)
+    repo = _record_repo(question, cwd)
+    try:
+        hit = log.scanner(repo)(text)
+        if hit:
+            text = f"[delegate approval {args.id}] {args.answer}; withheld by scanner rule {hit}"
+        tracker(repo).comment(str(question["record"]), text)
+    except RefusedError as failed:
+        print(
+            f"orch: the answer stands, but the comment on {question['record']} in {repo} "
+            f"failed: {failed}; write it with: python3 .basicly/core/kit/tracker/cli.py "
+            f"comment .basicly/ledger {question['record']} TEXT",
+            file=sys.stderr,
+        )
+        return COMMENT_FAILED
     print(text)
     return 0

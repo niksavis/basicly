@@ -39,6 +39,7 @@ def test_an_approvals_turn_routes_claude_prompts_to_the_orchestrator_tool(
         server = json.loads(argv[argv.index("--mcp-config") + 1])["mcpServers"]["orch_approvals"]
         assert server["args"][server["args"].index("--workdir") + 1] == str(lane)
         assert server["env"]["ORCH_STATE_ROOT"] == str(world.base)
+        assert server["args"][server["args"].index("--repo") + 1] == str(world.repo)
     assert "approvals: none asked" in first
     assert "approvals: none asked" in again
     assert world.tracker.comments[0][1].endswith("approvals: none asked")

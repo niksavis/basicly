@@ -226,7 +226,11 @@ def run(args: argparse.Namespace, repo: Path, base: Path, ports: Ports) -> list[
     lane = found.repo if found.read_only else _lane(found, ports.execute)
     if plan:
         console.refuse_place(plan, lane)
-    asker = approvals.Asker(base, found.session, found.record, lane) if found.approvals else None
+    asker = (
+        approvals.Asker(base, found.session, found.record, lane, repo=found.repo)
+        if found.approvals
+        else None
+    )
     turn = adapters.Turn(
         args.prompt,
         found.session or None,
