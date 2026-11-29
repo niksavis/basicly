@@ -1,0 +1,1 @@
+- **A delegated Claude Code turn can ask the Orchestrator before it writes.** `orch delegate --vendor claude --approvals orchestrator` sends each Write or Edit inside the lane to `orch approval answer ID allow|deny`; Bash, other tools, outside paths, settings and hook files, and no answer in 600 s are denied (basicly-qpr2xmr.4.11).
