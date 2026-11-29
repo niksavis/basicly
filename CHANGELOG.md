@@ -6,6 +6,8 @@ to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+This release makes the Orchestrator record a retrospective in every session. `orch retro add` writes one retro comment on the orchestration record and refuses improvement ids that do not exist, lack the label `orchestration-kit` or predate the session, and `orch lessons end-session` refuses an Orchestrator session without one (basicly-gdrqq3r). When a session ends without a retro anyway, the next Orchestrator session cannot relay until `orch retro add --for-session` records it (basicly-79gdxnz).
+
 ## v0.53.0 - 2026-11-29
 
 Delta: v0.52.0..v0.53.0
