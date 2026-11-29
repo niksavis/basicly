@@ -35,7 +35,7 @@ def test_an_approvals_turn_routes_claude_prompts_to_the_orchestrator_tool(
         assert argv[argv.index("--permission-mode") + 1] == "default"
         assert argv[argv.index("--permission-prompt-tool") + 1] == "mcp__orch_approvals__approve"
         asked = json.loads(argv[argv.index("--settings") + 1])["permissions"]["ask"]
-        assert asked == ["Write", "Edit"]
+        assert asked == ["Write", "Edit", "Bash", "NotebookEdit", "WebFetch"]
         server = json.loads(argv[argv.index("--mcp-config") + 1])["mcpServers"]["orch_approvals"]
         assert server["args"][server["args"].index("--workdir") + 1] == str(lane)
         assert server["env"]["ORCH_STATE_ROOT"] == str(world.base)

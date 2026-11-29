@@ -23,7 +23,14 @@ SERVER = "orch_approvals"
 TOOL = "approve"
 PROMPT_TOOL = f"mcp__{SERVER}__{TOOL}"
 ASKED = ("Write", "Edit")
-ASK_SETTINGS = json.dumps({"permissions": {"ask": list(ASKED)}})
+ASK_TOOLS = (*ASKED, "Bash", "NotebookEdit", "WebFetch")
+ASK_SETTINGS = json.dumps({"permissions": {"ask": list(ASK_TOOLS)}})
+GUARDED_DIRS = (".git", ".claude", ".codex", ".github", ".agents")
+GUARDED_NAMES = ("lefthook.yml", "lefthook-local.yml", ".lefthook.yml")
+GUARDED_RULE = (
+    "a write to settings, hooks, CI or git files stays with the person, "
+    "so orch approval never asks for it"
+)
 WAIT = 600
 POLL = 0.5
 ANSWERS = ("allow", "deny")
@@ -115,8 +122,13 @@ def screen(tool_name: object, tool_input: object, workdir: Path) -> str | None:
     target = _target(tool_input, workdir)
     if target is None:
         return f"{tool_name} came with no file_path: {SLICE_RULE}"
-    if not target.is_relative_to(workdir.resolve()):
+    root = workdir.resolve()
+    if not target.is_relative_to(root):
         return f"{target} is outside {workdir}: {SLICE_RULE}"
+    inside = target.relative_to(root)
+    hooks = inside.as_posix().startswith(".basicly/core/hooks/")
+    if hooks or inside.name in GUARDED_NAMES or set(inside.parts) & set(GUARDED_DIRS):
+        return f"{inside.as_posix()}: {GUARDED_RULE}"
     return None
 
 
@@ -139,20 +151,54 @@ def ask(asker: Asker, tool_name: object, tool_input: object) -> dict[str, object
         "workdir": str(asker.workdir.resolve()),
         "repo": str(asker.repo) if asker.repo else "",
         "status": "waiting",
+        "expires": time.time() + asker.wait,
     }
     _write(_question_path(asker.base, ident), question)
     deadline = asker.clock() + asker.wait
     while asker.clock() < deadline:
-        found = store.read(_answer_path(asker.base, ident))
-        if found.get("answer") in ANSWERS:
-            _write(_question_path(asker.base, ident), {**question, "status": found["answer"]})
-            if found["answer"] == "allow":
-                return {"behavior": "allow", "updatedInput": tool_input}
-            reason = str(found.get("reason") or "no reason given")
-            return _deny(f"the Orchestrator denied this {tool_name}: {reason}")
+        if (found := _taken(asker.base, ident)) is not None:
+            return _decided(asker.base, question, found, tool_name, tool_input)
         asker.sleep(POLL)
-    _write(_question_path(asker.base, ident), {**question, "status": "timed-out"})
-    return _deny(f"no answer from the Orchestrator within {asker.wait:g} s, so it is denied")
+    if _claim(_answer_path(asker.base, ident), {"id": ident, "answer": "timed-out"}):
+        _write(_question_path(asker.base, ident), {**question, "status": "timed-out"})
+        return _deny(f"no answer from the Orchestrator within {asker.wait:g} s, so it is denied")
+    found = _taken(asker.base, ident) or {"answer": "deny"}
+    return _decided(asker.base, question, found, tool_name, tool_input)
+
+
+def _taken(base: Path, ident: str) -> dict[str, object] | None:
+    found = store.read(_answer_path(base, ident))
+    return found if found.get("answer") in ANSWERS else None
+
+
+def _decided(
+    base: Path,
+    question: dict[str, object],
+    found: dict[str, object],
+    tool_name: object,
+    tool_input: dict[str, object],
+) -> dict[str, object]:
+    _write(_question_path(base, str(question["id"])), {**question, "status": found["answer"]})
+    if found["answer"] == "allow":
+        return {"behavior": "allow", "updatedInput": tool_input}
+    reason = str(found.get("reason") or "no reason given")
+    return _deny(f"the Orchestrator denied this {tool_name}: {reason}")
+
+
+def _claim(path: Path, value: dict[str, object]) -> bool:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    try:
+        handle = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
+    except FileExistsError:
+        return False
+    with os.fdopen(handle, "w", encoding="utf-8") as out:
+        json.dump(value, out, sort_keys=True)
+    return True
+
+
+def _expired(question: dict[str, object]) -> bool:
+    expires = question.get("expires")
+    return isinstance(expires, int | float) and time.time() >= expires
 
 
 def questions(base: Path) -> list[dict[str, object]]:
@@ -171,7 +217,9 @@ def waiting(base: Path) -> list[dict[str, object]]:
     return [
         value
         for value in questions(base)
-        if value.get("status") == "waiting" and not _answer_path(base, str(value["id"])).exists()
+        if value.get("status") == "waiting"
+        and not _expired(value)
+        and not _answer_path(base, str(value["id"])).exists()
     ]
 
 
@@ -192,18 +240,12 @@ def answer(base: Path, ident: str, given: str, reason: str) -> dict[str, object]
     question = store.read(_question_path(base, ident))
     if question.get("id") != ident:
         raise RefusedError(f"no question {ident} waits; run: orch approval list")
-    if question.get("status") != "waiting":
-        raise RefusedError(f"question {ident} is {question.get('status')}, so it takes no answer")
-    path = _answer_path(base, ident)
+    if question.get("status") != "waiting" or _expired(question):
+        state = "expired" if question.get("status") == "waiting" else question.get("status")
+        raise RefusedError(f"question {ident} is {state}, so it takes no answer")
     value = {"id": ident, "answer": given, "reason": store.clean(reason)}
-    try:
-        handle = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
-    except FileExistsError as error:
-        raise RefusedError(
-            f"question {ident} already has an answer; an answer is good once"
-        ) from error
-    with os.fdopen(handle, "w", encoding="utf-8") as out:
-        json.dump(value, out, sort_keys=True)
+    if not _claim(_answer_path(base, ident), value):
+        raise RefusedError(f"question {ident} already has an answer; an answer is good once")
     return question
 
 

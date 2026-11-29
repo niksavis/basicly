@@ -93,6 +93,23 @@ def test_no_answer_within_the_wait_is_a_deny_and_takes_no_late_answer(
         ("Edit", {"file_path": "../escape.txt", "old_string": "", "new_string": "x"}, "is outside"),
         ("Write", {"content": "x"}, "no file_path"),
         ("Write", "not an object", "no input object"),
+        ("Write", {"file_path": ".claude/settings.json", "content": "{}"}, "stays with the person"),
+        (
+            "Edit",
+            {"file_path": ".git/hooks/pre-commit", "new_string": "x"},
+            "stays with the person",
+        ),
+        ("Write", {"file_path": "lefthook.yml", "content": "x"}, "stays with the person"),
+        (
+            "Write",
+            {"file_path": ".basicly/core/hooks/a.py", "content": "x"},
+            "stays with the person",
+        ),
+        (
+            "Write",
+            {"file_path": ".github/workflows/ci.yml", "content": "x"},
+            "stays with the person",
+        ),
     ],
 )
 def test_a_request_outside_the_slice_is_denied_and_writes_no_question(
@@ -102,7 +119,7 @@ def test_a_request_outside_the_slice_is_denied_and_writes_no_question(
 
     assert result["behavior"] == "deny"
     assert named in str(result["message"])
-    assert "Write and Edit requests for paths inside" in str(result["message"])
+    assert "approval" in str(result["message"])
     assert approvals.questions(world.base) == []
 
 
@@ -217,8 +234,10 @@ def _waiting_question(world: SimpleNamespace, repo: Path) -> str:
     asker = approvals.Asker(world.base, "s-1", "app-x1", world.lane, 0, repo=repo)
     approvals.ask(asker, "Write", {"file_path": "a.txt", "content": "x"})
     (question,) = approvals.questions(world.base)
-    path = world.base / "approvals" / f"{question['id']}.json"
-    path.write_text(json.dumps({**question, "status": "waiting"}), encoding="utf-8")
+    folder = world.base / "approvals"
+    (folder / f"{question['id']}.answer.json").unlink()
+    again = {**question, "status": "waiting", "expires": question["expires"] + 600}
+    (folder / f"{question['id']}.json").write_text(json.dumps(again), encoding="utf-8")
     return str(question["id"])
 
 
@@ -256,3 +275,28 @@ def test_a_failed_comment_says_the_answer_stands_and_exits_by_name(
     assert f"answer: deny on question {ident} is written and in force" in shown.out
     assert "the answer stands, but the comment on app-x1" in shown.err
     assert (world.base / "approvals" / f"{ident}.answer.json").exists()
+
+
+def test_an_answer_that_lands_at_the_deadline_is_kept_not_lost(world: SimpleNamespace) -> None:
+    asker = approvals.Asker(
+        world.base, "s-1", "app-x1", world.lane, approvals.POLL, world.clock, world.clock.sleep
+    )
+    _answer_on_first_wait(world, "allow")
+
+    result = approvals.ask(asker, "Write", {"file_path": "late.txt", "content": "x"})
+
+    assert result["behavior"] == "allow"
+    (question,) = approvals.questions(world.base)
+    assert question["status"] == "allow"
+
+
+def test_an_expired_question_no_longer_waits_and_takes_no_answer(
+    world: SimpleNamespace, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    ident = _waiting_question(world, world.lane)
+    later = approvals.time.time() + 10_000
+    monkeypatch.setattr(approvals.time, "time", lambda: later)
+
+    assert approvals.waiting(world.base) == []
+    with pytest.raises(log.RefusedError, match="expired"):
+        approvals.answer(world.base, ident, "allow", "")
