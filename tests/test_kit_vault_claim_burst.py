@@ -73,6 +73,32 @@ def test_thirty_six_burst_claims_on_nine_clones_answer_before_thirty_seconds(
         assert held is not None and len(winners) == 1
 
 
+def test_a_joined_claim_does_not_take_over_a_leader_whose_git_steps_each_finish(
+    tmp_path: Path, bare: Path
+) -> None:
+    clone, state = _machine(tmp_path, bare, "m")
+    vault_claim.vault_clone.fetch(clone, clock=time.time)
+    building = threading.Event()
+
+    def slow(args: list[str], cwd: Path, **options: Any) -> str:
+        if args[0] == "read-tree":
+            building.set()
+        if "commit-tree" in args or "push" in args:
+            time.sleep(vault_claim.STALL * 0.6)
+        return vault_claim.git_runner.run(args, cwd, **options)
+
+    with ThreadPoolExecutor(max_workers=1) as worker:
+        leading = worker.submit(
+            vault_claim.claim, _ask(clone, state, "leader", "slow-leader", runner=slow)
+        )
+        assert building.wait(timeout=10)
+        joined = vault_claim.claim(_ask(clone, state, "joined", "slow-joined"))
+        leader = leading.result(timeout=40)
+
+    assert joined["exit"] == leader["exit"] == 0, (joined, leader)
+    assert vault_claim._recorded_takeover(clone.folder) == 0
+
+
 def test_a_live_sharer_finishes_after_takeover_without_lost_or_duplicate_events(
     tmp_path: Path, bare: Path
 ) -> None:
