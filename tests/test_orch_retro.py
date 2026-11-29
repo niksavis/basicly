@@ -1,0 +1,129 @@
+from __future__ import annotations
+
+import importlib
+import json
+import shutil
+import sys
+from datetime import UTC, datetime
+from pathlib import Path
+
+import pytest
+
+REPO = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(REPO / ".basicly" / "core" / "kit" / "orch"))
+
+log = importlib.import_module("orch_lessons.log")
+cli = importlib.import_module("orch_lessons.cli")
+
+T0 = datetime(2026, 11, 18, 19, 0, tzinfo=UTC)
+ADD = ("lesson", "add", "--what", "w", "--requirement", "r", "--enforcement", "e", "--record", "x")
+
+
+@pytest.fixture
+def repo(tmp_path: Path) -> Path:
+    (tmp_path / ".git").mkdir()
+    hooks = tmp_path / ".basicly" / "core" / "hooks"
+    hooks.mkdir(parents=True)
+    shutil.copy(REPO / ".basicly" / "core" / "hooks" / "secret-scan.py", hooks / "secret-scan.py")
+    log.init(tmp_path / ".orchestrator" / "lessons")
+    return tmp_path
+
+
+def events(repo: Path) -> list[dict[str, object]]:
+    path = repo / ".orchestrator" / "lessons" / log.LOG
+    if not path.exists():
+        return []
+    return [json.loads(line) for line in path.read_text(encoding="utf-8").splitlines()]
+
+
+START = T0.isoformat(timespec="seconds")
+AFTER = "2026-11-18T19:30:00.421097Z"
+BEFORE = "2026-11-18T18:00:00.000000Z"
+SESSION = {"ORCH_SESSION_ID": "s1", "CLAUDE_CODE_SESSION_ID": "s1"}
+
+
+def _shown(name: str, created: str, labels: list[str], status: str = "open") -> dict[str, object]:
+    return {
+        "record": name,
+        "status": status,
+        "fields": {"title": "t", "issue_type": "feature", "labels": labels},
+        "dates": {"created": created, "closed": None, "updated": created},
+    }
+
+
+@pytest.fixture
+def orchestrator(repo: Path, monkeypatch: pytest.MonkeyPatch) -> dict[str, list[str]]:
+    store = importlib.import_module("orch_state.store")
+    record = importlib.import_module("orch_relay.record")
+    store.save(
+        repo / ".orchestrator", "s1", {"name": "Orchestrator", "started_at": START}, lambda: T0
+    )
+    (repo / "proj" / ".git").mkdir(parents=True)
+    shown = {
+        "kit-new": _shown("kit-new", AFTER, ["orchestration-kit"]),
+        "kit-done": _shown("kit-done", AFTER, ["orchestration-kit"], "closed"),
+        "kit-old": _shown("kit-old", BEFORE, ["orchestration-kit"]),
+        "other-new": _shown("other-new", AFTER, []),
+    }
+    notes: dict[str, list[str]] = {}
+
+    class Fake:
+        def __init__(self, _repo: Path) -> None:
+            pass
+
+        def active_records(self) -> list[dict[str, object]]:
+            return [{"record": "dev-1", "fields": {"title": "orchestration-record: today"}}]
+
+        def show(self, name: str) -> dict[str, object]:
+            if name not in shown:
+                raise log.RefusedError(f"the tracker refused: the ledger holds no record {name}")
+            return shown[name]
+
+        def comments(self, name: str) -> list[str]:
+            return list(notes.get(name, []))
+
+        def comment(self, name: str, text: str) -> None:
+            notes.setdefault(name, []).append(text)
+
+    monkeypatch.setattr(record, "Tracker", Fake)
+    assert cli.run([*ADD, "--scope", "local"], repo, SESSION) == 0
+    return notes
+
+
+@pytest.mark.usefixtures("orchestrator")
+def test_end_session_of_an_orchestrator_session_with_no_retro_event_is_refused(repo: Path) -> None:
+    with pytest.raises(log.RefusedError, match=r"no retro event on dev-1"):
+        cli.run(["lessons", "end-session"], repo, SESSION)
+    assert not [e for e in events(repo) if e.get("event") == log.SESSION_END]
+
+
+@pytest.mark.parametrize(
+    ("improvement", "why"),
+    [
+        ("kit-made-up", "no such record"),
+        ("other-new", "no label orchestration-kit"),
+        ("kit-old", "created before this session started"),
+    ],
+)
+def test_retro_add_refuses_an_improvement_that_is_not_of_this_session(
+    repo: Path, orchestrator: dict[str, list[str]], improvement: str, why: str
+) -> None:
+    argv = ["retro", "add", "--repo", "proj", "--improvements", f"kit-new,{improvement}"]
+    with pytest.raises(log.RefusedError, match=why):
+        cli.run([*argv, "--refusals", "1"], repo, SESSION)
+    assert orchestrator == {}
+    with pytest.raises(log.RefusedError, match=r"no retro event"):
+        cli.run(["lessons", "end-session"], repo, SESSION)
+
+
+def test_a_retro_with_a_new_and_a_delivered_improvement_lets_the_session_end(
+    repo: Path, orchestrator: dict[str, list[str]]
+) -> None:
+    argv = ["retro", "add", "--repo", "proj", "--improvements", "kit-new,kit-done"]
+    assert cli.run([*argv, "--refusals", "3"], repo, SESSION) == 0
+
+    (comment,) = orchestrator["dev-1"]
+    lines = comment.splitlines()
+    assert lines[0].startswith("[retro ") and "Session: Orchestrator (s1)" in lines
+    assert "Improvements: proj: kit-new, kit-done" in lines and "Refusals: 3" in lines
+    assert cli.run(["lessons", "end-session"], repo, SESSION) == 0
