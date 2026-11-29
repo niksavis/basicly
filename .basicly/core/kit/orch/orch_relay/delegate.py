@@ -118,9 +118,10 @@ def _new(args: argparse.Namespace, repo: Path) -> Delegation:
             f"orch delegate --billing console runs only claude, not {args.vendor!r}; run: {USAGE}"
         )
     asks = getattr(args, "approvals", None) == "orchestrator"
-    if asks and args.read_only:
+    if asks and (args.read_only or billing == "console"):
         raise RefusedError(
-            f"orch delegate takes --approvals or --read-only, not both; run: {USAGE}"
+            f"orch delegate takes --approvals without --read-only and --billing console; "
+            f"run: {USAGE}"
         )
     session = str(uuid.uuid4()) if vendor.capabilities.names_session else ""
     lane = "" if args.read_only else lane_name(args.record, args.vendor)

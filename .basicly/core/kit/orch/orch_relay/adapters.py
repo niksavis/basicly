@@ -113,6 +113,7 @@ class Claude:
         if turn.approvals and not turn.read_only:
             mode = ["--permission-mode", "default", "--mcp-config", turn.approvals]
             mode += ["--permission-prompt-tool", approvals.PROMPT_TOOL]
+            mode += ["--settings", approvals.ASK_SETTINGS]
         head = ["claude", "-p", turn.prompt, "--output-format", "json"]
         return [*head, *mode, *_model(turn, "--model"), *session]
 

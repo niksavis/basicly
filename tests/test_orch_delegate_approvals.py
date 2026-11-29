@@ -34,6 +34,8 @@ def test_an_approvals_turn_routes_claude_prompts_to_the_orchestrator_tool(
     for argv in [call["argv"] for call in _calls(world, "claude")]:
         assert argv[argv.index("--permission-mode") + 1] == "default"
         assert argv[argv.index("--permission-prompt-tool") + 1] == "mcp__orch_approvals__approve"
+        asked = json.loads(argv[argv.index("--settings") + 1])["permissions"]["ask"]
+        assert asked == ["Write", "Edit"]
         server = json.loads(argv[argv.index("--mcp-config") + 1])["mcpServers"]["orch_approvals"]
         assert server["args"][server["args"].index("--workdir") + 1] == str(lane)
         assert server["env"]["ORCH_STATE_ROOT"] == str(world.base)
@@ -52,12 +54,14 @@ def test_a_turn_without_approvals_keeps_accept_edits_and_no_prompt_tool(
     assert argv[argv.index("--permission-mode") + 1] == "acceptEdits"
     assert "--permission-prompt-tool" not in argv
     assert "--mcp-config" not in argv
+    assert "--settings" not in argv
 
 
 @pytest.mark.parametrize(
     ("given", "named"),
     [
-        ({"vendor": "claude", "read_only": True}, "--approvals or --read-only"),
+        ({"vendor": "claude", "read_only": True}, "without --read-only"),
+        ({"vendor": "claude", "billing": "console"}, "--billing console"),
         ({"vendor": "codex"}, "asks_approvals"),
         ({"vendor": "copilot"}, "asks_approvals"),
     ],

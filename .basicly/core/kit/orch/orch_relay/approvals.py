@@ -23,6 +23,7 @@ SERVER = "orch_approvals"
 TOOL = "approve"
 PROMPT_TOOL = f"mcp__{SERVER}__{TOOL}"
 ASKED = ("Write", "Edit")
+ASK_SETTINGS = json.dumps({"permissions": {"ask": list(ASKED)}})
 WAIT = 600
 POLL = 0.5
 ANSWERS = ("allow", "deny")
