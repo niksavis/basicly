@@ -6,7 +6,17 @@ to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## v0.55.0 - 2026-11-29
+
+Delta: v0.54.0..v0.55.0
+
 This release lets the Orchestrator answer the write approvals of a delegated Claude Code turn, and records the owner's daily goals. `orch delegate --vendor claude --approvals orchestrator` runs the turn with a permission prompt tool, so each Write or Edit inside the lane waits for `orch approval answer ID allow|deny`; Bash, other tools, paths outside the lane, settings and hook files, and no answer within 600 s are denied (basicly-qpr2xmr.4.11). `orch goal set` stores one owner-confirmed goal per project per day on the orchestration record through a confirmation source, and `orch brief` prints today's goals (basicly-003qj5g).
+
+### Added
+
+- `orch goal set --repo NAME --goal TEXT --proof COMMAND [--replace]` stores one owner-confirmed goal per workspace project per day on the orchestration record, through the confirmation source `.orchestrator/bin/confirm`; with none it refuses and names the remedy. `orch brief` prints today's goals. (basicly-003qj5g)
+
+- **A delegated Claude Code turn can ask the Orchestrator before it writes.** `orch delegate --vendor claude --approvals orchestrator` sends each Write or Edit inside the lane to `orch approval answer ID allow|deny`; Bash, other tools, outside paths, settings and hook files, and no answer in 600 s are denied (basicly-qpr2xmr.4.11).
 
 ## v0.54.0 - 2026-11-29
 
