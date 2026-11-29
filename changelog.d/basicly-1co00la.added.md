@@ -1,1 +1,0 @@
-- **The local-test guard also runs in Codex and Copilot sessions.** Codex runs it on its Bash tool, and Copilot on its bash and powershell tools, where it denies with `permissionDecision: "deny"` and the same reason. A command that starts with `cd DIR &&` is now checked against that checkout (basicly-1co00la).

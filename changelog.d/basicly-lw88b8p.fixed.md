@@ -1,1 +1,0 @@
-- **A pre-commit fixer runs only for the staged files its check covers.** When no staged file matches a check's inputs, its fix command no longer runs, and when files match, only those files are passed and one line names the fixer. A docs-only commit in a consumer no longer reformats whole folders (basicly-lw88b8p).
