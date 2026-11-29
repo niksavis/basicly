@@ -27,7 +27,7 @@ STATES = ("confirmed", "pending", "refused")
 TOOLS = frozenset({"gh", "git", "basicly"})
 BANNED = frozenset({"true", "echo"})
 SHELL = re.compile(r"[;&|<>`$()\\]")
-CONTROL = re.compile(r"[\x00-\x1f\x7f]")
+CONTROL = re.compile("[\x00-\x1f\x7f\x85\u2028\u2029]")
 NAME = re.compile(r"[A-Za-z0-9][A-Za-z0-9._-]*")
 HEAD = re.compile(
     r"\[goal (?P<day>\d{4}-\d{2}-\d{2}) (?P<repo>[A-Za-z0-9][A-Za-z0-9._-]*)"
@@ -92,6 +92,11 @@ def _names(argument: str, repo: str) -> bool:
     return value.rstrip("/") == repo or value.rstrip("/").endswith("/" + repo)
 
 
+def _absolute(argument: str) -> bool:
+    value = argument.partition("=")[2] if argument.startswith("-") else argument
+    return value.startswith(("/", "~", "\\")) or bool(re.match("[A-Za-z]:", value))
+
+
 def check_proof(proof: str, repo: str) -> str:
     flat = _line("--proof", proof)
     if SHELL.search(flat):
@@ -112,6 +117,11 @@ def check_proof(proof: str, repo: str) -> str:
         raise RefusedError(
             f"--proof runs {tool or 'nothing'}; a goal proof runs gh, git or basicly; run: {USAGE}"
         )
+    if any(_absolute(part) for part in argv):
+        raise RefusedError(
+            "--proof names an absolute path; the tracker redacts machine paths, so the stored "
+            f"proof would differ from the confirmed one; name the project instead, as git -C {repo}"
+        )
     if not any(_names(part, repo) for part in argv[1:]):
         raise RefusedError(
             f"--proof does not name the repository {repo}; pass it as an argument, such as "
@@ -120,8 +130,9 @@ def check_proof(proof: str, repo: str) -> str:
     return flat
 
 
-def digest(repo: str, day: str, goal: str, proof: str) -> str:
-    return hashlib.sha256(json.dumps([repo, day, goal, proof]).encode("utf-8")).hexdigest()
+def digest(repo: str, day: str, goal: str, proof: str, replaces: str = "") -> str:
+    shown = json.dumps([repo, day, goal, proof, replaces])
+    return hashlib.sha256(shown.encode("utf-8")).hexdigest()
 
 
 def _field(data: dict[str, object], key: str) -> str:
@@ -174,14 +185,14 @@ def read_reply(done: runner.Done, expected: str) -> tuple[str, str, str]:
 
 def parse(note: dict[str, object]) -> Goal | None:
     text = note.get("text")
-    lines = text.splitlines() if isinstance(text, str) else []
+    lines = text.split("\n") if isinstance(text, str) else []
     head = HEAD.fullmatch(lines[0]) if lines else None
     if head is None:
         return None
     fields: dict[str, str] = {}
     for line in lines[1:]:
         key, _, value = line.partition(": ")
-        fields[key] = value
+        fields.setdefault(key, value)
     return Goal(
         head["day"],
         head["repo"],
@@ -257,8 +268,9 @@ def set_goal(args: argparse.Namespace, cwd: Path, environ: dict[str, str], call:
     tracker = record.Tracker(workspace)
     target = record.find(tracker)
     replaces = _replaced(of_day(tracker.notes(target), day), repo, args.replace)
-    sign = digest(repo, day, goal, proof)
+    sign = digest(repo, day, goal, proof, replaces)
     argv = [str(adapter), "goal", "--repo", repo, "--day", day, "--goal", goal, "--proof", proof]
+    argv += ["--replaces", replaces] if replaces else []
     reply = read_reply(call([*argv, "--digest", sign], TIMEOUT), sign)
     comment = text(Entry(day, repo, goal, proof, sign, replaces), reply)
     if len(comment.encode("utf-8")) > LIMIT:

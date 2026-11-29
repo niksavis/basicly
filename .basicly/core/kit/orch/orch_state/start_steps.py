@@ -11,7 +11,7 @@ BRIEFED = "briefed_at"
 STARTED = "started_at"
 RETRO_REQUIRED = "retro_required"
 RETRO_CHECKED = "retro_checked"
-GATED = frozenset({"decide", "approve", "send", "report", "start", "void", "goal"})
+GATED = frozenset({"decide", "approve", "send", "report", "start", "void"})
 OPEN = (
     "orch status",
     "orch state set",

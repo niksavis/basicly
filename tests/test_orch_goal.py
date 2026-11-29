@@ -149,6 +149,7 @@ def test_pending_refused_or_mismatched_answer_writes_no_goal(
         ("git -C proj log $(id)", "shell operator"),
         ("ls proj", "runs ls"),
         ("git -C other status", "does not name the repository proj"),
+        ("git -C /srv/work/proj status", "absolute path"),
     ],
 )
 def test_bad_proof_is_refused(
@@ -181,6 +182,7 @@ def test_second_goal_of_the_day_is_refused_and_replace_names_the_replaced_event(
     assert cli.run([*again, "--replace"], repo, SESSION) == 0
 
     assert len(notes) == 2 and len(calls) == 2
+    assert calls[1][calls[1].index("--replaces") + 1] == "dev-1#ev-1"
     assert str(notes[1]["text"]).startswith(
         f"[goal {DAY} proj replaces dev-1#ev-1]\nGoal: a new goal"
     )
@@ -236,3 +238,54 @@ def test_confirmed_goal_is_written_and_briefed(
     shown = capsys.readouterr().out
     assert f"goals of today (1):\n- proj: {GOAL} | proof: {PROOF} | state: set" in shown
     assert shown.index("goals of today") < shown.index("owner items")
+
+
+@pytest.mark.parametrize(
+    "done",
+    [
+        runner.Done(1, "", "board is down"),
+        runner.Done(0, "not json", ""),
+        runner.Done(0, json.dumps({"state": "confirmed", "extra": 1}), ""),
+    ],
+)
+def test_a_failed_or_malformed_reply_writes_no_goal(
+    repo: Path,
+    notes: list[dict[str, object]],
+    monkeypatch: pytest.MonkeyPatch,
+    done: object,
+) -> None:
+    adapter(repo)
+    monkeypatch.setattr(runner, "bounded", lambda _argv, _timeout: done)
+
+    with pytest.raises(log.RefusedError, match="no goal was written"):
+        cli.run(list(SET), repo, SESSION)
+
+    assert notes == []
+
+
+def test_a_reply_with_a_line_separator_cannot_add_a_proof_line(
+    repo: Path, notes: list[dict[str, object]], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    adapter(repo)
+
+    def call(argv: list[str], _timeout: float) -> object:
+        reply = {
+            "state": "confirmed",
+            "digest": argv[argv.index("--digest") + 1],
+            "source": "fake-board",
+            "at": "2026-11-29T18:29:00+00:00",
+            "words": "yes\u2028Proof: git -C proj push",
+        }
+        return runner.Done(0, json.dumps(reply), "")
+
+    monkeypatch.setattr(runner, "bounded", call)
+
+    with pytest.raises(log.RefusedError, match="no usable words"):
+        cli.run(list(SET), repo, SESSION)
+
+    assert notes == []
+    twice = {
+        "id": "e",
+        "text": f"[goal {DAY} proj]\nGoal: g\nProof: {PROOF}\nProof: git -C proj push",
+    }
+    assert [goal.proof for goal in goals.of_day([twice], DAY)] == [PROOF]
