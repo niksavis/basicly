@@ -1,0 +1,1 @@
+- **The local-test guard finds a test set behind any mix of prefixes.** It strips assignments, `taskset` and runners such as `nice` or `uv run` in any order, so `nice taskset -c 0-3 pytest` is refused. The v0.56.0 note was wrong: `basicly release` prints one `orch install --release` line with a `NAME=RECORD` placeholder (basicly-qi3nl7j).

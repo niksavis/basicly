@@ -32,6 +32,12 @@ REFUSED = [
     "taskset -c 16-31 uv run pytest -q",
     "taskset --cpu-list=0-15 uv run pytest tests -q",
     "taskset 0xff pytest",
+    "nice taskset -c 0-3 pytest",
+    "timeout 600 taskset -c 0-15 uv run pytest -q",
+    "uv run taskset -c 0-3 pytest tests",
+    "env A=1 taskset -c 0-3 nice pytest -q",
+    "taskset -c -a 0-3 uv run pytest -q",
+    "taskset -a -c 0-3 taskset 0xff pytest tests",
 ]
 
 ALLOWED = [
@@ -49,6 +55,8 @@ ALLOWED = [
     "echo 'npm test' > note.txt",
     "git commit -m 'run pytest later'",
     "taskset -c 16-31 uv run pytest tests/test_a.py -q",
+    "nice taskset -c 0-3 uv run pytest tests/test_a.py -q",
+    "taskset -c -a 0-3 uv run pytest tests/test_a.py -q",
 ]
 
 
@@ -204,6 +212,30 @@ def test_a_leading_cd_makes_the_guard_read_that_checkout(tmp_path: Path) -> None
     done = _hook({"tool_name": "Bash", "tool_input": {"command": command}, "cwd": str(tmp_path)})
 
     assert done.returncode == 0, done.stderr
+
+
+def _kit(file_name: str) -> Any:
+    kit = HOOKS.parent / "kit" / "tracker"
+    sys.path.insert(0, str(kit))
+    name = f"guard_kit_{file_name.removesuffix('.py')}"
+    spec = importlib.util.spec_from_file_location(name, kit / file_name)
+    assert spec is not None and spec.loader is not None
+    module = importlib.util.module_from_spec(spec)
+    sys.modules[spec.name] = module
+    spec.loader.exec_module(module)
+    return module
+
+
+def test_the_real_tracker_list_takes_every_held_status_and_keeps_the_review_field() -> None:
+    held = _rule().HELD_STATUSES
+    statuses = [part for status in held for part in ("--status", status)]
+
+    parsed = _kit("arguments.py").parser().parse_args(["list", "ledger", *statuses])
+    review = next(field for field in _kit("fields.py").TABLE if field.name == "process_review")
+
+    assert parsed.status == list(held)
+    assert parsed.summary is False
+    assert review.prose is False
 
 
 def test_a_held_open_record_plans_its_checks_after_its_lane_merged(tmp_path: Path) -> None:
