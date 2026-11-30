@@ -1,13 +1,11 @@
 from __future__ import annotations
 
 from pathlib import Path
-from typing import TYPE_CHECKING
 
-from basicly import merge, process_confirmation, verify
+import pytest
+
+from basicly import cli, merge, process_confirmation, verify
 from tests.test_merge import _HAS_WORK, _FakeGit, _patch_git, _Proc, _session
-
-if TYPE_CHECKING:
-    import pytest
 
 
 def test_a_landing_never_reads_tracker_confirmation_evidence(
@@ -46,3 +44,39 @@ def test_a_landing_never_reads_tracker_confirmation_evidence(
     assert result.merged is True
     assert fake.ran("merge") is True
     assert read == []
+
+
+def test_close_resumes_a_landed_lane_without_landing_it_again(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    monkeypatch.setattr(cli, "_repo_root", lambda: tmp_path)
+    monkeypatch.setattr(cli, "load_delivery_adapter", lambda *_: "pr")
+    monkeypatch.setattr(cli.worktree, "load_session", lambda *_: None)
+    monkeypatch.setattr(merge, "merge_worktree", lambda *_a, **_k: pytest.fail("landed twice"))
+    closed: list[str] = []
+    monkeypatch.setattr(
+        cli.process_confirmation,
+        "land_close",
+        lambda _root, record, lane: (
+            closed.append(f"{record}@{lane}") or (True, f"{record} is closed")
+        ),
+    )
+
+    code = cli.main(["worktree", "merge", "feat", "--bead", "demo-1", "--close"])
+
+    assert code == 0
+    assert closed == ["demo-1@feat"]
+    assert "demo-1 is closed" in capsys.readouterr().out
+
+
+def test_close_is_refused_by_name_for_a_landing_that_writes_no_ci_evidence(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    monkeypatch.setattr(cli, "_repo_root", lambda: tmp_path)
+    monkeypatch.setattr(cli, "load_delivery_adapter", lambda *_: "lander")
+    monkeypatch.setattr(merge, "merge_worktree", lambda *_a, **_k: pytest.fail("landed"))
+
+    code = cli.main(["worktree", "merge", "feat", "--bead", "demo-1", "--mode", "full", "--close"])
+
+    assert code == 1
+    assert "--mode ci or --delivery pr" in capsys.readouterr().err

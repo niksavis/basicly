@@ -42,6 +42,7 @@ def test_a_green_pull_request_is_merged_by_github_and_leaves_landing_evidence(
         "base": "main",
         "run": "https://example.invalid/runs/7",
         "tree": _git(repo, "rev-parse", f"{candidate.head}^{{tree}}"),
+        "lane": "lane-a",
     }
     assert not _git(repo, "ls-remote", "origin", f"refs/heads/pr/lane-a/{candidate.head[:12]}")
 

@@ -1,0 +1,1 @@
+- `basicly worktree merge NAME --bead ID --close` confirms the record from the landing workflows that proved the merged tree and closes it, without a local test run. It refuses by name a planned check those workflows do not run. A second run of a landed lane does only the missing confirm or close (basicly-efx5o7w).

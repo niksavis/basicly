@@ -60,6 +60,7 @@ from . import (
     owned_write,
     permissions,
     policy,
+    process_confirmation,
     projection,
     release,
     release_checks,
@@ -4766,6 +4767,12 @@ def _cmd_worktree_merge(args: argparse.Namespace) -> int:
         return 1
     pr = delivery == delivery_pr.ADAPTER
     mode = ci_landing.MODE if pr else args.mode
+    close = getattr(args, "close", False)
+    if close and mode != ci_landing.MODE:
+        ui.fail("--close confirms from the landing workflows; land with --mode ci or --delivery pr")
+        return 1
+    if close and worktree.load_session(args.name, root) is None:
+        return _close_landed(root, args.bead, args.name)
     try:
         with landing_lock.hold(root, lane=args.name, record=args.bead, wait_s=args.wait * 60):
             result = merge.merge_worktree(
@@ -4784,7 +4791,15 @@ def _cmd_worktree_merge(args: argparse.Namespace) -> int:
         notes = _clean_landed_lane(root, args.name)
     for note in notes:
         print(f"  {note}")
+    if close and result.merged and not notes:
+        return _close_landed(root, args.bead, args.name)
     return 0 if result.merged and not notes else 1
+
+
+def _close_landed(root: Path, record: str, lane: str) -> int:
+    closed, said = process_confirmation.land_close(root, record, lane)
+    print(f"  {record}: {said}")
+    return 0 if closed else 1
 
 
 def _clean_landed_lane(root: Path, name: str) -> list[str]:
@@ -5164,6 +5179,12 @@ def _add_worktree_parser(subparsers: argparse._SubParsersAction) -> None:
         default=0.0,
         metavar="MINUTES",
         help="Wait up to this long for another landing to release the landing lock",
+    )
+    wt_merge.add_argument(
+        "--close",
+        action="store_true",
+        help="After the landing, confirm the record from the landing workflows and close it; "
+        "run it again to resume after an interruption",
     )
     wt_unlock = worktree_sub.add_parser(
         "unlock", help="Remove a stale landing lock held by the named lane"
