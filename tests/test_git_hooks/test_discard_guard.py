@@ -180,5 +180,6 @@ def test_an_approval_never_passes_a_force_push_and_the_refusal_names_the_route(
 
     assert done.returncode == 2
     assert "stays with the owner" in done.stderr
+    assert "The owner runs a force-push himself, outside an agent session" in done.stderr
     assert "basicly worktree merge NAME --bead ID --delivery pr" in done.stderr
     assert not (tmp_path / ".basicly/usage/approvals.jsonl").exists()
