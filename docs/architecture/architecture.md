@@ -3742,7 +3742,7 @@ it in a tier.
 
 <!-- docs-claims:begin layering-contract -->
 
-The 84 tiers hold 197 modules and group into 9 bands. Every band may import every band below
+The 84 tiers hold 198 modules and group into 9 bands. Every band may import every band below
 it, and nothing above it. Every count here is derived from `.importlinter`. The band
 *boundaries* are not: 9 bands over the tier stack is an editorial reading the contract does not
 carry, so they are declared in `.scripts/docs_claim_layers.py` and the counts are derived
