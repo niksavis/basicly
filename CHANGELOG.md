@@ -6,6 +6,8 @@ to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+This release adds `basicly worktree merge --close`, which confirms a landed record from the landing workflows and closes it without a local test run, and tightens the Orchestrator kit. `orch send --order` and `orch start --role worker` need a goal of today (basicly-r0rnpgq), `orch approve` takes the settings-file-edit class (basicly-8f1fpmw), and `orch pace` prints a daily seven-day budget (basicly-3tzo1ma). The discard-guard hook refuses every force-push in an agent session (basicly-0xbq6hb), the pre-commit hook fails a commit whose fixer fails (basicly-shx1113), and help and refusals name the tracker, not the retired `br` binary (basicly-vkh0.42, basicly-kudncgc).
+
 ## v0.56.1 - 2026-11-30
 
 Delta: v0.56.0..v0.56.1
