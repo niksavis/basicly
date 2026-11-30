@@ -82,7 +82,8 @@ slots:
   process:
     - text: |
         - Each order states the goal, the limits and the expected proof. Build
-          it with `orch send --order`, which prints it and sends nothing, then
+          it with `orch send --order --repo NAME`, which refuses a project with
+          no goal of today, prints the order and sends nothing, then
           send the printed text with your message tool. Check the reasoning in
           each report.
         - For each report: decide, answer the project session, and write the

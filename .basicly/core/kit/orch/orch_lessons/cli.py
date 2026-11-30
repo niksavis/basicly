@@ -24,7 +24,7 @@ from orch_relay import (
     uses,
     void,
 )
-from orch_state import commands, goals, relay_guard, start_steps, store
+from orch_state import commands, goal_gate, goals, relay_guard, start_steps, store
 
 from orch_lessons import doctor, log, retro
 
@@ -119,6 +119,7 @@ def _relay_parsers(groups: argparse._SubParsersAction) -> None:
     send.add_argument("--record", required=True)
     for flag in ("--goal", "--limits", "--proof"):
         send.add_argument(flag, default="")
+    goal_gate.add_flags(send, required=True)
     report = groups.add_parser("report")
     report.add_argument("--record", required=True)
     report.add_argument("--state", required=True)
@@ -136,6 +137,7 @@ def _relay_parsers(groups: argparse._SubParsersAction) -> None:
         "--dir", type=Path, help="the folder a worker works in; required for worker"
     )
     launch.add_argument("--prompt", help="the start prompt file the session adapter sends")
+    goal_gate.add_flags(launch, required=False)
 
 
 def relay(args: argparse.Namespace, writer: messages.Writer) -> str:
@@ -176,9 +178,12 @@ def _read(args: argparse.Namespace, cwd: Path, environ: dict[str, str]) -> str |
         tracker = record.Tracker(log.repo_root(cwd))
         found = record.find(tracker)
         held = tracker.notes(found)
-        today = goals.brief_lines(held, log.utc_now().date().isoformat())
+        day = log.utc_now().date().isoformat()
         rendered = brief.render(
-            found, brief.notes(held), commands.session_lines(cwd, environ), goals=today
+            found,
+            brief.notes(held),
+            commands.session_lines(cwd, environ),
+            today=brief.Today(goals.brief_lines(held, day), goal_gate.brief_lines(held, day)),
         )
         start_steps.mark(cwd, environ)
         return rendered
@@ -194,8 +199,10 @@ def run_install(args: argparse.Namespace, cwd: Path, environ: dict[str, str]) ->
     return 0
 
 
-def run_send(args: argparse.Namespace, _cwd: Path, _environ: dict[str, str]) -> int:
+def run_send(args: argparse.Namespace, cwd: Path, _environ: dict[str, str]) -> int:
     text = messages.order(args.to, args.record, args.goal, args.limits, args.proof)
+    if exempt := goal_gate.check("orch send --order", args, cwd):
+        print(exempt, file=sys.stderr)
     print(messages.order_step(args.to))
     print(text)
     return 0
@@ -211,6 +218,8 @@ def run_start(args: argparse.Namespace, cwd: Path, environ: dict[str, str]) -> i
         print(found.note)
         print(shlex.join(found.argv))
         return 0
+    if exempt := goal_gate.check("orch start --role worker", args, cwd):
+        print(exempt, file=sys.stderr)
     done = runner.bounded(found.argv, START_TIMEOUT)
     if done.code == runner.TIMED_OUT and not done.out:
         raise log.RefusedError(

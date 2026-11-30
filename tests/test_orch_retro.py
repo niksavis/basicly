@@ -82,6 +82,11 @@ def orchestrator(repo: Path, monkeypatch: pytest.MonkeyPatch) -> dict[str, list[
         def comments(self, name: str) -> list[str]:
             return list(notes.get(name, []))
 
+        def notes(self, name: str) -> list[dict[str, object]]:
+            day = log.utc_now().date().isoformat()
+            held = [f"[goal {day} proj]", *notes.get(name, [])]
+            return [{"id": f"{name}#ev-{n}", "text": text} for n, text in enumerate(held)]
+
         def comment(self, name: str, text: str) -> None:
             notes.setdefault(name, []).append(text)
 
@@ -143,6 +148,8 @@ SEND = (
     "l",
     "--proof",
     "p",
+    "--repo",
+    "proj",
 )
 
 

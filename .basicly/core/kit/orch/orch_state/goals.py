@@ -232,11 +232,14 @@ def text(entry: Entry, reply: tuple[str, str, str]) -> str:
     ])
 
 
-def _repo(workspace: Path, name: str) -> str:
+def project_root(workspace: Path, name: str) -> Path:
+    return workspace if name == workspace.name else workspace / name
+
+
+def check_repo(workspace: Path, name: str, usage: str = USAGE) -> str:
     if not NAME.fullmatch(name):
-        raise RefusedError(f"--repo {name!r} is not a project name; run: {USAGE}")
-    root = workspace if name == workspace.name else workspace / name
-    if not (root / ".git").exists():
+        raise RefusedError(f"--repo {name!r} is not a project name; run: {usage}")
+    if not (project_root(workspace, name) / ".git").exists():
         raise RefusedError(f"--repo {name}: it is not a git repository of the workspace")
     return name
 
@@ -261,7 +264,7 @@ def set_goal(args: argparse.Namespace, cwd: Path, environ: dict[str, str], call:
     if root is None or not adapter.is_file():
         raise RefusedError(NO_SOURCE.format(adapter=adapter, usage=USAGE))
     workspace = log.repo_root(cwd)
-    repo = _repo(workspace, args.repo)
+    repo = check_repo(workspace, args.repo)
     goal = _line("--goal", args.goal)
     proof = check_proof(args.proof, repo)
     day = log.utc_now().date().isoformat()

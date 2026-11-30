@@ -52,7 +52,8 @@ def test_a_record_with_no_handover_shows_every_note_and_says_none_found() -> Non
 
 
 def test_the_goals_of_today_stand_before_the_owner_items() -> None:
-    shown = brief.render("dev-x", _notes("[handover] goal B"), [], goals=["- proj: ship it"])
+    today = brief.Today(goals=["- proj: ship it"])
+    shown = brief.render("dev-x", _notes("[handover] goal B"), [], today=today)
 
     assert "goals of today (1):\n- proj: ship it" in shown
     assert shown.index("goals of today") < shown.index("owner items (0):")
