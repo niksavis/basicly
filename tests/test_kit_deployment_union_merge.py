@@ -272,3 +272,84 @@ def test_the_gate_refuses_a_union_declared_on_a_derived_file(
     assert completed.returncode == 1
     assert "merge: union on a derived file" in completed.stderr
     assert (LEDGER_RELATIVE / "snapshot.jsonl").as_posix() in completed.stderr
+
+
+def _shared_record_branches(host: Path, env: dict[str, str]) -> tuple[Path, dict[str, str]]:
+
+    ledger = host / LEDGER_RELATIVE
+    _append(ledger, "basicly-base")
+    git(host, env, "add", "-A")
+    git(host, env, "commit", "-qm", "base")
+    holders = {"a": "ann", "b": "bob"}
+    for agent, holder in holders.items():
+        git(host, env, "checkout", "-qb", f"agent-{agent}", "main")
+        events.append(
+            ledger,
+            [
+                events.Draft(
+                    "basicly-base",
+                    events.KIND_FIELD,
+                    {"name": events.HOLDER_FIELD, "value": holder},
+                ),
+                events.Draft("basicly-base", events.KIND_COMMENT, {"text": f"from {agent}"}),
+            ],
+            actor=f"agent-{agent}",
+            clock=lambda: CLOCK,
+        )
+        git(host, env, "add", "-A")
+        git(host, env, "commit", "-qm", f"agent {agent} updates the shared record")
+    git(host, env, "checkout", "-q", "main")
+    heads = {
+        agent: git(host, env, "rev-parse", f"agent-{agent}").stdout.strip() for agent in holders
+    }
+    return ledger, heads
+
+
+def _identities(host: Path, env: dict[str, str], ref: str) -> set[str]:
+
+    found: set[str] = set()
+    listed = git(host, env, "ls-tree", "-r", "--name-only", ref, LEDGER_RELATIVE.as_posix())
+    for path in listed.stdout.split():
+        if Path(path).name.startswith("events-"):
+            shown = git(host, env, "show", f"{ref}:{path}").stdout
+            found |= {line for line in shown.splitlines() if line.strip()}
+    return found
+
+
+def _integrate(host: Path, env: dict[str, str], how: str, branch: str) -> list[int]:
+
+    def run(*args: str) -> int:
+        done = subprocess.run(
+            ["git", "-C", str(host), *args], capture_output=True, text=True, check=False, env=env
+        )
+        return done.returncode
+
+    if how == "merge":
+        return [run("merge", "-q", "--no-ff", "--no-edit", branch)]
+    if how == "squash":
+        return [run("merge", "-q", "--squash", branch), run("commit", "-qm", f"squash {branch}")]
+    return [
+        run("checkout", "-q", "-B", f"rebased-{branch}", branch),
+        run("rebase", "-q", "main"),
+        run("checkout", "-q", "main"),
+        run("merge", "-q", "--ff-only", f"rebased-{branch}"),
+    ]
+
+
+@pytest.mark.parametrize("how", ["merge", "squash", "rebase"])
+@pytest.mark.parametrize("first,second", [("a", "b"), ("b", "a")])
+def test_the_second_pull_request_lands_unchanged_after_the_first_whatever_the_strategy(
+    host: Path, env: dict[str, str], how: str, first: str, second: str
+) -> None:
+    ledger, heads = _shared_record_branches(host, env)
+    lines = {agent: _identities(host, env, f"agent-{agent}") for agent in heads}
+
+    assert set(_integrate(host, env, how, f"agent-{first}")) == {0}
+    assert git(host, env, "rev-parse", f"agent-{second}").stdout.strip() == heads[second]
+    assert set(_integrate(host, env, how, f"agent-{second}")) == {0}
+
+    assert lines["a"] | lines["b"] <= _identities(host, env, "HEAD")
+    state = _folded(ledger)["basicly-base"]
+    assert {"from a", "from b"} <= {str(comment) for comment in state.comments}
+    assert state.contested == ["ann", "bob"]
+    assert git(host, env, "status", "--porcelain").stdout.strip() == ""
