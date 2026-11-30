@@ -359,6 +359,7 @@ def _record(root: Path, record: str, proof: dict[str, str]) -> str:
             "base": checkout.current_branch(root),
             "run": proof["run"],
             "tree": proof["tree"],
+            "lane": proof.get("lane", ""),
         },
     )
     return ""
@@ -366,7 +367,7 @@ def _record(root: Path, record: str, proof: dict[str, str]) -> str:
 
 def finish(root: Path, lane: str, record: str) -> list[str]:
     proof = proved(root, lane)
-    if refused := _record(root, record, proof):
+    if refused := _record(root, record, {**proof, "lane": lane}):
         return [refused]
     notes: list[str] = []
     base = checkout.current_branch(root)

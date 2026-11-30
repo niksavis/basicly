@@ -141,7 +141,13 @@ def test_stale_confirmation_does_not_authorize_completion(tmp_path: Path, eviden
     assert written == []
 
 
-LANDED = {"status": "ci-verified", "head": "c0ffee", "run": "https://ci/run/1", "tree": "7ree"}
+LANDED = {
+    "status": "ci-verified",
+    "head": "c0ffee",
+    "run": "https://ci/run/1",
+    "tree": "7ree",
+    "lane": "feat",
+}
 
 
 @pytest.fixture
@@ -193,13 +199,21 @@ def landing(monkeypatch: pytest.MonkeyPatch):
 
     monkeypatch.setattr(process_confirmation.tracker, "write", write)
     monkeypatch.setattr(process_confirmation.tracker, "check_close", lambda *_a: None)
-    return SimpleNamespace(report=report, state=state, written=written, refusals=refusals)
+    missing: set[str] = set()
+    monkeypatch.setattr(
+        process_confirmation.checkout,
+        "git",
+        lambda args, **_k: SimpleNamespace(returncode=1 if args[-1] in missing else 0),
+    )
+    return SimpleNamespace(
+        report=report, state=state, written=written, refusals=refusals, missing=missing
+    )
 
 
 def test_a_landed_record_is_confirmed_from_its_landing_workflows_and_closed(
     tmp_path: Path, landing
 ) -> None:
-    closed, said = process_confirmation.land_close(tmp_path, "item")
+    closed, said = process_confirmation.land_close(tmp_path, "item", "feat")
 
     assert closed, said
     assert [args[0] for args in landing.written] == ["confirm", "close"]
@@ -214,8 +228,8 @@ def test_a_resume_after_the_confirm_closes_without_confirming_twice(
 ) -> None:
     landing.refusals.append("vault busy")
 
-    first = process_confirmation.land_close(tmp_path, "item")
-    second = process_confirmation.land_close(tmp_path, "item")
+    first = process_confirmation.land_close(tmp_path, "item", "feat")
+    second = process_confirmation.land_close(tmp_path, "item", "feat")
 
     assert first == (False, "closing item was refused: vault busy")
     assert second[0] is True
@@ -223,10 +237,10 @@ def test_a_resume_after_the_confirm_closes_without_confirming_twice(
 
 
 def test_a_resume_after_the_close_writes_nothing(tmp_path: Path, landing) -> None:
-    assert process_confirmation.land_close(tmp_path, "item")[0]
+    assert process_confirmation.land_close(tmp_path, "item", "feat")[0]
     landing.written.clear()
 
-    closed, said = process_confirmation.land_close(tmp_path, "item")
+    closed, said = process_confirmation.land_close(tmp_path, "item", "feat")
 
     assert closed
     assert "already closed" in said
@@ -241,7 +255,7 @@ def test_a_check_the_landing_workflows_do_not_run_is_refused_by_name(
         "command": ["uv", "run", "python", ".scripts/x.py"],
     })
 
-    closed, said = process_confirmation.land_close(tmp_path, "item")
+    closed, said = process_confirmation.land_close(tmp_path, "item", "feat")
 
     assert not closed
     assert "Script reports" in said and "confirm" in said
@@ -251,10 +265,30 @@ def test_a_check_the_landing_workflows_do_not_run_is_refused_by_name(
 def test_a_record_without_a_verified_landing_is_refused(tmp_path: Path, landing) -> None:
     landing.state.artifacts.clear()
 
-    closed, said = process_confirmation.land_close(tmp_path, "item")
+    closed, said = process_confirmation.land_close(tmp_path, "item", "feat")
 
     assert not closed
     assert "no ci-verified landing" in said
+    assert landing.written == []
+
+
+def test_a_resume_from_another_lane_is_refused_by_name(tmp_path: Path, landing) -> None:
+    closed, said = process_confirmation.land_close(tmp_path, "item", "other")
+
+    assert not closed
+    assert "landed from lane feat, not other" in said
+    assert landing.written == []
+
+
+def test_a_planned_test_file_missing_from_the_landed_commit_is_refused(
+    tmp_path: Path, landing
+) -> None:
+    landing.missing.add("c0ffee:tests/test_a.py")
+
+    closed, said = process_confirmation.land_close(tmp_path, "item", "feat")
+
+    assert not closed
+    assert "Two orders merge" in said
     assert landing.written == []
 
 

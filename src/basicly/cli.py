@@ -4767,8 +4767,12 @@ def _cmd_worktree_merge(args: argparse.Namespace) -> int:
         return 1
     pr = delivery == delivery_pr.ADAPTER
     mode = ci_landing.MODE if pr else args.mode
-    if args.close and worktree.load_session(args.name, root) is None:
-        return _close_landed(root, args.bead)
+    close = getattr(args, "close", False)
+    if close and mode != ci_landing.MODE:
+        ui.fail("--close confirms from the landing workflows; land with --mode ci or --delivery pr")
+        return 1
+    if close and worktree.load_session(args.name, root) is None:
+        return _close_landed(root, args.bead, args.name)
     try:
         with landing_lock.hold(root, lane=args.name, record=args.bead, wait_s=args.wait * 60):
             result = merge.merge_worktree(
@@ -4787,13 +4791,13 @@ def _cmd_worktree_merge(args: argparse.Namespace) -> int:
         notes = _clean_landed_lane(root, args.name)
     for note in notes:
         print(f"  {note}")
-    if args.close and result.merged and not notes:
-        return _close_landed(root, args.bead)
+    if close and result.merged and not notes:
+        return _close_landed(root, args.bead, args.name)
     return 0 if result.merged and not notes else 1
 
 
-def _close_landed(root: Path, record: str) -> int:
-    closed, said = process_confirmation.land_close(root, record)
+def _close_landed(root: Path, record: str, lane: str) -> int:
+    closed, said = process_confirmation.land_close(root, record, lane)
     print(f"  {record}: {said}")
     return 0 if closed else 1
 
