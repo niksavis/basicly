@@ -105,6 +105,18 @@ class Gh:
         return handler(argv) if handler else None
 
     def _list(self, argv: list[str]) -> str:
+        if "--state" in argv and self._value(argv, "--state") == "merged":
+            return json.dumps([
+                {
+                    "number": pr["number"],
+                    "url": pr["url"],
+                    "headRefName": pr["branch"],
+                    "headRefOid": pr["headRefOid"],
+                    "mergeCommit": {"oid": self.merged},
+                }
+                for pr in self.prs
+                if pr["state"] == "MERGED"
+            ])
         if "--head" not in argv:
             return json.dumps([
                 {"headRefName": pr["branch"], "headRefOid": pr["headRefOid"]} for pr in self.prs
