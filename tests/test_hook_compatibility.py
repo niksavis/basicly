@@ -186,11 +186,7 @@ def test_a_minimal_consumer_job_keeps_the_upstream_argument_behaviour(
     assert config.read_bytes() == amended
 
     intended = sorted(STAGED_FILENAMES) if argument == "{staged_files}" else [argument]
-    if os.name == "nt":
-        assert result.returncode != 0, "upstream Lefthook 2.2.2 now carries the quote on Windows"
-        assert _recorded(repo) is None
-    else:
-        assert result.returncode == 0, (result.stdout + result.stderr).decode(
-            "utf-8", "backslashreplace"
-        )
-        assert _recorded(repo) == intended
+    assert result.returncode == 0, (result.stdout + result.stderr).decode(
+        "utf-8", "backslashreplace"
+    )
+    assert _recorded(repo) == intended

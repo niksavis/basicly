@@ -281,7 +281,7 @@ cannot be reviewed.
 | model vendors | model ids, prices, per-surface caps | a committed model map, generated from a reviewed anchors file | the drift check reports and never writes, so an upstream edit can never change which model runs someone's code |
 | GitHub Actions | five workflows on three platforms | the workflow files in this repository | CI failing does not block a local landing; the loop's verify step runs the same checks |
 | `uv` and CPython | the runtime every projected hook shells out to | `requires-python` in `pyproject.toml` | a consumer without the runtime on `PATH` reaches the bootstrap shim |
-| Lefthook | the shared runner for Git and agent hooks | official upstream 2.2.2 release archives for six platform variants, hash-checked before materialization | a missing or altered repository binary fails the hook check |
+| Lefthook | the shared runner for Git and agent hooks | official upstream 2.2.4 release archives for six platform variants, hash-checked before materialization | a missing or altered repository binary fails the hook check |
 | ~~the external tracker binary~~ | **none. It was removed 2026-08-18 and no code path spawns it** | — | §37 is the closing account of it |
 
 **The projected guidance is the one contract every agent family does standardize.** That
@@ -1136,14 +1136,13 @@ history or merge rules.
 
 **Windows executes the same configured jobs.** Every platform runs the official upstream
 Lefthook release, and the repository owns no binary, archive or patch. Official Lefthook
-2.2.2 starts a job on Windows as the raw command line `"sh" -c "<job>"`, so Windows removes
-a double quote inside the job before `sh` reads it. basicly's managed job is not exposed to
-that. It uses no filename placeholder, it carries its specification in the environment, and
+2.2.4 starts a job on Windows through the same quoted `sh -c` call as on Linux and macOS
+(upstream pull request 1464), so a double quote inside a job reaches `sh` unchanged. Lefthook
+2.2.2 removed it. basicly's managed job does not depend on either behaviour. It uses no
+filename placeholder, it carries its specification in the environment, and
 `lefthook-runtime.py` reads the staged file list from Git and hands each name to the hook
 script as a separate argument. A consumer job that expands a filename placeholder or Git
-argument with unsafe shell characters gets upstream's behaviour, which a global Lefthook
-install gets too. A command that uses the argument as a file path fails the hook because the
-mangled path does not exist. Snapshot normalization
+argument gets upstream's behaviour, which a global Lefthook install gets too. Snapshot normalization
 refreshes CRLF index metadata only when the staged tree hash remains identical. Directory
 junctions share dependencies when native symlinks are unavailable. A failed link refuses
 the snapshot instead of copying a large environment or losing shared usage writes.

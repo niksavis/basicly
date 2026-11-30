@@ -1,0 +1,1 @@
+- **basicly bundles Lefthook 2.2.4.** The bundled hook runner moves from 2.2.2 to 2.2.4, each asset checked against the upstream checksums file. On Windows, Lefthook 2.2.4 keeps a double quote inside a job command, the same as on Linux and macOS (basicly-ihygi2d).

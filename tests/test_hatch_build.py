@@ -79,7 +79,7 @@ def test_distributions_bundle_verified_assets_and_sdist_rebuilds_offline(
             runtime.parent.mkdir(parents=True, exist_ok=True)
             runtime.write_text("runtime only\n", encoding="utf-8")
     output = tmp_path / "distributions"
-    (work_repo / "build/lefthook/2.2.2/unrelated.bin").write_bytes(b"not a pinned artifact")
+    (work_repo / "build/lefthook/2.2.4/unrelated.bin").write_bytes(b"not a pinned artifact")
     build = subprocess.run(
         ["uv", "build", "--out-dir", str(output)],
         cwd=work_repo,
