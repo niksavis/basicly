@@ -414,7 +414,7 @@ name = "lint-imports"
 # package: every lane adding a new module failed with `module basicly.<new> does not exist`,
 # a finding no amount of bounded rework could act on.
 command = ["uv", "run", "lint-imports"]
-modes = ["full"]
+modes = ["fast", "full"]
 inputs = ["src/**/*.py", ".importlinter", "uv.lock"]
 
 
