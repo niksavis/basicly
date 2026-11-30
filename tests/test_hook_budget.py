@@ -2,6 +2,11 @@ from __future__ import annotations
 
 import importlib.util
 import re
+import shutil
+import subprocess
+import sys
+import sysconfig
+import time
 import tomllib
 from pathlib import Path
 from typing import Any
@@ -16,6 +21,15 @@ TEST_RUN = re.compile(
     r"(^|\s)(pytest|py\.test|vitest|jest)(\s|$)|\b(npm|pnpm|yarn) (run )?test\b|(^|\s)pyright(\s|$)"
 )
 LEDGER_PATHS = (".basicly/ledger", "basicly.d/x.toml", "pyproject.toml")
+SECONDS = 10.0
+
+
+def _timed_argv(name: str) -> list[str]:
+    if name == "lint-imports":
+        binary = shutil.which("lint-imports", path=sysconfig.get_path("scripts"))
+        assert binary is not None
+        return [binary, "--no-cache"]
+    return [sys.executable, str(ROOT / ".scripts" / "check_docs_citations.py")]
 
 
 def _check_runner() -> Any:
@@ -94,7 +108,15 @@ def test_a_one_file_change_selects_only_seconds_long_local_checks() -> None:
         "waivers",
         "release-notes",
         "corpus-drift",
+        "lint-imports",
+        "docs-citations",
     }
+    for name in ("lint-imports", "docs-citations"):
+        started = time.monotonic()
+        done = subprocess.run(_timed_argv(name), cwd=ROOT, capture_output=True, check=False)
+        took = time.monotonic() - started
+        assert done.returncode == 0, (name, done.stdout[-400:])
+        assert took < SECONDS, f"{name} took {took:.1f} s, over the {SECONDS:.0f} s budget"
 
 
 def test_the_live_ledger_tests_run_in_full_only_and_ledger_fsck_stays_in_fast() -> None:
