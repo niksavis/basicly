@@ -400,6 +400,13 @@ strictly mechanical and lossless — a formatter, an import sorter. The check
 still runs afterwards either way, so a `fix_command` never turns a red into a
 green by itself.
 
+The pre-commit hook runs each `fix_command` on the staged files first. A check
+with `staged_suffix` gets the matching staged paths as arguments. A check with
+`inputs` and no `staged_suffix` gets them only with `fix_paths = true`, so a
+fixer that scopes itself, such as `format --changed`, runs with no paths. A
+`fix_command` that exits non-zero, or cannot start, fails the commit and names
+the check and its exit code.
+
 ## How the gate reaches a bead
 
 You almost never record it by hand. The build→verify `loop advance` is the only
