@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import argparse
 import contextlib
+import json
 from pathlib import Path
 
 import pytest
@@ -145,8 +146,11 @@ def test_a_pr_delivery_lands_through_the_adapter_and_never_dispatches_a_land_ref
 ) -> None:
     delivered: list[tuple[ci_landing.Candidate, str]] = []
 
-    def deliver(_root: Path, candidate: ci_landing.Candidate, base: str) -> delivery_pr.Landed:
+    def deliver(
+        _root: Path, candidate: ci_landing.Candidate, base: str, clock: ci_landing.Clock
+    ) -> delivery_pr.Landed:
         delivered.append((candidate, base))
+        clock.mark("verify")
         return delivery_pr.Landed("f" * 40, "https://example.invalid/pull/5", ("run",), ())
 
     monkeypatch.setattr(delivery_pr, "deliver", deliver)
@@ -162,13 +166,16 @@ def test_a_pr_delivery_lands_through_the_adapter_and_never_dispatches_a_land_ref
     assert delivered == [
         (ci_landing.Candidate("feat", "basicly-onb.5", "abc123", "def456"), "main")
     ]
+    timings = json.loads((tmp_path / merge.LANDING_TIMINGS_FILE).read_text(encoding="utf-8"))
+    stages = [stage for stage, _ in timings["basicly-onb.5"][-1]["stages"]]
+    assert stages[-2:] == ["verify", "merge"]
 
 
 @pytest.mark.usefixtures("lane")
 def test_a_refused_pr_delivery_lands_nothing_and_names_the_cause(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
-    def refuse(*_a: object) -> delivery_pr.Landed:
+    def refuse(*_a: object, **_k: object) -> delivery_pr.Landed:
         raise delivery_pr.PrDeliveryError("quality-gates.yml run R ended failure")
 
     monkeypatch.setattr(delivery_pr, "deliver", refuse)

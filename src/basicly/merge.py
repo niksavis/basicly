@@ -228,7 +228,9 @@ def _deliver_pr(
         session.name, clock.bead, subject.destination, subject.candidate
     )
     try:
-        landed = delivery_pr.deliver(clock.repo_root, candidate, session.base)
+        landed = delivery_pr.deliver(
+            clock.repo_root, candidate, session.base, clock=ci_landing.Clock(mark=clock.mark)
+        )
     except delivery_pr.PrDeliveryError as error:
         orch_note.note(clock.repo_root, item=clock.bead, last=f"pr: {error}", ok=False)
         return MergeResult(session.name, "verify-failed", str(error))

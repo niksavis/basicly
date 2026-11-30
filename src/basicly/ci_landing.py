@@ -51,6 +51,7 @@ class Candidate:
 class Clock:
     sleep: Callable[[float], None] = time.sleep
     monotonic: Callable[[], float] = time.monotonic
+    mark: Callable[[str], None] = lambda _stage: None
 
 
 def _dispatch_inputs(path: Path) -> frozenset[str] | None:
