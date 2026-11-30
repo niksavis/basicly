@@ -12,6 +12,7 @@ LOCK_FILE = Path(".basicly/usage/landing.lock")
 LIMIT_S = 3600.0
 POLL_S = 5.0
 UNLOCK = "basicly worktree unlock --lane {lane}"
+RELEASE_LANE = "release-"
 
 
 class LandingLockedError(RuntimeError):
@@ -78,7 +79,21 @@ def gone(found: Holder, alive: Callable[[int], bool] = _alive) -> bool:
     return found.pid is not None and not alive(found.pid)
 
 
-def refusal(found: Holder, alive: Callable[[int], bool] = _alive) -> str:
+def _kind(found: Holder) -> str:
+    return "a release" if found.lane.startswith(RELEASE_LANE) else "another landing"
+
+
+def _retry(lane: str) -> str:
+    if lane.startswith(RELEASE_LANE):
+        return "run the release again"
+    return "run the merge again, or pass --wait"
+
+
+def refusal(
+    found: Holder,
+    alive: Callable[[int], bool] = _alive,
+    retry: str = "run the merge again, or pass --wait",
+) -> str:
     minutes = found.age_s / 60
     if gone(found, alive):
         return (
@@ -93,8 +108,8 @@ def refusal(found: Holder, alive: Callable[[int], bool] = _alive) -> str:
             f"taken; if no landing runs, remove it with {UNLOCK.format(lane=found.lane)}"
         )
     return (
-        f"another landing holds the lock: {found.lane} ({found.record}, pid {found.pid}), "
-        f"{minutes:.0f} min old; wait until it ends and run the merge again, or pass --wait"
+        f"{_kind(found)} holds the lock: {found.lane} ({found.record}, pid {found.pid}), "
+        f"{minutes:.0f} min old; wait until it ends and {retry}"
     )
 
 
@@ -114,7 +129,7 @@ def hold(
         if found is None:
             continue
         if found.age_s > LIMIT_S or gone(found) or time.monotonic() - started >= wait_s:
-            raise LandingLockedError(refusal(found))
+            raise LandingLockedError(refusal(found, retry=_retry(lane)))
         sleep(POLL_S)
     try:
         yield

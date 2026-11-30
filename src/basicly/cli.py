@@ -3052,6 +3052,23 @@ def cmd_release(args: argparse.Namespace) -> int:
     plan = release.plan_release(repo_root, args.version, date=args.date)
     print(f"release:  {plan.current_tag} -> {plan.tag} on {plan.date}")
     sys.stdout.flush()
+    if args.dry_run:
+        return _release_run(args, repo_root, plan, pr=False)
+    try:
+        with landing_lock.hold(
+            repo_root,
+            lane=f"{landing_lock.RELEASE_LANE}{plan.tag}",
+            record=args.issue,
+        ):
+            return _release_run(args, repo_root, plan, pr=pr)
+    except landing_lock.LandingLockedError as error:
+        print(f"refused:  release {plan.tag} did not start: {error}", file=sys.stderr)
+        return 1
+
+
+def _release_run(
+    args: argparse.Namespace, repo_root: Path, plan: release.ReleasePlan, *, pr: bool
+) -> int:
     result = release.run_release(
         repo_root,
         plan,
