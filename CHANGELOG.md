@@ -6,6 +6,8 @@ to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+This patch release makes the release report tell verification and publication apart for a landing through a pull request. A pr delivery landing now records the CI wait as a `verify` stage and the GitHub merge as a `merge` stage, and `basicly usage release TAG` labels them verification and publication (basicly-ffo5okw).
+
 ## v0.57.2 - 2026-11-30
 
 Delta: v0.57.1..v0.57.2
