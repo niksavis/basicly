@@ -10,6 +10,8 @@ from pathlib import Path
 
 import pytest
 
+from basicly.config import load_verify_config
+
 REPO_ROOT = Path(__file__).resolve().parents[1]
 
 
@@ -131,3 +133,9 @@ def test_the_board_producer_does_not_import_supervise(module: str) -> None:
     assert imported, "no imports were read, so this probe proves nothing"
     assert "supervise" not in imported
     assert not any(name.endswith(".supervise") for name in imported)
+
+
+def test_the_contracts_run_in_the_fast_pre_commit_mode() -> None:
+    check = {item.name: item for item in load_verify_config(REPO_ROOT).checks}["lint-imports"]
+    assert {"fast", "full"} <= check.modes
+    assert "src/**/*.py" in check.inputs
