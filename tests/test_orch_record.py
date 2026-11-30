@@ -10,6 +10,8 @@ from typing import Any
 
 import pytest
 
+from tests.orch_goal_fake import goal_of_today
+
 REPO = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(REPO / ".basicly" / "core" / "kit" / "orch"))
 
@@ -266,9 +268,10 @@ def test_a_risk_refusal_names_every_problem_at_once_and_its_example_passes(
 
 
 def test_send_order_says_it_printed_the_order_and_sent_nothing(
-    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+    tmp_path: Path, capsys: pytest.CaptureFixture[str], monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    argv = ["send", "--order", "--to", "app", "--record", "x-1"]
+    goal_of_today(monkeypatch, tmp_path, "app", "x-0")
+    argv = ["send", "--order", "--to", "app", "--record", "x-1", "--repo", "app"]
     argv += ["--goal", "ship", "--limits", "no push", "--proof", "tests pass"]
     assert cli.run(argv, tmp_path, {}) == 0
     first, *rest = capsys.readouterr().out.splitlines()
@@ -355,15 +358,15 @@ def test_start_runs_a_worker_only_through_the_session_adapter(tmp_path: Path) ->
 
 
 def test_orch_start_runs_the_session_adapter_and_passes_its_exit_code(
-    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+    tmp_path: Path, capsys: pytest.CaptureFixture[str], monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    (tmp_path / ".git").mkdir()
+    goal_of_today(monkeypatch, tmp_path, "app", "x-0")
     root = _adapter(tmp_path)
     adapter = root / start.ADAPTER
     adapter.write_text('#!/bin/sh\necho "adapter $*"\nexit 3\n', encoding="utf-8")
     adapter.chmod(0o755)
     argv = ["start", "--vendor", "claude", "--role", "worker", "--name", "app-fix"]
-    argv += ["--dir", str(tmp_path / "app")]
+    argv += ["--dir", str(tmp_path / "app"), "--repo", "app"]
     environ = {"ORCH_STATE_ROOT": str(root)}
     assert cli.run(argv, tmp_path, environ) == 3
     assert capsys.readouterr().out == f"adapter start app-fix --dir {tmp_path / 'app'}\n"
@@ -372,14 +375,14 @@ def test_orch_start_runs_the_session_adapter_and_passes_its_exit_code(
 def test_orch_start_refuses_by_name_when_the_session_adapter_hangs(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    (tmp_path / ".git").mkdir()
+    goal_of_today(monkeypatch, tmp_path, "app", "x-0")
     root = _adapter(tmp_path)
     adapter = root / start.ADAPTER
     adapter.write_text("#!/bin/sh\nsleep 5\n", encoding="utf-8")
     adapter.chmod(0o755)
     monkeypatch.setattr(cli, "START_TIMEOUT", 0.2)
     argv = ["start", "--vendor", "claude", "--role", "worker", "--name", "app-fix"]
-    argv += ["--dir", str(tmp_path)]
+    argv += ["--dir", str(tmp_path), "--repo", "app"]
     with pytest.raises(log.RefusedError, match=r"did not finish within 0.2 s"):
         cli.run(argv, tmp_path, {"ORCH_STATE_ROOT": str(root)})
 

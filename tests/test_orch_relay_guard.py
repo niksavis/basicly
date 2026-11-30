@@ -10,6 +10,8 @@ from typing import Any
 
 import pytest
 
+from tests.orch_goal_fake import goal_of_today
+
 PACKAGE = Path(__file__).resolve().parent.parent / ".basicly" / "core" / "kit" / "orch"
 sys.path.insert(0, str(PACKAGE))
 
@@ -21,6 +23,7 @@ messages = importlib.import_module("orch_relay.messages")
 cli = importlib.import_module("orch_lessons.cli")
 start_steps = importlib.import_module("orch_state.start_steps")
 reporter = importlib.import_module("orch_state.reporter")
+record = importlib.import_module("orch_relay.record")
 
 ORCH_ID = "0a1b2c3d-orchestrator-session"
 WORKER_ID = "9f8e7d6c-worker-session"
@@ -252,8 +255,11 @@ def test_an_orchestrator_before_orch_brief_is_refused_by_name(workspace: Path, g
     start_steps.gate(group, workspace, {})
 
 
-def test_orch_send_is_refused_before_orch_brief_and_runs_after_it(workspace: Path) -> None:
-    argv = ["send", "--order", "--to", "dev", "--record", "dev-1"]
+def test_orch_send_is_refused_before_orch_brief_and_runs_after_it(
+    workspace: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    goal_of_today(monkeypatch, workspace, "dev", "dev-1")
+    argv = ["send", "--order", "--to", "dev", "--record", "dev-1", "--repo", "dev"]
     argv += ["--goal", "ship", "--limits", "no push", "--proof", "tests pass"]
     with pytest.raises(log.RefusedError, match=r"orch send refuses: this Orchestrator session"):
         cli.run(argv, workspace, ORCH_ENV)

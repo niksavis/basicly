@@ -23,6 +23,9 @@ SESSION = {"ORCH_SESSION_ID": "s1", "CLAUDE_CODE_SESSION_ID": "s1"}
 GOAL = "deliver orch goal set"
 PROOF = "gh pr list --repo owner/proj --state merged"
 SET = ("goal", "set", "--repo", "proj", "--goal", GOAL, "--proof", PROOF)
+STATUS = {"proj-12": "open", "proj-13": "in_progress", "proj-9": "closed"}
+ORDER = ("send", "--order", "--to", "proj", "--record", "proj-1", "--goal", "g", "--limits", "l")
+SEND = (*ORDER, "--proof", "p", "--repo", "proj")
 
 
 @pytest.fixture
@@ -65,6 +68,11 @@ def notes(monkeypatch: pytest.MonkeyPatch) -> list[dict[str, object]]:
 
         def comment(self, _name: str, text: str) -> None:
             held.append({"id": f"dev-1#ev-{len(held) + 1}", "at": NOW.isoformat(), "text": text})
+
+        def show(self, name: str) -> dict[str, object]:
+            if name not in STATUS:
+                raise log.RefusedError(f"the tracker refused: the ledger holds no record {name}")
+            return {"record": name, "status": STATUS[name]}
 
     monkeypatch.setattr(record, "Tracker", Fake)
     return held
@@ -289,3 +297,117 @@ def test_a_reply_with_a_line_separator_cannot_add_a_proof_line(
         "text": f"[goal {DAY} proj]\nGoal: g\nProof: {PROOF}\nProof: git -C proj push",
     }
     assert [goal.proof for goal in goals.of_day([twice], DAY)] == [PROOF]
+
+
+def _session_adapter(repo: Path) -> Path:
+    ran = repo / "adapter-ran"
+    path = repo / ".orchestrator" / "bin" / "session"
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(f"#!/bin/sh\ntouch {ran}\n", encoding="utf-8")
+    path.chmod(0o755)
+    return ran
+
+
+def _start(repo: Path) -> list[str]:
+    argv = ["start", "--vendor", "claude", "--role", "worker", "--name", "proj-fix"]
+    return [*argv, "--dir", str(repo / "proj"), "--repo", "proj"]
+
+
+@pytest.mark.parametrize("command", ["orch send --order", "orch start --role worker"])
+def test_an_order_or_a_start_with_no_goal_of_today_is_refused_by_name(
+    repo: Path, notes: list[dict[str, object]], command: str
+) -> None:
+    ran = _session_adapter(repo)
+    argv = list(SEND) if command.startswith("orch send") else _start(repo)
+
+    with pytest.raises(
+        log.RefusedError,
+        match=rf"{command} refuses proj: it has no goal of today.*orch goal set --repo proj",
+    ):
+        cli.run(argv, repo, SESSION)
+
+    assert notes == [] and not ran.exists()
+
+
+def test_a_worker_start_without_repo_is_refused_before_the_adapter_runs(
+    repo: Path, notes: list[dict[str, object]]
+) -> None:
+    ran = _session_adapter(repo)
+
+    with pytest.raises(log.RefusedError, match=r"name the project with --repo NAME"):
+        cli.run(_start(repo)[:-2], repo, SESSION)
+
+    assert notes == [] and not ran.exists()
+
+
+def test_a_project_with_a_goal_of_today_passes_and_logs_no_exempt_use(
+    repo: Path, notes: list[dict[str, object]], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    adapter(repo)
+    real = runner.bounded
+    answer(monkeypatch)
+    ran = _session_adapter(repo)
+    assert cli.run(list(SET), repo, SESSION) == 0
+    monkeypatch.setattr(runner, "bounded", real)
+
+    assert cli.run(list(SEND), repo, SESSION) == 0
+    assert cli.run(_start(repo), repo, SESSION) == 0
+
+    assert len(notes) == 1 and ran.exists()
+
+
+def test_a_repair_order_passes_and_orch_brief_counts_the_exempt_use(
+    repo: Path, notes: list[dict[str, object]], capsys: pytest.CaptureFixture[str]
+) -> None:
+    repair = [*SEND, "--purpose", "repair", "--purpose-record", "proj-12"]
+
+    assert cli.run(repair, repo, SESSION) == 0
+    assert cli.run(["brief"], repo, SESSION) == 0
+
+    assert str(notes[0]["text"]).splitlines() == [
+        f"[exempt {DAY} proj repair proj-12]",
+        "Command: orch send --order",
+        "Use: 1 of 3",
+    ]
+    shown = capsys.readouterr().out
+    assert "exempt uses of today (1 of 3):\n- proj: repair for proj-12 (dev-1#ev-1)" in shown
+
+
+def test_a_fourth_exempt_use_in_one_day_is_refused_and_names_orch_goal_set(
+    repo: Path, notes: list[dict[str, object]]
+) -> None:
+    _session_adapter(repo)
+    stop = ["--purpose", "stop", "--purpose-record", "proj-13"]
+    assert cli.run([*SEND, *stop], repo, SESSION) == 0
+    assert cli.run([*_start(repo), *stop], repo, SESSION) == 0
+    assert cli.run([*SEND, *stop], repo, SESSION) == 0
+
+    with pytest.raises(
+        log.RefusedError,
+        match=r"fourth exempt use today: 3 were used.*"
+        r"orch goal set --repo proj --goal TEXT --proof COMMAND$",
+    ):
+        cli.run([*SEND, *stop], repo, SESSION)
+
+    assert [str(note["text"]).splitlines()[2] for note in notes] == [
+        "Use: 1 of 3",
+        "Use: 2 of 3",
+        "Use: 3 of 3",
+    ]
+
+
+@pytest.mark.parametrize(
+    ("extra", "message"),
+    [
+        (["--purpose", "repair"], "without --purpose-record"),
+        (["--purpose", "repair", "--purpose-record", "proj-9"], "proj-9: it is no open record"),
+        (["--purpose", "stop", "--purpose-record", "proj-77"], "proj-77: it is no open record"),
+    ],
+)
+def test_an_exempt_use_with_no_open_record_is_refused_and_not_counted(
+    repo: Path, notes: list[dict[str, object]], extra: list[str], message: str
+) -> None:
+    with pytest.raises(log.RefusedError, match=message):
+        cli.run([*SEND, *extra], repo, SESSION)
+
+    assert notes == []
