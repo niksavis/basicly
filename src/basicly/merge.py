@@ -577,6 +577,7 @@ def _merge_and_prove(
 LANDING_TIMINGS_FILE = Path(".basicly/usage/landing-timings.json")
 
 _SLOWEST_CHECKS = 4
+_DETAIL_MAX = 400
 
 
 class _Landing:
@@ -630,6 +631,8 @@ class _Landing:
                 "slowest_checks": [list(check) for check in self.checks],
                 "verify_run_id": self.report.run_id if self.report else "",
                 **({} if self.queue_wait_s is None else {"queue_wait_s": self.queue_wait_s}),
+                "detail": _stored_detail(result.detail),
+                "check_reasons": self._check_reasons(),
             },
         )
         if not result.merged:
@@ -639,10 +642,23 @@ class _Landing:
         )
         return replace(result, detail=f"{result.detail}; {self._headline(total)}{rerun}")
 
+    def _check_reasons(self) -> dict[str, str]:
+        results = self.report.results if self.report else ()
+        return {
+            r.name: _stored_detail(r.reuse_reason)
+            for r in results
+            if r.reuse_reason and not r.reused_from
+        }
+
     def _headline(self, total: float) -> str:
         top = sorted(self.stages, key=lambda span: -span[1])[:3]
         named = ", ".join(f"{stage} {seconds:.1f}s" for stage, seconds in top if seconds >= 0.05)
         return f"landing {total:.1f}s ({named})" if named else f"landing {total:.1f}s"
+
+
+def _stored_detail(text: str) -> str:
+    first = text.strip().splitlines()[0] if text.strip() else ""
+    return redact.redact_secrets(redact.redact_machine_paths(first))[:_DETAIL_MAX]
 
 
 def _write_landing_timing(repo_root: Path, bead: str, entry: dict[str, object]) -> None:

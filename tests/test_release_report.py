@@ -109,6 +109,42 @@ def test_repair_names_the_failed_landing_and_the_next_start_without_a_length(
     assert not any("repair" in line and line.rstrip().endswith("s") for line in lines)
 
 
+def test_a_rerun_names_its_reason_or_says_the_reason_is_unknown(repo: Path) -> None:
+    _landing(repo, "acme-1", "2026-11-30T10:30:00+00:00", 30.0, status="verify-failed")
+    _landing(repo, "acme-1", "2026-11-30T10:50:00+00:00", 60.0)
+    _landing(repo, "acme-2", "2026-11-30T11:05:00+00:00", 30.0, status="verify-failed")
+    merge._write_landing_timing(
+        repo,
+        "acme-2",
+        {
+            "recorded_at": "2026-11-30T11:20:00+00:00",
+            "status": "verify-failed",
+            "total_s": 30.0,
+            "stages": [["merge", 30.0]],
+            "detail": "VERIFY-FAILED — shard 5/12 failed",
+        },
+    )
+    merge._write_landing_timing(
+        repo,
+        "acme-2",
+        {
+            "recorded_at": "2026-11-30T11:40:00+00:00",
+            "status": "merged",
+            "total_s": 60.0,
+            "stages": [["merge", 60.0]],
+            "check_reasons": {"pytest": "changed: tests/test_x.py"},
+        },
+    )
+
+    lines = _report(repo)
+
+    acme_1, acme_2 = lines.index("record acme-1"), lines.index("record acme-2")
+    assert "  rerun: reason unknown" in lines[acme_1:acme_2]
+    tail = lines[acme_2:]
+    assert "  rerun: reason unknown" in tail
+    assert "  rerun: pytest: changed: tests/test_x.py" in tail
+
+
 def test_tokens_split_cached_from_uncached_and_are_never_called_cost(repo: Path) -> None:
     path = repo / run_record.RUN_RECORDS_FILE
     path.parent.mkdir(parents=True, exist_ok=True)

@@ -82,7 +82,18 @@ def _repair_lines(landings: Sequence[Mapping[str, object]]) -> list[str]:
             f"  repair: landing {failed.get('status')} at {failed.get('recorded_at')}, "
             f"next landing started {next_start}"
         )
+        lines += _rerun_lines(failed, after)
     return lines
+
+
+def _rerun_lines(failed: Mapping[str, object], after: Mapping[str, object]) -> list[str]:
+    reasons = after.get("check_reasons")
+    if isinstance(reasons, dict) and reasons:
+        return [f"  rerun: {name}: {why}" for name, why in sorted(reasons.items())]
+    detail = failed.get("detail")
+    if isinstance(detail, str) and detail:
+        return [f"  rerun: after landing {failed.get('status')}: {detail}"]
+    return [f"  rerun: reason {UNKNOWN}"]
 
 
 def _token_line(runs: Sequence[Mapping[str, object]]) -> str:
