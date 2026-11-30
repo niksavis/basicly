@@ -5264,7 +5264,7 @@ def _add_commit_parser(subparsers: argparse._SubParsersAction) -> None:
 def _add_decompose_parser(subparsers: argparse._SubParsersAction) -> None:
     decompose_parser = subparsers.add_parser(
         "decompose",
-        help="Turn a feature into child br issues + a computed dependency graph",
+        help="Turn a feature into child tracker records + a computed dependency graph",
     )
     decompose_parser.add_argument("feature", help="Parent feature issue id")
     decompose_parser.add_argument(
@@ -5364,7 +5364,7 @@ def _add_policy_parser(subparsers: argparse._SubParsersAction) -> None:
         "--type",
         required=True,
         choices=WORK_TYPES,
-        help="br work type whose required sections to emit",
+        help="tracker work type whose required sections to emit",
     )
     p_gate = policy_sub.add_parser(
         "gate", help="Show required/advisory gate status and the advance decision"
@@ -5448,7 +5448,7 @@ def _add_lane_selector_arg(parser: argparse.ArgumentParser) -> None:
         metavar="LABEL",
         help="Fan out over the beads carrying LABEL instead of the root's parent-child "
         "children, so a release cut can be assembled from beads that already have an "
-        "epic of origin (br permits one parent); the root then anchors the limit, the "
+        "epic of origin (the tracker permits one parent); the root then anchors the limit, the "
         "lock and the decision queue only",
     )
 
@@ -5475,7 +5475,7 @@ def _add_loop_input_args(parser: argparse.ArgumentParser) -> None:
     parser.add_argument(
         "--work-type",
         choices=WORK_TYPES,
-        help="Agent-proposed br work type, consumed by the classify phase",
+        help="Agent-proposed tracker work type, consumed by the classify phase",
     )
     parser.add_argument(
         "--children",
