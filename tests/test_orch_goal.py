@@ -148,7 +148,7 @@ def test_pending_refused_or_mismatched_answer_writes_no_goal(
 
 
 @pytest.mark.parametrize(
-    ("proof", "message"),
+    "case",
     [
         ("true proj", "starts with true"),
         ("echo proj", "starts with echo"),
@@ -160,16 +160,18 @@ def test_pending_refused_or_mismatched_answer_writes_no_goal(
         ("git -C /srv/work/proj status", "absolute path"),
     ],
 )
+@pytest.mark.parametrize("action", ["set", "check"])
 def test_bad_proof_is_refused(
     repo: Path,
     notes: list[dict[str, object]],
     monkeypatch: pytest.MonkeyPatch,
-    proof: str,
-    message: str,
+    case: tuple[str, str],
+    action: str,
 ) -> None:
+    proof, message = case
     adapter(repo)
     calls = answer(monkeypatch)
-    argv = ["goal", "set", "--repo", "proj", "--goal", GOAL, "--proof", proof]
+    argv = ["goal", action, "--repo", "proj", "--goal", GOAL, "--proof", proof]
 
     with pytest.raises(log.RefusedError, match=message):
         cli.run(argv, repo, SESSION)
@@ -195,6 +197,42 @@ def test_second_goal_of_the_day_is_refused_and_replace_names_the_replaced_event(
         f"[goal {DAY} proj replaces dev-1#ev-1]\nGoal: a new goal"
     )
     assert [goal.text for goal in goals.of_day(notes, DAY)] == ["a new goal"]
+
+
+def test_check_prints_the_digest_that_set_sends_and_writes_nothing(
+    repo: Path,
+    notes: list[dict[str, object]],
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    adapter(repo)
+    calls = answer(monkeypatch)
+    check = ["goal", "check", *SET[2:]]
+
+    assert cli.run(check, repo, SESSION) == 0
+    shown = capsys.readouterr().out
+    assert notes == [] and calls == []
+    assert cli.run(list(SET), repo, SESSION) == 0
+
+    sign = calls[0][calls[0].index("--digest") + 1]
+    assert f"Digest: {sign}" in shown.splitlines()
+    assert "no goal was written" in shown
+    with pytest.raises(log.RefusedError, match=r"has a goal of today.*--replace"):
+        cli.run(check, repo, SESSION)
+    assert cli.run([*check, "--replace"], repo, SESSION) == 0
+    assert "replaces dev-1#ev-1" in capsys.readouterr().out
+    assert len(calls) == 1 and len(notes) == 1
+
+
+def test_check_without_a_confirmation_source_refuses_like_set(
+    repo: Path, notes: list[dict[str, object]], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    calls = answer(monkeypatch)
+
+    with pytest.raises(log.RefusedError, match=r"no confirmation source at .*bin.confirm"):
+        cli.run(["goal", "check", *SET[2:]], repo, SESSION)
+
+    assert notes == [] and calls == []
 
 
 def test_replace_with_no_goal_of_today_is_refused(
