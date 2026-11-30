@@ -6,7 +6,19 @@ to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## v0.56.0 - 2026-11-30
+
+Delta: v0.55.0..v0.56.0
+
 This release makes `basicly release` end with the commands that install the new version, and lets the local-test guard run the planned checks of a held record. The release and its dry run print the global `basicly` install, the global `orch` install and the `orch install --release` line for each project kit (basicly-q0w5rr5). The guard reads held records at status open as well as in progress, and a `taskset -c LIST` prefix no longer hides a whole-suite run from it (basicly-b48jst1).
+
+### Added
+
+- `basicly release` and its dry run end with the commands that install the new version: the global `basicly` install, the global `orch` install and the `orch install --release` line for each project kit (basicly-q0w5rr5).
+
+### Fixed
+
+- **The local-test guard runs the planned checks of a held record after its lane merged, and refuses a test set behind taskset.** It now reads held records at status open as well as in_progress, so a planned `pytest FILE -k NAME` of a claimed record runs; a `taskset -c LIST` prefix no longer hides a whole-suite or folder run from it (basicly-b48jst1).
 
 ## v0.55.0 - 2026-11-29
 
