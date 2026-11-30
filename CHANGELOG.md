@@ -6,6 +6,8 @@ to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+This release makes `basicly release` end with the commands that install the new version, and lets the local-test guard run the planned checks of a held record. The release and its dry run print the global `basicly` install, the global `orch` install and the `orch install --release` line for each project kit (basicly-q0w5rr5). The guard reads held records at status open as well as in progress, and a `taskset -c LIST` prefix no longer hides a whole-suite run from it (basicly-b48jst1).
+
 ## v0.55.0 - 2026-11-29
 
 Delta: v0.54.0..v0.55.0
