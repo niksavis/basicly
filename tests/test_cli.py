@@ -1753,6 +1753,29 @@ def test_the_dispatch_site_list_reaches_nested_groups() -> None:
     assert nested <= set(DISPATCH_SITES)
 
 
+def _help_texts(
+    parser: argparse.ArgumentParser, prefix: tuple[str, ...] = ()
+) -> list[tuple[tuple[str, ...], str]]:
+
+    texts = []
+    for action in parser._actions:
+        texts.append((prefix, str(action.help or "")))
+        if isinstance(action, argparse._SubParsersAction):
+            texts += [(prefix, str(choice.help or "")) for choice in action._choices_actions]
+            for name, sub in action.choices.items():
+                texts += _help_texts(sub, (*prefix, name))
+    return texts
+
+
+def test_no_help_text_names_the_retired_tracker_binary() -> None:
+    retired = re.compile(r"(^|[^a-z<-])br [a-z][a-z-]+")
+    texts = _help_texts(cli._build_parser())
+
+    assert retired.search("x br dep add"), "the probe must match a planted occurrence"
+    assert len(texts) > 100
+    assert [(site, text) for site, text in texts if retired.search(text)] == []
+
+
 def test_every_registered_subcommand_has_a_handler() -> None:
 
     choices = set(_subcommand_choices(cli._build_parser()).choices)
