@@ -86,21 +86,21 @@ def _create_drafts(kit_module: Any, args: Sequence[str], stdout: str) -> list[ob
         reply = json.loads(stdout)
     except ValueError as exc:
         raise TrackerDivergenceError(
-            f"br create replied with no JSON record, so the id it minted cannot be mirrored: {exc}"
+            f"tracker create replied with no JSON record, so its new id cannot be mirrored: {exc}"
         ) from exc
     record = reply.get("id") if isinstance(reply, dict) else None
     if not isinstance(record, str) or not record:
-        raise TrackerDivergenceError("br create replied with no issue id to mirror")
+        raise TrackerDivergenceError("tracker create replied with no issue id to mirror")
     positional = tracker_argv.positionals(args, VALUE_FLAGS["create"])
     if len(positional) < 2 or not positional[1].strip():
         raise TrackerDivergenceError(
-            f"br create names no title: {' '.join(args)}. A titleless record is a `created` "
+            f"tracker create names no title: {' '.join(args)}. A titleless record is a `created` "
             f"event stating nothing, and `ledger_bodies` reads the event's presence rather "
             f"than its content, so nothing downstream would report it"
         )
     if strays := positional[2:]:
         raise TrackerDivergenceError(
-            f"br create places one positional, the title, so "
+            f"tracker create places one positional, the title, so "
             f"{', '.join(repr(word) for word in strays)} cannot be placed: a field is set by "
             f"a flag ({', '.join(tracker_argv.CREATE_LONG_FLAGS)}). Dropping it mints a "
             f"record nothing reads as typed"
@@ -155,12 +155,14 @@ def _gate_drafts(kit_module: Any, args: Sequence[str], _stdout: str) -> list[obj
     kind = kit_module.KIND_GATE
     positional = tracker_argv.positionals(args, VALUE_FLAGS["gate report"])
     if len(positional) != 3:
-        raise TrackerDivergenceError(f"br gate report names no single issue: {' '.join(args)}")
+        raise TrackerDivergenceError(f"tracker gate report names no single issue: {' '.join(args)}")
     values = dict(tracker_argv.flag_pairs(args, VALUE_FLAGS["gate report"]))
     gate = values.get("--gate", "")
     provider = values.get("--provider", "")
     if not gate or not provider:
-        raise TrackerDivergenceError(f"br gate report names no gate and provider: {' '.join(args)}")
+        raise TrackerDivergenceError(
+            f"tracker gate report names no gate and provider: {' '.join(args)}"
+        )
     payload = _payload(kit_module)
     payload[kit_module.GATE_NAME_KEY] = gate
     payload[kit_module.GATE_PROVIDER_KEY] = provider
@@ -173,7 +175,7 @@ def _close_drafts(kit_module: Any, args: Sequence[str], _stdout: str) -> list[ob
     events = kit_module.events
     records = tracker_argv.positionals(args, VALUE_FLAGS["close"])[1:]
     if not records:
-        raise TrackerDivergenceError(f"br close names no issue: {' '.join(args)}")
+        raise TrackerDivergenceError(f"tracker close names no issue: {' '.join(args)}")
     values = dict(tracker_argv.flag_pairs(args, VALUE_FLAGS["close"]))
     reason = values.get("--reason", "").strip()
     drafts: list[object] = []

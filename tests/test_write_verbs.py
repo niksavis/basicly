@@ -66,8 +66,29 @@ def test_a_blank_reason_is_not_recorded_as_a_field(kit: Any, reason: str) -> Non
 
 def test_create_without_a_title_is_refused_before_anything_is_appended(kit: Any) -> None:
 
-    with pytest.raises(TrackerDivergenceError, match="names no title"):
+    with pytest.raises(TrackerDivergenceError, match=r"^tracker create names no title"):
         mirror.drafts(kit, ["create", "--json"], json.dumps({"id": "b-9"}))
+
+
+@pytest.mark.parametrize(
+    ("argv", "stdout"),
+    [
+        (["create", "a title"], "not json"),
+        (["create", "a title"], json.dumps({"status": "open"})),
+        (["create", "a title", "stray"], json.dumps({"id": "b-9"})),
+        (["close"], ""),
+        (["gate", "report"], ""),
+        (["gate", "report", "b-1"], ""),
+    ],
+)
+def test_a_refusal_names_the_tracker_and_never_the_retired_binary(
+    kit: Any, argv: list[str], stdout: str
+) -> None:
+    verb = "gate report" if argv[0] == "gate" else argv[0]
+    with pytest.raises(TrackerDivergenceError, match=rf"^tracker {verb} ") as refused:
+        mirror.drafts(kit, argv, stdout)
+
+    assert "br " not in str(refused.value)
 
 
 @pytest.mark.parametrize("argv", [["create"], ["create", "  "], ["create", "-t", "bug"]])

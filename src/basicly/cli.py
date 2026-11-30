@@ -5185,7 +5185,7 @@ def _add_worktree_parser(subparsers: argparse._SubParsersAction) -> None:
 
 def _add_verify_parser(subparsers: argparse._SubParsersAction) -> None:
     verify_parser = subparsers.add_parser(
-        "verify", help="Run the configured verify checks and optionally record a br gate"
+        "verify", help="Run the configured verify checks and optionally record a tracker gate"
     )
     verify_parser.add_argument(
         "--no-cache", action="store_true", help="Execute every selected check freshly"
@@ -5206,7 +5206,9 @@ def _add_verify_parser(subparsers: argparse._SubParsersAction) -> None:
         action="store_true",
         help="Apply each check's declared fix_command (mechanical repairs only) before checking",
     )
-    verify_parser.add_argument("--issue", help="Record the verdict as a br gate on this issue id")
+    verify_parser.add_argument(
+        "--issue", help="Record the verdict as a tracker gate on this record"
+    )
     verify_parser.add_argument(
         "--ci",
         action="store_true",
