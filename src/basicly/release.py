@@ -118,6 +118,16 @@ class ReleaseResult:
         return bool(self.refusals)
 
 
+def install_lines(version: str) -> tuple[str, ...]:
+    base = "https://github.com/niksavis/basicly"
+    return (
+        f"uv tool install --force {base}/releases/download/v{version}/"
+        f"basicly-{version}-py3-none-any.whl",
+        f"uv tool install --force 'git+{base}@v{version}#subdirectory=packages/basicly-orch'",
+        f"orch install --release {version} --repo NAME=RECORD",
+    )
+
+
 def commit_message(plan: ReleasePlan, issue_id: str) -> str:
 
     return (

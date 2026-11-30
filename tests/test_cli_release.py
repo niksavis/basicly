@@ -37,6 +37,23 @@ def test_a_successful_release_exits_zero_and_reports_each_step(
     assert "step:     did a thing" in out
 
 
+@pytest.mark.parametrize("flags", [[], ["--dry-run"]])
+@pytest.mark.usefixtures("stub_release")
+def test_a_release_and_its_dry_run_print_the_install_commands_of_the_new_version(
+    flags: list[str], capsys: pytest.CaptureFixture[str]
+) -> None:
+    assert cli.main(["release", "0.6.0", "--issue", "x-1", *flags]) == 0
+
+    lines = [line for line in capsys.readouterr().out.splitlines() if line.startswith("install:")]
+    assert lines == [
+        "install:  uv tool install --force https://github.com/niksavis/basicly/releases/"
+        "download/v0.6.0/basicly-0.6.0-py3-none-any.whl",
+        "install:  uv tool install --force "
+        "'git+https://github.com/niksavis/basicly@v0.6.0#subdirectory=packages/basicly-orch'",
+        "install:  orch install --release 0.6.0 --repo NAME=RECORD",
+    ]
+
+
 @pytest.mark.usefixtures("stub_release")
 def test_a_refusal_exits_one_and_goes_to_stderr(
     monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
@@ -98,7 +115,10 @@ def test_the_issue_flag_is_required() -> None:
 
 
 def test_a_pr_delivery_leaves_the_tag_to_the_pull_request_merge(
-    stub_release: dict, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+    stub_release: dict,
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
+    capsys: pytest.CaptureFixture[str],
 ) -> None:
     (tmp_path / "basicly.toml").write_text('[delivery]\nadapter = "pr"\n', encoding="utf-8")
     delivered: list[tuple] = []
@@ -111,6 +131,7 @@ def test_a_pr_delivery_leaves_the_tag_to_the_pull_request_merge(
     assert cli.main(["release", "0.6.0", "--issue", "x-1"]) == 0
 
     assert stub_release["tag"] is False
+    assert "install:  orch install --release 0.6.0" in capsys.readouterr().out
     assert delivered == [(tmp_path, release_delivery.Release("v0.6.0", "2026-07-26", "x-1"))]
 
 

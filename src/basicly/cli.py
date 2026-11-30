@@ -3066,20 +3066,21 @@ def cmd_release(args: argparse.Namespace) -> int:
         return 1
     for step in result.steps:
         print(f"step:     {step}")
-    if not pr:
-        return 0
-    try:
-        delivered = release_delivery.deliver(
-            repo_root, release_delivery.Release(plan.tag, plan.date, args.issue)
-        )
-    except delivery_pr.PrDeliveryError as error:
-        print(
-            f"refused:  {error}; the release commit stays on the local base, untagged",
-            file=sys.stderr,
-        )
-        return 1
-    for step in delivered:
-        print(f"step:     {step}")
+    if pr:
+        try:
+            delivered = release_delivery.deliver(
+                repo_root, release_delivery.Release(plan.tag, plan.date, args.issue)
+            )
+        except delivery_pr.PrDeliveryError as error:
+            print(
+                f"refused:  {error}; the release commit stays on the local base, untagged",
+                file=sys.stderr,
+            )
+            return 1
+        for step in delivered:
+            print(f"step:     {step}")
+    for line in release.install_lines(plan.version):
+        print(f"install:  {line}")
     return 0
 
 
