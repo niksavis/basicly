@@ -6,6 +6,8 @@ to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+This patch release makes the release report explain repeated landings and fixes two orchestration tools. `basicly usage release TAG` now shows how long each landing waited for the landing lock (basicly-3vew9sd) and names why a check ran again after a failed landing (basicly-rhq1dqu). `orch pace` keeps the active work from before a five_hour reset and lets a stored owner stop rule the daily state (basicly-or5vxco). The Orchestrator guard refuses edits and tracker writes inside a housed project from any folder, and now sees shell commands (basicly-vv5aet5).
+
 ## v0.57.1 - 2026-11-30
 
 Delta: v0.57.0..v0.57.1
