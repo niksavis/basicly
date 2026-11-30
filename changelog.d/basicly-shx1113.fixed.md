@@ -1,0 +1,1 @@
+- The pre-commit hook fails the commit when a `fix_command` exits non-zero or cannot start, and names the check and its exit code; before, it printed the exit and went on. A check with `inputs` and no `staged_suffix` passes the staged paths to its `fix_command` only with `fix_paths = true`, as before 0.55.0.
