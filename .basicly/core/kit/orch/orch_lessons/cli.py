@@ -21,6 +21,7 @@ from orch_relay import (
     messages,
     owner_delete,
     record,
+    relay_file,
     start,
     uses,
     void,
@@ -112,6 +113,10 @@ def _relay_parsers(groups: argparse._SubParsersAction) -> None:
     git_state.add_parser(groups)
     owner_delete.add_parser(groups)
     void.add_parser(groups)
+    sending = groups.add_parser("relay").add_subparsers(dest="action", required=True)
+    out = sending.add_parser("send", help="send a relay file unchanged to a session")
+    out.add_argument("--file", type=Path, required=True, help="a file that orch decide wrote")
+    out.add_argument("--to", required=True, help="the session name")
     groups.choices["approve"].add_argument("--words", required=True)
     groups.choices["approve"].add_argument("--diff", action="store_true")
     send = groups.add_parser("send")
@@ -249,6 +254,11 @@ def run_delegate(args: argparse.Namespace, cwd: Path, environ: dict[str, str]) -
     return 0
 
 
+def run_relay_send(args: argparse.Namespace, cwd: Path, environ: dict[str, str]) -> int:
+    print(relay_file.send(store.find(cwd, environ), args.file, args.to))
+    return 0
+
+
 def run_void(args: argparse.Namespace, cwd: Path, environ: dict[str, str]) -> int:
     relay_guard.check("void", cwd, environ)
     tracker = record.Tracker(log.repo_root(cwd))
@@ -265,6 +275,7 @@ DIRECT = {
     "approval": approvals.run,
     "start": run_start,
     "void": run_void,
+    "relay": run_relay_send,
     "retro": retro.run,
     "goal": goals.run,
     "cleanup-check": lambda args, _cwd, _environ: git_state.run(args),
@@ -294,14 +305,17 @@ def run_relay(args: argparse.Namespace, cwd: Path, environ: dict[str, str]) -> i
     if args.group == "report":
         print(writer.report(args.record, args.state, args.summary, args.recommend))
         print(messages.send_step(args.record))
-    else:
-        found = store.find(cwd, environ)
-        if args.group == "decide" and (
-            warned := landing.warning(found, args.item, args.repo, args.action)
-        ):
-            print(warned, file=sys.stderr)
-        print(relay(args, writer))
+        commands.after_relay(args, cwd, environ)
+        return 0
+    found = store.find(cwd, environ)
+    if args.group == "decide" and (
+        warned := landing.warning(found, args.item, args.repo, args.action)
+    ):
+        print(warned, file=sys.stderr)
+    text = relay(args, writer)
     commands.after_relay(args, cwd, environ)
+    named = args.project_record.strip() or args.record or args.item
+    print(relay_file.publish(found, text, named))
     return 0
 
 
