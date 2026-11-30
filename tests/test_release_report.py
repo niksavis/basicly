@@ -83,6 +83,28 @@ def test_lane_time_is_shown_beside_the_window_and_never_summed_into_it(repo: Pat
     assert "  landings: 1 merged, 1 not merged" in lines
 
 
+def test_a_pr_landing_shows_verification_and_publication_apart(repo: Path) -> None:
+    merge._write_landing_timing(
+        repo,
+        "acme-1",
+        {
+            "recorded_at": "2026-11-30T11:10:00+00:00",
+            "status": "merged",
+            "total_s": 330.0,
+            "stages": [["preflight", 0.5], ["verify", 300.0], ["merge", 29.5]],
+        },
+    )
+    _landing(repo, "acme-2", "2026-11-30T11:12:00+00:00", 600.0)
+
+    lines = _report(repo)
+
+    assert (
+        "  stages: preflight 0.5s, verify 300.0s, merge 29.5s; verify is the verification "
+        "and merge the publication"
+    ) in lines
+    assert "  stages: merge 600.0s; the merge stage includes the CI wait" in lines
+
+
 def test_queue_wait_shows_the_recorded_wait_and_unknown_for_older_landings(repo: Path) -> None:
     _landing(repo, "acme-1", "2026-11-30T11:10:00+00:00", 600.0, queue_wait_s=42.5)
     _landing(repo, "acme-2", "2026-11-30T11:12:00+00:00", 600.0)

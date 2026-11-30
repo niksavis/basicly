@@ -60,9 +60,16 @@ def _landing_lines(entries: Sequence[Mapping[str, object]]) -> list[str]:
             if isinstance(stages, list)
             else UNKNOWN
         )
-        lines.append(f"  stages: {named}; the merge stage includes the CI wait")
+        lines.append(f"  stages: {named}; {_stage_note(stages)}")
         lines.append(f"  queue wait: {_queue_wait(entry)}")
     return lines + _repair_lines(landings)
+
+
+def _stage_note(stages: object) -> str:
+    names = {span[0] for span in stages if span} if isinstance(stages, list) else set()
+    if "verify" in names:
+        return "verify is the verification and merge the publication"
+    return "the merge stage includes the CI wait"
 
 
 def _queue_wait(entry: Mapping[str, object]) -> str:

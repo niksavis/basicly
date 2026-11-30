@@ -292,6 +292,7 @@ def deliver(
 ) -> Landed:
     clock = clock or ci_landing.Clock()
     number, url, branch, runs = prove(root, candidate, base, gh, clock)
+    clock.mark("verify")
     _require_current(root, base, candidate.head, f"nothing is merged and {url} stays open")
     subject, body = merge_message(candidate.record, number, branch, base)
     argv = ["pr", "merge", number, "--merge", "--match-head-commit", candidate.head]

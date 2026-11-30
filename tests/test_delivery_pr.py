@@ -28,9 +28,13 @@ def test_a_green_pull_request_is_merged_by_github_and_leaves_landing_evidence(
     repo = _repo(tmp_path)
     candidate = _lane(repo)
     gh = Gh(repo)
+    marks: list[str] = []
 
-    landed = delivery_pr.deliver(repo, candidate, "main", gh, CLOCK)
+    clock = ci_landing.Clock(sleep=CLOCK.sleep, monotonic=CLOCK.monotonic, mark=marks.append)
 
+    landed = delivery_pr.deliver(repo, candidate, "main", gh, clock)
+
+    assert marks == ["verify"]
     assert _git(repo, "ls-remote", "origin", "refs/heads/main").split()[0] == landed.commit
     assert _git(repo, "rev-parse", "main") == landed.commit
     assert _git(repo, "rev-parse", f"{landed.commit}^2") == candidate.head
