@@ -280,6 +280,48 @@ def test_a_resume_from_another_lane_is_refused_by_name(tmp_path: Path, landing) 
     assert landing.written == []
 
 
+def test_a_missing_landing_is_rebuilt_once_then_confirmed_and_closed(
+    tmp_path: Path, landing
+) -> None:
+    landing.state.artifacts.clear()
+    rebuilt: list[str] = []
+
+    def recover() -> None:
+        rebuilt.append("recover")
+        landing.state.artifacts["landing-verification"] = dict(LANDED)
+
+    closed, said = process_confirmation.land_close(tmp_path, "item", "feat", recover)
+
+    assert closed, said
+    assert rebuilt == ["recover"]
+    assert [args[0] for args in landing.written] == ["confirm", "close"]
+
+
+def test_a_landing_that_cannot_be_rebuilt_is_refused_with_its_reason(
+    tmp_path: Path, landing
+) -> None:
+    landing.state.artifacts.clear()
+
+    closed, said = process_confirmation.land_close(
+        tmp_path, "item", "feat", lambda: "no merged pull request of lane feat"
+    )
+
+    assert (closed, said) == (False, "no merged pull request of lane feat")
+    assert landing.written == []
+
+
+def test_an_artifact_without_a_lane_names_the_old_engine_and_the_manual_close(
+    tmp_path: Path, landing
+) -> None:
+    del landing.state.artifacts["landing-verification"]["lane"]
+
+    closed, said = process_confirmation.land_close(tmp_path, "item", "feat")
+
+    assert not closed
+    assert "older than 0.57.0" in said and "confirm .basicly/ledger item" in said
+    assert landing.written == []
+
+
 def test_a_planned_test_file_missing_from_the_landed_commit_is_refused(
     tmp_path: Path, landing
 ) -> None:

@@ -57,7 +57,7 @@ def test_close_resumes_a_landed_lane_without_landing_it_again(
     monkeypatch.setattr(
         cli.process_confirmation,
         "land_close",
-        lambda _root, record, lane: (
+        lambda _root, record, lane, _recover: (
             closed.append(f"{record}@{lane}") or (True, f"{record} is closed")
         ),
     )
@@ -80,3 +80,26 @@ def test_close_is_refused_by_name_for_a_landing_that_writes_no_ci_evidence(
 
     assert code == 1
     assert "--mode ci or --delivery pr" in capsys.readouterr().err
+
+
+def test_close_runs_after_a_landing_that_finds_the_lane_already_landed(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(cli, "_repo_root", lambda: tmp_path)
+    monkeypatch.setattr(cli, "load_delivery_adapter", lambda *_: "pr")
+    monkeypatch.setattr(cli.worktree, "load_session", lambda *_: object())
+    monkeypatch.setattr(
+        merge,
+        "merge_worktree",
+        lambda *_a, **_k: merge.MergeResult("feat", merge.ALREADY_LANDED, "landed before"),
+    )
+    monkeypatch.setattr(cli.checkout, "current_branch", lambda *_: "main")
+    closed: list[bool] = []
+    monkeypatch.setattr(
+        cli.process_confirmation,
+        "land_close",
+        lambda _root, _record, _lane, recover: closed.append(recover is not None) or (True, ""),
+    )
+
+    assert cli.main(["worktree", "merge", "feat", "--bead", "demo-1", "--close"]) == 0
+    assert closed == [True]

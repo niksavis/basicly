@@ -3,6 +3,7 @@ from __future__ import annotations
 import glob
 import json
 import re
+from collections.abc import Iterable
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -304,6 +305,14 @@ def deliver(
             f"{tree[:12]}; no landing evidence is written; run basicly verify --mode full "
             f"--issue {candidate.record} on {base}"
         )
+    _write_evidence(root, candidate, base, commit, runs)
+    notes = [_fast_forward(root, base), *sweep(root, candidate.lane, base, gh, url)]
+    return Landed(commit, url, runs, tuple(note for note in notes if note))
+
+
+def _write_evidence(
+    root: Path, candidate: ci_landing.Candidate, base: str, commit: str, runs: Iterable[str]
+) -> None:
     tracker.add_artifact(
         root,
         candidate.record,
@@ -313,12 +322,10 @@ def deliver(
             "head": commit,
             "base": base,
             "run": " ".join(runs),
-            "tree": tree,
+            "tree": _git(root, "rev-parse", f"{candidate.head}^{{tree}}")[1],
             "lane": candidate.lane,
         },
     )
-    notes = [_fast_forward(root, base), *sweep(root, candidate.lane, base, gh, url)]
-    return Landed(commit, url, runs, tuple(note for note in notes if note))
 
 
 def branches(root: Path, lane: str) -> tuple[str, ...]:
