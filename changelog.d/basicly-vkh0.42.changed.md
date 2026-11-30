@@ -1,1 +1,0 @@
-- Refusals of the tracker write seam and the `basicly verify` help now name the tracker, not the retired `br` binary: `tracker create names no title` replaces `br create names no title`, and `--issue` records a tracker gate (basicly-vkh0.42).
