@@ -6,7 +6,15 @@ to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## v0.56.1 - 2026-11-30
+
+Delta: v0.56.0..v0.56.1
+
 This patch release closes a gap in the local-test guard and corrects one v0.56.0 note. The guard strips assignments, `taskset` and runners such as `nice` or `uv run` in any order, so a whole-suite or folder run behind `nice taskset -c 0-3` is refused, and it reads the `taskset` cpu list right. `basicly release` prints one `orch install --release` line with a `NAME=RECORD` placeholder, not one per project kit (basicly-qi3nl7j).
+
+### Fixed
+
+- **The local-test guard finds a test set behind any mix of prefixes.** It strips assignments, `taskset` and runners such as `nice` or `uv run` in any order, so `nice taskset -c 0-3 pytest` is refused. The v0.56.0 note was wrong: `basicly release` prints one `orch install --release` line with a `NAME=RECORD` placeholder (basicly-qi3nl7j).
 
 ## v0.56.0 - 2026-11-30
 
