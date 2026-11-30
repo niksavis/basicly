@@ -5139,7 +5139,10 @@ def _add_worktree_parser(subparsers: argparse._SubParsersAction) -> None:
     wt_create.add_argument(
         "--base",
         default=None,
-        help="Base branch to fork from (default: [worktree].base_branch or current)",
+        help=(
+            "Base branch to fork from (default: [worktree].base_branch or current); "
+            "a branch with an upstream forks from that upstream after a fetch"
+        ),
     )
     wt_cleanup = worktree_sub.add_parser(
         "cleanup", help="Remove a worktree and delete its merged branch"

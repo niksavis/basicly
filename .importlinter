@@ -94,7 +94,7 @@ layers =
     board_wall
     board_fields | board_schema
     worktree_preservation | remote_branches
-    worktree_contents
+    worktree_contents | lane_fork
     verify_log | install_lane
     lefthook_config | lefthook_binary
     lefthook_artifacts
