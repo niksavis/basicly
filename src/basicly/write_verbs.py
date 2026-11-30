@@ -90,7 +90,7 @@ def _create_drafts(kit_module: Any, args: Sequence[str], stdout: str) -> list[ob
         ) from exc
     record = reply.get("id") if isinstance(reply, dict) else None
     if not isinstance(record, str) or not record:
-        raise TrackerDivergenceError("tracker create replied with no record id to mirror")
+        raise TrackerDivergenceError("tracker create replied with no issue id to mirror")
     positional = tracker_argv.positionals(args, VALUE_FLAGS["create"])
     if len(positional) < 2 or not positional[1].strip():
         raise TrackerDivergenceError(
@@ -155,9 +155,7 @@ def _gate_drafts(kit_module: Any, args: Sequence[str], _stdout: str) -> list[obj
     kind = kit_module.KIND_GATE
     positional = tracker_argv.positionals(args, VALUE_FLAGS["gate report"])
     if len(positional) != 3:
-        raise TrackerDivergenceError(
-            f"tracker gate report names no single record: {' '.join(args)}"
-        )
+        raise TrackerDivergenceError(f"tracker gate report names no single issue: {' '.join(args)}")
     values = dict(tracker_argv.flag_pairs(args, VALUE_FLAGS["gate report"]))
     gate = values.get("--gate", "")
     provider = values.get("--provider", "")
