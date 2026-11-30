@@ -1,13 +1,11 @@
 from __future__ import annotations
 
 from pathlib import Path
-from typing import TYPE_CHECKING
 
-from basicly import merge, process_confirmation, verify
+import pytest
+
+from basicly import cli, merge, process_confirmation, verify
 from tests.test_merge import _HAS_WORK, _FakeGit, _patch_git, _Proc, _session
-
-if TYPE_CHECKING:
-    import pytest
 
 
 def test_a_landing_never_reads_tracker_confirmation_evidence(
@@ -46,3 +44,24 @@ def test_a_landing_never_reads_tracker_confirmation_evidence(
     assert result.merged is True
     assert fake.ran("merge") is True
     assert read == []
+
+
+def test_close_resumes_a_landed_lane_without_landing_it_again(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    monkeypatch.setattr(cli, "_repo_root", lambda: tmp_path)
+    monkeypatch.setattr(cli, "load_delivery_adapter", lambda *_: "pr")
+    monkeypatch.setattr(cli.worktree, "load_session", lambda *_: None)
+    monkeypatch.setattr(merge, "merge_worktree", lambda *_a, **_k: pytest.fail("landed twice"))
+    closed: list[str] = []
+    monkeypatch.setattr(
+        cli.process_confirmation,
+        "land_close",
+        lambda _root, record: closed.append(record) or (True, f"{record} is already closed"),
+    )
+
+    code = cli.main(["worktree", "merge", "feat", "--bead", "demo-1", "--close"])
+
+    assert code == 0
+    assert closed == ["demo-1"]
+    assert "demo-1 is already closed" in capsys.readouterr().out
