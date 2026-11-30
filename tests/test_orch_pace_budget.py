@@ -1,0 +1,146 @@
+from __future__ import annotations
+
+import argparse
+import importlib
+import json
+import sys
+from pathlib import Path
+
+import pytest
+
+PACKAGE = Path(__file__).resolve().parent.parent / ".basicly" / "core" / "kit" / "orch"
+sys.path.insert(0, str(PACKAGE))
+
+snapshot = importlib.import_module("orch_pace.snapshot")
+plan = importlib.import_module("orch_pace.plan")
+budget = importlib.import_module("orch_pace.budget")
+commands = importlib.import_module("orch_pace.commands")
+log = importlib.import_module("orch_lessons.log")
+
+NOW = 1_800_000_000
+MIDNIGHT = NOW - NOW % budget.DAY_S
+DAY = budget.day(NOW)
+OWNER = "owner 2026-11-29 21:08 UTC"
+
+
+def window(used: float, readings: list[list[float]], resets: int) -> dict[str, object]:
+    return {
+        "used_percentage": used,
+        "resets_at": resets,
+        "read_at": readings[-1][0],
+        "readings": readings,
+    }
+
+
+def test_the_seven_day_rate_counts_only_the_time_between_close_five_hour_rises() -> None:
+    idle = [[NOW - 10800, 10.0], [NOW - 9000, 10.0], [NOW - 3900, 10.0]]
+    busy = [[NOW - 3600 + 300 * n, 11.0 + n] for n in range(13)]
+    five = window(23.0, idle + busy, NOW + 3600)
+    seven = window(83.0, [[NOW - 10800, 80.0], [NOW, 83.0]], NOW + budget.DAY_S)
+
+    found, active = budget.active_rate(seven, five, NOW)
+    average, basis = plan.rate("seven_day", seven, NOW)
+
+    assert active == 3600 and found == pytest.approx(3.0)
+    assert basis == plan.AVERAGE and average == pytest.approx(83.0 / 144)
+    line = budget.seven_line(seven, five, NOW, "start")
+    assert "burn 3.0%/h (active work: 1h00m of the last 3 h)" in line
+    assert "at reset" not in line
+
+
+def test_under_fifteen_minutes_of_active_work_falls_back_to_the_window_average() -> None:
+    five = window(
+        11.0, [[NOW - 2400, 9.0], [NOW - 1200, 10.0], [NOW - 600, 11.0], [NOW, 11.0]], NOW + 3600
+    )
+    seven = window(83.0, [[NOW - 600, 83.0], [NOW, 83.0]], NOW + budget.DAY_S)
+
+    assert budget.active_rate(seven, five, NOW) == (None, 600)
+    assert "0.6%/h (window average; under 15 min of active work" in budget.seven_line(
+        seven, five, NOW, "start"
+    )
+
+
+def test_the_owner_stop_of_the_day_caps_the_budget_stop() -> None:
+    seven = window(83.0, [[MIDNIGHT - 60, 83.0], [NOW, 83.0]], NOW + budget.DAY_S)
+    stored = budget.stored_stop({"stops": {DAY: {"percent": 97, "source": OWNER}}}, DAY, "p")
+
+    found = budget.today(seven, NOW, stored)
+
+    assert found is not None
+    assert found.budget == pytest.approx(17.0) and found.computed == pytest.approx(100.0)
+    assert budget.today_line(found) == (
+        "seven_day today: used 0.0 since 00:00 UTC, budget 17.0/day ((100 - used) / days to "
+        f"reset), stop at 97.0% ({OWNER}; budget stop 100.0%), under daily budget"
+    )
+
+
+def test_the_record_example_stops_near_88_and_holds_two_points_under_the_stop() -> None:
+    resets = NOW + budget.DAY_S + 18 * plan.HOUR_S
+    seven = window(77.0, [[MIDNIGHT - 60, 75.0], [NOW, 77.0]], resets)
+
+    found = budget.today(seven, NOW, None)
+
+    assert found is not None and found.stop == pytest.approx(75.0 + 23.0 / 1.75)
+    assert budget.advise(77.0, found) == "start"
+    assert budget.advise(found.stop - 1.0, found) == "hold"
+    assert budget.advise(found.stop, found) == "close idle"
+    assert budget.sessions_hold(found.stop, found, "close idle") == (
+        f"sessions: no new session (seven_day at {found.stop:.1f}%, today's stop {found.stop:.1f}%)"
+    )
+    assert budget.sessions_hold(77.0, found, "start") is None
+
+
+def test_use_past_the_daily_budget_is_over_and_a_late_first_reading_is_named() -> None:
+    seven = window(90.0, [[MIDNIGHT + 3600, 70.0], [NOW, 90.0]], NOW + 2 * budget.DAY_S)
+
+    found = budget.today(seven, NOW, None)
+
+    assert found is not None and found.over
+    line = budget.today_line(found)
+    assert "used 20.0 since 01:00 UTC, the first reading, budget 5.0/day" in line
+    assert line.endswith("(budget stop), over daily budget")
+
+
+@pytest.mark.parametrize(
+    "config",
+    [
+        {"stops": {DAY: {"percent": 101, "source": OWNER}}},
+        {"stops": {DAY: {"percent": 97, "source": " "}}},
+        {"stops": {DAY: None}},
+        {"stops": []},
+    ],
+)
+def test_a_bad_stored_stop_is_refused_with_an_example(config: object) -> None:
+    with pytest.raises(log.RefusedError, match=r"pace\.json: .*for example"):
+        budget.stored_stop(config, DAY, "pace.json")
+
+    assert budget.stored_stop({"stops": {"2000-01-01": {}}}, DAY, "pace.json") is None
+    assert budget.stored_stop({}, DAY, "pace.json") is None
+
+
+def test_orch_pace_prints_the_budget_line_the_short_burn_and_holds_sessions(
+    tmp_path: Path,
+) -> None:
+    root = tmp_path / "store"
+    root.mkdir()
+    config = {"stops": {DAY: {"percent": 84, "source": OWNER}}}
+    (root / commands.PACE_CONFIG).write_text(json.dumps(config), encoding="utf-8")
+    seven = window(83.0, [[MIDNIGHT - 60, 81.0], [NOW, 83.0]], NOW + budget.DAY_S)
+    five = window(40.0, [[NOW - 1800, 30.0], [NOW - 900, 32.0], [NOW, 40.0]], NOW + 3600)
+    document = {
+        "format": snapshot.FORMAT,
+        "version": 1,
+        "writer": "statusline",
+        "written_at": NOW,
+        "windows": {"five_hour": five, "seven_day": seven},
+    }
+    snapshot.write(tmp_path / "statusline.json", document)
+    env = {snapshot.DIR_ENV: str(tmp_path), "ORCH_STATE_ROOT": str(root)}
+
+    shown = commands.run(argparse.Namespace(group="pace", action=None), tmp_path, env, lambda: NOW)
+
+    assert "burn 20.0%/h (last 60 min), 20.0%/h (last 30 min), at reset" in shown
+    assert f"stop at 84.0% ({OWNER}; budget stop 98.0%)" in shown
+    assert "seven_day: used 83.0%" in shown and shown.count("at reset") == 1
+    assert "\nadvice: hold\n" in shown
+    assert "sessions: no new session (seven_day at 83.0%, today's stop 84.0%)" in shown

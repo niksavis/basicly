@@ -136,7 +136,7 @@ def test_orch_pace_prints_both_windows_and_the_advice(tmp_path: Path) -> None:
     args = argparse.Namespace(group="pace", action=None)
     shown = commands.run(args, tmp_path, env, lambda: NOW)
     assert "five_hour: used 35.0%" in shown
-    assert "burn 10.0%/h (last 60 min), at reset 55.0%" in shown
+    assert "burn 10.0%/h (last 60 min), 10.0%/h (last 30 min), at reset 55.0%" in shown
     assert "seven_day: used 20.0%" in shown
     assert "\nadvice: start\n" in shown
     assert shown.endswith(
