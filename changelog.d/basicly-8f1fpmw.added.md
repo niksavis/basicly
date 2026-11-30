@@ -1,0 +1,1 @@
+- `orch approve` and `orch decide` know the item class `settings-file-edit`, an edit of a harness settings or hooks file such as `settings.json` or `.codex/hooks.json`: `orch approve` relays the person's approval of it, and `orch decide` refuses it and names `orch approve`.
