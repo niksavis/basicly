@@ -23,7 +23,6 @@ def confirm(repo_root: Path, record: str, results: Sequence[verify.CheckResult] 
     return _record_confirmation(repo_root, record, checks)
 
 
-LANDING_ARTIFACT = "landing-verification"
 _PYTEST_VALUE_FLAGS = frozenset({
     "-k",
     "-m",
@@ -81,16 +80,12 @@ def land_close(repo_root: Path, record: str, lane: str) -> tuple[bool, str]:
 
 
 def _landed(repo_root: Path, record: str, lane: str) -> dict | tuple[bool, str]:
-    events = tracker.kit(repo_root, "events")
-    found, quarantine = events.read_events(tracker.ledger_dir(repo_root))
-    if quarantine:
-        return False, f"closing {record} refuses quarantined tracker evidence"
-    state = events.fold(found).records.get(record)
-    if state is None:
-        return False, f"closing requires existing record {record}"
-    if state.status == "closed":
+    held = tracker.landing_of(repo_root, record)
+    if isinstance(held, str):
+        return False, held
+    status, landing = held
+    if status == "closed":
         return True, f"{record} is already closed; nothing to do"
-    landing = state.artifacts.get(LANDING_ARTIFACT)
     if not isinstance(landing, dict) or landing.get("status") != "ci-verified":
         return False, (
             f"{record} has no ci-verified landing; land it first with "
