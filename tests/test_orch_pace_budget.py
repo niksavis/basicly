@@ -70,8 +70,48 @@ def test_the_owner_stop_of_the_day_caps_the_budget_stop() -> None:
     assert found.budget == pytest.approx(17.0) and found.computed == pytest.approx(100.0)
     assert budget.today_line(found) == (
         "seven_day today: used 0.0 since 00:00 UTC, budget 17.0/day ((100 - used) / days to "
-        f"reset), stop at 97.0% ({OWNER}; budget stop 100.0%), under daily budget"
+        f"reset), stop at 97.0% ({OWNER}; budget stop 100.0%), under today's stop"
     )
+
+
+def test_a_stored_stop_rules_the_over_state_and_the_budget_stop_is_information() -> None:
+    resets = NOW + budget.DAY_S
+    seven = window(93.0, [[MIDNIGHT - 60, 83.0], [NOW, 93.0]], resets)
+    stored = budget.stored_stop({"stops": {DAY: {"percent": 97, "source": OWNER}}}, DAY, "p")
+
+    under = budget.today(seven, NOW, stored)
+    over = budget.today(window(98.0, [[MIDNIGHT - 60, 83.0], [NOW, 98.0]], resets), NOW, stored)
+
+    assert under is not None and under.computed < 93.0 and not under.over
+    assert budget.today_line(under).endswith(
+        f"stop at 97.0% ({OWNER}; budget stop {under.computed:.1f}%), under today's stop"
+    )
+    assert over is not None and over.over
+    assert budget.today_line(over).endswith("over today's stop")
+
+
+def test_a_seven_day_rise_under_two_points_prints_too_few_readings() -> None:
+    five = window(7.0, [[NOW - 1800 + 300 * n, 1.0 + n] for n in range(7)], NOW + 5 * 3600)
+    seven = window(93.0, [[NOW - 10800, 92.0], [NOW, 93.0]], NOW + budget.DAY_S)
+
+    assert budget.active_rate(seven, five, NOW) == (None, 1500)
+    assert (
+        "burn too few readings (active work: 0h25m of the last 3 h, under 2 points of "
+        "seven_day rise)" in budget.seven_line(seven, five, NOW, "start")
+    )
+
+
+def test_active_work_before_a_five_hour_reset_still_counts() -> None:
+    before = [[NOW - 7200 + 300 * n, 80.0 + n] for n in range(19)]
+    after = [[NOW - 1800 + 300 * n, 1.0 + n] for n in range(7)]
+    five = window(7.0, after, NOW + 5 * 3600)
+    five["previous"] = before
+    seven = window(93.0, [[NOW - 10800, 87.0], [NOW, 93.0]], NOW + budget.DAY_S)
+
+    found, active = budget.active_rate(seven, five, NOW)
+
+    assert active == 7200 - 300 and found == pytest.approx(6.0 * 3600 / active)
+    assert "under 15 min" not in budget.seven_line(seven, five, NOW, "start")
 
 
 def test_the_record_example_stops_near_88_and_holds_two_points_under_the_stop() -> None:
