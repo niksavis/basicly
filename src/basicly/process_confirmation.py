@@ -4,7 +4,7 @@ import json
 from collections.abc import Sequence
 from pathlib import Path
 
-from . import tracker, verify
+from . import checkout, tracker, verify
 
 
 def confirm(repo_root: Path, record: str, results: Sequence[verify.CheckResult] = ()) -> str | None:
@@ -46,9 +46,14 @@ _PYTEST_VALUE_FLAGS = frozenset({
 
 
 def ci_covers(command: Sequence[str]) -> bool:
+    paths = _pytest_paths(command)
+    return bool(paths) and all(path.startswith("tests/") for path in paths)
+
+
+def _pytest_paths(command: Sequence[str]) -> list[str]:
     words = list(command)
     if "pytest" not in words:
-        return False
+        return []
     paths, skip = [], False
     for word in words[words.index("pytest") + 1 :]:
         if skip:
@@ -57,11 +62,11 @@ def ci_covers(command: Sequence[str]) -> bool:
             skip = True
         elif not word.startswith("-"):
             paths.append(word.split("::", 1)[0])
-    return bool(paths) and all(path.startswith("tests/") for path in paths)
+    return paths
 
 
-def land_close(repo_root: Path, record: str) -> tuple[bool, str]:
-    landing = _landed(repo_root, record)
+def land_close(repo_root: Path, record: str, lane: str) -> tuple[bool, str]:
+    landing = _landed(repo_root, record, lane)
     if isinstance(landing, tuple):
         return landing
     if refused := _confirm_from_ci(repo_root, record, landing):
@@ -75,7 +80,7 @@ def land_close(repo_root: Path, record: str) -> tuple[bool, str]:
     return True, f"{record} confirmed from the landing workflows and closed"
 
 
-def _landed(repo_root: Path, record: str) -> dict | tuple[bool, str]:
+def _landed(repo_root: Path, record: str, lane: str) -> dict | tuple[bool, str]:
     events = tracker.kit(repo_root, "events")
     found, quarantine = events.read_events(tracker.ledger_dir(repo_root))
     if quarantine:
@@ -91,7 +96,17 @@ def _landed(repo_root: Path, record: str) -> dict | tuple[bool, str]:
             f"{record} has no ci-verified landing; land it first with "
             f"basicly worktree merge NAME --bead {record} --close"
         )
+    if landing.get("lane") != lane:
+        return False, (
+            f"{record} landed from lane {landing.get('lane') or '(unnamed)'}, not {lane}; "
+            f"name the lane that landed it, or land {lane} first"
+        )
     return landing
+
+
+def _landed_file(repo_root: Path, head: str, path: str) -> bool:
+    shown = checkout.git(["cat-file", "-e", f"{head}:{path}"], cwd=repo_root, check=False)
+    return bool(head) and shown.returncode == 0
 
 
 def _confirm_from_ci(repo_root: Path, record: str, landing: dict) -> str | None:
@@ -104,7 +119,13 @@ def _confirm_from_ci(repo_root: Path, record: str, landing: dict) -> str | None:
     if not closing:
         return None
     planned = report["review"]["checks"]
-    uncovered = [check for check in planned if not ci_covers(check["command"])]
+    head = str(landing.get("head") or "")
+    uncovered = [
+        check
+        for check in planned
+        if not ci_covers(check["command"])
+        or not all(_landed_file(repo_root, head, p) for p in _pytest_paths(check["command"]))
+    ]
     if uncovered:
         named = "; ".join(f"{c['criterion']}: {json.dumps(c['command'])}" for c in uncovered)
         return (

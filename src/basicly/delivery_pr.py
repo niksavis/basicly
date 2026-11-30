@@ -314,6 +314,7 @@ def deliver(
             "base": base,
             "run": " ".join(runs),
             "tree": tree,
+            "lane": candidate.lane,
         },
     )
     notes = [_fast_forward(root, base), *sweep(root, candidate.lane, base, gh, url)]
