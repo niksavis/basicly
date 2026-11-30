@@ -139,3 +139,136 @@ def test_stale_confirmation_does_not_authorize_completion(tmp_path: Path, eviden
     reason = process_confirmation.confirm(tmp_path, "item")
     assert reason and "Consumer sees the result" in reason
     assert written == []
+
+
+LANDED = {"status": "ci-verified", "head": "c0ffee", "run": "https://ci/run/1", "tree": "7ree"}
+
+
+@pytest.fixture
+def landing(monkeypatch: pytest.MonkeyPatch):
+    report = {
+        "revision": "current",
+        "owed": [],
+        "review": {
+            "checks": [
+                {
+                    "criterion": "Two orders merge",
+                    "command": ["uv", "run", "pytest", "tests/test_a.py", "-q", "-k", "orders"],
+                }
+            ]
+        },
+        "confirmation": {},
+    }
+    state = SimpleNamespace(
+        status="open", fields={}, artifacts={"landing-verification": dict(LANDED)}
+    )
+    module = SimpleNamespace(
+        confirmation_report=lambda *_a, **_k: report,
+        closing_owed=lambda *_a, **_k: (
+            ()
+            if report["confirmation"].get("revision") == report["revision"]
+            else ("Completion Confirmation",)
+        ),
+    )
+    module.load = lambda *_a: object()
+    events = SimpleNamespace(
+        read_events=lambda *_a: ([], []),
+        fold=lambda *_a: SimpleNamespace(records={"item": state}),
+    )
+    monkeypatch.setattr(
+        process_confirmation.tracker, "kit", lambda _r, name: events if name == "events" else module
+    )
+    monkeypatch.setattr(process_confirmation.tracker, "ledger_dir", lambda root: root)
+    written: list[list[str]] = []
+    refusals: list[str] = []
+
+    def write(_root: Path, args: list[str]) -> None:
+        if args[0] == "close" and refusals:
+            raise RuntimeError(refusals.pop())
+        written.append(args)
+        if args[0] == "confirm":
+            report["confirmation"] = {"revision": report["revision"]}
+        if args[0] == "close":
+            state.status = "closed"
+
+    monkeypatch.setattr(process_confirmation.tracker, "write", write)
+    monkeypatch.setattr(process_confirmation.tracker, "check_close", lambda *_a: None)
+    return SimpleNamespace(report=report, state=state, written=written, refusals=refusals)
+
+
+def test_a_landed_record_is_confirmed_from_its_landing_workflows_and_closed(
+    tmp_path: Path, landing
+) -> None:
+    closed, said = process_confirmation.land_close(tmp_path, "item")
+
+    assert closed, said
+    assert [args[0] for args in landing.written] == ["confirm", "close"]
+    check = json.loads(landing.written[0][-1])["checks"][0]
+    assert check["exit_code"] == 0
+    assert "c0ffee" in check["result"] and "https://ci/run/1" in check["result"]
+    assert "c0ffee" in landing.written[1][-1]
+
+
+def test_a_resume_after_the_confirm_closes_without_confirming_twice(
+    tmp_path: Path, landing
+) -> None:
+    landing.refusals.append("vault busy")
+
+    first = process_confirmation.land_close(tmp_path, "item")
+    second = process_confirmation.land_close(tmp_path, "item")
+
+    assert first == (False, "closing item was refused: vault busy")
+    assert second[0] is True
+    assert [args[0] for args in landing.written] == ["confirm", "close"]
+
+
+def test_a_resume_after_the_close_writes_nothing(tmp_path: Path, landing) -> None:
+    assert process_confirmation.land_close(tmp_path, "item")[0]
+    landing.written.clear()
+
+    closed, said = process_confirmation.land_close(tmp_path, "item")
+
+    assert closed
+    assert "already closed" in said
+    assert landing.written == []
+
+
+def test_a_check_the_landing_workflows_do_not_run_is_refused_by_name(
+    tmp_path: Path, landing
+) -> None:
+    landing.report["review"]["checks"].append({
+        "criterion": "Script reports",
+        "command": ["uv", "run", "python", ".scripts/x.py"],
+    })
+
+    closed, said = process_confirmation.land_close(tmp_path, "item")
+
+    assert not closed
+    assert "Script reports" in said and "confirm" in said
+    assert landing.written == []
+
+
+def test_a_record_without_a_verified_landing_is_refused(tmp_path: Path, landing) -> None:
+    landing.state.artifacts.clear()
+
+    closed, said = process_confirmation.land_close(tmp_path, "item")
+
+    assert not closed
+    assert "no ci-verified landing" in said
+    assert landing.written == []
+
+
+@pytest.mark.parametrize(
+    ("command", "covered"),
+    [
+        (["uv", "run", "pytest", "tests/test_a.py", "-q"], True),
+        (["uv", "run", "pytest", "-k", "name", "tests/test_a.py::test_one"], True),
+        (["uv", "run", "pytest", "-q"], False),
+        (["uv", "run", "pytest", "other/test_a.py"], False),
+        (["uv", "run", "python", ".scripts/check.py"], False),
+    ],
+)
+def test_the_landing_workflows_cover_only_pytest_runs_of_named_test_files(
+    command: list[str], covered: bool
+) -> None:
+    assert process_confirmation.ci_covers(command) is covered
