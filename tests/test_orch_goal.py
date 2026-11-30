@@ -373,7 +373,7 @@ def test_a_repair_order_passes_and_orch_brief_counts_the_exempt_use(
     assert "exempt uses of today (1 of 3):\n- proj: repair for proj-12 (dev-1#ev-1)" in shown
 
 
-def test_a_fourth_exempt_use_in_one_day_is_refused_and_names_orch_decide(
+def test_a_fourth_exempt_use_in_one_day_is_refused_and_names_orch_goal_set(
     repo: Path, notes: list[dict[str, object]]
 ) -> None:
     _session_adapter(repo)
@@ -383,7 +383,9 @@ def test_a_fourth_exempt_use_in_one_day_is_refused_and_names_orch_decide(
     assert cli.run([*SEND, *stop], repo, SESSION) == 0
 
     with pytest.raises(
-        log.RefusedError, match=r"fourth exempt use today: 3 were used.*orch decide"
+        log.RefusedError,
+        match=r"fourth exempt use today: 3 were used.*"
+        r"orch goal set --repo proj --goal TEXT --proof COMMAND$",
     ):
         cli.run([*SEND, *stop], repo, SESSION)
 

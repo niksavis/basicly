@@ -101,8 +101,7 @@ def check(command: str, args: argparse.Namespace, cwd: Path) -> str:
         events = ", ".join(event for event, _ in spent)
         raise RefusedError(
             f"{command} refuses a fourth exempt use today: {DAILY} were used ({events}). "
-            f"Set a goal of today ({SET_GOAL.format(repo=repo)}), or decide the exception "
-            "with orch decide on the orchestration record"
+            f"The owner confirms a goal of today first: {SET_GOAL.format(repo=repo)}"
         )
     named = args.purpose_record.strip()
     if not _open([goals.project_root(workspace, repo), workspace], named):
