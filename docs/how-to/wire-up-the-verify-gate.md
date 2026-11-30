@@ -342,6 +342,9 @@ Documentation changes invalidate this proof because tests read documentation.
 source run and input fingerprint. `.basicly/usage/landing-timings.json` records
 the first landing and the post-merge verification separately. Match their
 `verify_run_id` and `source_run_id` fields when comparing elapsed times.
+Each landing entry also keeps `detail`, the redacted first line of the landing result,
+and `check_reasons`, the reason each check ran instead of reusing a proof.
+`basicly usage release TAG` prints them as `rerun:` lines after a landing that did not merge.
 
 ## Run it
 

@@ -216,3 +216,27 @@ def test_submillisecond_stage_rounding_preserves_the_measured_time_budget(
     assert sum(seconds for _, seconds in entry["stages"]) == pytest.approx(entry["attributed_s"])
     assert all(seconds >= 0 for _, seconds in entry["stages"])
     assert entry["attributed_s"] + entry["unattributed_s"] == pytest.approx(entry["total_s"])
+
+
+def test_a_landing_entry_keeps_the_result_line_and_why_each_check_ran_again(
+    tmp_path: Path,
+) -> None:
+    landing = merge._Landing(tmp_path, _BEAD, clock=_ticker(0.0, 5.0))
+    landing.note_checks(
+        verify.VerifyReport(
+            "full",
+            (
+                verify.CheckResult("pytest", "pass", 0, reuse_reason="changed: src/basicly/x.py"),
+                verify.CheckResult("ruff", "pass", 0, reuse_reason="r", reused_from="run-1"),
+            ),
+        )
+    )
+    home = "/home/someone/project/.basicly/usage/verify-fail-pytest.log"
+    detail = f"VERIFY-FAILED — pytest failed, see {home}\nTraceback (most recent call last):"
+
+    landing.close(merge.MergeResult("lane", "verify-failed", detail))
+
+    (entry,) = _recorded(tmp_path)
+    assert entry["detail"].startswith("VERIFY-FAILED — pytest failed, see <redacted:")
+    assert "/home/" not in entry["detail"] and "Traceback" not in entry["detail"]
+    assert entry["check_reasons"] == {"pytest": "changed: src/basicly/x.py"}
