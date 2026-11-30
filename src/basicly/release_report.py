@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import itertools
 import json
 import sys
 from datetime import UTC, datetime, timedelta
@@ -60,6 +61,27 @@ def _landing_lines(entries: Sequence[Mapping[str, object]]) -> list[str]:
             else UNKNOWN
         )
         lines.append(f"  stages: {named}; the merge stage includes the CI wait")
+        lines.append(f"  queue wait: {_queue_wait(entry)}")
+    return lines + _repair_lines(landings)
+
+
+def _queue_wait(entry: Mapping[str, object]) -> str:
+    waited = entry.get("queue_wait_s")
+    return f"{float(waited):.1f}s" if isinstance(waited, int | float) else UNKNOWN
+
+
+def _repair_lines(landings: Sequence[Mapping[str, object]]) -> list[str]:
+    ordered = sorted(landings, key=lambda entry: str(entry.get("recorded_at")))
+    lines = []
+    for failed, after in itertools.pairwise(ordered):
+        if failed.get("status") == "merged":
+            continue
+        start = _started(after)
+        next_start = start.isoformat(timespec="seconds") if start else UNKNOWN
+        lines.append(
+            f"  repair: landing {failed.get('status')} at {failed.get('recorded_at')}, "
+            f"next landing started {next_start}"
+        )
     return lines
 
 

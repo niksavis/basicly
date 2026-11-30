@@ -4794,9 +4794,16 @@ def _cmd_worktree_merge(args: argparse.Namespace) -> int:
     if close and worktree.load_session(args.name, root) is None:
         return _close_landed(root, args.bead, args.name, pr)
     try:
-        with landing_lock.hold(root, lane=args.name, record=args.bead, wait_s=args.wait * 60):
+        with landing_lock.hold(
+            root, lane=args.name, record=args.bead, wait_s=args.wait * 60
+        ) as waited:
             result = merge.merge_worktree(
-                root, args.name, bead=args.bead, verify_mode=mode, delivery=delivery
+                root,
+                args.name,
+                bead=args.bead,
+                verify_mode=mode,
+                delivery=delivery,
+                queue_wait_s=waited,
             )
     except landing_lock.LandingLockedError as error:
         ui.fail(str(error))

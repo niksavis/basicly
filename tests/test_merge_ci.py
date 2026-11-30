@@ -193,7 +193,7 @@ def test_the_pr_command_never_pushes_the_base_and_cleans_up_the_lane(
 
     monkeypatch.setattr(basicly_cli, "_repo_root", lambda: tmp_path)
     monkeypatch.setattr(
-        basicly_cli.landing_lock, "hold", lambda *_a, **_k: contextlib.nullcontext()
+        basicly_cli.landing_lock, "hold", lambda *_a, **_k: contextlib.nullcontext(12.5)
     )
     monkeypatch.setattr(basicly_cli.merge, "merge_worktree", merge_worktree)
     monkeypatch.setattr(ci_landing, "finish", lambda *_a: pytest.fail("pushed the base"))
@@ -204,4 +204,7 @@ def test_the_pr_command_never_pushes_the_base_and_cleans_up_the_lane(
     args = argparse.Namespace(name="feat", bead="basicly-x1", mode="full", wait=0, delivery="pr")
 
     assert basicly_cli._cmd_worktree_merge(args) == 0
-    assert calls == [{"bead": "basicly-x1", "verify_mode": "ci", "delivery": "pr"}, {"feat": 1}]
+    assert calls == [
+        {"bead": "basicly-x1", "verify_mode": "ci", "delivery": "pr", "queue_wait_s": 12.5},
+        {"feat": 1},
+    ]

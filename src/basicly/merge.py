@@ -592,6 +592,7 @@ class _Landing:
         self.checks: tuple[tuple[str, float], ...] = ()
         self.report: verify.VerifyReport | None = None
         self.ci_reruns = 0
+        self.queue_wait_s: float | None = None
 
     def mark(self, stage: str) -> None:
 
@@ -628,6 +629,7 @@ class _Landing:
                 "stages": [list(span) for span in self.stages],
                 "slowest_checks": [list(check) for check in self.checks],
                 "verify_run_id": self.report.run_id if self.report else "",
+                **({} if self.queue_wait_s is None else {"queue_wait_s": self.queue_wait_s}),
             },
         )
         if not result.merged:
@@ -692,6 +694,7 @@ def merge_worktree(  # noqa: PLR0913 — one keyword per independent landing inp
     expected_head: str | None = None,
     override_gate: bool = False,
     delivery: str = "lander",
+    queue_wait_s: float | None = None,
 ) -> MergeResult:
 
     if not bead:
@@ -699,6 +702,7 @@ def merge_worktree(  # noqa: PLR0913 — one keyword per independent landing inp
             "merge needs a bead id for the merge commit (the commit-msg hook requires one)"
         )
     clock = _Landing(repo_root, bead)
+    clock.queue_wait_s = queue_wait_s
     known = known_bead_ids(repo_root)
     if known is not None and bead not in known:
         raise SystemExit(

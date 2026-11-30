@@ -36,11 +36,19 @@ def repo(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
     return tmp_path
 
 
-def _landing(repo: Path, record: str, at: str, total: float, status: str = "merged") -> None:
+def _landing(
+    repo: Path, record: str, at: str, total: float, status: str = "merged", **extra: float
+) -> None:
     merge._write_landing_timing(
         repo,
         record,
-        {"recorded_at": at, "status": status, "total_s": total, "stages": [["merge", total]]},
+        {
+            "recorded_at": at,
+            "status": status,
+            "total_s": total,
+            "stages": [["merge", total]],
+            **extra,
+        },
     )
 
 
@@ -73,6 +81,32 @@ def test_lane_time_is_shown_beside_the_window_and_never_summed_into_it(repo: Pat
     assert "landing time of all lanes 20m30s" in lines[1]
     assert "not summed into it" in lines[1]
     assert "  landings: 1 merged, 1 not merged" in lines
+
+
+def test_queue_wait_shows_the_recorded_wait_and_unknown_for_older_landings(repo: Path) -> None:
+    _landing(repo, "acme-1", "2026-11-30T11:10:00+00:00", 600.0, queue_wait_s=42.5)
+    _landing(repo, "acme-2", "2026-11-30T11:12:00+00:00", 600.0)
+
+    lines = _report(repo)
+
+    acme_1, acme_2 = lines.index("record acme-1"), lines.index("record acme-2")
+    assert "  queue wait: 42.5s" in lines[acme_1:acme_2]
+    assert "  queue wait: unknown" in lines[acme_2:]
+
+
+def test_repair_names_the_failed_landing_and_the_next_start_without_a_length(
+    repo: Path,
+) -> None:
+    _landing(repo, "acme-2", "2026-11-30T11:05:00+00:00", 30.0, status="verify-failed")
+    _landing(repo, "acme-2", "2026-11-30T11:40:00+00:00", 60.0)
+
+    lines = _report(repo)
+
+    assert (
+        "  repair: landing verify-failed at 2026-11-30T11:05:00+00:00, "
+        "next landing started 2026-11-30T11:39:00+00:00"
+    ) in lines
+    assert not any("repair" in line and line.rstrip().endswith("s") for line in lines)
 
 
 def test_tokens_split_cached_from_uncached_and_are_never_called_cost(repo: Path) -> None:
