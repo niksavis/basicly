@@ -1,1 +1,0 @@
-- `orch pace` measures the 7-day burn over the active time of the last 3 hours, drops the 7-day projection at reset, and adds a `seven_day today` line: daily budget, use since 00:00 UTC, today's stop (or an owner stop from `pace.json`) and `over daily budget`. The 5-hour burn also shows the last 30 minutes; a 7-day hold makes the sessions line `no new session`.

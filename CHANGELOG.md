@@ -6,6 +6,34 @@ to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## v0.57.0 - 2026-11-30
+
+Delta: v0.56.1..v0.57.0
+
+This release adds `basicly worktree merge --close`, which confirms a landed record from the landing workflows and closes it without a local test run, and tightens the Orchestrator kit. `orch send --order` and `orch start --role worker` need a goal of today (basicly-r0rnpgq), `orch approve` takes the settings-file-edit class (basicly-8f1fpmw), and `orch pace` prints a daily seven-day budget (basicly-3tzo1ma). The discard-guard hook refuses every force-push in an agent session (basicly-0xbq6hb), the pre-commit hook fails a commit whose fixer fails (basicly-shx1113), and help and refusals name the tracker, not the retired `br` binary (basicly-vkh0.42, basicly-kudncgc).
+
+### Added
+
+- The discard-guard hook refuses `git push` with `--force`, `-f`, `--force-with-lease`, `--force-if-includes` or a `+refspec` in an agent session; no approval prefix passes it, because a force-push stays with the owner. The refusal names the route: `basicly worktree merge NAME --bead ID --delivery pr` pushes the new head to a `pr/` branch. (basicly-0xbq6hb)
+
+- `orch approve` and `orch decide` know the item class `settings-file-edit`, an edit of a harness settings or hooks file such as `settings.json` or `.codex/hooks.json`: `orch approve` relays the person's approval of it, and `orch decide` refuses it and names `orch approve`. (basicly-8f1fpmw)
+
+- `basicly worktree merge NAME --bead ID --close` confirms the record from the landing workflows that proved the merged tree and closes it, without a local test run. It refuses by name a planned check those workflows do not run. A second run of a landed lane does only the missing confirm or close (basicly-efx5o7w).
+
+### Changed
+
+- `orch pace` measures the 7-day burn over the active time of the last 3 hours, drops the 7-day projection at reset, and adds a `seven_day today` line: daily budget, use since 00:00 UTC, today's stop (or an owner stop from `pace.json`) and `over daily budget`. The 5-hour burn also shows the last 30 minutes; a 7-day hold makes the sessions line `no new session`. (basicly-3tzo1ma)
+
+- The `decompose`, `policy scaffold` and `loop` help and the tracker comment refusal name the tracker, not the retired `br` binary (basicly-kudncgc).
+
+- `orch send --order` and `orch start --role worker` now need `--repo NAME` and refuse a project with no goal of today. `--purpose repair|stop --purpose-record ID` with an open record passes without a goal at most 3 times a UTC day; each use is written on the orchestration record and counted in `orch brief`, and the fourth is refused and names `orch goal set`. (basicly-r0rnpgq)
+
+- Refusals of the tracker write seam and the `basicly verify` help now name the tracker, not the retired `br` binary: `tracker create names no title` replaces `br create names no title`, and `--issue` records a tracker gate (basicly-vkh0.42).
+
+### Fixed
+
+- The pre-commit hook fails the commit when a `fix_command` exits non-zero or cannot start, and names the check and its exit code; before, it printed the exit and went on. A check with `inputs` and no `staged_suffix` passes the staged paths to its `fix_command` only with `fix_paths = true`, as before 0.55.0. (basicly-shx1113)
+
 ## v0.56.1 - 2026-11-30
 
 Delta: v0.56.0..v0.56.1

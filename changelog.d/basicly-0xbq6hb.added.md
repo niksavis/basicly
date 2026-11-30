@@ -1,1 +1,0 @@
-- The discard-guard hook refuses `git push` with `--force`, `-f`, `--force-with-lease`, `--force-if-includes` or a `+refspec` in an agent session; no approval prefix passes it, because a force-push stays with the owner. The refusal names the route: `basicly worktree merge NAME --bead ID --delivery pr` pushes the new head to a `pr/` branch.
