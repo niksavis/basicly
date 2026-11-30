@@ -6,6 +6,8 @@ to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+This patch release makes landings and releases safer to run side by side, and adds a release report. `basicly release` holds the landing lock for its whole run (basicly-y123jhz), `basicly worktree create` forks a lane from the fetched upstream of its base (basicly-a2rzvz3), and `basicly worktree merge --close` resumes after a GitHub merge that left no landing evidence (basicly-d1exn2t). `basicly usage release TAG` reports each record's landing stages and tokens (basicly-2fzw3jk), and `orch decide` warns on a bare `gh pr merge` in a landing-tool repository (basicly-2hhswid).
+
 ## v0.57.0 - 2026-11-30
 
 Delta: v0.56.1..v0.57.0
