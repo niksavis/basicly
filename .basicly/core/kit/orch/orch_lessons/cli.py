@@ -109,6 +109,7 @@ def _relay_parsers(groups: argparse._SubParsersAction) -> None:
         decide.add_argument(flag, required=True)
     decide.add_argument("--council", default="")
     decide.add_argument("--pr-head", default="", help="gh pr view N --json headRefName")
+    decide.add_argument("--pr-base", default="", help="gh pr view N --json baseRefName")
     decide.add_argument("--fact", action="append", default=[], help="a fact it rests on")
     git_state.add_parser(groups)
     owner_delete.add_parser(groups)
@@ -167,6 +168,7 @@ def relay(args: argparse.Namespace, writer: messages.Writer) -> str:
         args.council,
         args.pr_head,
         tuple(args.fact),
+        args.pr_base,
     )
     return writer.decide(act, why)
 

@@ -90,27 +90,51 @@ def test_a_decision_lists_the_facts_it_rests_on_and_is_still_accepted(repo: Path
     assert accept.check(text, "x-0", "app", ACTION, _at(10)).startswith("accepted")
 
 
+WHOLE = "push to PR 89\ngit push origin HEAD:pr/x/abc\ngh pr merge 89 -R o/app --merge"
+
+
 @pytest.mark.parametrize(
-    ("action", "head", "refusal"),
+    ("action", "head", "base", "refusal"),
     [
-        ("push the fix to PR 89\ngit push origin harness/x", "", "without --pr-head"),
+        (f"{WHOLE}\ngit push origin main", "pr/x/abc", "main", None),
+        (f"{WHOLE}\ngit push origin main", "pr/x/abc", "", r"refuses the push of main.*--pr-base"),
+        (
+            "push to PR 89\ngit push origin main\ngh pr merge 89\ngit push origin HEAD:pr/x/abc",
+            "pr/x/abc",
+            "main",
+            "refuses the push of main",
+        ),
+        (
+            "push to PR 89\ngit push origin HEAD:pr/x/abc\ngh pr merge 90\ngit push origin main",
+            "pr/x/abc",
+            "main",
+            "refuses the push of main",
+        ),
+        (f"{WHOLE}\ngit push origin main other", "pr/x/abc", "main", "refuses the push of other"),
+        ("push the fix to PR 89\ngit push origin harness/x", "", "", "without --pr-head"),
         (
             "push to PR #89\ngit push origin HEAD:harness/x",
             "pr/x/abc",
+            "",
             "refuses the push of harness/x",
         ),
-        ("push to pull request 89\ngit push origin HEAD:refs/heads/pr/x/abc", "pr/x/abc", None),
-        ("git push origin harness/x", "", None),
+        (
+            "push to pull request 89\ngit push origin HEAD:refs/heads/pr/x/abc",
+            "pr/x/abc",
+            "",
+            None,
+        ),
+        ("git push origin harness/x", "", "", None),
     ],
 )
 def test_a_push_to_a_pull_request_must_name_its_head_branch(
-    action: str, head: str, refusal: str | None
+    action: str, head: str, base: str, refusal: str | None
 ) -> None:
     if refusal is None:
-        pr_head.check(action, head)
+        pr_head.check(action, head, base)
         return
     with pytest.raises(log.RefusedError, match=refusal):
-        pr_head.check(action, head)
+        pr_head.check(action, head, base)
 
 
 def test_orch_decide_refuses_a_pull_request_push_without_its_head(repo: Path) -> None:
@@ -120,6 +144,18 @@ def test_orch_decide_refuses_a_pull_request_push_without_its_head(repo: Path) ->
         writer(repo, FakeTracker([])).decide(pushed, decision())
     text = writer(repo, FakeTracker([])).decide(pushed, decision(pr_head="harness/x"))
     assert "Pull request head: harness/x" in text
+
+
+def test_orch_decide_takes_the_push_merge_and_base_push_as_one_exact_action(repo: Path) -> None:
+    whole = f"{WHOLE}\ngit push origin main"
+    pushed = type(act("push"))("push", "x-0", "app", whole)
+    why = replace(decision(), pr_head="pr/x/abc", pr_base="main")
+
+    text = writer(repo, FakeTracker([])).decide(pushed, why)
+
+    assert "Pull request base: main" in text
+    assert f"Exact action:\n{whole}\n" in text
+    assert accept.check(text, "x-0", "app", whole, _at(10)).startswith("accepted")
 
 
 uses = importlib.import_module("orch_relay.uses")
