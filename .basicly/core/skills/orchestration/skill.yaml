@@ -80,7 +80,7 @@ instructions: |
   3. Order work in cuts of about one day, one lane and few commits, each a reviewable whole.
   4. CI stays under 5 minutes per workflow and release checks under 10. Make CI faster first; remove a test only with evidence that another test covers its fault class.
   5. Do not update plugins inside a running session.
-  6. Before you order a git step, ask the session how its landing tool brings a lane onto main. A lane that the tool cannot take lands from a new lane by cherry-pick, never by a hand rebase.
+  6. Before you order a git step, ask the session how its landing tool brings a lane onto main. A lane that the tool cannot take lands from a new lane by cherry-pick, never by a hand rebase. For a project that lands through the basicly landing tool, order the landing as `basicly worktree merge LANE --bead ID --delivery pr`, never a bare `gh pr merge`: only the tool writes the landing artifact that the tracker close needs. List such a project in `tool_repos` of `landing.json` in the orch store, and `orch decide` warns on a bare `gh pr merge` for it.
 
   ## Shared machine
 

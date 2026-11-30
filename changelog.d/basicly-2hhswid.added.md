@@ -1,0 +1,1 @@
+- `orch decide` warns when a `push` action names a bare `gh pr merge` for a repository listed in `tool_repos` of `landing.json` in the orch store, and names `basicly worktree merge LANE --bead ID --delivery pr`: only the landing tool writes the landing-verification artifact that the tracker close needs.
