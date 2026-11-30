@@ -137,3 +137,49 @@ def test_an_accepted_use_without_a_place_to_log_is_refused(tmp_path: Path) -> No
     done = _run({"tool_name": "Bash", "tool_input": {"command": command}, "cwd": str(tmp_path)})
 
     assert done.returncode == 2
+
+
+FORCED = [
+    "git push --force origin lane",
+    "git push -f origin lane",
+    "git push -uf origin lane",
+    "git push --force-with-lease origin lane",
+    "git push --force-with-lease=lane:abc123 origin lane",
+    "git push --force-if-includes origin lane",
+    "git push origin +lane",
+    "git -C ../lane push --force origin lane",
+    "git status; git push --force origin lane",
+]
+
+PUSHED = [
+    "git push origin lane",
+    "git push -u origin lane",
+    "git push origin lane:refs/heads/pr/lane/abc",
+    "echo 'git push --force' > note.txt",
+]
+
+
+@pytest.mark.parametrize("command", FORCED)
+def test_a_force_push_is_refused(command: str) -> None:
+    assert _load().force_pushing(command), command
+
+
+@pytest.mark.parametrize("command", PUSHED)
+def test_a_push_without_force_passes(command: str) -> None:
+    assert _load().force_pushing(command) == [], command
+
+
+def test_an_approval_never_passes_a_force_push_and_the_refusal_names_the_route(
+    tmp_path: Path,
+) -> None:
+    (tmp_path / ".basicly").mkdir()
+    stamp = datetime.now(UTC).strftime("%Y-%m-%dT%H:%MZ")
+    command = f"BASICLY_APPROVAL=dev-j6oqo@{stamp} git push --force-with-lease origin lane"
+
+    done = _run({"tool_name": "Bash", "tool_input": {"command": command}, "cwd": str(tmp_path)})
+
+    assert done.returncode == 2
+    assert "stays with the owner" in done.stderr
+    assert "The owner runs a force-push himself, outside an agent session" in done.stderr
+    assert "basicly worktree merge NAME --bead ID --delivery pr" in done.stderr
+    assert not (tmp_path / ".basicly/usage/approvals.jsonl").exists()
