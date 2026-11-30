@@ -19,7 +19,8 @@ record = importlib.import_module("orch_relay.record")
 def goal_of_today(monkeypatch: pytest.MonkeyPatch, folder: Path, repo: str, rec: str) -> None:
     (folder / ".git").mkdir(exist_ok=True)
     (folder / repo / ".git").mkdir(parents=True, exist_ok=True)
-    note = {"id": f"{rec}#ev-1", "text": f"[goal {log.utc_now().date().isoformat()} {repo}]"}
+    day = log.utc_now().date().isoformat()
+    note: dict[str, object] = {"id": f"{rec}#ev-1", "text": f"[goal {day} {repo}]"}
 
     class Goal:
         def __init__(self, _repo: Path) -> None:
