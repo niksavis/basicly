@@ -6,6 +6,8 @@ to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+This patch release makes Orchestrator decisions safer to relay. `orch goal check` runs every check of `orch goal set` and prints the digest before the owner is asked (basicly-p565dkr). `orch decide` and `orch approve` write each relay to a file and print only its path, and `orch relay send` sends that file unchanged, so a refused decision is never relayed (basicly-20sy4xi). `orch decide --pr-base` takes a pull request push, its merge and the base push as one action that `orch accept` compares (basicly-9k9ysd8).
+
 ## v0.57.3 - 2026-11-30
 
 Delta: v0.57.2..v0.57.3
