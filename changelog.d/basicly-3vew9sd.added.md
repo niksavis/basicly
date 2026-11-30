@@ -1,0 +1,1 @@
+- `basicly worktree merge` records how long a landing waited for the landing lock, and `basicly usage release` prints that queue wait per landing (`unknown` for older landings) and each failed landing with the start of the next one (basicly-3vew9sd).

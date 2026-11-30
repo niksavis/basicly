@@ -121,9 +121,10 @@ def hold(
     record: str,
     wait_s: float = 0.0,
     sleep: Callable[[float], None] = time.sleep,
-) -> Iterator[None]:
+) -> Iterator[float]:
     path = repo_root / LOCK_FILE
     started = time.monotonic()
+    waited = 0.0
     while not _take(path, lane, record):
         found = holder(repo_root)
         if found is None:
@@ -131,8 +132,9 @@ def hold(
         if found.age_s > LIMIT_S or gone(found) or time.monotonic() - started >= wait_s:
             raise LandingLockedError(refusal(found, retry=_retry(lane)))
         sleep(POLL_S)
+        waited = round(time.monotonic() - started, 3)
     try:
-        yield
+        yield waited
     finally:
         _release(path)
 

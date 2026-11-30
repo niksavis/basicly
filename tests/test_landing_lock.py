@@ -65,9 +65,17 @@ def test_a_waiting_landing_takes_the_lock_once_the_holder_releases_it(tmp_path: 
 
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(json.dumps({"lane": "lane-a", "record": "acme-1"}), encoding="utf-8")
-    with landing_lock.hold(tmp_path, lane="lane-b", record="acme-2", wait_s=60, sleep=sleep):
+    with landing_lock.hold(
+        tmp_path, lane="lane-b", record="acme-2", wait_s=60, sleep=sleep
+    ) as waited:
         assert json.loads(path.read_text(encoding="utf-8"))["lane"] == "lane-b"
     assert released["done"]
+    assert waited >= 0.0
+
+
+def test_a_landing_that_finds_the_lock_free_waited_nothing(tmp_path: Path) -> None:
+    with landing_lock.hold(tmp_path, lane="lane-a", record="acme-1") as waited:
+        assert waited == 0.0
 
 
 def test_the_lock_file_holds_its_owner_and_its_age_limit(tmp_path: Path) -> None:
