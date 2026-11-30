@@ -1,0 +1,1 @@
+- **`basicly worktree create` forks a lane from the fetched upstream of its base.** When the base tracks a remote branch, the lane starts from it after a fetch, not from local commits another session has not pushed. The tool prints the commit it forked from and lists each local commit it left out. A failed fetch refuses and names the command to rerun (basicly-a2rzvz3).

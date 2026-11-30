@@ -10,6 +10,7 @@ from pathlib import Path
 
 from . import (
     checkout,
+    lane_fork,
     lefthook_artifacts,
     remote_branches,
     tracker_paths,
@@ -201,9 +202,9 @@ def create(name: str, base: str | None = None, repo_root: Path | str | None = No
         raise SystemExit(f"worktree path already exists: {worktree}")
     if load_session(name, repo_root) is not None:
         raise SystemExit(f"a worktree named {name!r} already exists; clean it up first")
-    base_head = git(["rev-parse", "--short", base], cwd=repo_root).stdout.strip()
+    start, base_head, left_out = lane_fork.fork_point(name, base, repo_root)
     worktree.parent.mkdir(parents=True, exist_ok=True)
-    git(["worktree", "add", str(worktree), "-b", branch, base], cwd=repo_root)
+    git(["worktree", "add", str(worktree), "-b", branch, start], cwd=repo_root)
     session = Session(name, branch, base, base_head, str(worktree), now_iso())
     save_session(session, repo_root)
     try:
@@ -217,6 +218,7 @@ def create(name: str, base: str | None = None, repo_root: Path | str | None = No
     print(f"Created worktree {name!r}")
     print(f"  path:   {worktree}")
     print(f"  branch: {branch}  (base {base} @ {base_head})")
+    lane_fork.announce(base, start, base_head, left_out)
     for note in notes:
         print(f"  {note}")
     return session
