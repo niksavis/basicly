@@ -3751,7 +3751,7 @@ against them.
 ```mermaid
 flowchart TB
   b1["1 · entry — 1 module<br/>cli"]
-  b2["2 · drivers — 15<br/>supervise · loop · release · usage_report"]
+  b2["2 · drivers — 16<br/>supervise · loop · release · usage_report"]
   b3["3 · loop mechanics — 56<br/>merge · decompose · policy · verify · board_snapshot · decisions · plan_gate"]
   b4["4 · configuration and isolation — 3<br/>config · worktree"]
   b5["5 · agent runtime — 11<br/>runner · lane_log · lane_split · context_window · claude_settings"]
