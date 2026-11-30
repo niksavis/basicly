@@ -102,3 +102,59 @@ def test_refuses_an_orchestrator_command_that_sets_the_hooks_path(
 
 def test_allows_an_orchestrator_git_command_that_leaves_the_hooks_alone(workspace: Path) -> None:
     assert hook.refusal(bash(workspace, "git -C project log -1 --format=%H")) is None
+
+
+def test_refuses_an_edit_in_the_project_that_holds_the_orchestrator_cwd(workspace: Path) -> None:
+    project = workspace / "project"
+    message = hook.refusal(event(project, project / "src" / "app.py"))
+    assert message is not None
+    assert f"belongs to the project repository {project}" in message
+
+
+@pytest.mark.parametrize(
+    ("folder", "command"),
+    [
+        ("project", "basicly tracker comment acme-1 --text hi"),
+        (".", "cd project && basicly tracker close acme-1 --reason done"),
+        (".", "uv run --directory project basicly tracker claim acme-1"),
+        (
+            ".",
+            "python3 project/.basicly/core/kit/tracker/cli.py create "
+            "project/.basicly/ledger --title t",
+        ),
+        (
+            "project",
+            "python3 .basicly/core/kit/tracker/cli.py update .basicly/ledger acme-1 --status open",
+        ),
+    ],
+    ids=["cwd", "cd", "directory", "ledger-path", "cli-in-cwd"],
+)
+def test_refuses_a_tracker_write_that_lands_in_a_project(
+    workspace: Path, folder: str, command: str
+) -> None:
+    message = hook.refusal(bash(workspace / folder, command))
+    assert message is not None
+    assert f"lands in the project {workspace / 'project'}" in message
+
+
+@pytest.mark.parametrize(
+    ("folder", "command"),
+    [
+        ("project", "basicly tracker show acme-1"),
+        ("project", "basicly tracker ready"),
+        ("project", "python3 .basicly/core/kit/tracker/cli.py list .basicly/ledger"),
+        (".", "basicly tracker comment dev-1 --text hi"),
+    ],
+    ids=["show", "ready", "list", "workspace-write"],
+)
+def test_allows_a_tracker_read_and_a_workspace_tracker_write(
+    workspace: Path, folder: str, command: str
+) -> None:
+    assert hook.refusal(bash(workspace / folder, command)) is None
+
+
+def test_the_orchestrator_agent_hands_shell_commands_to_the_guard() -> None:
+    agent = (REPO / ".basicly" / "core" / "agents" / "orchestrator" / "agent.yaml").read_text(
+        encoding="utf-8"
+    )
+    assert 'matcher: "Edit|Write|MultiEdit|NotebookEdit|Bash"' in agent
