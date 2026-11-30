@@ -2,7 +2,6 @@ from __future__ import annotations
 
 import json
 import sys
-from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import TYPE_CHECKING
@@ -17,28 +16,18 @@ UNKNOWN = "unknown"
 _TOKEN_KEYS = ("cache_read_tokens", "cache_write_tokens", "output_tokens")
 
 
-@dataclass(frozen=True)
-class Span:
-    tag: str
-    previous: str
-    tagged_at: datetime
-    since: datetime
-    records: tuple[str, ...]
-
-
-def span_of(repo_root: Path, tag: str) -> Span:
+def _span(repo_root: Path, tag: str) -> tuple[str, datetime, datetime, tuple[str, ...]]:
     def git(*args: str) -> str:
         return checkout.git(list(args), cwd=repo_root).stdout.strip()
+
+    def when(ref: str) -> datetime:
+        return datetime.fromisoformat(git("log", "-1", "--format=%cI", ref)).astimezone(UTC)
 
     previous = git("describe", "--tags", "--abbrev=0", f"{tag}^")
     messages = git("log", "--format=%B", f"{previous}..{tag}")
     pattern = release.id_pattern(merge.known_bead_ids(repo_root) or ())
     records = tuple(sorted(release.cited_records(messages, pattern)))
-
-    def when(ref: str) -> datetime:
-        return datetime.fromisoformat(git("log", "-1", "--format=%cI", ref)).astimezone(UTC)
-
-    return Span(tag, previous, when(tag), when(previous), records)
+    return previous, when(previous), when(tag), records
 
 
 def _load(path: Path) -> dict[str, list[dict]]:
@@ -74,11 +63,11 @@ def _landing_lines(entries: Sequence[Mapping[str, object]]) -> list[str]:
     return lines
 
 
-def _token_line(dispatches: Sequence[Mapping[str, object]]) -> str:
-    if not dispatches:
+def _token_line(runs: Sequence[Mapping[str, object]]) -> str:
+    if not runs:
         return f"  tokens: {UNKNOWN} (no dispatch record; an interactive session writes none)"
     totals = dict.fromkeys(("input_tokens", *_TOKEN_KEYS), 0)
-    for entry in dispatches:
+    for entry in runs:
         for key in totals:
             value = entry.get(key)
             if not isinstance(value, int):
@@ -93,8 +82,8 @@ def _token_line(dispatches: Sequence[Mapping[str, object]]) -> str:
     )
 
 
-def _implementation_line(dispatches: Sequence[Mapping[str, object]]) -> str:
-    spent = [entry.get("duration_s") for entry in dispatches]
+def _implementation_line(runs: Sequence[Mapping[str, object]]) -> str:
+    spent = [entry.get("duration_s") for entry in runs]
     if not spent or not all(isinstance(value, int | float) for value in spent):
         return f"  implementation: {UNKNOWN}"
     total = sum(float(value) for value in spent if isinstance(value, int | float))
@@ -109,47 +98,46 @@ def _started(entry: Mapping[str, object]) -> datetime | None:
         return None
 
 
-def _in_span(entry: Mapping[str, object], span: Span) -> bool:
+def _in_span(entry: Mapping[str, object], since: datetime, until: datetime) -> bool:
     try:
         recorded = datetime.fromisoformat(str(entry.get("recorded_at")))
     except ValueError:
         return False
-    return span.since < recorded <= span.tagged_at
+    return since < recorded <= until
 
 
-def report(repo_root: Path, span: Span) -> list[str]:
+def report(repo_root: Path, tag: str) -> list[str]:
+    previous, since, until, records = _span(repo_root, tag)
     loaded = _load(repo_root / merge.LANDING_TIMINGS_FILE)
     landings = {
-        record: [entry for entry in entries if _in_span(entry, span)]
+        record: [entry for entry in entries if _in_span(entry, since, until)]
         for record, entries in loaded.items()
         if isinstance(entries, list)
     }
-    dispatches = run_record.load_run_records(repo_root) or {}
-    lines = [f"release {span.tag}: {len(span.records)} record(s) since {span.previous}"]
+    runs_by_record = run_record.load_run_records(repo_root) or {}
+    lines = [f"release {tag}: {len(records)} record(s) since {previous}"]
     starts = [
         start
-        for record in span.records
+        for record in records
         for entry in landings.get(record, [])
         if (start := _started(entry)) is not None
     ]
     lane_s = sum(
         float(str(entry.get("total_s") or 0))
-        for record in span.records
+        for record in records
         for entry in landings.get(record, [])
         if "stages" in entry
     )
     if starts:
-        window = span.tagged_at - min(starts)
-        first, tagged = min(starts).isoformat(timespec="seconds"), span.tagged_at.isoformat()
         lines.append(
-            f"window: {first} to {tagged} "
-            f"({_seconds(window.total_seconds())}); landing time of all lanes {_seconds(lane_s)}, "
-            f"shown beside the window and not summed into it"
+            f"window: {min(starts).isoformat(timespec='seconds')} to {until.isoformat()}; "
+            f"landing time of all lanes {_seconds(lane_s)}, shown beside the window and "
+            f"not summed into it"
         )
     else:
         lines.append(f"window: {UNKNOWN} (no landing recorded for these records)")
-    for record in span.records:
-        recorded = dispatches.get(record, [])
+    for record in records:
+        recorded = runs_by_record.get(record, [])
         lines += [
             f"record {record}",
             *_landing_lines(landings.get(record, [])),
@@ -171,6 +159,6 @@ def cmd_release(args: argparse.Namespace) -> int:
             file=sys.stderr,
         )
         return 1
-    for line in report(root, span_of(root, args.tag)):
+    for line in report(root, args.tag):
         print(line)
     return 0
