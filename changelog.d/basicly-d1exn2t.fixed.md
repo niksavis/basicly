@@ -1,1 +1,0 @@
-- `basicly worktree merge --close` resumes after an interruption between the GitHub merge and the landing evidence: it rebuilds the evidence from the merged pull request and its green runs, without a second merge. Evidence written before 0.57.0 is named as such, with the manual confirm and close (basicly-d1exn2t).

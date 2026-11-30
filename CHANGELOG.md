@@ -6,7 +6,25 @@ to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## v0.57.1 - 2026-11-30
+
+Delta: v0.57.0..v0.57.1
+
 This patch release makes landings and releases safer to run side by side, and adds a release report. `basicly release` holds the landing lock for its whole run (basicly-y123jhz), `basicly worktree create` forks a lane from the fetched upstream of its base (basicly-a2rzvz3), and `basicly worktree merge --close` resumes after a GitHub merge that left no landing evidence (basicly-d1exn2t). `basicly usage release TAG` reports each record's landing stages and tokens (basicly-2fzw3jk), and `orch decide` warns on a bare `gh pr merge` in a landing-tool repository (basicly-2hhswid).
+
+### Added
+
+- `basicly usage release <tag>` reports each record of a release: its landing stages, landings that did not merge, dispatch time and tokens (uncached, cached read, cached write, output; never cost), and the release window beside the lanes' landing time. Missing data prints `unknown` (basicly-2fzw3jk).
+
+- `orch decide` warns when a `push` action names a bare `gh pr merge` for a repository listed in `tool_repos` of `landing.json` in the orch store, and names `basicly worktree merge LANE --bead ID --delivery pr`: only the landing tool writes the landing-verification artifact that the tracker close needs. (basicly-2hhswid)
+
+### Fixed
+
+- **`basicly worktree create` forks a lane from the fetched upstream of its base.** When the base tracks a remote branch, the lane starts from it after a fetch, not from local commits another session has not pushed. The tool prints the commit it forked from and lists each local commit it left out. A failed fetch refuses and names the command to rerun (basicly-a2rzvz3).
+
+- `basicly worktree merge --close` resumes after an interruption between the GitHub merge and the landing evidence: it rebuilds the evidence from the merged pull request and its green runs, without a second merge. Evidence written before 0.57.0 is named as such, with the manual confirm and close (basicly-d1exn2t).
+
+- **`basicly release` holds the landing lock for its whole run.** A `basicly worktree merge` started during a release refuses and names the release. A release refuses to start while a landing holds the lock, and names that lane (basicly-y123jhz).
 
 ## v0.57.0 - 2026-11-30
 
