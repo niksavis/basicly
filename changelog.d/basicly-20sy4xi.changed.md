@@ -1,0 +1,1 @@
+- **`orch decide` and `orch approve` write the relay to a file, not the screen.** Each writes its message to a new file under `relays/` in the orch store only after the record write succeeds, and prints the path and entry stamp. `orch relay send --file PATH --to NAME` sends that file unchanged through the mail adapter, so a refused decision can never be relayed (basicly-20sy4xi).
