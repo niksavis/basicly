@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import argparse
 import json
 import os
 import subprocess
@@ -44,7 +45,7 @@ def _landing(repo: Path, record: str, at: str, total: float, status: str = "merg
 
 
 def _report(repo: Path) -> list[str]:
-    return release_report.report(repo, release_report.span_of(repo, "v1.1.0"))
+    return release_report.report(repo, "v1.1.0")
 
 
 def test_each_record_since_the_previous_tag_is_listed_and_unknown_is_never_zero(
@@ -68,9 +69,7 @@ def test_lane_time_is_shown_beside_the_window_and_never_summed_into_it(repo: Pat
 
     lines = _report(repo)
 
-    assert lines[1].startswith(
-        "window: 2026-11-30T11:00:00+00:00 to 2026-11-30T12:00:00+00:00 (1h00m)"
-    )
+    assert lines[1].startswith("window: 2026-11-30T11:00:00+00:00 to 2026-11-30T12:00:00+00:00;")
     assert "landing time of all lanes 20m30s" in lines[1]
     assert "not summed into it" in lines[1]
     assert "  landings: 1 merged, 1 not merged" in lines
@@ -104,7 +103,7 @@ def test_an_unknown_tag_is_refused_by_name(
 ) -> None:
     monkeypatch.chdir(repo)
 
-    code = release_report.cmd_release(type("Args", (), {"tag": "v9.9.9"})())
+    code = release_report.cmd_release(argparse.Namespace(tag="v9.9.9"))
 
     assert code == 1
     assert "no tag 'v9.9.9'" in capsys.readouterr().err
