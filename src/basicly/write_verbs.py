@@ -210,7 +210,7 @@ def _comment_drafts(kit_module: Any, args: Sequence[str], _stdout: str) -> list[
     events = kit_module.events
     if len(args) != 4:
         raise TrackerDivergenceError(
-            f"br comments add takes one issue and one body; got {len(args)} arguments"
+            f"tracker comments add takes one issue and one body; got {len(args)} arguments"
         )
     payload = _payload(kit_module, text=args[3])
     return [events.Draft(args[2], events.KIND_COMMENT, payload)]

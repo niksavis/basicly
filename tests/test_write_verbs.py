@@ -79,12 +79,13 @@ def test_create_without_a_title_is_refused_before_anything_is_appended(kit: Any)
         (["close"], ""),
         (["gate", "report"], ""),
         (["gate", "report", "b-1"], ""),
+        (["comments", "add", "b-1"], ""),
     ],
 )
 def test_a_refusal_names_the_tracker_and_never_the_retired_binary(
     kit: Any, argv: list[str], stdout: str
 ) -> None:
-    verb = "gate report" if argv[0] == "gate" else argv[0]
+    verb = " ".join(argv[:2]) if argv[0] in {"gate", "comments"} else argv[0]
     with pytest.raises(TrackerDivergenceError, match=rf"^tracker {verb} ") as refused:
         mirror.drafts(kit, argv, stdout)
 
