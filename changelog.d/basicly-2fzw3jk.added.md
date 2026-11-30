@@ -1,1 +1,0 @@
-- `basicly usage release <tag>` reports each record of a release: its landing stages, landings that did not merge, dispatch time and tokens (uncached, cached read, cached write, output; never cost), and the release window beside the lanes' landing time. Missing data prints `unknown` (basicly-2fzw3jk).
