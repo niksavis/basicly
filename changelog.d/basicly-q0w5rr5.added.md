@@ -1,1 +1,0 @@
-- `basicly release` and its dry run end with the commands that install the new version: the global `basicly` install, the global `orch` install and the `orch install --release` line for each project kit (basicly-q0w5rr5).

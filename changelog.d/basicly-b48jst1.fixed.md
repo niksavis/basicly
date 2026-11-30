@@ -1,1 +1,0 @@
-- **The local-test guard runs the planned checks of a held record after its lane merged, and refuses a test set behind taskset.** It now reads held records at status open as well as in_progress, so a planned `pytest FILE -k NAME` of a claimed record runs; a `taskset -c LIST` prefix no longer hides a whole-suite or folder run from it (basicly-b48jst1).
