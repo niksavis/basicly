@@ -6,6 +6,24 @@ to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## v0.57.2 - 2026-11-30
+
+Delta: v0.57.1..v0.57.2
+
+This patch release makes the release report explain repeated landings and fixes two orchestration tools. `basicly usage release TAG` now shows how long each landing waited for the landing lock (basicly-3vew9sd) and names why a check ran again after a failed landing (basicly-rhq1dqu). `orch pace` keeps the active work from before a five_hour reset and lets a stored owner stop rule the daily state (basicly-or5vxco). The Orchestrator guard refuses edits and tracker writes inside a housed project from any folder, and now sees shell commands (basicly-vv5aet5).
+
+### Added
+
+- `basicly worktree merge` records how long a landing waited for the landing lock, and `basicly usage release` prints that queue wait per landing (`unknown` for older landings) and each failed landing with the start of the next one (basicly-3vew9sd).
+
+- **`basicly usage release` names why a check ran again.** After a landing that did not merge, the report prints a `rerun:` line per check with the changed inputs that verify found, or the redacted result line of the failed landing, or says the reason is unknown for older entries (basicly-rhq1dqu).
+
+### Fixed
+
+- **`orch pace` keeps the active work from before a five_hour reset, and a stored stop rules the today state.** A reset no longer cuts the active time to a few minutes and the burn to a near-zero window average. With an owner stop for today, the today line says over or under today's stop; the budget stop is shown only as information (basicly-or5vxco).
+
+- **The Orchestrator guard refuses edits and tracker writes inside a housed project from any folder.** An Edit from a session folder inside a project, and a tracker write (comment, create, claim, close, update) whose folder, cd, -C, --directory or ledger path is in a project, are refused with the project named. Reads pass. The orchestrator agent hands Bash to the guard (basicly-vv5aet5).
+
 ## v0.57.1 - 2026-11-30
 
 Delta: v0.57.0..v0.57.1

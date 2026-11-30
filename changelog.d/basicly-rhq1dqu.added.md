@@ -1,1 +1,0 @@
-- **`basicly usage release` names why a check ran again.** After a landing that did not merge, the report prints a `rerun:` line per check with the changed inputs that verify found, or the redacted result line of the failed landing, or says the reason is unknown for older entries (basicly-rhq1dqu).
