@@ -65,6 +65,9 @@ def test_readings_keep_one_minute_steps_and_restart_at_a_new_window() -> None:
     assert five(doc)["readings"] == [[NOW, 10.0], [NOW + 50, 12.0], [NOW + 70, 13.0]]
     doc = merged(doc, 2.0, NOW + 200, resets=FIVE_RESET + 5 * 3600)
     assert five(doc)["readings"] == [[NOW + 200, 2.0]]
+    assert five(doc)["previous"] == [[NOW, 10.0], [NOW + 50, 12.0], [NOW + 70, 13.0]]
+    doc = merged(doc, 3.0, NOW + 300, resets=FIVE_RESET + 5 * 3600)
+    assert five(doc)["previous"] == [[NOW, 10.0], [NOW + 50, 12.0], [NOW + 70, 13.0]]
 
 
 def test_a_window_missing_from_the_input_keeps_its_old_value() -> None:

@@ -1,0 +1,1 @@
+- **`orch pace` keeps the active work from before a five_hour reset, and a stored stop rules the today state.** A reset no longer cuts the active time to a few minutes and the burn to a near-zero window average. With an owner stop for today, the today line says over or under today's stop; the budget stop is shown only as information (basicly-or5vxco).

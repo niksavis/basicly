@@ -42,9 +42,15 @@ def number(window: Window, key: str) -> float:
     return float(value) if isinstance(value, int | float) else 0.0
 
 
-def readings(window: Window) -> list[tuple[float, float]]:
-    found = window.get("readings")
-    return [(float(r[0]), float(r[1])) for r in found] if isinstance(found, list) else []
+def readings(window: Window, key: str = "readings") -> list[tuple[float, float]]:
+    found = window.get(key)
+    if not isinstance(found, list):
+        return []
+    return [
+        (float(r[0]), float(r[1]))
+        for r in found
+        if isinstance(r, list) and len(r) == 2 and all(isinstance(v, int | float) for v in r)
+    ]
 
 
 def rate(name: str, window: Window, now: int) -> tuple[float | None, str]:

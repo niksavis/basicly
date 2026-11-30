@@ -8,6 +8,7 @@ from typing import TYPE_CHECKING
 from orch_lessons.log import RefusedError
 
 from orch_pace import plan
+from orch_pace.snapshot import PREVIOUS
 
 if TYPE_CHECKING:
     from orch_pace.snapshot import Window
@@ -15,6 +16,7 @@ if TYPE_CHECKING:
 DAY_S = 24 * plan.HOUR_S
 ACTIVE_SPAN_S = 3 * plan.HOUR_S
 ACTIVE_MIN_S = 15 * 60
+MIN_RISE = 2.0
 IDLE_GAP_S = 15 * 60
 SHORT_S = 30 * 60
 SHORT_MIN_S = 10 * 60
@@ -41,7 +43,9 @@ class Today:
 
     @property
     def over(self) -> bool:
-        return self.used > self.budget
+        if self.source == "budget":
+            return self.used > self.budget
+        return self.start + self.used > self.stop
 
 
 def _value_at(readings: list[tuple[float, float]], moment: float) -> tuple[float, float]:
@@ -49,18 +53,26 @@ def _value_at(readings: list[tuple[float, float]], moment: float) -> tuple[float
     return before[-1] if before else readings[0]
 
 
+def _rises(found: list[tuple[float, float]], since: float) -> list[float]:
+    steps = [r for r in found if r[0] >= since]
+    return [b[0] for a, b in pairwise(steps) if b[1] > a[1]]
+
+
 def active_rate(seven: Window, five: Window | None, now: int) -> tuple[float | None, float]:
     if five is None:
         return None, 0.0
     since = now - ACTIVE_SPAN_S
-    steps = [r for r in plan.readings(five) if r[0] >= since]
-    rises = [b[0] for a, b in pairwise(steps) if b[1] > a[1]]
+    rises = sorted(
+        stamp for key in (PREVIOUS, "readings") for stamp in _rises(plan.readings(five, key), since)
+    )
     active = sum(b - a for a, b in pairwise(rises) if b - a <= IDLE_GAP_S)
     marks = plan.readings(seven)
     if active < ACTIVE_MIN_S or not marks:
         return None, active
     rise = marks[-1][1] - _value_at(marks, since)[1]
-    return max(rise, 0.0) * plan.HOUR_S / active, active
+    if rise < MIN_RISE:
+        return None, active
+    return rise * plan.HOUR_S / active, active
 
 
 def short_burn(five: Window, now: int) -> float | None:
@@ -123,6 +135,11 @@ def seven_line(seven: Window, five: Window | None, now: int, advice: str) -> str
     found, active = active_rate(seven, five, now)
     if found is not None:
         burn = f"{found:.1f}%/h ({ACTIVE}: {plan.span(active)} of the last 3 h)"
+    elif active >= ACTIVE_MIN_S:
+        burn = (
+            f"too few readings ({ACTIVE}: {plan.span(active)} of the last 3 h, under "
+            f"{MIN_RISE:.0f} points of seven_day rise)"
+        )
     else:
         average, _ = plan.rate("seven_day", seven, now)
         shown = f"{average:.1f}%/h" if average is not None else "unknown"
@@ -142,7 +159,8 @@ def today_line(found: Today | None) -> str:
         if found.source == "budget"
         else f"{found.source}; budget stop {found.computed:.1f}%"
     )
-    state = "over daily budget" if found.over else "under daily budget"
+    noun = "daily budget" if found.source == "budget" else "today's stop"
+    state = f"over {noun}" if found.over else f"under {noun}"
     return (
         f"seven_day today: used {found.used:.1f} since {found.since}, budget "
         f"{found.budget:.1f}/day ((100 - used) / days to reset), stop at {found.stop:.1f}% "
