@@ -1,1 +1,0 @@
-- **A pr delivery landing records the CI wait and the GitHub merge as separate stages.** The landing timing now shows a `verify` stage for the CI proof and a `merge` stage for the merge, and `basicly usage release` labels them verification and publication (basicly-ffo5okw).
