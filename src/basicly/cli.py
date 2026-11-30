@@ -66,6 +66,7 @@ from . import (
     release,
     release_checks,
     release_delivery,
+    release_report,
     retention,
     review,
     routing_evals,
@@ -2454,6 +2455,7 @@ def cmd_usage(args: argparse.Namespace) -> int:
         "tuning": usage_report.cmd_tuning,
         "lane-split": _cmd_usage_lane_split,
         "outcomes": usage_report.cmd_outcomes,
+        "release": release_report.cmd_release,
     }
     return _dispatch(args, "usage_command", handlers, group="usage")
 
@@ -5772,6 +5774,10 @@ def _add_usage_parser(subparsers: argparse._SubParsersAction) -> None:
         "outcomes",
         help="Report how every recorded dispatch ended, and the share that failed",
     )
+    usage_sub.add_parser(
+        "release",
+        help="Report the landing stages, tokens and window of each record in a release tag",
+    ).add_argument("tag", help="the release tag, for example v0.57.0")
 
 
 def _add_session_parser(subparsers: argparse._SubParsersAction) -> None:
