@@ -6,6 +6,22 @@ to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## v0.57.4 - 2026-11-30
+
+Delta: v0.57.3..v0.57.4
+
+This patch release makes Orchestrator decisions safer to relay. `orch goal check` runs every check of `orch goal set` and prints the digest before the owner is asked (basicly-p565dkr). `orch decide` and `orch approve` write each relay to a file and print only its path, and `orch relay send` sends that file unchanged, so a refused decision is never relayed (basicly-20sy4xi). `orch decide --pr-base` takes a pull request push, its merge and the base push as one action that `orch accept` compares (basicly-9k9ysd8).
+
+### Added
+
+- **`orch goal check` checks a goal before the owner is asked.** `orch goal check --repo NAME --goal TEXT --proof COMMAND [--replace]` runs every check of `orch goal set`, prints the goal digest and writes nothing. It never calls the confirmation source, so a proof without the repository name is refused before a board task exists (basicly-p565dkr).
+
+### Changed
+
+- **`orch decide` and `orch approve` write the relay to a file, not the screen.** Each writes its message to a new file under `relays/` in the orch store only after the record write succeeds, and prints the path and entry stamp. `orch relay send --file PATH --to NAME` sends that file unchanged through the mail adapter, so a refused decision can never be relayed (basicly-20sy4xi).
+
+- **`orch decide --pr-base BRANCH` takes a pull request push, its merge and the base push as one action.** A push to the base branch is accepted only after a `gh pr merge N` line for the same pull request, and a refused push names this command form instead of leaving the merge to the reason (basicly-9k9ysd8).
+
 ## v0.57.3 - 2026-11-30
 
 Delta: v0.57.2..v0.57.3

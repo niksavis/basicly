@@ -1,1 +1,0 @@
-- **`orch decide --pr-base BRANCH` takes a pull request push, its merge and the base push as one action.** A push to the base branch is accepted only after a `gh pr merge N` line for the same pull request, and a refused push names this command form instead of leaving the merge to the reason (basicly-9k9ysd8).

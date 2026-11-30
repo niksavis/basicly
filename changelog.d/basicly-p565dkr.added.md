@@ -1,1 +1,0 @@
-- **`orch goal check` checks a goal before the owner is asked.** `orch goal check --repo NAME --goal TEXT --proof COMMAND [--replace]` runs every check of `orch goal set`, prints the goal digest and writes nothing. It never calls the confirmation source, so a proof without the repository name is refused before a board task exists (basicly-p565dkr).
