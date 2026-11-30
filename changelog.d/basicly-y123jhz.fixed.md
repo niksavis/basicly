@@ -1,0 +1,1 @@
+- **`basicly release` holds the landing lock for its whole run.** A `basicly worktree merge` started during a release refuses and names the release. A release refuses to start while a landing holds the lock, and names that lane (basicly-y123jhz).

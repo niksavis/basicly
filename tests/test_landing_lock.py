@@ -8,7 +8,7 @@ from pathlib import Path
 
 import pytest
 
-from basicly import cli, landing_lock, merge
+from basicly import cli, landing_lock, merge, release
 
 
 def _age(repo: Path, seconds: float) -> None:
@@ -129,3 +129,46 @@ def test_a_landing_leaves_a_lock_that_another_landing_took_after_an_unlock(
         landing_lock.unlock(tmp_path, "lane-a")
         path.write_text(json.dumps({"lane": "lane-b", "record": "acme-2", "pid": 1}))
     assert json.loads(path.read_text(encoding="utf-8"))["lane"] == "lane-b"
+
+
+def _stub_release(monkeypatch: pytest.MonkeyPatch, tmp_path: Path, run) -> None:
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setattr(cli, "_repo_root", lambda: tmp_path)
+    plan = release.ReleasePlan(current_version="0.5.1", version="0.6.0", date="2026-07-26", pins=())
+    monkeypatch.setattr(release, "plan_release", lambda *_a, **_k: plan)
+    monkeypatch.setattr(release, "run_release", run)
+    monkeypatch.setattr(merge, "merge_worktree", lambda *_a, **_k: pytest.fail("landed"))
+
+
+def test_a_landing_started_during_a_release_refuses_and_names_the_release(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    seen: list[int] = []
+
+    def run(_repo, plan, **_kwargs):
+        seen.append(cli.main(["worktree", "merge", "lane-b", "--bead", "acme-2"]))
+        return release.ReleaseResult(plan=plan, steps=(), dry_run=False, tagged=False)
+
+    _stub_release(monkeypatch, tmp_path, run)
+
+    assert cli.main(["release", "0.6.0", "--issue", "acme-1", "--delivery", "lander"]) == 0
+
+    assert seen == [1]
+    err = capsys.readouterr().err
+    assert "a release holds the lock: release-v0.6.0 (acme-1" in err
+    assert not (tmp_path / landing_lock.LOCK_FILE).exists()
+
+
+def test_a_release_refuses_to_start_while_a_landing_holds_the_lock(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    _stub_release(monkeypatch, tmp_path, lambda *_a, **_k: pytest.fail("released"))
+
+    with landing_lock.hold(tmp_path, lane="lane-a", record="acme-2"):
+        code = cli.main(["release", "0.6.0", "--issue", "acme-1", "--delivery", "lander"])
+
+    assert code == 1
+    err = capsys.readouterr().err
+    assert "release v0.6.0 did not start: another landing holds the lock: lane-a (acme-2" in err
+    assert "run the release again" in err
+    assert "--wait" not in err
