@@ -17,6 +17,7 @@ from orch_relay import (
     delegate,
     git_state,
     install,
+    landing,
     messages,
     owner_delete,
     record,
@@ -294,6 +295,11 @@ def run_relay(args: argparse.Namespace, cwd: Path, environ: dict[str, str]) -> i
         print(writer.report(args.record, args.state, args.summary, args.recommend))
         print(messages.send_step(args.record))
     else:
+        found = store.find(cwd, environ)
+        if args.group == "decide" and (
+            warned := landing.warning(found, args.item, args.repo, args.action)
+        ):
+            print(warned, file=sys.stderr)
         print(relay(args, writer))
     commands.after_relay(args, cwd, environ)
     return 0
