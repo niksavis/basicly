@@ -177,7 +177,7 @@ def _signature(paths: list[Path]) -> tuple:
     found = []
     for path in paths:
         stat = path.stat()
-        found.append((path.name, stat.st_size, stat.st_mtime_ns, stat.st_ctime_ns, stat.st_ino))
+        found.append((path.name, stat.st_size, stat.st_mtime_ns, stat.st_ino))
     return tuple(found)
 
 

@@ -132,6 +132,26 @@ def test_source_changes_during_capture_refuse_before_module_execution(
         kit_namespace.snapshot(home)
 
 
+def test_a_new_hard_link_during_capture_does_not_refuse(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    home = tmp_path / "kit"
+    _source(home, "VALUE = 1\n")
+    original = Path.read_bytes
+    linked = tmp_path / "other-venv-child.py"
+
+    def link_once(path: Path) -> bytes:
+        data = original(path)
+        if path == home / "child.py" and not linked.exists():
+            os.link(path, linked)
+        return data
+
+    monkeypatch.setattr(Path, "read_bytes", link_once)
+
+    assert kit_namespace.snapshot(home).load("child").VALUE == 1
+    assert (home / "child.py").stat().st_nlink == 2
+
+
 def test_a_failed_sibling_cannot_poison_a_later_load(tmp_path: Path) -> None:
     home = tmp_path / "kit"
     _source(home, "raise ValueError('invalid sibling')\n")
