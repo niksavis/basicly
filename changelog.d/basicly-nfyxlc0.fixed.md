@@ -1,0 +1,1 @@
+- **A Lefthook version bump lands without a manual binary copy.** The pr delivery push now runs from the lane worktree, so the pre-push hook uses the lane's own Lefthook runtime, not the older one in the base checkout (basicly-nfyxlc0).

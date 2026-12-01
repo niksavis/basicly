@@ -123,8 +123,8 @@ def _require_current(root: Path, base: str, head: str, state: str) -> None:
         )
 
 
-def _push(root: Path, head: str, branch: str) -> None:
-    said = pr_push.push(root, REMOTE, head, branch)
+def _push(root: Path, lane: str, head: str, branch: str) -> None:
+    said = pr_push.push(pr_push.pusher(root, lane), REMOTE, head, branch)
     if said is not None:
         raise PrDeliveryError(
             f"git push of {head[:12]} to {branch} was refused; nothing is merged and nothing "
@@ -263,7 +263,7 @@ def prove(
         if refused := ci_landing.spent(failed, candidate, flow, RETRY):
             raise PrDeliveryError(f"{refused}; nothing is pushed")
     branch = branch_name(candidate.lane, candidate.head)
-    _push(root, candidate.head, branch)
+    _push(root, candidate.lane, candidate.head, branch)
     number, url = _open(gh, candidate, base, branch)
     runs = []
     for flow in flows:

@@ -6,7 +6,7 @@ from pathlib import Path
 import pytest
 
 from basicly import delivery_pr
-from tests.delivery_pr_fixture import CLOCK, Gh, _lane, _repo
+from tests.delivery_pr_fixture import CLOCK, Gh, _git, _lane, _repo
 
 
 def _pre_push(repo: Path, script: str) -> None:
@@ -35,3 +35,21 @@ def test_a_refused_push_shows_git_and_hook_text_without_machine_paths(tmp_path: 
     assert "required lefthook version (9.9.9) is higher than current" in text
     assert "/home/someone" not in text
     assert not [call for call in gh.calls if call[:2] == ["pr", "create"]]
+
+
+@pytest.mark.skipif(sys.platform == "win32", reason="a POSIX shell hook")
+def test_the_pr_push_runs_the_lane_worktree_hook_runtime(tmp_path: Path) -> None:
+    repo = _repo(tmp_path)
+    candidate = _lane(repo)
+    lane = tmp_path / "repo.worktrees" / "lane-a"
+    _git(repo, "worktree", "add", "-q", str(lane), "harness/lane-a")
+    (lane / "runtime-of-the-lane").write_text("2.2.3\n", encoding="utf-8")
+    _pre_push(
+        repo,
+        "grep -q refs/heads/pr/ || exit 0\n"
+        "[ -f runtime-of-the-lane ] || { echo 'base runtime is older' >&2; exit 1; }",
+    )
+
+    landed = delivery_pr.deliver(repo, candidate, "main", Gh(repo), CLOCK)
+
+    assert _git(repo, "rev-parse", f"{landed.commit}^2") == candidate.head

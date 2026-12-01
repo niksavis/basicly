@@ -14,6 +14,11 @@ def refusal(*streams: str | None) -> str:
     return "; git said:\n" + redact.redact_committed("\n".join(said[-REFUSAL_LINES:]))
 
 
+def pusher(root: Path, lane: str) -> Path:
+    worktree = checkout.worktrees_root(root) / lane
+    return worktree if (worktree / ".git").exists() else root
+
+
 def push(root: Path, remote: str, head: str, branch: str) -> str | None:
     done = checkout.git(
         ["push", "-q", remote, f"{head}:refs/heads/{branch}"], cwd=root, check=False
