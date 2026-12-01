@@ -345,4 +345,7 @@ def _owned_lefthook_assets(worktree: Path, directory: Path, names: set[str]) -> 
         return False
     if (directory / ".gitignore").read_bytes() != b"*\n":
         return False
-    return not lefthook_binary.binary_mismatches(worktree)
+    try:
+        return not lefthook_binary.binary_mismatches(worktree)
+    except OSError, ValueError:
+        return False
