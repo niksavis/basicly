@@ -907,7 +907,7 @@ def _replay_verify_lane(
 
 
 def _candidate_route(session: Session, verify_mode: str, clock: _Landing) -> MergeResult | None:
-    built = landing_candidate.build(clock.repo_root, session, ENGINE_DIR)
+    built = landing_candidate.build(clock.repo_root, session, ENGINE_DIR, clock.bead)
     if not built.ok:
         return MergeResult(session.name, built.status, built.detail, conflicts=built.conflicts)
     return _land_candidate(built.session, verify_mode, clock) if built.session else None
@@ -918,13 +918,15 @@ def _land_candidate(candidate: Session, verify_mode: str, clock: _Landing) -> Me
     try:
         subject = landing_guard.capture(clock.repo_root, candidate, verify_mode, record=clock.bead)
     except landing_guard.SubjectUnavailableError:
-        landing_candidate.finish(clock.repo_root, candidate, ENGINE_DIR)
+        landing_candidate.discard(clock.repo_root, candidate)
         raise
     if _engine_preflight(candidate, subject, clock, verify_mode) is not None:
         said = landing_candidate.handoff(clock.repo_root, candidate, candidate.name, clock.bead)
         return MergeResult(candidate.name, "not-ready", said)
     landed = _deliver_pr(candidate, subject, clock)
-    if note := landing_candidate.finish(clock.repo_root, candidate, ENGINE_DIR):
+    if note := landing_candidate.finish(
+        clock.repo_root, candidate, ENGINE_DIR, landed=landed.merged
+    ):
         landed = replace(landed, detail=f"{landed.detail}; {note}")
     return landed
 

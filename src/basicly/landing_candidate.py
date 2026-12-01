@@ -12,6 +12,7 @@ from .checkout import git
 SUFFIX = "--replay"
 CONFLICT = "replay-conflicts"
 DIFFERS = "replay-differs"
+UNAVAILABLE = "not-ready"
 
 
 @dataclass(frozen=True)
@@ -55,20 +56,30 @@ def _as_lane(lane: worktree.Session, found: worktree.Session) -> worktree.Sessio
     return replace(found, name=lane.name)
 
 
-def _reusable(root: Path, found: worktree.Session, want: str) -> bool:
+def _reusable(root: Path, found: worktree.Session, upstream: str, want: str) -> bool:
     tip = _head(root, f"refs/heads/{found.branch}")
     return (
         bool(tip)
         and found.path.is_dir()
         and _head(found.path, "HEAD") == tip
+        and _contains(root, upstream, tip)
         and _contains(root, found.base_head, tip)
         and diff_digest(root, found.base_head, tip) == want
     )
 
 
-def build(root: Path, lane: worktree.Session, engine: Path) -> Replayed:
+def build(root: Path, lane: worktree.Session, engine: Path, bead: str) -> Replayed:
     head = _head(root, f"refs/heads/{lane.branch}")
-    upstream, left_out = lane_fork.upstream(lane.name, lane.base, root)
+    try:
+        upstream, left_out = lane_fork.upstream(lane.name, lane.base, root)
+    except SystemExit as error:
+        return Replayed(
+            status=UNAVAILABLE,
+            detail=(
+                f"cannot fetch the upstream of {lane.base} to check lane {lane.name}: "
+                f"{str(error).split(': ', 1)[-1]}; nothing was pushed; run the merge again"
+            ),
+        )
     if not head or _contains(root, upstream, head):
         return Replayed()
     if left_out:
@@ -88,24 +99,32 @@ def build(root: Path, lane: worktree.Session, engine: Path) -> Replayed:
                 f"replay it onto {lane.base}: {', '.join(carried)}; the lane is unchanged"
             ),
         )
+    reused = _existing(root, lane, head, upstream, engine)
+    return reused if reused is not None else _replay(root, lane, head, bead)
+
+
+def _existing(
+    root: Path, lane: worktree.Session, head: str, upstream: str, engine: Path
+) -> Replayed | None:
     found = worktree.load_session(name_of(lane.name), root)
     if found is not None:
         want = diff_digest(root, f"{found.base_head}...{head}")
-        if _reusable(root, found, want):
+        if _reusable(root, found, upstream, want):
             return Replayed(_as_lane(lane, found))
         if engine_inside(found.path, engine):
             return Replayed(
                 status=DIFFERS,
                 detail=(
                     f"the replay candidate {found.name} no longer matches lane {lane.name} at "
-                    f"{head[:12]}; run the merge from the base checkout to rebuild it"
+                    f"{head[:12]} on {upstream}; nothing was pushed; run the merge from the "
+                    f"base checkout to rebuild it"
                 ),
             )
         discard(root, found)
-    return _replay(root, lane, head)
+    return None
 
 
-def _replay(root: Path, lane: worktree.Session, head: str) -> Replayed:
+def _replay(root: Path, lane: worktree.Session, head: str, bead: str) -> Replayed:
     made = worktree.create(name_of(lane.name), base=lane.base, repo_root=root)
     start = _head(made.path, "HEAD")
     want = diff_digest(root, f"{start}...{head}")
@@ -124,6 +143,7 @@ def _replay(root: Path, lane: worktree.Session, head: str) -> Replayed:
             ),
             conflicts=conflicts,
         )
+    regenerated = rebase.refresh_generated(root, made.path, bead)
     got = diff_digest(root, start, _head(made.path, "HEAD"))
     if got != want:
         discard(root, made)
@@ -131,8 +151,10 @@ def _replay(root: Path, lane: worktree.Session, head: str) -> Replayed:
             status=DIFFERS,
             detail=(
                 f"replaying lane {lane.name} onto {lane.base} at {start[:12]} changes its diff: "
-                f"sha256 {want[:12]} before, {got[:12]} after, so the decided diff would not "
-                f"land; the lane is unchanged; rebuild it on {lane.base}"
+                f"sha256 {want[:12]} before, {got[:12]} after"
+                + (f" (regenerated {', '.join(regenerated)})" if regenerated else "")
+                + f", so the decided diff would not land; the lane is unchanged; rebuild it on "
+                f"{lane.base}"
             ),
         )
     return Replayed(_as_lane(lane, made))
@@ -142,7 +164,13 @@ def discard(root: Path, candidate: worktree.Session) -> None:
     worktree.cleanup(name_of(candidate.name.removesuffix(SUFFIX)), force=True, repo_root=root)
 
 
-def finish(root: Path, candidate: worktree.Session, engine: Path) -> str:
+def finish(root: Path, candidate: worktree.Session, engine: Path, *, landed: bool) -> str:
+    if not landed:
+        command = shlex.join(["basicly", "worktree", "cleanup", name_of(candidate.name)])
+        return (
+            f"the replay candidate {name_of(candidate.name)} stays, so a rerun proves the same "
+            f"head; remove it with {command} once the lane is rebuilt or dropped"
+        )
     if engine_inside(candidate.path, engine):
         command = shlex.join(["basicly", "worktree", "cleanup", name_of(candidate.name)])
         return f"the replay candidate runs this engine; clean it up from the base: {command}"
