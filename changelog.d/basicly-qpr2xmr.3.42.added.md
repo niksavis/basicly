@@ -1,0 +1,1 @@
+- **`orch pace` names the sessions to stop when the five-hour projection at reset is over 100%.** Its `stop:` line lists idle sessions first, then working sessions from the lowest priority, down to the number that fits (basicly-qpr2xmr.3.42).

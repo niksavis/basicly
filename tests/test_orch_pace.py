@@ -20,6 +20,7 @@ record = importlib.import_module("orch_relay.record")
 log = importlib.import_module("orch_lessons.log")
 costs = importlib.import_module("orch_pace.costs")
 kit_note = importlib.import_module("orch_state.note")
+state_store = importlib.import_module("orch_state.store")
 
 NOW = 1_800_000_000
 FIVE_RESET = NOW + 2 * 3600
@@ -330,3 +331,55 @@ def test_an_idle_window_after_a_reset_says_start_from_the_config_rate(tmp_path: 
     (tmp_path / commands.PACE_CONFIG).write_text('{"session_rate_pct_per_hour": 0}', "utf-8")
     with pytest.raises(log.RefusedError, match="needs session_rate_pct_per_hour as a number"):
         commands.session_rate(tmp_path)
+
+
+class RankedTracker:
+    def __init__(self, ranks: dict[str, int]) -> None:
+        self.ranks = ranks
+        self.shown: list[str] = []
+
+    def show(self, item: str) -> dict[str, object]:
+        self.shown.append(item)
+        return {"fields": {"priority": self.ranks[item]}} if item in self.ranks else {}
+
+
+def test_over_the_reset_target_orch_pace_names_the_sessions_to_stop_idle_first(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    snaps, root = tmp_path / "snapshots", tmp_path / "state"
+    snaps.mkdir()
+    root.mkdir()
+    env = {snapshot.DIR_ENV: str(snaps), state_store.ROOT_ENV: str(root)}
+    assert snapshot.record(json.dumps(status(five=88.0)).encode(), env, NOW - 600, "test")
+    assert snapshot.record(json.dumps(status(five=90.0)).encode(), env, NOW, "test")
+    sessions = {
+        "s1": {"name": "alpha", "state": "idle"},
+        "s2": {"name": "beta", "state": "working", "item": "acme-2"},
+        "s3": {"name": "gamma", "state": "working", "item": "acme-1"},
+        "s4": {"name": "delta", "state": "working"},
+        "s5": {"name": "Orchestrator", "state": "working"},
+    }
+    for session, fields in sessions.items():
+        state_store.save(root, session, fields, state_store.utc_now)
+    monkeypatch.setattr(costs, "lines", lambda *_a: [])
+    ranked = RankedTracker({"acme-1": 1, "acme-2": 2})
+
+    shown = commands.show(env, NOW, tmp_path, ranked)
+
+    stop = next(line for line in shown.splitlines() if line.startswith("stop:"))
+    assert stop == (
+        "stop: projected 150.0% at the reset is over 100%; stop 3 of 4, idle first, then the "
+        "lowest priority, down to 1 working: alpha (idle), delta (priority unknown), "
+        "beta (P2 acme-2)"
+    )
+    assert sorted(ranked.shown) == ["acme-1", "acme-2"]
+
+
+def test_under_the_reset_target_orch_pace_names_no_session_to_stop(tmp_path: Path) -> None:
+    env = {snapshot.DIR_ENV: str(tmp_path)}
+    assert snapshot.record(json.dumps(status(five=30.0)).encode(), env, NOW - 1800, "test")
+    assert snapshot.record(json.dumps(status(five=35.0)).encode(), env, NOW, "test")
+
+    shown = commands.run(argparse.Namespace(group="pace", action=None), tmp_path, env, lambda: NOW)
+
+    assert "\nstop:" not in shown
