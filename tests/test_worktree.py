@@ -901,3 +901,24 @@ def test_a_landing_prepares_lefthook_before_its_rebase_can_rebuild_lefthook_yml(
 
 def _live(path: Path) -> SimpleNamespace:
     return SimpleNamespace(path=path, name=path.name, stale=False)
+
+
+def test_create_and_cleanup_refuse_before_any_change_under_a_pin_newer_than_the_engine(
+    git_repo: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.chdir(git_repo)
+    session = worktree.create("pinned")
+    config = git_repo / ".basicly" / "lefthook.yml"
+    config.parent.mkdir()
+    config.write_text("min_version: 99.0.0\n", encoding="utf-8")
+
+    with pytest.raises(SystemExit, match=r"not created: .*min_version 99\.0\.0"):
+        worktree.create("refused")
+    with pytest.raises(SystemExit, match=r"not removed: .*min_version 99\.0\.0"):
+        worktree.cleanup("pinned")
+
+    assert not (git_repo.parent / "repo.worktrees" / "refused").exists()
+    assert worktree.load_session("refused", git_repo) is None
+    assert "harness/refused" not in _branches(git_repo)
+    assert session.path.is_dir()
+    assert worktree.load_session("pinned", git_repo) is not None

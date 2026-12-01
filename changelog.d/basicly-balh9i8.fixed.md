@@ -1,0 +1,1 @@
+- **basicly never writes an older Lefthook over a newer pin.** When the checkout's `.basicly/lefthook.yml` pins a newer `min_version` than the running basicly bundles, `hooks-build` refuses before it writes and names the install command; `worktree create` and `cleanup` refuse before they change anything; a binary that meets the pin stays (basicly-balh9i8).

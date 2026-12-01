@@ -12,6 +12,7 @@ from . import (
     checkout,
     lane_fork,
     lefthook_artifacts,
+    lefthook_binary,
     remote_branches,
     tracker_paths,
     verify_log,
@@ -397,10 +398,7 @@ def _assert_removable_checkout(main: Path, worktree: Path, branch: str | None) -
             f"cleanup refuses {worktree}: its registered branch is {registered[target]!r}, "
             f"expected {branch!r}"
         )
-    result = git(["rev-parse", "--git-path", "locked"], cwd=worktree)
-    lock = Path(result.stdout.strip())
-    if not lock.is_absolute():
-        lock = worktree / lock
+    lock = worktree / git(["rev-parse", "--git-path", "locked"], cwd=worktree).stdout.strip()
     if lock.exists():
         raise SystemExit(
             f"worktree {worktree.name!r} is locked; finish its active session, then "
@@ -421,6 +419,7 @@ def cleanup(
     if resolved is None:
         return
     worktree, branch = resolved
+    lefthook_binary.refuse_cleanup(main, name)
 
     if worktree.exists():
         _assert_removable_checkout(main, worktree, branch)

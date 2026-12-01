@@ -17,6 +17,7 @@ from . import (
     landing_candidate,
     landing_guard,
     lefthook_artifacts,
+    lefthook_binary,
     orch_note,
     owned_store,
     policy,
@@ -509,6 +510,8 @@ def _pre_merge_state(
 ) -> MergeResult | None:
 
     name, branch = session.name, session.branch
+    if unmet := lefthook_binary.prepare(repo_root, branch):
+        return MergeResult(name, "not-ready", unmet)
     if reason := landing_guard.frozen_tracker_change(repo_root, session.base, branch):
         return MergeResult(name, "not-ready", reason)
     forced = _worktree_land_readiness(repo_root, session)

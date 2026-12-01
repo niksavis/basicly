@@ -12,6 +12,7 @@ import pytest
 
 from basicly import (
     landing_guard,
+    lefthook_binary,
     merge,
     owned_store,
     policy,
@@ -1815,3 +1816,42 @@ def test_a_verify_failure_naming_no_generated_path_is_reported_unchanged(
     result = merge.merge_worktree(repo, "feat", bead="basicly-e2mz.35")
 
     assert result.detail == "verify full failed: docs-claims"
+
+
+@pytest.mark.skipif(sys.platform == "win32", reason="a POSIX shell stands in for Lefthook")
+@pytest.mark.parametrize("raised", ["99.0.0", "bundled"])
+def test_a_lane_that_raises_the_lefthook_pin_never_leaves_the_base_mid_merge(
+    adding_lane: tuple[Path, Session], monkeypatch: pytest.MonkeyPatch, raised: str
+) -> None:
+    repo, session = adding_lane
+    binary = lefthook_binary.binary_path(repo)
+    binary.parent.mkdir(parents=True)
+    binary.write_text("#!/bin/sh\necho 2.0.0\n", encoding="utf-8")
+    binary.chmod(0o755)
+    (binary.parent / ".gitignore").write_text("*\n", encoding="utf-8")
+    lane = Path(session.path)
+    pin = lefthook_binary.VERSION if raised == "bundled" else raised
+    config = lane / lefthook_binary.PIN_CONFIG
+    config.parent.mkdir(parents=True, exist_ok=True)
+    config.write_text(f"min_version: {pin}\n", encoding="utf-8")
+    _git_here(lane, "add", "-A")
+    _git_here(lane, "commit", "-m", "raise the lefthook pin")
+    before = _git_here(repo, "rev-parse", "HEAD")
+    lane_head = _git_here(lane, "rev-parse", "HEAD")
+    monkeypatch.setattr(merge, "load_session", lambda *_a: session)
+    monkeypatch.setattr(verify, "run_verify", lambda *_a, **_k: verify.VerifyReport("full", ()))
+
+    result = merge.merge_worktree(repo, session.name, bead="basicly-probe")
+
+    assert not (repo / ".git" / "MERGE_HEAD").exists()
+    assert _git_here(repo, "status", "--porcelain") == ""
+    if raised == "bundled":
+        assert result.merged, result.detail
+        assert binary.read_bytes() == lefthook_binary.binary_bytes()
+    else:
+        assert result.status == "not-ready"
+        assert "min_version 99.0.0" in result.detail
+        assert "nothing was merged" in result.detail
+        assert "basicly hooks-build --runtime-only" in result.detail
+        assert _git_here(repo, "rev-parse", "HEAD") == before
+        assert _git_here(Path(session.path), "rev-parse", "HEAD") == lane_head
