@@ -152,6 +152,29 @@ def test_a_new_hard_link_during_capture_does_not_refuse(
     assert (home / "child.py").stat().st_nlink == 2
 
 
+def test_a_same_size_rewrite_with_restored_mtime_still_refuses(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    home = tmp_path / "kit"
+    _source(home, "VALUE = 1\n")
+    original = Path.read_bytes
+    child = home / "child.py"
+    kept = child.stat()
+
+    def rewrite_once(path: Path) -> bytes:
+        data = original(path)
+        if path == child and data == b"VALUE = 1\n":
+            child.write_bytes(b"VALUE = 2\n")
+            os.utime(child, ns=(kept.st_atime_ns, kept.st_mtime_ns))
+        return data
+
+    monkeypatch.setattr(Path, "read_bytes", rewrite_once)
+
+    with pytest.raises(kit_namespace.KitImportError, match="changed during loading"):
+        kit_namespace.snapshot(home)
+    assert child.stat().st_mtime_ns == kept.st_mtime_ns
+
+
 def test_a_failed_sibling_cannot_poison_a_later_load(tmp_path: Path) -> None:
     home = tmp_path / "kit"
     _source(home, "raise ValueError('invalid sibling')\n")
