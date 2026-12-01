@@ -1,1 +1,0 @@
-- **A refused pull request push now shows why.** `basicly worktree merge --delivery pr` prints the last lines of git's own output, such as the pre-push hook's cause, beside the refusal, with secrets and machine paths redacted (basicly-fcitete).

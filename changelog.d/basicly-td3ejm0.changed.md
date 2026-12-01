@@ -1,1 +1,0 @@
-- **basicly bundles Lefthook 2.2.3.** The bundled hook runner moves from 2.2.2 to 2.2.3, each asset checked against the upstream checksums file. Lefthook 2.2.4 is skipped: it splits a quoted `{1}` argument at a space, and 2.2.3 passes it whole (basicly-td3ejm0).

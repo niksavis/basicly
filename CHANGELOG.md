@@ -6,7 +6,21 @@ to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## v0.57.5 - 2026-12-01
+
+Delta: v0.57.4..v0.57.5
+
 This patch release fixes the hook runner and the pull request landing. basicly bundles Lefthook 2.2.3, so an install no longer writes the older 2.2.2 runner over a checkout that pins 2.2.3 (basicly-td3ejm0). A refused pull request push prints git's own output, with secrets and machine paths redacted (basicly-fcitete). The pull request push runs from a checkout whose Lefthook meets the pushed pin, so a Lefthook bump lands with no manual binary copy (basicly-nfyxlc0).
+
+### Changed
+
+- **basicly bundles Lefthook 2.2.3.** The bundled hook runner moves from 2.2.2 to 2.2.3, each asset checked against the upstream checksums file. Lefthook 2.2.4 is skipped: it splits a quoted `{1}` argument at a space, and 2.2.3 passes it whole (basicly-td3ejm0).
+
+### Fixed
+
+- **A refused pull request push now shows why.** `basicly worktree merge --delivery pr` prints the last lines of git's own output, such as the pre-push hook's cause, beside the refusal, with secrets and machine paths redacted (basicly-fcitete).
+
+- **A Lefthook version bump lands without a manual binary copy.** The pr delivery push runs from the base checkout when its Lefthook meets the pushed pin, and otherwise from the lane worktree, so the pre-push hook no longer refuses a lane that raised the pin (basicly-nfyxlc0).
 
 ## v0.57.4 - 2026-11-30
 
