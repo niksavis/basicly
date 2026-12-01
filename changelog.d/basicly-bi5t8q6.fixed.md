@@ -1,0 +1,1 @@
+- **A pre-commit hook now sees exactly the staged tree.** The hook snapshot no longer copies untracked working-tree files, so a hook never judges a mix of the commit and loose files; a file the commit needs but lacks now fails the hook by name (basicly-bi5t8q6).
