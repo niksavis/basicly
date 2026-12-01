@@ -1,0 +1,1 @@
+- **orch names what voided the Orchestrator's brief.** When a session start, such as a context compaction, voids an earlier `orch brief`, `orch decide` and the other gated commands now refuse with the start's source and time, the time of the voided brief, and `run: orch brief` (basicly-qpr2xmr.3.44).

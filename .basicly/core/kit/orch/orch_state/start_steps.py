@@ -9,6 +9,7 @@ from orch_state import relay_guard, store
 
 BRIEFED = "briefed_at"
 STARTED = "started_at"
+STARTED_BY = "started_by"
 RETRO_REQUIRED = "retro_required"
 RETRO_CHECKED = "retro_checked"
 GATED = frozenset({"decide", "approve", "send", "report", "start", "void"})
@@ -25,6 +26,10 @@ REFUSAL = (
     "orch {group} refuses: this Orchestrator session has not run its start steps. "
     "Run orch brief first; it reads the orchestration record, its newest handover and "
     "the owner items. Open before it: {open}"
+)
+VOIDED = (
+    "orch {group} refuses: a {source} at {started} voided the brief of {briefed}; "
+    "run: orch brief. Open before it: {open}"
 )
 PROMPT_LINE = (
     "Start steps not done in this Orchestrator session: run orch brief before you answer "
@@ -59,8 +64,22 @@ def gate(group: str, cwd: Path, environ: dict[str, str]) -> None:
     if found is None:
         return
     root, session = found
-    if pending(store.read(store.session_path(root, session))):
-        raise RefusedError(REFUSAL.format(group=group, open=", ".join(OPEN)))
+    record = store.read(store.session_path(root, session))
+    if not pending(record):
+        return
+    opened = ", ".join(OPEN)
+    if isinstance(record.get(BRIEFED), str):
+        source = record.get(STARTED_BY)
+        raise RefusedError(
+            VOIDED.format(
+                group=group,
+                source=source if isinstance(source, str) and source else "session start",
+                started=record.get(STARTED),
+                briefed=record.get(BRIEFED),
+                open=opened,
+            )
+        )
+    raise RefusedError(REFUSAL.format(group=group, open=opened))
 
 
 def mark(cwd: Path, environ: dict[str, str], clock: store.Clock = store.utc_now) -> None:

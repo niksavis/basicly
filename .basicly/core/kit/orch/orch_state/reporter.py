@@ -135,6 +135,8 @@ def write_state(event: dict[str, object], environ: dict[str, str], clock: store.
     starting = event.get("hook_event_name") == "SessionStart"
     if starting:
         changes[start_steps.STARTED] = changes["state_at"]
+        source = event.get("source")
+        changes[start_steps.STARTED_BY] = store.clean(source, 20) if isinstance(source, str) else ""
     keeps_reserved = relay_guard.reserved(current)
     claims = relay_guard.reserved(named)
     if claims and starting and not keeps_reserved:
