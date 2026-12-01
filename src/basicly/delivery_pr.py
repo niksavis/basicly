@@ -394,7 +394,7 @@ def _require_fetched(root: Path, base: str, commit: str) -> None:
 def _fast_forward(root: Path, base: str) -> str:
     if checkout.current_branch(root) != base:
         return ""
-    if unmet := lefthook_binary.prepare(root, lefthook_binary.pin_at(root, f"{REMOTE}/{base}")):
+    if unmet := lefthook_binary.prepare(root, f"{REMOTE}/{base}"):
         return f"{base} here did not fast-forward: {unmet}"
     if _git(root, "merge", "--ff-only", "-q", f"{REMOTE}/{base}")[0] != 0:
         return f"{base} here did not fast-forward to {REMOTE}/{base}; run git pull --ff-only"

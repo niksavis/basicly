@@ -1837,6 +1837,7 @@ def test_a_lane_that_raises_the_lefthook_pin_never_leaves_the_base_mid_merge(
     _git_here(lane, "add", "-A")
     _git_here(lane, "commit", "-m", "raise the lefthook pin")
     before = _git_here(repo, "rev-parse", "HEAD")
+    lane_head = _git_here(lane, "rev-parse", "HEAD")
     monkeypatch.setattr(merge, "load_session", lambda *_a: session)
     monkeypatch.setattr(verify, "run_verify", lambda *_a, **_k: verify.VerifyReport("full", ()))
 
@@ -1851,4 +1852,6 @@ def test_a_lane_that_raises_the_lefthook_pin_never_leaves_the_base_mid_merge(
         assert result.status == "not-ready"
         assert "min_version 99.0.0" in result.detail
         assert "nothing was merged" in result.detail
+        assert "basicly hooks-build --runtime-only" in result.detail
         assert _git_here(repo, "rev-parse", "HEAD") == before
+        assert _git_here(Path(session.path), "rev-parse", "HEAD") == lane_head

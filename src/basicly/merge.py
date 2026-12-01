@@ -510,6 +510,8 @@ def _pre_merge_state(
 ) -> MergeResult | None:
 
     name, branch = session.name, session.branch
+    if unmet := lefthook_binary.prepare(repo_root, branch):
+        return MergeResult(name, "not-ready", unmet)
     if reason := landing_guard.frozen_tracker_change(repo_root, session.base, branch):
         return MergeResult(name, "not-ready", reason)
     forced = _worktree_land_readiness(repo_root, session)
@@ -539,9 +541,6 @@ def _merge_and_prove(
 ) -> MergeResult:
 
     base, branch = subject.base, subject.branch
-    needed = lefthook_binary.pin_at(repo_root, subject.candidate)
-    if unmet := lefthook_binary.prepare(repo_root, needed):
-        return MergeResult(name, "not-ready", unmet)
     record = run_record.latest_record(repo_root, bead)
     carried = carried_commits(repo_root, subject.destination, subject.candidate)
     try:

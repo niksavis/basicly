@@ -1,11 +1,15 @@
 from __future__ import annotations
 
+import os
+import subprocess  # nosec B404
 import sys
 from pathlib import Path
 
 import pytest
 
-from basicly import cli, lefthook_binary
+from basicly import lefthook_binary
+from tests.markdownlint_runtime_fixture import provision_markdownlint_double
+from tests.test_install_baseline import _basicly
 
 
 def test_binary_selection_covers_six_platforms_and_refuses_unsupported() -> None:
@@ -90,41 +94,67 @@ def test_sync_never_writes_an_older_binary_over_a_newer_pin(
     assert binary.read_bytes() == before
 
 
+@pytest.mark.skipif(sys.platform == "win32", reason="the hook runtime fixture needs POSIX")
 def test_hooks_build_refuses_before_writing_when_the_pin_is_newer_than_the_bundled_binary(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+    tmp_path: Path,
 ) -> None:
-    config = _pin(tmp_path, "99.0.0")
-    monkeypatch.setattr(cli, "_repo_root", lambda: tmp_path)
+    provision_markdownlint_double(tmp_path)
+    installed = _basicly(tmp_path, "install")
+    assert installed.returncode == 0, installed.stdout + installed.stderr
+    config = tmp_path / lefthook_binary.PIN_CONFIG
+    config.write_text(
+        config.read_text(encoding="utf-8").replace(
+            f"min_version: {lefthook_binary.VERSION}", "min_version: 99.0.0"
+        ),
+        encoding="utf-8",
+    )
+    written = (config, tmp_path / "lefthook.yml", lefthook_binary.binary_path(tmp_path))
+    before = [path.read_bytes() for path in written]
 
-    assert cli.main(["hooks-build"]) != 0
+    result = _basicly(tmp_path, "hooks-build")
 
-    said = capsys.readouterr()
-    assert f"bundles Lefthook {lefthook_binary.VERSION}" in said.out + said.err
-    assert "min_version 99.0.0" in said.out + said.err
-    assert config.read_text(encoding="utf-8") == "min_version: 99.0.0\n"
-    assert not lefthook_binary.binary_path(tmp_path).exists()
+    assert result.returncode != 0
+    assert f"bundles Lefthook {lefthook_binary.VERSION}" in result.stdout + result.stderr
+    assert "min_version 99.0.0" in result.stdout + result.stderr
+    assert [path.read_bytes() for path in written] == before
+
+
+def _committed_pin(repo: Path, text: str) -> None:
+    clean = {key: value for key, value in os.environ.items() if not key.startswith("GIT_")}
+    config = repo / lefthook_binary.PIN_CONFIG
+    config.parent.mkdir(parents=True, exist_ok=True)
+    config.write_text(text, encoding="utf-8")
+    for args in (
+        ["init", "-q", "-b", "main"],
+        ["add", "-A"],
+        ["-c", "user.name=t", "-c", "user.email=t@example.invalid", "commit", "-q", "-m", "pin"],
+    ):
+        subprocess.run(["git", *args], cwd=repo, env=clean, check=True)  # nosec B603 B607
 
 
 @pytest.mark.skipif(sys.platform == "win32", reason="a POSIX shell stands in for Lefthook")
 def test_prepare_installs_the_bundled_binary_when_it_meets_the_needed_pin(tmp_path: Path) -> None:
     _reporting(tmp_path, "2.0.0")
-    needed = lefthook_binary.version_of(lefthook_binary.VERSION)
+    _committed_pin(tmp_path, f"min_version: {lefthook_binary.VERSION}\n")
 
-    assert lefthook_binary.prepare(tmp_path, needed) is None
+    assert lefthook_binary.prepare(tmp_path, "HEAD") is None
 
     assert lefthook_binary.binary_path(tmp_path).read_bytes() == lefthook_binary.binary_bytes()
 
 
 @pytest.mark.skipif(sys.platform == "win32", reason="a POSIX shell stands in for Lefthook")
-def test_prepare_refuses_a_pin_newer_than_the_bundled_binary_and_writes_nothing(
+def test_prepare_refuses_a_pin_newer_than_the_bundled_binary_and_names_the_pinned_release(
     tmp_path: Path,
 ) -> None:
     binary = _reporting(tmp_path, "2.0.0")
+    wheel = "https://example.invalid/releases/download/v9.0.0/basicly-9.0.0-py3-none-any.whl"
+    _committed_pin(tmp_path, f'min_version: 99.0.0\nfold: \'["uvx", "--from", "{wheel}"]\'\n')
     before = binary.read_bytes()
 
-    said = lefthook_binary.prepare(tmp_path, (99, 0, 0))
+    said = lefthook_binary.prepare(tmp_path, "HEAD")
 
     assert said is not None
     assert "min_version 99.0.0" in said
     assert "nothing was merged" in said
+    assert f"uvx --from {wheel} basicly hooks-build --runtime-only" in said
     assert binary.read_bytes() == before

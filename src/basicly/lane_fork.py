@@ -2,11 +2,13 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from .checkout import git
+from . import lefthook_binary
+from .checkout import git, main_checkout
 
 
 def fork_point(name: str, base: str, repo_root: Path | str | None) -> tuple[str, str, list[str]]:
 
+    lefthook_binary.refuse_older(main_checkout(repo_root), f"worktree {name!r} was not created")
     start, left_out = upstream(name, base, repo_root)
     head = git(["rev-parse", "--short", start], cwd=repo_root).stdout.strip()
     return start, head, left_out

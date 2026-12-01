@@ -42,11 +42,6 @@ def checkout_pin(repo_root: Path) -> tuple[int, ...]:
     return pinned(_pin_text(repo_root))
 
 
-def pin_at(root: Path, revision: str) -> tuple[int, ...]:
-    done = checkout.git(["show", f"{revision}:{PIN_CONFIG.as_posix()}"], cwd=root, check=False)
-    return pinned(done.stdout or "") if done.returncode == 0 else ()
-
-
 def runs(place: Path, needed: tuple[int, ...]) -> bool:
     binary = binary_path(place)
     if not binary.is_file():
@@ -55,13 +50,14 @@ def runs(place: Path, needed: tuple[int, ...]) -> bool:
     return done.returncode == 0 and version_of(done.stdout or "") >= needed
 
 
-def _install_command(repo_root: Path) -> str:
+def _install_command(repo_root: Path, config: str, runtime_only: bool = False) -> str:
+    suffix = " --runtime-only" if runtime_only else ""
     if (repo_root / "src" / "basicly" / "lefthook_assets").is_dir():
-        return "uv run basicly hooks-build"
-    wheel = RELEASE_WHEEL.search(_pin_text(repo_root))
+        return f"uv run basicly hooks-build{suffix}"
+    wheel = RELEASE_WHEEL.search(config)
     if wheel:
-        return f"uvx --from {wheel.group(0)} basicly hooks-build"
-    return "basicly hooks-build"
+        return f"uvx --from {wheel.group(0)} basicly hooks-build{suffix}"
+    return f"basicly hooks-build{suffix}"
 
 
 def older_than_pin(repo_root: Path) -> str | None:
@@ -71,20 +67,41 @@ def older_than_pin(repo_root: Path) -> str | None:
     return (
         f"this basicly bundles Lefthook {VERSION}, older than the min_version "
         f"{_dotted(needed)} in {PIN_CONFIG.as_posix()}; nothing was written; run "
-        f"`{_install_command(repo_root)}` with a basicly that bundles Lefthook "
-        f"{_dotted(needed)} or newer"
+        f"`{_install_command(repo_root, _pin_text(repo_root))}` with a basicly that bundles "
+        f"Lefthook {_dotted(needed)} or newer"
     )
 
 
-def prepare(root: Path, needed: tuple[int, ...]) -> str | None:
+def refuse_cleanup(main: Path, name: str) -> None:
+    refuse_older(main, f"worktree {name!r} not removed", unless_met=True)
+
+
+def refuse_older(repo_root: Path, doing: str, *, unless_met: bool = False) -> None:
+    older = older_than_pin(repo_root)
+    if older and not (unless_met and runs(repo_root, checkout_pin(repo_root))):
+        raise SystemExit(f"{doing}: {older}")
+
+
+def _config_at(root: Path, revision: str) -> str:
+    done = checkout.git(["show", f"{revision}:{PIN_CONFIG.as_posix()}"], cwd=root, check=False)
+    return done.stdout or "" if done.returncode == 0 else ""
+
+
+def pin_at(root: Path, revision: str) -> tuple[int, ...]:
+    return pinned(_config_at(root, revision))
+
+
+def prepare(root: Path, revision: str) -> str | None:
+    config = _config_at(root, revision)
+    needed = pinned(config)
     if not needed or runs(root, needed):
         return None
     if version_of(VERSION) < needed:
         return (
-            f"the Lefthook in {root.name} does not meet min_version {_dotted(needed)} and this "
-            f"basicly bundles Lefthook {VERSION}; nothing was merged; run "
-            f"`{_install_command(root)}` with a basicly that bundles Lefthook "
-            f"{_dotted(needed)} or newer, then land again"
+            f"{revision[:12]} pins Lefthook min_version {_dotted(needed)}, the Lefthook here "
+            f"does not meet it and this basicly bundles Lefthook {VERSION}; nothing was "
+            f"merged; run `{_install_command(root, config, runtime_only=True)}` here, then "
+            f"land again"
         )
     try:
         sync_binary(root)
