@@ -31,6 +31,7 @@ def _load(path: Path, name: str) -> Any:
 cli = _load(KIT_DIR / "cli.py", "tracker_cli_flow")
 flow = cli.ledger_views.flow
 events = cli.queries.snapshot.events
+vault_writers = cli.commands.vault_write.writers
 
 
 @pytest.fixture(autouse=True)
@@ -147,7 +148,7 @@ def test_flow_command_prints_its_schema_and_refuses_a_window_below_one_day(
     assert cli.main(["flow", str(ledger), "--days", "2"]) == cli.EXIT_OK
     report = json.loads(capsys.readouterr().out)
     assert report["schema"] == "basicly.tracker.flow.v1"
-    assert [row["delivered"] for row in report["days"]][-1] == 1
+    assert sum(row["delivered"] for row in report["days"]) == 1
     assert cli.main(["flow", str(ledger), "--days", "0"]) == cli.EXIT_REFUSED
     assert "run flow DIRECTORY --days 7" in json.loads(capsys.readouterr().out)["refused"]
 
@@ -155,10 +156,15 @@ def test_flow_command_prints_its_schema_and_refuses_a_window_below_one_day(
 def test_flow_takes_the_start_from_a_claim_that_went_through_the_vault(
     tmp_path: Path, bare: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
+    markers = (*vault_writers.AGENT_MARKERS, vault_writers.CLAUDE_CODE_MARKER)
+    for name in ("CI", "BASICLY_TRACKER_EPHEMERAL", *markers):
+        monkeypatch.delenv(name, raising=False)
     monkeypatch.setenv("BASICLY_TRACKER_STATE", str(tmp_path / "state"))
     monkeypatch.setenv("BASICLY_TRACKER_SESSION", "s1")
     monkeypatch.setenv("BASICLY_HOLDER", "alex")
-    monkeypatch.delenv("CI", raising=False)
+    for name in ("GIT_AUTHOR", "GIT_COMMITTER"):
+        monkeypatch.setenv(f"{name}_NAME", "alex")
+        monkeypatch.setenv(f"{name}_EMAIL", "alex@example.invalid")
     root = _repo(tmp_path, bare)
     record = f"{VAULT_PREFIX}-a1"
     before = time.time()

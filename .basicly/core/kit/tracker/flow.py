@@ -27,10 +27,9 @@ def _load(file_name: str, module_name: str) -> Any:
 
 queries = _load("queries.py", "basicly_tracker_kit_queries")
 holders = _load("holders.py", "basicly_tracker_kit_holders")
+landing_evidence = _load("landing_evidence.py", "basicly_tracker_kit_landing_evidence")
 
 DEFAULT_DAYS = 7
-LANDING_ARTIFACT = "landing-verification"
-LANDED = "ci-verified"
 CLAIM_KINDS = frozenset({"claim", "take"})
 
 
@@ -59,9 +58,9 @@ def vault_starts(vault_events: Iterable[Mapping[str, object]]) -> dict[str, date
 def _landed(event: Any) -> bool:
     body = event.payload.get("body")
     return (
-        event.payload.get("artifact") == LANDING_ARTIFACT
+        event.payload.get("artifact") == landing_evidence.ARTIFACT
         and isinstance(body, Mapping)
-        and body.get("status") == LANDED
+        and body.get("status") == landing_evidence.VERIFIED
     )
 
 
