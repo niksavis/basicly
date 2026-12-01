@@ -1,0 +1,1 @@
+- **orch-guard names the cwd and the reset command.** When it refuses an Orchestrator tracker write because the session cwd is inside a project, the refusal now names that cwd and the exact `cd <workspace>` command that resets it (basicly-qpr2xmr.3.46).

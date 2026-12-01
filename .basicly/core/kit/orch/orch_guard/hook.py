@@ -81,14 +81,22 @@ def tracker_refusal(event: dict[str, object]) -> str | None:
         words = command.split()
     if not _tracker_write(words):
         return None
-    for folder in _folders(words, Path(str(cwd))):
+    here = Path(str(cwd))
+    for at, folder in enumerate(_folders(words, here)):
         project = housed(folder.resolve())
-        if project is not None:
-            return (
-                f"orchestrator tracker guard: this tracker write lands in the project {project}. "
-                "The orchestrator does not write a project's tracker. Send the exact comment or "
-                "change to that project's session; a read (show, list, ready) needs no change."
+        if project is None:
+            continue
+        message = (
+            f"orchestrator tracker guard: this tracker write lands in the project {project}. "
+            "The orchestrator does not write a project's tracker. Send the exact comment or "
+            "change to that project's session; a read (show, list, ready) needs no change."
+        )
+        if at == 0:
+            message += (
+                f" The session cwd is {here}, inside that project; run "
+                f"`cd {repository(project.parent)}` to reset it to the workspace."
             )
+        return message
     return None
 
 
