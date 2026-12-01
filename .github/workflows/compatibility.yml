@@ -58,6 +58,22 @@ jobs:
           tests/test_lefthook_config.py tests/test_lefthook_migration.py
           tests/test_verify_progress.py
           -n 4 -q
+      - name: Probe focused regressions in reverse file order
+        if: runner.os == 'Windows'
+        shell: bash
+        run: >-
+          uv run pytest
+          tests/test_verify_progress.py
+          tests/test_lefthook_migration.py
+          tests/test_lefthook_config.py
+          tests/test_git_hooks/test_staged_snapshot_link.py
+          tests/test_git_hooks/test_hook_subprocess_encoding.py
+          tests/test_relative_check_commands.py
+          tests/test_hook_python_request.py
+          tests/test_hook_compatibility.py
+          tests/test_no_comments_hook.py
+          tests/test_comments_ratchet.py
+          -n 4 -q
       - name: Build and exercise the wheel as a consumer
         shell: bash
         run: |
