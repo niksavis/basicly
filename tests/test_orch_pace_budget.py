@@ -184,3 +184,77 @@ def test_orch_pace_prints_the_budget_line_the_short_burn_and_holds_sessions(
     assert "seven_day: used 83.0%" in shown and shown.count("at reset") == 1
     assert "\nadvice: hold\n" in shown
     assert "sessions: no new session (seven_day at 83.0%, today's stop 84.0%)" in shown
+
+
+def _pace_store(tmp_path: Path, config: dict[str, object], seven_used: float) -> dict[str, str]:
+    root = tmp_path / "store"
+    root.mkdir()
+    (root / commands.PACE_CONFIG).write_text(json.dumps(config), encoding="utf-8")
+    seven = window(
+        seven_used, [[MIDNIGHT - 60, seven_used - 2.0], [NOW, seven_used]], NOW + 4 * budget.DAY_S
+    )
+    five = window(40.0, [[NOW - 1800, 30.0], [NOW - 900, 32.0], [NOW, 40.0]], NOW + 3600)
+    document = {
+        "format": snapshot.FORMAT,
+        "version": 1,
+        "writer": "statusline",
+        "written_at": NOW,
+        "windows": {"five_hour": five, "seven_day": seven},
+    }
+    snapshot.write(tmp_path / "statusline.json", document)
+    return {snapshot.DIR_ENV: str(tmp_path), "ORCH_STATE_ROOT": str(root)}
+
+
+def test_under_the_weekly_guard_the_stop_of_the_day_does_not_hold_sessions(tmp_path: Path) -> None:
+    config = {"stops": {DAY: {"percent": 31, "source": OWNER}}}
+    env = _pace_store(tmp_path, config, 31.0)
+
+    shown = commands.run(argparse.Namespace(group="pace", action=None), tmp_path, env, lambda: NOW)
+
+    assert "weekly guard: not binding under 50% seven_day used (at 31.0%)" in shown
+    assert "seven_day: used 31.0%" in shown and shown.split("\n")[2].endswith("; start")
+    assert "\nadvice: start\n" in shown
+    assert "no new session" not in shown
+    assert "five_hour target: 100% at the reset" in shown and "(under target)" in shown
+
+
+def test_at_the_configured_weekly_guard_the_stop_of_the_day_holds_sessions(tmp_path: Path) -> None:
+    config = {"stops": {DAY: {"percent": 31, "source": OWNER}}, commands.WEEKLY_GUARD: 30}
+    env = _pace_store(tmp_path, config, 31.0)
+
+    shown = commands.run(argparse.Namespace(group="pace", action=None), tmp_path, env, lambda: NOW)
+
+    assert "weekly guard: binds from 30% seven_day used; at 31.0% the stop rules" in shown
+    assert "\nadvice: close idle\n" in shown
+    assert "sessions: no new session (seven_day at 31.0%, today's stop 31.0%)" in shown
+
+
+@pytest.mark.parametrize("guard", [0, 101, True, "50"])
+def test_a_bad_weekly_guard_is_refused_with_an_example(tmp_path: Path, guard: object) -> None:
+    (tmp_path / commands.PACE_CONFIG).write_text(
+        json.dumps({commands.WEEKLY_GUARD: guard}), encoding="utf-8"
+    )
+
+    with pytest.raises(log.RefusedError, match=r"weekly_guard_from_pct as a number above 0"):
+        commands.weekly_guard(tmp_path)
+
+    assert commands.weekly_guard(None) == commands.WEEKLY_GUARD_DEFAULT
+
+
+@pytest.mark.parametrize(
+    ("used", "readings", "state", "reach"),
+    [
+        (40.0, [[NOW - 1800, 30.0], [NOW, 40.0]], "projected 60.0% (under target)", "6 working"),
+        (85.0, [[NOW - 1800, 80.0], [NOW, 85.0]], "projected 95.0% (at target)", "3 working"),
+        (85.0, [[NOW - 1800, 75.0], [NOW, 85.0]], "projected 105.0% (over target)", "1 working"),
+    ],
+)
+def test_the_five_hour_target_line_names_the_projection_and_the_sessions_that_reach_it(
+    used: float, readings: list[list[float]], state: str, reach: str
+) -> None:
+    line = plan.target_line(window(used, readings, NOW + 3600), NOW, 2)
+
+    assert line.startswith(
+        f"five_hour target: 100% at the reset {plan.clock(NOW + 3600)}, {state}; "
+    )
+    assert f"; {reach} sessions reach it (burn " in line
