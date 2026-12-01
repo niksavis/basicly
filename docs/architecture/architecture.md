@@ -1464,6 +1464,24 @@ nothing. Fragment outputs recompose, and the manifest sweeps the rest. An exclud
 or agent is pruned when it carries the generated marker. An excluded managed hook is
 stripped from the configuration files.
 
+**A profile selects catalog families at projection time.** `basicly install --profile NAME`
+records `profile` under `[catalog]` in `basicly.toml`, and no key means `full`. A profile is a
+fixed, shipped set of families, defined in `src/basicly/catalog_profile.py`. It is data, not a
+plugin runtime, so D-43 holds. The projectors and their checks of an excluded family project
+nothing and prune what they generated, so a switch converges like a narrower technology
+selection. `gates-only` keeps the hooks, the tier and tracker hooks and the permissions, and
+drops the always-on instructions, the path-scoped rules, the skills, the agents and the output
+styles. The always-on size of each profile, measured from this repository's projected files:
+
+<!-- docs-claims:begin profile-sizes -->
+
+| Profile | families | `.claude/CLAUDE.md` | `AGENTS.md` | `.github/copilot-instructions.md` |
+| --- | --- | --- | --- | --- |
+| `full` | instructions, skills, output-styles, agents, hooks, tier, tracker, permissions | 10101 characters | 10401 bytes | 10101 characters |
+| `gates-only` | hooks, tier, tracker, permissions | 0 characters | 0 bytes | 0 characters |
+
+<!-- docs-claims:end profile-sizes -->
+
 **The managed catalog ships inside the distribution.** The build projects the dogfooded
 source tree into the wheel, and the source distribution carries it. The locator
 prefers a source checkout and falls back to the packaged copy. Lefthook artifacts
@@ -3742,7 +3760,7 @@ it in a tier.
 
 <!-- docs-claims:begin layering-contract -->
 
-The 84 tiers hold 199 modules and group into 9 bands. Every band may import every band below
+The 84 tiers hold 200 modules and group into 9 bands. Every band may import every band below
 it, and nothing above it. Every count here is derived from `.importlinter`. The band
 *boundaries* are not: 9 bands over the tier stack is an editorial reading the contract does not
 carry, so they are declared in `.scripts/docs_claim_layers.py` and the counts are derived
@@ -3758,7 +3776,7 @@ flowchart TB
   b6["6 · projection — 16<br/>loader · planner · renderers · skills · agents · hooks · permissions"]
   b7["7 · records and telemetry — 19<br/>run_record · artifact_record · lens_review · spend_calibration"]
   b8["8 · tracker seam — 27<br/>owned_store · mirror · dispatch_phase · board_schema · board_fields"]
-  b9["9 · leaf data and pure helpers — 49<br/>integrity · schema · redact · roles · read_cost · ui · stemmer"]
+  b9["9 · leaf data and pure helpers — 50<br/>integrity · schema · redact · roles · read_cost · ui · stemmer"]
 
   b1 --> b2 --> b3 --> b4 --> b5 --> b6 --> b7 --> b8 --> b9
   b3 -.->|"declared exemption:<br/>policy imports decisions"| b3

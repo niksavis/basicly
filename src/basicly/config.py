@@ -347,7 +347,9 @@ CONFIG_SCHEMA: dict[str, Table] = {
     "paths": Table(
         keys=frozenset({"core_fragments", "overlay_fragments", "targets", "templates", "manifest"})
     ),
-    "catalog": Table(keys=frozenset({"technologies", "rank1_floor", "rank1_floor_high_water"})),
+    "catalog": Table(
+        keys=frozenset({"technologies", "profile", "rank1_floor", "rank1_floor_high_water"})
+    ),
     "landing": Table(keys=frozenset({"workflows"})),
     "delivery": Table(keys=frozenset({"adapter"})),
     "worktree": Table(
