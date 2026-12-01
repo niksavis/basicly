@@ -8,6 +8,10 @@ import subprocess
 import sys
 from pathlib import Path
 from types import ModuleType
+from typing import TYPE_CHECKING
+
+if TYPE_CHECKING:
+    import pytest
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / ".basicly" / "core" / "kit" / "orch"))
@@ -74,6 +78,20 @@ def _orchestrator_store(root: Path) -> None:
     lessons.mkdir(parents=True)
     marker = importlib.import_module("orch_lessons.log").MARKER
     (lessons / marker).write_text("", encoding="utf-8")
+
+
+def test_a_refused_git_hook_writes_its_check_as_the_session_refusal(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    seen: list[str] = []
+    monkeypatch.setattr(runtime, "orch_refuse", lambda _root, source: seen.append(source))
+    result = tmp_path / "result.json"
+    result.write_text(json.dumps({"code": 1, "failed": "no-comments"}), encoding="utf-8")
+
+    code = runtime._finish_git(([], tmp_path, {}, None), 1, result, None, ("pre-commit", tmp_path))
+
+    assert code == 1
+    assert seen == ["pre-commit hook no-comments refused"]
 
 
 def test_a_note_writes_item_and_last_only_inside_an_orchestrator_store(tmp_path: Path) -> None:

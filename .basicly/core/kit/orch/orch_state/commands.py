@@ -121,6 +121,7 @@ def set_state(
         changes["now_at"] = store.stamp(clock)
     if args.state is not None:
         changes["state_at"] = store.stamp(clock)
+        changes["refusal"] = ""
     if args.item is not None:
         changes["item"] = store.clean(args.item, ITEM_MAX)
     if args.last is not None:

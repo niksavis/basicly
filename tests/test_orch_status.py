@@ -102,6 +102,25 @@ def test_an_old_now_is_never_printed_as_current(tmp_path: Path) -> None:
     assert "working" in line
 
 
+def test_a_refused_hook_shows_a_working_session_as_blocked_until_its_next_state(
+    tmp_path: Path,
+) -> None:
+    base, repo = workspace(tmp_path)
+    env = {"ORCH_SESSION_ID": "s1", "ORCH_STATE_ROOT": str(base)}
+    saved(base, "s1", 0, name="dev", state="working", state_at=at(0).isoformat())
+    assert importlib.import_module("orch_state.note").refuse(
+        repo, env, "pre-commit hook no-comments refused"
+    )
+    record = store.read(base / "sessions" / "s1.json")
+
+    assert status.state(record, at(1), never_dead) == "blocked"
+    shown = status.row(record, at(1), never_dead, 80)
+    assert "refused: pre-commit hook no-comments refused" in shown
+
+    assert cli.run(["state", "set", "--state", "working"], repo, env) == 0
+    assert status.state(store.read(base / "sessions" / "s1.json"), at(1), never_dead) == "working"
+
+
 def test_the_first_line_counts_only_open_asks_younger_than_a_day(tmp_path: Path) -> None:
     base, _repo = workspace(tmp_path)
     store.ask(base, "r1", "Release now?", "go|wait", lambda: at(0))
