@@ -162,7 +162,7 @@ def test_the_relayed_text_carries_the_session_line() -> None:
     writer = messages.Writer(tracker, lambda _text: None, _clock, line)
     act = messages.Action("deploy", "dev-1", "basicly", "publish the basicly pages")
 
-    writer.approve(act, "go")
+    writer.approve(act, "go", board_task="51")
 
     assert written[0][1].splitlines()[1] == "Session: Orchestrator (0a1b2c3d)"
 

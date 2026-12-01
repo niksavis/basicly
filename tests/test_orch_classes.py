@@ -43,7 +43,7 @@ def test_orch_approve_writes_the_relayed_settings_file_edit(tmp_path: Path) -> N
     writer = messages.Writer(record.Tracker(tmp_path, run), lambda _text: None)
     act = messages.Action("settings-file-edit", "x-0", "app", "edit .codex/hooks.json", [])
 
-    text = writer.approve(act, "go")
+    text = writer.approve(act, "go", board_task="51")
 
     assert '"go"' in text and "settings-file-edit" in text
     assert written[-1][-2:] == ["x-0", text]
@@ -71,3 +71,33 @@ def test_both_relay_commands_accept_the_settings_file_edit_item(group: str) -> N
     ])
 
     assert parsed.item == "settings-file-edit"
+
+
+OWNER_ITEMS = ["reversible-delete", "rule-change", "deploy", "settings-file-edit"]
+ROUTE = r"as a board task, then relay it with orch approve --board-task ID"
+
+
+@pytest.mark.parametrize("item", OWNER_ITEMS)
+def test_an_owner_item_is_approved_only_with_the_board_task_that_shows_it_to_the_person(
+    item: str,
+) -> None:
+    written: list[tuple[str, str]] = []
+
+    class Recorder:
+        def comment(self, name: str, text: str) -> None:
+            written.append((name, text))
+
+    tracker: object = Recorder()
+    writer = messages.Writer(tracker, lambda _text: None)  # type: ignore[arg-type]
+    act = messages.Action(item, "x-0", "app", "do it")
+    for missing in ("", " ", "task 51"):
+        with pytest.raises(log.RefusedError, match=r"without --board-task ID.*task_assign"):
+            writer.approve(act, "go", board_task=missing)
+    assert written == []
+
+    text = writer.approve(act, "go", board_task="51")
+
+    assert "Board task: 51" in text.splitlines()
+    why = messages.Decision("r", "2026-11-19", "r", "c", "p", "f")
+    with pytest.raises(log.RefusedError, match=ROUTE):
+        writer.decide(act, why)
