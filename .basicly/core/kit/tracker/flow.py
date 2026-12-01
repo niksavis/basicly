@@ -4,12 +4,11 @@ import importlib.util
 import statistics
 import sys
 from collections.abc import Iterable, Mapping
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any
 
 _HERE = Path(__file__).resolve().parent
-UTC = timezone.utc  # noqa: UP017 — 3.11+ alias
 
 
 def _load(file_name: str, module_name: str) -> Any:
@@ -30,6 +29,7 @@ holders = _load("holders.py", "basicly_tracker_kit_holders")
 landing_evidence = _load("landing_evidence.py", "basicly_tracker_kit_landing_evidence")
 
 DEFAULT_DAYS = 7
+HOUR = timedelta(hours=1)
 CLAIM_KINDS = frozenset({"claim", "take"})
 
 
@@ -94,8 +94,8 @@ def _delivered(
             continue
         begun = [moment for moment in (line.get("started"), starts.get(record)) if moment]
         start = min(begun) if begun else None
-        hours = None if start is None or start > closed else (closed - start).total_seconds()
-        found.append((record, closed, None if hours is None else hours / 3600))
+        hours = None if start is None or start > closed else (closed - start) / HOUR
+        found.append((record, closed, hours))
     return found
 
 
@@ -127,7 +127,7 @@ def _waiting(directory: Path | str, now: datetime) -> dict[str, object]:
             "record": oldest["record"],
             "title": fields.get("title", "") if isinstance(fields, Mapping) else "",
             "since": since,
-            "age_hours": round((now - _moment(since)).total_seconds() / 3600, 2),
+            "age_hours": round((now - _moment(since)) / HOUR, 2),
         },
     }
 
