@@ -254,9 +254,8 @@ def main() -> int:
             if baseline
             else None
         )
-        consumer = Consumer(root / "current", wheel)
         exercises = [
-            pool.submit(consumer.exercise, policy)
+            pool.submit(lambda policy=policy: Consumer(root / policy, wheel).exercise(policy))
             for policy in ("no-comments", "no-comment-ratchet")
         ]
         results = [future.result() for future in exercises]
