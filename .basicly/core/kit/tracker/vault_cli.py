@@ -60,6 +60,7 @@ READS = frozenset({
     "show",
     "blocked",
     "stats",
+    "flow",
     "board",
     "refine",
     "refine-sheet",

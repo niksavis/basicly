@@ -31,11 +31,11 @@ snapshot = _load("snapshot.py", "basicly_tracker_kit_snapshot")
 scheduler = _load("scheduler.py", "basicly_tracker_kit_scheduler")
 commands = _load("commands.py", "basicly_tracker_kit_commands")
 queries = _load("queries.py", "basicly_tracker_kit_queries")
+ledger_views = _load("ledger_views.py", "basicly_tracker_kit_ledger_views")
 fsck = _load("fsck.py", "basicly_tracker_kit_fsck")
 migrate = _load("migrate.py", "basicly_tracker_kit_migrate")
 shaping = _load("shaping.py", "basicly_tracker_kit_shaping")
 record_view = _load("record_view.py", "basicly_tracker_kit_record_view")
-board = _load("board.py", "basicly_tracker_kit_board")
 fields = _load("fields.py", "basicly_tracker_kit_fields")
 cli_fields = _load("cli_fields.py", "basicly_tracker_kit_cli_fields")
 vault_migration_cli = _load("vault_migration_cli.py", "basicly_tracker_kit_vault_migration_cli")
@@ -151,25 +151,11 @@ def _holder(args: argparse.Namespace, given: str = "to") -> str:
     return getattr(args, given, "") or commands.holders.chosen_holder(Path.cwd(), os.environ)
 
 
-def _compacted(args: argparse.Namespace) -> dict[str, object]:
-    done = snapshot.compact(args.directory, writers=tuple(args.writer))
-    return {
-        "trunk": done.trunk.name,
-        "shards": [path.name for path in done.shards],
-        "appended": done.appended,
-        "duplicates": done.duplicates,
-    }
-
-
 _VIEWS: dict[str, Callable[[argparse.Namespace, Any], dict[str, object]]] = {
     "ready": lambda a, _r: queries.ready(
         a.directory, limit=a.limit, mine=_holder(a) if a.mine else ""
     ),
-    "blocked": lambda a, _r: queries.blocked(a.directory),
-    "stats": lambda a, _r: queries.stats(a.directory),
-    "compact": lambda a, _r: _compacted(a),
-    "shards": lambda a, _r: fsck.shards_report(a.directory),
-    "board": lambda a, _r: {"written": board.write(a.directory, a.out).as_posix()},
+    **ledger_views.VIEWS,
     "import": lambda a, c: beans.import_backlog(
         a.directory,
         beans.Source(a.source_format, Path(a.export), a.source or None),
