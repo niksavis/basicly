@@ -6,6 +6,7 @@ import os
 import subprocess  # nosec B404
 import sys
 import tempfile
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 CRITERION = (
@@ -18,6 +19,7 @@ class Consumer:
     def __init__(self, root: Path, wheel: Path) -> None:
         self.root = root
         self.wheel = wheel
+        root.mkdir(parents=True, exist_ok=True)
         runtime = root / "runtime"
         self.env = {**os.environ, "AI_AGENT": "compatibility-smoke"}
         self.env.pop("PYTHONPATH", None)
@@ -34,7 +36,9 @@ class Consumer:
         )
         output = result.stdout.decode("utf-8", "backslashreplace")
         errors = result.stderr.decode("utf-8", "backslashreplace")
-        print(json.dumps({"argv": argv[:4], "exit": result.returncode}), flush=True)
+        print(
+            json.dumps({"repo": cwd.name, "argv": argv[:4], "exit": result.returncode}), flush=True
+        )
         if (result.returncode == 0) != success:
             raise RuntimeError(f"consumer command failed its expected result\n{output}\n{errors}")
         return output + errors if not success else output
@@ -239,10 +243,24 @@ def main() -> int:
     parser.add_argument("--baseline-wheel")
     args = parser.parse_args()
     wheel = args.wheel.resolve(strict=True)
-    with tempfile.TemporaryDirectory(prefix="basicly-compatibility-") as temporary:
-        consumer = Consumer(Path(temporary), wheel)
-        upgrade = consumer.upgrade(args.baseline_wheel) if args.baseline_wheel else None
-        results = [consumer.exercise(policy) for policy in ("no-comments", "no-comment-ratchet")]
+    with (
+        tempfile.TemporaryDirectory(prefix="basicly-compatibility-") as temporary,
+        ThreadPoolExecutor(max_workers=3) as pool,
+    ):
+        root = Path(temporary)
+        baseline = args.baseline_wheel
+        upgrade = (
+            pool.submit(lambda: Consumer(root / "baseline", wheel).upgrade(baseline))
+            if baseline
+            else None
+        )
+        consumer = Consumer(root / "current", wheel)
+        exercises = [
+            pool.submit(consumer.exercise, policy)
+            for policy in ("no-comments", "no-comment-ratchet")
+        ]
+        results = [future.result() for future in exercises]
+        upgrade = upgrade.result() if upgrade else None
         print(
             json.dumps({"platform": sys.platform, "upgrade": upgrade, "results": results}),
             flush=True,
