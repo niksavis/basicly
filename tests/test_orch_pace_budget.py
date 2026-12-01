@@ -4,6 +4,7 @@ import argparse
 import importlib
 import json
 import sys
+from collections.abc import Mapping
 from pathlib import Path
 
 import pytest
@@ -187,7 +188,7 @@ def test_orch_pace_prints_the_budget_line_the_short_burn_and_holds_sessions(
 
 
 def _pace_store(
-    tmp_path: Path, config: dict[str, object], seven_used: float, rise: float
+    tmp_path: Path, config: Mapping[str, object], seven_used: float, rise: float
 ) -> dict[str, str]:
     root = tmp_path / "store"
     root.mkdir()
