@@ -21,7 +21,7 @@ class Consumer:
         self.wheel = wheel
         root.mkdir(parents=True, exist_ok=True)
         runtime = root / "runtime"
-        self.env = {**os.environ, "AI_AGENT": "compatibility-smoke"}
+        self.env = {**os.environ, "AI_AGENT": "compatibility-smoke", "UV_LINK_MODE": "copy"}
         self.env.pop("PYTHONPATH", None)
         self.call(["uv", "venv", "--python", sys.executable, str(runtime)], root)
         binary = runtime / ("Scripts" if os.name == "nt" else "bin")
@@ -254,8 +254,9 @@ def main() -> int:
             if baseline
             else None
         )
+        consumer = Consumer(root / "current", wheel)
         exercises = [
-            pool.submit(lambda policy=policy: Consumer(root / policy, wheel).exercise(policy))
+            pool.submit(consumer.exercise, policy)
             for policy in ("no-comments", "no-comment-ratchet")
         ]
         results = [future.result() for future in exercises]
