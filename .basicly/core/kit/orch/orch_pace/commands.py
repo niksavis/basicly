@@ -11,7 +11,7 @@ import runner
 from orch_lessons import log
 from orch_lessons.log import RefusedError
 from orch_relay import record
-from orch_state import store
+from orch_state import relay_guard, store
 
 from orch_pace import budget, costs, plan, snapshot
 
@@ -123,6 +123,11 @@ def show(
         lines.append(plan.fit_line(five, now, count))
         assumed = session_rate(root)
         lines.append(hold or plan.sessions_line(five, now, count, assumed))
+        found = plan.pace("five_hour", five, now)
+        if not found.over and found.projected > plan.CLOSE_AT:
+            keep = plan.keep_count(five, now, count, assumed)
+            ranks = priorities(cwd, tracker)
+            lines.append(plan.stop_line(found.projected, members(cwd, environ, ranks), keep))
     lines += costs.lines(cwd, tracker)
     return "\n".join(lines)
 
@@ -179,6 +184,41 @@ def working_count(cwd: Path, environ: dict[str, str]) -> int:
     if root is None:
         return 0
     return sum(1 for s in store.sessions(root) if s.get("state") == "working" and not _dead(s))
+
+
+def priorities(cwd: Path, tracker: record.Tracker | None) -> Callable[[str], int | None]:
+    try:
+        found = tracker or record.Tracker(log.repo_root(cwd))
+    except RefusedError, OSError, ValueError:
+        return lambda _item: None
+
+    def rank(item: str) -> int | None:
+        try:
+            fields = found.show(item).get("fields")
+        except RefusedError, OSError, ValueError:
+            return None
+        value = fields.get("priority") if isinstance(fields, dict) else None
+        return value if isinstance(value, int) and not isinstance(value, bool) else None
+
+    return rank
+
+
+def members(
+    cwd: Path, environ: dict[str, str], rank: Callable[[str], int | None]
+) -> list[plan.Member]:
+    root = store.find(cwd, environ)
+    if root is None:
+        return []
+    found = []
+    for session in store.sessions(root):
+        name = str(session.get("name") or session.get("id") or "?")
+        if _dead(session) or relay_guard.reserved(name):
+            continue
+        item = session.get("item") if isinstance(session.get("item"), str) else ""
+        working_now = session.get("state") == "working"
+        priority = rank(str(item)) if working_now and item else None
+        found.append(plan.Member(name, working_now, priority, str(item)))
+    return found
 
 
 def working(cwd: Path, environ: dict[str, str]) -> str:

@@ -178,6 +178,49 @@ def fit_line(window: Window, now: int, working: int) -> str:
     return f"fit: {count} working {noun} until the reset ({basis})"
 
 
+UNRANKED = 5
+
+
+@dataclass(frozen=True)
+class Member:
+    name: str
+    working: bool
+    priority: int | None = None
+    item: str = ""
+
+
+def keep_count(window: Window, now: int, working: int, assumed: float) -> int:
+    found, _ = measure(window, now, working)
+    return found.count if found is not None else int(needed_rate(window, now) // assumed)
+
+
+def stop_list(members: list[Member], keep: int) -> list[Member]:
+    idle = sorted((m for m in members if not m.working), key=lambda m: m.name)
+    busy = sorted(
+        (m for m in members if m.working),
+        key=lambda m: (-(UNRANKED if m.priority is None else m.priority), m.name),
+    )
+    return idle + busy[: max(0, len(busy) - keep)]
+
+
+def _named(member: Member) -> str:
+    if not member.working:
+        return f"{member.name} (idle)"
+    rank = f"P{member.priority}" if member.priority is not None else "priority unknown"
+    return f"{member.name} ({rank}{' ' + member.item if member.item else ''})"
+
+
+def stop_line(projected: float, members: list[Member], keep: int) -> str:
+    chosen = stop_list(members, keep)
+    head = f"stop: projected {projected:.1f}% at the reset is over {CLOSE_AT:.0f}%"
+    if not chosen:
+        return f"{head}; no session to stop ({len(members)} live, {keep} fit)"
+    return (
+        f"{head}; stop {len(chosen)} of {len(members)}, idle first, then the lowest priority, "
+        f"down to {keep} working: {', '.join(_named(m) for m in chosen)}"
+    )
+
+
 def overall(paces: list[Pace]) -> str:
     return max((p.advice for p in paces), key=ADVICE.index, default="hold")
 
