@@ -142,4 +142,9 @@ def recorded(**overrides: object) -> dict[str, str]:
 def install_kit(root: Path) -> None:
 
     source = Path(__file__).resolve().parent.parent / ".basicly" / "core" / "kit" / "tracker"
-    shutil.copytree(source, root / ".basicly" / "core" / "kit" / "tracker", dirs_exist_ok=True)
+    shutil.copytree(
+        source,
+        root / ".basicly" / "core" / "kit" / "tracker",
+        dirs_exist_ok=True,
+        ignore=shutil.ignore_patterns("__pycache__"),
+    )
