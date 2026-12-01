@@ -1,0 +1,1 @@
+- **Tracker commands no longer refuse when uv installs the same wheel again by hard link.** A new link changes only a kit file's change time; the kit loader now reads the files again and loads when their bytes are unchanged. A rewrite during loading still refuses, also one that keeps the size and restores the modification time (basicly-r591i7x).

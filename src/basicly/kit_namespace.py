@@ -181,12 +181,26 @@ def _signature(paths: list[Path]) -> tuple:
     return tuple(found)
 
 
+def _without_ctime(signature: tuple) -> tuple:
+    return tuple((name, size, mtime, inode) for name, size, mtime, _ctime, inode in signature)
+
+
+def _only_relinked(
+    before: tuple, after: tuple, paths: list[Path], sources: dict[str, bytes]
+) -> bool:
+    if _without_ctime(before) != _without_ctime(after):
+        return False
+    return {path.name: path.read_bytes() for path in paths} == sources
+
+
 def snapshot(directory: Path) -> Namespace:
     home = directory.resolve()
     paths = _paths(home)
     before = _signature(paths)
     sources = {path.name: path.read_bytes() for path in paths}
-    if before != _signature(_paths(home)):
+    after_paths = _paths(home)
+    after = _signature(after_paths)
+    if before != after and not _only_relinked(before, after, after_paths, sources):
         raise KitImportError(
             "the tracker kit changed during loading; retry after its update finishes"
         )
