@@ -671,7 +671,9 @@ def _status_report(repo_root: Path, paths: ProjectPaths) -> dict[str, Any]:
     managed_permissions = permissions.load_claude_permissions(
         features=load_enabled_features(repo_root)
     )
-    permission_mismatches = claude_settings.permission_mismatches(repo_root, managed_permissions)
+    permission_mismatches = claude_settings.permission_mismatches(
+        repo_root, managed_permissions, _permission_record(repo_root)
+    )
 
     fragment_overlays = sum(1 for fragment in fragments if fragment.source == "user")
     agent_overlays = sum(
@@ -2267,14 +2269,20 @@ def _hook_mismatches(repo_root: Path) -> list[tuple[Path, str]]:
     return mismatches
 
 
+def _permission_record(repo_root: Path) -> Path:
+    state = load_project_paths(repo_root).state_path
+    return repo_root / state.with_name(claude_settings.PROJECTED_NAME)
+
+
 def _permission_mismatches(
     repo_root: Path, *, user_config: Path | None = None
 ) -> list[tuple[Path, str]]:
     settings_path = repo_root / claude_settings.CLAUDE_SETTINGS_PATH
     managed = permissions.load_claude_permissions(features=load_enabled_features(repo_root))
+    record = _permission_record(repo_root)
     return [
         (settings_path, reason)
-        for reason in claude_settings.permission_mismatches(repo_root, managed)
+        for reason in claude_settings.permission_mismatches(repo_root, managed, record)
     ] + codex_permissions.mismatches(repo_root, user_config=user_config)
 
 
@@ -2330,7 +2338,7 @@ def cmd_permissions_build(_args: argparse.Namespace) -> int:
             relative = changed.relative_to(repo_root).as_posix()
             print(f"Removed the generated basicly policy from {relative}; Codex defaults apply.")
     managed = permissions.load_claude_permissions(features=load_enabled_features(repo_root))
-    if claude_settings.sync_permissions(repo_root, managed):
+    if claude_settings.sync_permissions(repo_root, managed, _permission_record(repo_root)):
         print(f"Wrote {claude_settings.CLAUDE_SETTINGS_PATH} (managed permissions allow and deny)")
     else:
         print(f"Permissions in {claude_settings.CLAUDE_SETTINGS_PATH} are up to date.")

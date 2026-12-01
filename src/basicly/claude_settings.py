@@ -20,6 +20,8 @@ BG_ISOLATION_NONE = "none"
 PERMISSIONS_KEY = "permissions"
 ALLOW_KEY = "allow"
 DENY_KEY = "deny"
+PERMISSION_KEYS = (ALLOW_KEY, DENY_KEY)
+PROJECTED_NAME = "permissions.json"
 
 HOOKS_KEY = "hooks"
 SUBAGENT_CACHE_TTL_KEY = "subagentPromptCacheTtl"
@@ -113,43 +115,123 @@ def _with_missing(rules: list[str], managed: tuple[str, ...]) -> list[str]:
     return rules + [pattern for pattern in dict.fromkeys(managed) if pattern not in rules]
 
 
-def merge_permissions(settings: dict, managed: ClaudePermissions) -> dict:
+def _managed_patterns(managed: ClaudePermissions, key: str) -> tuple[str, ...]:
+    return managed.allow if key == ALLOW_KEY else managed.deny
+
+
+def _permission_lists(settings: dict) -> dict:
+    perms = settings.get(PERMISSIONS_KEY)
+    return perms if isinstance(perms, dict) else {}
+
+
+def read_projected(record: Path | None) -> dict[str, list[str]]:
+    if record is None:
+        return {}
+    try:
+        found = json.loads(record.read_text(encoding="utf-8"))
+    except OSError, ValueError:
+        return {}
+    if not isinstance(found, dict):
+        return {}
+    return {
+        key: [pattern for pattern in found[key] if isinstance(pattern, str)]
+        for key in PERMISSION_KEYS
+        if isinstance(found.get(key), list)
+    }
+
+
+def stale_projected(
+    settings: dict, managed: ClaudePermissions, held: dict[str, list[str]]
+) -> dict[str, list[str]]:
+    perms = _permission_lists(settings)
+    return {
+        key: [
+            pattern
+            for pattern in held.get(key, [])
+            if pattern not in _managed_patterns(managed, key) and pattern in _rule_list(perms, key)
+        ]
+        for key in PERMISSION_KEYS
+    }
+
+
+def merge_permissions(
+    settings: dict, managed: ClaudePermissions, stale: dict[str, list[str]] | None = None
+) -> dict:
 
     merged = dict(settings)
-    perms = merged.get(PERMISSIONS_KEY)
-    perms = dict(perms) if isinstance(perms, dict) else {}
+    perms = dict(_permission_lists(merged))
+    drop = stale or {}
 
-    allow = _with_missing(_rule_list(perms, ALLOW_KEY), managed.allow)
+    def kept(key: str) -> list[str]:
+        return [rule for rule in _rule_list(perms, key) if rule not in drop.get(key, [])]
+
+    allow = _with_missing(kept(ALLOW_KEY), managed.allow)
     if allow or ALLOW_KEY in perms:
         perms[ALLOW_KEY] = allow
-    perms[DENY_KEY] = _with_missing(_rule_list(perms, DENY_KEY), managed.deny)
+    perms[DENY_KEY] = _with_missing(kept(DENY_KEY), managed.deny)
 
     merged[PERMISSIONS_KEY] = perms
     return merged
 
 
-def permission_mismatches(repo_root: Path, managed: ClaudePermissions) -> list[str]:
+def permission_mismatches(
+    repo_root: Path, managed: ClaudePermissions, record: Path | None = None
+) -> list[str]:
     settings = _load_settings(repo_root / CLAUDE_SETTINGS_PATH)
-    perms = settings.get(PERMISSIONS_KEY)
-    perms = perms if isinstance(perms, dict) else {}
+    perms = _permission_lists(settings)
     allow = set(_rule_list(perms, ALLOW_KEY))
     deny = set(_rule_list(perms, DENY_KEY))
-    return [
-        f"managed allow pattern {rule!r} missing" for rule in managed.allow if rule not in allow
-    ] + [f"managed deny pattern {rule!r} missing" for rule in managed.deny if rule not in deny]
+    stale = stale_projected(settings, managed, read_projected(record))
+    return (
+        [f"managed allow pattern {rule!r} missing" for rule in managed.allow if rule not in allow]
+        + [f"managed deny pattern {rule!r} missing" for rule in managed.deny if rule not in deny]
+        + [
+            f"projected {key} pattern {rule!r} is no longer managed"
+            for key in PERMISSION_KEYS
+            for rule in stale[key]
+        ]
+    )
 
 
-def sync_permissions(repo_root: Path, managed: ClaudePermissions) -> bool:
+def _remember_projected(record: Path | None, held: dict[str, list[str]]) -> None:
+    if record is None or not record.parent.is_dir() or read_projected(record) == held:
+        return
+    atomic_write_text(record, json.dumps(held, indent=2, sort_keys=True) + "\n")
 
-    if not permission_mismatches(repo_root, managed):
-        return False
+
+def sync_permissions(
+    repo_root: Path, managed: ClaudePermissions, record: Path | None = None
+) -> bool:
 
     path = repo_root / CLAUDE_SETTINGS_PATH
-    merged = merge_permissions(_load_settings(path), managed)
-
-    path.parent.mkdir(parents=True, exist_ok=True)
-    atomic_write_text(path, json.dumps(merged, indent=2) + "\n")
-    return True
+    settings = _load_settings(path)
+    perms = _permission_lists(settings)
+    held = read_projected(record)
+    stale = stale_projected(settings, managed, held)
+    added = {
+        key: [
+            rule
+            for rule in dict.fromkeys(_managed_patterns(managed, key))
+            if rule not in _rule_list(perms, key)
+        ]
+        for key in PERMISSION_KEYS
+    }
+    projected = {
+        key: list(
+            dict.fromkeys(
+                [rule for rule in held.get(key, []) if rule in _managed_patterns(managed, key)]
+                + added[key]
+            )
+        )
+        for key in PERMISSION_KEYS
+    }
+    changed = any(stale.values()) or any(added.values())
+    if changed:
+        merged = merge_permissions(settings, managed, stale)
+        path.parent.mkdir(parents=True, exist_ok=True)
+        atomic_write_text(path, json.dumps(merged, indent=2) + "\n")
+    _remember_projected(record, projected)
+    return changed
 
 
 def _agent_hook_command(spec: HookSpec, hooks_relpath: str) -> str:

@@ -8,6 +8,8 @@ import sys
 import tarfile
 from pathlib import Path
 
+import pytest
+
 from basicly import cli
 from basicly.catalog import bundled_catalog_root, iter_catalog_files
 from tests.markdownlint_runtime_fixture import provision_markdownlint_double
@@ -34,9 +36,13 @@ def _old_core(consumer: Path) -> Path:
 
 
 def _install(consumer: Path, *args: str) -> subprocess.CompletedProcess[str]:
+    return _basicly(consumer, "install", *args)
+
+
+def _basicly(consumer: Path, *args: str) -> subprocess.CompletedProcess[str]:
 
     return subprocess.run(  # nosec B603
-        [sys.executable, "-m", "basicly.cli", "install", *args],
+        [sys.executable, "-m", "basicly.cli", *args],
         cwd=consumer,
         env={**os.environ, "PYTHONPATH": str(REPO_ROOT / "src")},
         capture_output=True,
@@ -193,3 +199,75 @@ def test_a_hand_written_agent_file_is_refused_before_any_projection(tmp_path: Pa
     assert not (consumer / ".github/agents").exists()
     assert not (consumer / ".claude/CLAUDE.md").exists()
     assert not (consumer / "AGENTS.md").exists()
+
+
+UNIT_STATES = {
+    "technology": (("--technologies", "python,node"), ("--technologies", "python"), ""),
+    "orchestration": (
+        ("--technologies", "python"),
+        ("--technologies", "python"),
+        "[orchestration]\nenabled = {}\n",
+    ),
+}
+DERIVED = (".basicly/state/install.json", ".basicly/state/permissions.json")
+
+
+def _consumer(root: Path, toml: str, settings: dict | None = None) -> Path:
+    provision_markdownlint_double(root)
+    (root / "basicly.toml").write_text(toml, encoding="utf-8")
+    if settings is not None:
+        (root / ".claude").mkdir(parents=True, exist_ok=True)
+        (root / ".claude/settings.json").write_text(json.dumps(settings), encoding="utf-8")
+    return root
+
+
+def _projected(root: Path) -> dict[str, bytes]:
+    return {
+        name: body
+        for name, body in _every_file(root).items()
+        if "__pycache__" not in name and name not in DERIVED
+    }
+
+
+def _folders(root: Path) -> set[str]:
+    return {path.relative_to(root).as_posix() for path in root.rglob("*") if path.is_dir()}
+
+
+@pytest.mark.parametrize("unit", sorted(UNIT_STATES))
+def test_a_unit_switched_off_leaves_what_a_fresh_install_of_the_rest_leaves(
+    tmp_path: Path, unit: str
+) -> None:
+    on_args, off_args, section = UNIT_STATES[unit]
+    switched = _consumer(tmp_path / "switched", section.format("true"))
+    assert _install(switched, *on_args).returncode == 0
+    with_unit = _projected(switched)
+    (switched / "basicly.toml").write_text(section.format("false"), encoding="utf-8")
+    fresh = _consumer(tmp_path / "fresh", section.format("false"))
+    stale = _basicly(switched, "permissions-check")
+
+    for consumer in (switched, fresh):
+        result = _install(consumer, *off_args)
+        assert result.returncode == 0, result.stdout + result.stderr
+
+    without = _projected(fresh)
+    assert {k: v for k, v in with_unit.items() if k != "basicly.toml"} != {
+        k: v for k, v in without.items() if k != "basicly.toml"
+    }
+    assert (stale.returncode != 0) is (unit == "orchestration")
+    assert ("Agent(orchestrator)" in stale.stdout + stale.stderr) is (unit == "orchestration")
+    assert _projected(switched) == without
+    assert _folders(switched) == _folders(fresh)
+
+
+def test_a_hand_written_rule_stays_when_its_unit_is_switched_off(tmp_path: Path) -> None:
+    section = UNIT_STATES["orchestration"][2]
+    hand = {"permissions": {"deny": ["Agent(orchestrator)"]}}
+    consumer = _consumer(tmp_path, section.format("true"), hand)
+    assert _install(consumer, "--technologies", "python").returncode == 0
+    (consumer / "basicly.toml").write_text(section.format("false"), encoding="utf-8")
+
+    result = _install(consumer, "--technologies", "python")
+
+    assert result.returncode == 0, result.stdout + result.stderr
+    settings = json.loads((consumer / ".claude/settings.json").read_text(encoding="utf-8"))
+    assert "Agent(orchestrator)" in settings["permissions"]["deny"]
