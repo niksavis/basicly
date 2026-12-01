@@ -1,1 +1,0 @@
-- **mark-ready accepts a record claimed through a vault.** A vault claim leaves the record open in the tracker view, so mark-ready refused it as not in progress. An open record that has a holder now counts as in progress, so its holder can mark it ready for delivery (basicly-0xk0yd0).
