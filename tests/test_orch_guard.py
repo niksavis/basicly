@@ -135,6 +135,9 @@ def test_refuses_a_tracker_write_that_lands_in_a_project(
     message = hook.refusal(bash(workspace / folder, command))
     assert message is not None
     assert f"lands in the project {workspace / 'project'}" in message
+    in_project = folder == "project"
+    assert (f"The session cwd is {workspace / folder}, inside" in message) is in_project
+    assert (f"run `cd {workspace}` to reset it to the workspace" in message) is in_project
 
 
 @pytest.mark.parametrize(

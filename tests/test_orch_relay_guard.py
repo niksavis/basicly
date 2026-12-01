@@ -3,6 +3,7 @@ from __future__ import annotations
 import argparse
 import importlib
 import json
+import re
 import sys
 from datetime import UTC, datetime
 from pathlib import Path
@@ -267,16 +268,24 @@ def test_orch_send_is_refused_before_orch_brief_and_runs_after_it(
     assert cli.run(argv, workspace, ORCH_ENV) == 0
 
 
-def test_a_new_session_start_asks_for_orch_brief_again(workspace: Path) -> None:
+@pytest.mark.parametrize(("source", "named"), [("compact", "compact"), (None, "session start")])
+def test_a_new_session_start_asks_for_orch_brief_again(
+    workspace: Path, source: str | None, named: str
+) -> None:
     start_steps.mark(workspace, ORCH_ENV, _clock)
     start_steps.gate("decide", workspace, ORCH_ENV)
+    briefed = store.read(store.session_path(workspace / ".orchestrator", ORCH_ID))["briefed_at"]
 
     def later() -> datetime:
         return datetime(2026, 11, 19, 21, 0, tzinfo=UTC)
 
     event = {"hook_event_name": "SessionStart", "session_id": ORCH_ID, "cwd": str(workspace)}
-    reporter.write_state(event, {}, later)
-    with pytest.raises(log.RefusedError, match=r"Run orch brief first"):
+    reporter.write_state({**event, **({"source": source} if source else {})}, {}, later)
+    voided = (
+        rf"orch decide refuses: a {named} at 2026-11-19T21:00:00\+00:00 voided the brief of "
+        rf"{re.escape(str(briefed))}; run: orch brief"
+    )
+    with pytest.raises(log.RefusedError, match=voided):
         start_steps.gate("decide", workspace, ORCH_ENV)
 
 
