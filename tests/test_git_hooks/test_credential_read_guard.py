@@ -101,6 +101,28 @@ def test_other_paths_pass_each_tool(tool: str, tool_input: dict[str, str]) -> No
     assert done.returncode == 0, done.stderr
 
 
+@pytest.mark.parametrize(
+    ("path", "store"),
+    [
+        ("~/.copilot", ".copilot/config.json"),
+        (HOME + "/.config/gh/", ".config/gh/hosts.yml"),
+        ("$HOME/.claude", ".claude/.credentials.json"),
+        (HOME, ".copilot/config.json"),
+    ],
+)
+def test_a_grep_of_a_folder_that_holds_a_store_is_refused(path: str, store: str) -> None:
+    tool_input = {"pattern": "gho_", "path": path, "glob": "*.json"}
+    done = _run(GUARD, {"tool_name": "Grep", "tool_input": tool_input})
+    assert done.returncode == 2
+    assert f"~/{store}" in done.stderr
+
+
+def test_a_grep_of_a_folder_beside_the_stores_passes() -> None:
+    tool_input = {"pattern": "name", "path": "~/.claude/skills"}
+    done = _run(GUARD, {"tool_name": "Grep", "tool_input": tool_input})
+    assert done.returncode == 0, done.stderr
+
+
 def test_a_copilot_shell_read_is_denied_in_its_own_protocol() -> None:
     payload = {"toolName": "bash", "toolArgs": json.dumps({"command": "cat ~/.codex/auth.json"})}
     done = _run(GUARD, payload)
