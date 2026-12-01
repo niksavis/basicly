@@ -9,7 +9,7 @@ from pathlib import Path
 
 import yaml
 
-from . import checkout, ci_landing, gh_cli, remote_branches, tracker
+from . import checkout, ci_landing, gh_cli, pr_push, remote_branches, tracker
 from .config import CONFIG_FILE, load_landing_workflows
 from .worktree import unlanded_paths
 
@@ -124,10 +124,11 @@ def _require_current(root: Path, base: str, head: str, state: str) -> None:
 
 
 def _push(root: Path, head: str, branch: str) -> None:
-    if _git(root, "push", "-q", REMOTE, f"{head}:refs/heads/{branch}")[0] != 0:
+    said = pr_push.push(root, REMOTE, head, branch)
+    if said is not None:
         raise PrDeliveryError(
             f"git push of {head[:12]} to {branch} was refused; nothing is merged and nothing "
-            f"was force-pushed; inspect git ls-remote {REMOTE} {branch}"
+            f"was force-pushed; inspect git ls-remote {REMOTE} {branch}{said}"
         )
 
 
