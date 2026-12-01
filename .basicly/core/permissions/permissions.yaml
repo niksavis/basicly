@@ -230,3 +230,10 @@ deny:
       - "Edit(.env.*)"
       - "Edit(**/.env)"
       - "Edit(**/.env.*)"
+  - id: credential-read
+    description: block reading the credential stores of GitHub, Copilot, Claude Code and Codex
+    claude:
+      - "Read(~/.copilot/config.json)"
+      - "Read(~/.config/gh/hosts.yml)"
+      - "Read(~/.claude/.credentials.json)"
+      - "Read(~/.codex/auth.json)"

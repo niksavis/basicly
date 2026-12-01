@@ -258,3 +258,21 @@ def test_bundled_source_copilot_specs_cover_shell_rules_only() -> None:
         assert rules[rule_id].copilot == (), f"{rule_id} has no faithful copilot form"
     specs = permissions.copilot_deny_specs(permissions.load_deny_rules())
     assert specs and all(s.startswith("shell(") and s.endswith(")") for s in specs)
+
+
+CREDENTIAL_STORES = (
+    "~/.copilot/config.json",
+    "~/.config/gh/hosts.yml",
+    "~/.claude/.credentials.json",
+    "~/.codex/auth.json",
+)
+
+
+def test_bundled_source_denies_and_projects_the_four_credential_store_reads() -> None:
+
+    rules = {r.id: r for r in permissions.load_deny_rules()}
+    wanted = [f"Read({store})" for store in CREDENTIAL_STORES]
+    assert list(rules["credential-read"].claude) == wanted
+    assert rules["credential-read"].copilot == ()
+    projected = _read_settings(Path(__file__).resolve().parent.parent)["permissions"]["deny"]
+    assert [p for p in projected if p in wanted] == wanted
