@@ -5,7 +5,7 @@ from pathlib import Path
 
 import pytest
 
-from basicly import delivery_pr
+from basicly import ci_landing, delivery_pr
 from tests.delivery_pr_fixture import CLOCK, Gh, _git, _lane, _repo
 
 
@@ -37,19 +37,36 @@ def test_a_refused_push_shows_git_and_hook_text_without_machine_paths(tmp_path: 
     assert not [call for call in gh.calls if call[:2] == ["pr", "create"]]
 
 
+def _runtime(checkout: Path, version: str) -> None:
+    binary = checkout / ".basicly" / "bin" / "lefthook"
+    binary.parent.mkdir(parents=True, exist_ok=True)
+    binary.write_text(f"#!/bin/sh\necho {version}\n", encoding="utf-8")
+    binary.chmod(0o755)
+
+
 @pytest.mark.skipif(sys.platform == "win32", reason="a POSIX shell hook")
-def test_the_pr_push_runs_the_lane_worktree_hook_runtime(tmp_path: Path) -> None:
+@pytest.mark.parametrize(("base", "lane"), [("2.2.2", "2.2.3"), ("2.2.3", "2.2.2")])
+def test_the_pr_push_runs_a_hook_runtime_that_meets_the_pushed_pin(
+    tmp_path: Path, base: str, lane: str
+) -> None:
     repo = _repo(tmp_path)
-    candidate = _lane(repo)
-    lane = tmp_path / "repo.worktrees" / "lane-a"
-    _git(repo, "worktree", "add", "-q", str(lane), "harness/lane-a")
-    (lane / "runtime-of-the-lane").write_text("2.2.3\n", encoding="utf-8")
+    first = _lane(repo)
+    worktree = tmp_path / "repo.worktrees" / "lane-a"
+    _git(repo, "worktree", "add", "-q", str(worktree), "harness/lane-a")
+    (worktree / ".basicly" / "lefthook.yml").write_text("min_version: 2.2.3\n", encoding="utf-8")
+    _git(worktree, "add", ".basicly/lefthook.yml")
+    _git(worktree, "commit", "-q", "-m", "build: raise the lefthook pin")
+    head = _git(worktree, "rev-parse", "HEAD")
+    candidate = ci_landing.Candidate(first.lane, first.record, first.base, head)
+    _runtime(repo, base)
+    _runtime(worktree, lane)
     _pre_push(
         repo,
         "grep -q refs/heads/pr/ || exit 0\n"
-        "[ -f runtime-of-the-lane ] || { echo 'base runtime is older' >&2; exit 1; }",
+        '[ "$(.basicly/bin/lefthook version)" = 2.2.3 ] || '
+        "{ echo 'required lefthook version (2.2.3) is higher than current' >&2; exit 1; }",
     )
 
     landed = delivery_pr.deliver(repo, candidate, "main", Gh(repo), CLOCK)
 
-    assert _git(repo, "rev-parse", f"{landed.commit}^2") == candidate.head
+    assert _git(repo, "rev-parse", f"{landed.commit}^2") == head

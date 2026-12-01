@@ -124,7 +124,7 @@ def _require_current(root: Path, base: str, head: str, state: str) -> None:
 
 
 def _push(root: Path, lane: str, head: str, branch: str) -> None:
-    said = pr_push.push(pr_push.pusher(root, lane), REMOTE, head, branch)
+    said = pr_push.push(pr_push.pusher(root, lane, head), REMOTE, head, branch)
     if said is not None:
         raise PrDeliveryError(
             f"git push of {head[:12]} to {branch} was refused; nothing is merged and nothing "
