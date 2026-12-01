@@ -6,6 +6,8 @@ to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+This patch release keeps agents away from credential stores, adds install profiles and lands a lane that is behind main without a rebuild. A new credential-read-guard hook refuses a command that reads the GitHub, Copilot, Claude Code or Codex credential store, and a token-redaction hook hides GitHub tokens in command output (basicly-i0yyjj1). Four Read deny rules for the same stores are now projected into `.claude/settings.json` (basicly-nsq2469). `basicly install --profile gates-only` installs only the hooks and permissions (basicly-gtb19bg.29.2), and switching `[orchestration]` off removes what it projected (basicly-gtb19bg.29.3). `basicly worktree merge --delivery pr` replays a lane that is behind `origin/main` and refuses a conflict or a changed diff (basicly-mjugs61). A pre-commit hook now sees exactly the staged tree (basicly-bi5t8q6). The tracker kit prints daily flow metrics with `cli.py flow` (basicly-6the8p5), mark-ready accepts a record claimed through a vault (basicly-0xk0yd0), and tracker commands no longer refuse after uv relinks the same wheel (basicly-r591i7x). basicly never writes or runs a Lefthook older than the checkout's pin (basicly-balh9i8), and worktree merge refuses a Lefthook pin raise before the merge starts, so the base is never left mid-merge (basicly-90xjln8). worktree cleanup no longer refuses a lane whose Lefthook binary the engine cannot verify (basicly-ms8h7p3). `orch pace` plans for the five-hour window first, with a weekly guard (basicly-zckf25d).
+
 ## v0.57.5 - 2026-12-01
 
 Delta: v0.57.4..v0.57.5
