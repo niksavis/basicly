@@ -8,9 +8,9 @@ from pathlib import Path
 import pytest
 import yaml
 
-from basicly import cli, hooks, lefthook_artifacts, lefthook_binary, release
+from basicly import checkout, cli, hooks, lefthook_artifacts, lefthook_binary, release
 from basicly.hooks import HookSpec
-from basicly.lefthook_config import managed_config, root_config, sync_config
+from basicly.lefthook_config import managed_config, root_config, sync_config, unstaged_hook_remedy
 
 
 def test_merge_preserves_foreign_hooks_and_is_idempotent() -> None:
@@ -169,3 +169,18 @@ def test_runtime_only_bootstrap_preserves_and_detects_configuration_drift(
     assert managed.read_bytes() == corrupted
     assert cli.main(["hooks-check"]) == 1
     assert config.read_bytes() == original
+
+
+def test_install_names_the_hook_files_a_commit_still_lacks(tmp_path: Path) -> None:
+    checkout.git(["init", "-q"], cwd=tmp_path)
+    (tmp_path / ".basicly/core/hooks").mkdir(parents=True)
+    (tmp_path / ".basicly/core/hooks/staged-snapshot.py").write_text("x = 1\n", encoding="utf-8")
+    (tmp_path / ".basicly/lefthook.yml").write_text("pre-commit: {}\n", encoding="utf-8")
+    (tmp_path / "lefthook.yml").write_text("extends: [.basicly/lefthook.yml]\n", encoding="utf-8")
+
+    remedy = unstaged_hook_remedy(tmp_path)
+
+    assert remedy is not None
+    assert "git add lefthook.yml .basicly/lefthook.yml .basicly/core/hooks, then commit" in remedy
+    checkout.git(["add", "-A"], cwd=tmp_path)
+    assert unstaged_hook_remedy(tmp_path) is None
