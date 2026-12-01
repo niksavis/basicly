@@ -3,7 +3,7 @@ from __future__ import annotations
 import importlib
 import shutil
 import sys
-from datetime import UTC, datetime, tzinfo
+from datetime import UTC, datetime, timedelta, tzinfo
 from pathlib import Path
 
 import pytest
@@ -70,7 +70,7 @@ def test_a_decision_is_written_to_a_relay_file_and_its_text_is_not_printed(
     assert f"Entry stamp: {relay_file.entry_stamp(workspace[0])}" in shown.splitlines()
 
 
-def test_two_decisions_in_one_second_on_one_record_each_get_their_own_relay_file(
+def test_two_decisions_in_one_second_on_one_record_each_get_their_own_stamp_and_file(
     tmp_path: Path, workspace: list[str], monkeypatch: pytest.MonkeyPatch
 ) -> None:
     class Frozen(datetime):
@@ -88,7 +88,8 @@ def test_two_decisions_in_one_second_on_one_record_each_get_their_own_relay_file
     paths = _relays(tmp_path)
     assert len(workspace) == 2 and len(paths) == 2
     assert {path.read_bytes().decode("utf-8") for path in paths} == set(workspace)
-    assert {relay_file.entry_stamp(text) for text in workspace} == {NOW.isoformat()}
+    stamps = [relay_file.entry_stamp(text) for text in workspace]
+    assert stamps == [NOW.isoformat(), (NOW + timedelta(seconds=1)).isoformat()]
 
 
 def test_a_refused_decision_writes_no_relay_file(tmp_path: Path, workspace: list[str]) -> None:
