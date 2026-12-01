@@ -67,7 +67,10 @@ basicly-claude-pretooluse:
           [], "matcher": "Bash"}, {"id": "discard-guard", "script": ".basicly/core/hooks/discard-guard.py",
           "stage": "pretooluse", "pass_filenames": false, "always_run": false, "files":
           "", "manager": "claude", "technologies": [], "matcher": "Bash"}, {"id":
-          "local-test-guard", "script": ".basicly/core/hooks/local-test-guard.py",
+          "credential-read-guard", "script": ".basicly/core/hooks/credential-read-guard.py",
+          "stage": "pretooluse", "pass_filenames": false, "always_run": false, "files":
+          "", "manager": "claude", "technologies": [], "matcher": "Bash|Read|Grep"},
+          {"id": "local-test-guard", "script": ".basicly/core/hooks/local-test-guard.py",
           "stage": "pretooluse", "pass_filenames": false, "always_run": false, "files":
           "", "manager": "claude", "technologies": [], "matcher": "Bash"}, {"id":
           "headroom-guard", "script": ".basicly/core/hooks/headroom-guard.py", "stage":
@@ -88,9 +91,12 @@ basicly-codex-pretooluse:
         BASICLY_HOOK_SPECS: '[{"id": "protect-generated-codex", "script": ".basicly/core/hooks/protect-generated.py",
           "stage": "pretooluse", "pass_filenames": false, "always_run": false, "files":
           "", "manager": "codex", "technologies": [], "matcher": "apply_patch"}, {"id":
-          "local-test-guard-codex", "script": ".basicly/core/hooks/local-test-guard.py",
+          "credential-read-guard-codex", "script": ".basicly/core/hooks/credential-read-guard.py",
           "stage": "pretooluse", "pass_filenames": false, "always_run": false, "files":
-          "", "manager": "codex", "technologies": [], "matcher": "Bash"}]'
+          "", "manager": "codex", "technologies": [], "matcher": "Bash"}, {"id": "local-test-guard-codex",
+          "script": ".basicly/core/hooks/local-test-guard.py", "stage": "pretooluse",
+          "pass_filenames": false, "always_run": false, "files": "", "manager": "codex",
+          "technologies": [], "matcher": "Bash"}]'
         BASICLY_FOLD_COMMAND: '["uvx", "--from", "https://github.com/niksavis/basicly/releases/download/v0.57.5/basicly-0.57.5-py3-none-any.whl",
           "basicly", "tracker", "fold"]'
 basicly-codex-sessionstart:
@@ -204,9 +210,12 @@ basicly-copilot-pretooluse:
         UV_PYTHON: '>=3.14'
         PYTHONUTF8: '1'
         PYTHONIOENCODING: utf-8
-        BASICLY_HOOK_SPECS: '[{"id": "local-test-guard-copilot", "script": ".basicly/core/hooks/local-test-guard.py",
+        BASICLY_HOOK_SPECS: '[{"id": "credential-read-guard-copilot", "script": ".basicly/core/hooks/credential-read-guard.py",
           "stage": "pretooluse", "pass_filenames": false, "always_run": false, "files":
-          "", "manager": "copilot", "technologies": [], "matcher": ""}]'
+          "", "manager": "copilot", "technologies": [], "matcher": ""}, {"id": "local-test-guard-copilot",
+          "script": ".basicly/core/hooks/local-test-guard.py", "stage": "pretooluse",
+          "pass_filenames": false, "always_run": false, "files": "", "manager": "copilot",
+          "technologies": [], "matcher": ""}]'
         BASICLY_FOLD_COMMAND: '["uvx", "--from", "https://github.com/niksavis/basicly/releases/download/v0.57.5/basicly-0.57.5-py3-none-any.whl",
           "basicly", "tracker", "fold"]'
 basicly-claude-posttooluse:
@@ -221,7 +230,10 @@ basicly-claude-posttooluse:
         PYTHONIOENCODING: utf-8
         BASICLY_HOOK_SPECS: '[{"id": "tool-usage", "script": ".basicly/core/hooks/tool-usage.py",
           "stage": "posttooluse", "pass_filenames": false, "always_run": false, "files":
-          "", "manager": "claude", "technologies": [], "matcher": "Bash|Skill"}]'
+          "", "manager": "claude", "technologies": [], "matcher": "Bash|Skill"}, {"id":
+          "token-redaction", "script": ".basicly/core/hooks/token-redaction.py", "stage":
+          "posttooluse", "pass_filenames": false, "always_run": false, "files": "",
+          "manager": "claude", "technologies": [], "matcher": "Bash"}]'
         BASICLY_FOLD_COMMAND: '["uvx", "--from", "https://github.com/niksavis/basicly/releases/download/v0.57.5/basicly-0.57.5-py3-none-any.whl",
           "basicly", "tracker", "fold"]'
 basicly-copilot-posttooluse:

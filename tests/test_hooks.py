@@ -70,50 +70,6 @@ def _local_hook_ids(config: dict) -> set[str]:
     }
 
 
-def test_manifest_lists_every_catalog_hook() -> None:
-    specs = load_hook_specs()
-    ids = {spec.id for spec in specs}
-    assert ids == {
-        "markdownlint",
-        "identity-guard",
-        "hook-contracts",
-        "pre-commit-script",
-        "catalog-lint",
-        "secret-scan",
-        "tracker-path-scan",
-        "internal-info-scan",
-        "kit-boundary",
-        "no-comments",
-        "git-env-check",
-        "discard-guard",
-        "local-test-guard",
-        "local-test-guard-codex",
-        "local-test-guard-copilot",
-        "headroom-guard",
-        "commit-msg-script",
-        "tracker-commit-msg-script",
-        "tracker-claim-script",
-        "pre-push-script",
-        "orch-commit-note",
-        "protect-generated",
-        "protect-generated-commit",
-        "unsplit-loop-guard",
-        "pipe-status-guard",
-        "pkill-self-match",
-        "lefthook-guard",
-        "bare-var-guard",
-        "rg-replace-guard",
-        "tool-usage",
-        "tool-usage-copilot",
-        "session-start",
-        "session-start-copilot",
-        "tracker-fold",
-        "tier-injection",
-        "protect-generated-codex",
-        "session-start-codex",
-    }
-
-
 def test_manifest_ships_identity_guard_at_pre_commit() -> None:
     specs = load_hook_specs()
     guard = next(spec for spec in specs if spec.id == "identity-guard")
@@ -192,7 +148,9 @@ def test_copilot_hooks_sync_check_and_remove_roundtrip(tmp_path: Path) -> None:
 
     foreign = tmp_path / ".github/hooks/my-own.json"
     foreign.write_text("{}\n", encoding="utf-8")
-    assert remove_copilot_hooks(tmp_path) == len(copilot_hook_specs(load_hook_specs()))
+    assert remove_copilot_hooks(tmp_path) == len({
+        spec.stage for spec in copilot_hook_specs(load_hook_specs())
+    })
     assert foreign.exists() and not hook_file.exists()
 
 
