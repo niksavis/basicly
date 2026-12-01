@@ -1,0 +1,1 @@
+- **The swarm skill collects each reply from the agent's output file.** `scripts/collect.py --lens LENS --dir DIR --output FILE` writes the agent's last reply as `DIR/LENS.md` and refuses an output with no reply; the skill now keeps the artifact under review outside `DIR` (basicly-4dokmth).
