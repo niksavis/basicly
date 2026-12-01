@@ -3,7 +3,7 @@ from __future__ import annotations
 import importlib
 import shutil
 import sys
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta, tzinfo
 from pathlib import Path
 
 import pytest
@@ -68,6 +68,28 @@ def test_a_decision_is_written_to_a_relay_file_and_its_text_is_not_printed(
     assert f"relay written: {path}" in shown.splitlines()
     assert ACTION not in shown and "Orchestrator decision" not in shown
     assert f"Entry stamp: {relay_file.entry_stamp(workspace[0])}" in shown.splitlines()
+
+
+def test_two_decisions_in_one_second_on_one_record_each_get_their_own_stamp_and_file(
+    tmp_path: Path, workspace: list[str], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    class Frozen(datetime):
+        @classmethod
+        def now(cls, tz: tzinfo | None = None) -> datetime:
+            return NOW.astimezone(tz)
+
+    monkeypatch.setattr(log, "datetime", Frozen)
+    reason = DECIDE.index("--reason") + 1
+    second = [*DECIDE[:reason], "r2", *DECIDE[reason + 1 :]]
+
+    assert cli.run(DECIDE, tmp_path, SESSION) == 0
+    assert cli.run(second, tmp_path, SESSION) == 0
+
+    paths = _relays(tmp_path)
+    assert len(workspace) == 2 and len(paths) == 2
+    assert {path.read_bytes().decode("utf-8") for path in paths} == set(workspace)
+    stamps = [relay_file.entry_stamp(text) for text in workspace]
+    assert stamps == [NOW.isoformat(), (NOW + timedelta(seconds=1)).isoformat()]
 
 
 def test_a_refused_decision_writes_no_relay_file(tmp_path: Path, workspace: list[str]) -> None:

@@ -1,0 +1,1 @@
+- `orch decide` and `orch approve` now give a second decision in the same second the next free second as its entry stamp and its own relay file, so it no longer fails after its entry is written, and `orch void` and the one-use check of `orch accept` tell the two apart.

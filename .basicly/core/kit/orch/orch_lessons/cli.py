@@ -303,13 +303,14 @@ def run_relay(args: argparse.Namespace, cwd: Path, environ: dict[str, str]) -> i
     if args.group == "record":
         print(record.find(tracker))
         return 0
-    writer = messages.Writer(tracker, log.scanner(repo), session=session)
+    found = store.find(cwd, environ)
+    clock = relay_file.unique_clock(found)
+    writer = messages.Writer(tracker, log.scanner(repo), clock=clock, session=session)
     if args.group == "report":
         print(writer.report(args.record, args.state, args.summary, args.recommend))
         print(messages.send_step(args.record))
         commands.after_relay(args, cwd, environ)
         return 0
-    found = store.find(cwd, environ)
     if args.group == "decide" and (
         warned := landing.warning(found, args.item, args.repo, args.action)
     ):
