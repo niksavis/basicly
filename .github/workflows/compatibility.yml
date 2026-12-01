@@ -38,7 +38,7 @@ jobs:
     steps:
       - uses: actions/checkout@v7
         with:
-          fetch-depth: 0
+          fetch-depth: 1
       - uses: astral-sh/setup-uv@v7
       - name: Prepare the test environment
         shell: bash
@@ -58,6 +58,31 @@ jobs:
           tests/test_lefthook_config.py tests/test_lefthook_migration.py
           tests/test_verify_progress.py
           -n 4 -q
+      - name: Build and exercise the wheel as a consumer
+        if: runner.os != 'Windows'
+        shell: bash
+        run: |
+          uv build --wheel
+          uv run python .scripts/compatibility_smoke.py dist/basicly-*-py3-none-any.whl \
+            --baseline-wheel https://github.com/niksavis/basicly/releases/download/v0.27.0/basicly-0.27.0-py3-none-any.whl
+
+  windows-smoke:
+    name: Consumer smoke on windows-latest with Python 3.14
+    timeout-minutes: 15
+    runs-on: windows-latest
+    env:
+      UV_PYTHON: "3.14"
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 1
+      - uses: astral-sh/setup-uv@v7
+      - name: Prepare the test environment
+        shell: bash
+        run: |
+          uv sync --frozen --group dev
+          uv run python src/basicly/lefthook_artifacts.py --download
+          uv run basicly hooks-build
       - name: Build and exercise the wheel as a consumer
         shell: bash
         run: |
