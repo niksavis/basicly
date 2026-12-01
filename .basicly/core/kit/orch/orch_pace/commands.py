@@ -107,13 +107,14 @@ def show(
     if seven is not None:
         used = plan.number(seven, "used_percentage")
         guard = weekly_guard(root)
-        binds = used >= guard
-        today = budget.today(seven, now, stored_stop(root, now))
+        stored = stored_stop(root, now)
+        binds = used >= guard or stored is not None
+        today = budget.today(seven, now, stored)
         advice = budget.advise(used, today) if binds else budget.advise(used, None)
         advices.append(advice)
         lines.append(budget.seven_line(seven, five, now, advice))
         lines.append(budget.today_line(today))
-        lines.append(budget.guard_line(used, guard, binds))
+        lines.append(budget.guard_line(used, guard, binds, stored is not None))
         hold = budget.sessions_hold(used, today, advice)
     lines.append(f"advice: {max(advices, key=plan.ADVICE.index, default='hold')}")
     if five is not None:

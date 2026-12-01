@@ -186,13 +186,14 @@ def test_orch_pace_prints_the_budget_line_the_short_burn_and_holds_sessions(
     assert "sessions: no new session (seven_day at 83.0%, today's stop 84.0%)" in shown
 
 
-def _pace_store(tmp_path: Path, config: dict[str, object], seven_used: float) -> dict[str, str]:
+def _pace_store(
+    tmp_path: Path, config: dict[str, object], seven_used: float, rise: float
+) -> dict[str, str]:
     root = tmp_path / "store"
     root.mkdir()
     (root / commands.PACE_CONFIG).write_text(json.dumps(config), encoding="utf-8")
-    seven = window(
-        seven_used, [[MIDNIGHT - 60, seven_used - 2.0], [NOW, seven_used]], NOW + 4 * budget.DAY_S
-    )
+    marks = [[MIDNIGHT - 60, seven_used - rise], [NOW, seven_used]]
+    seven = window(seven_used, marks, NOW + 4 * budget.DAY_S)
     five = window(40.0, [[NOW - 1800, 30.0], [NOW - 900, 32.0], [NOW, 40.0]], NOW + 3600)
     document = {
         "format": snapshot.FORMAT,
@@ -205,26 +206,34 @@ def _pace_store(tmp_path: Path, config: dict[str, object], seven_used: float) ->
     return {snapshot.DIR_ENV: str(tmp_path), "ORCH_STATE_ROOT": str(root)}
 
 
-def test_under_the_weekly_guard_the_stop_of_the_day_does_not_hold_sessions(tmp_path: Path) -> None:
-    config = {"stops": {DAY: {"percent": 31, "source": OWNER}}}
-    env = _pace_store(tmp_path, config, 31.0)
+def _shown(tmp_path: Path, env: dict[str, str]) -> str:
+    return commands.run(argparse.Namespace(group="pace", action=None), tmp_path, env, lambda: NOW)
 
-    shown = commands.run(argparse.Namespace(group="pace", action=None), tmp_path, env, lambda: NOW)
 
+def test_under_the_weekly_guard_the_budget_stop_does_not_hold_sessions(tmp_path: Path) -> None:
+    shown = _shown(tmp_path, _pace_store(tmp_path, {}, 31.0, 20.0))
+
+    assert "over daily budget" in shown
     assert "weekly guard: not binding under 50% seven_day used (at 31.0%)" in shown
     assert "seven_day: used 31.0%" in shown and shown.split("\n")[2].endswith("; start")
     assert "\nadvice: start\n" in shown
-    assert "no new session" not in shown
+    assert "\nsessions: start 12 more (assumed 5%/h per session from config;" in shown
     assert "five_hour target: 100% at the reset" in shown and "(under target)" in shown
 
 
-def test_at_the_configured_weekly_guard_the_stop_of_the_day_holds_sessions(tmp_path: Path) -> None:
-    config = {"stops": {DAY: {"percent": 31, "source": OWNER}}, commands.WEEKLY_GUARD: 30}
-    env = _pace_store(tmp_path, config, 31.0)
-
-    shown = commands.run(argparse.Namespace(group="pace", action=None), tmp_path, env, lambda: NOW)
+def test_at_the_configured_weekly_guard_the_budget_stop_holds_sessions(tmp_path: Path) -> None:
+    shown = _shown(tmp_path, _pace_store(tmp_path, {commands.WEEKLY_GUARD: 30}, 31.0, 20.0))
 
     assert "weekly guard: binds from 30% seven_day used; at 31.0% the stop rules" in shown
+    assert "\nadvice: close idle\n" in shown
+    assert "\nsessions: no new session (seven_day at 31.0%, today's stop " in shown
+
+
+def test_an_owner_stop_of_the_day_holds_sessions_under_the_weekly_guard(tmp_path: Path) -> None:
+    config = {"stops": {DAY: {"percent": 31, "source": OWNER}}}
+    shown = _shown(tmp_path, _pace_store(tmp_path, config, 31.0, 2.0))
+
+    assert "weekly guard: binds by the owner stop of the day (at 31.0%, guard 50%)" in shown
     assert "\nadvice: close idle\n" in shown
     assert "sessions: no new session (seven_day at 31.0%, today's stop 31.0%)" in shown
 
@@ -244,9 +253,24 @@ def test_a_bad_weekly_guard_is_refused_with_an_example(tmp_path: Path, guard: ob
 @pytest.mark.parametrize(
     ("used", "readings", "state", "reach"),
     [
-        (40.0, [[NOW - 1800, 30.0], [NOW, 40.0]], "projected 60.0% (under target)", "6 working"),
-        (85.0, [[NOW - 1800, 80.0], [NOW, 85.0]], "projected 95.0% (at target)", "3 working"),
-        (85.0, [[NOW - 1800, 75.0], [NOW, 85.0]], "projected 105.0% (over target)", "1 working"),
+        (
+            40.0,
+            [[NOW - 1800, 30.0], [NOW, 40.0]],
+            "projected 60.0% (under target)",
+            "6 working sessions reach",
+        ),
+        (
+            85.0,
+            [[NOW - 1800, 80.0], [NOW, 85.0]],
+            "projected 95.0% (at target)",
+            "3 working sessions reach",
+        ),
+        (
+            85.0,
+            [[NOW - 1800, 75.0], [NOW, 85.0]],
+            "projected 105.0% (over target)",
+            "1 working session reaches",
+        ),
     ],
 )
 def test_the_five_hour_target_line_names_the_projection_and_the_sessions_that_reach_it(
@@ -257,4 +281,4 @@ def test_the_five_hour_target_line_names_the_projection_and_the_sessions_that_re
     assert line.startswith(
         f"five_hour target: 100% at the reset {plan.clock(NOW + 3600)}, {state}; "
     )
-    assert f"; {reach} sessions reach it (burn " in line
+    assert f"; {reach} it (burn " in line
