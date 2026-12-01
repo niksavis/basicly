@@ -41,7 +41,7 @@ layers =
     tracker_board_json
     commit | landing_recovery | merge | release_delivery
     delivery_pr
-    ci_landing | rebase | repair_brief | wip | working_set
+    ci_landing | pr_push | rebase | repair_brief | wip | working_set
     classify | context_meter | decompose | loop_state | plan_entry | retrospective | rubrics
     validate_gate
     dispatch_brief

@@ -9,7 +9,7 @@ from pathlib import Path
 
 import yaml
 
-from . import checkout, ci_landing, gh_cli, remote_branches, tracker
+from . import checkout, ci_landing, gh_cli, pr_push, remote_branches, tracker
 from .config import CONFIG_FILE, load_landing_workflows
 from .worktree import unlanded_paths
 
@@ -123,11 +123,12 @@ def _require_current(root: Path, base: str, head: str, state: str) -> None:
         )
 
 
-def _push(root: Path, head: str, branch: str) -> None:
-    if _git(root, "push", "-q", REMOTE, f"{head}:refs/heads/{branch}")[0] != 0:
+def _push(root: Path, lane: str, head: str, branch: str) -> None:
+    said = pr_push.push(pr_push.pusher(root, lane, head), REMOTE, head, branch)
+    if said is not None:
         raise PrDeliveryError(
             f"git push of {head[:12]} to {branch} was refused; nothing is merged and nothing "
-            f"was force-pushed; inspect git ls-remote {REMOTE} {branch}"
+            f"was force-pushed; inspect git ls-remote {REMOTE} {branch}{said}"
         )
 
 
@@ -262,7 +263,7 @@ def prove(
         if refused := ci_landing.spent(failed, candidate, flow, RETRY):
             raise PrDeliveryError(f"{refused}; nothing is pushed")
     branch = branch_name(candidate.lane, candidate.head)
-    _push(root, candidate.head, branch)
+    _push(root, candidate.lane, candidate.head, branch)
     number, url = _open(gh, candidate, base, branch)
     runs = []
     for flow in flows:
