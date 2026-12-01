@@ -1,1 +1,0 @@
-- **basicly projects four Read deny rules for credential stores.** `permissions.yaml` gains the `credential-read` deny rule, and `basicly permissions-build` writes `Read(~/.copilot/config.json)`, `Read(~/.config/gh/hosts.yml)`, `Read(~/.claude/.credentials.json)` and `Read(~/.codex/auth.json)` into `.claude/settings.json`, beside the credential-read-guard hook (basicly-nsq2469).

@@ -1,1 +1,0 @@
-- Agents can no longer print a credential store: a new `credential-read-guard` hook refuses a Bash command, Read or Grep that reads, or a Grep of a folder that holds, `~/.copilot/config.json`, `~/.config/gh/hosts.yml`, `~/.claude/.credentials.json` or `~/.codex/auth.json`, and a `token-redaction` hook replaces a GitHub token in Bash output with `[redacted:github-token]`.

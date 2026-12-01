@@ -6,6 +6,44 @@ to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## v0.57.6 - 2026-12-01
+
+Delta: v0.57.5..v0.57.6
+
+This patch release keeps agents away from credential stores, adds install profiles and lands a lane that is behind main without a rebuild. A new credential-read-guard hook refuses a command that reads the GitHub, Copilot, Claude Code or Codex credential store, and a token-redaction hook hides GitHub tokens in command output (basicly-i0yyjj1). Four Read deny rules for the same stores are now projected into `.claude/settings.json` (basicly-nsq2469). `basicly install --profile gates-only` installs only the hooks and permissions (basicly-gtb19bg.29.2), and switching `[orchestration]` off removes what it projected (basicly-gtb19bg.29.3). `basicly worktree merge --delivery pr` replays a lane that is behind `origin/main` and refuses a conflict or a changed diff (basicly-mjugs61). A pre-commit hook now sees exactly the staged tree (basicly-bi5t8q6). The tracker kit prints daily flow metrics with `cli.py flow` (basicly-6the8p5), mark-ready accepts a record claimed through a vault (basicly-0xk0yd0), and tracker commands no longer refuse after uv relinks the same wheel (basicly-r591i7x). basicly never writes or runs a Lefthook older than the checkout's pin (basicly-balh9i8), and worktree merge refuses a Lefthook pin raise before the merge starts, so the base is never left mid-merge (basicly-90xjln8). worktree cleanup no longer refuses a lane whose Lefthook binary the engine cannot verify (basicly-ms8h7p3). `orch pace` plans for the five-hour window first, with a weekly guard (basicly-zckf25d).
+
+### Added
+
+- The tracker kit prints daily flow metrics with `cli.py flow .basicly/ledger --days 7`: records delivered per UTC day (closed after a ci-verified landing), their median lead time from first claim to close, and the oldest open record that `mark-ready` marked. (basicly-6the8p5)
+
+- `basicly install --profile gates-only` installs only the git hooks, agent hooks and permissions: no always-on instructions, skills, agents or output styles. `--profile full`, the default, installs everything, and switching profiles removes what the other profile projected. (basicly-gtb19bg.29.2)
+
+- Agents can no longer print a credential store: a new `credential-read-guard` hook refuses a Bash command, Read or Grep that reads, or a Grep of a folder that holds, `~/.copilot/config.json`, `~/.config/gh/hosts.yml`, `~/.claude/.credentials.json` or `~/.codex/auth.json`, and a `token-redaction` hook replaces a GitHub token in Bash output with `[redacted:github-token]`. (basicly-i0yyjj1)
+
+- **`basicly worktree merge --delivery pr` lands a lane behind `origin/main` without a rebuild.** It replays the lane onto `origin/main` in a candidate worktree, never moves the lane branch, and refuses a conflict or a changed three-dot diff. A lane that changes the engine gets the command to run from the candidate (basicly-mjugs61).
+
+- **basicly projects four Read deny rules for credential stores.** `permissions.yaml` gains the `credential-read` deny rule, and `basicly permissions-build` writes `Read(~/.copilot/config.json)`, `Read(~/.config/gh/hosts.yml)`, `Read(~/.claude/.credentials.json)` and `Read(~/.codex/auth.json)` into `.claude/settings.json`, beside the credential-read-guard hook (basicly-nsq2469).
+
+### Changed
+
+- **`orch pace` plans for the five-hour window first.** A `five_hour target` line shows the projection against 100% at the reset and the working sessions that reach it. The seven-day budget and stop hold sessions only from `weekly_guard_from_pct` in `pace.json` (default 50% used); below it a `weekly guard` line says it does not bind (basicly-zckf25d).
+
+### Fixed
+
+- **mark-ready accepts a record claimed through a vault.** A vault claim leaves the record open in the tracker view, so mark-ready refused it as not in progress. An open record that has a holder now counts as in progress, so its holder can mark it ready for delivery (basicly-0xk0yd0).
+
+- **`basicly worktree merge` no longer leaves the base mid-merge on a Lefthook pin raise.** Before it merges a lane, or fast-forwards after a pull request, that raises `min_version`, it installs the bundled Lefthook in the base when that meets the pin, and otherwise refuses before the merge starts and names the command (basicly-90xjln8).
+
+- **basicly never writes an older Lefthook over a newer pin.** When the checkout's `.basicly/lefthook.yml` pins a newer `min_version` than the running basicly bundles, `hooks-build` refuses before it writes and names the install command; `worktree create` and `cleanup` refuse before they change anything; a binary that meets the pin stays (basicly-balh9i8).
+
+- **A pre-commit hook now sees exactly the staged tree.** Untracked files no longer enter the hook snapshot. A commit without the hook files is refused with `git add lefthook.yml .basicly/lefthook.yml .basicly/core/hooks`; install prints it too (basicly-bi5t8q6).
+
+- **Switching `[orchestration]` off now removes what it projected.** `basicly install` removes the `Agent(orchestrator)` deny rule and the empty `.agents/roles/` folder. Only rules that basicly adds from this version on, recorded in `.basicly/state/permissions.json`, are removed; a hand-written rule stays, and so does a rule an older version added (basicly-gtb19bg.29.3).
+
+- **`basicly worktree cleanup` no longer refuses a lane when the engine cannot verify its Lefthook binary.** An engine without its prepared Lefthook artifacts now archives the lane's `.basicly/bin` and removes the lane without `--force`; an untracked file still refuses and is named (basicly-ms8h7p3).
+
+- **Tracker commands no longer refuse when uv installs the same wheel again by hard link.** A new link changes only a kit file's change time; the kit loader now reads the files again and loads when their bytes are unchanged. A rewrite during loading still refuses, also one that keeps the size and restores the modification time (basicly-r591i7x).
+
 ## v0.57.5 - 2026-12-01
 
 Delta: v0.57.4..v0.57.5

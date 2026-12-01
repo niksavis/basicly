@@ -1,1 +1,0 @@
-- **`orch pace` plans for the five-hour window first.** A `five_hour target` line shows the projection against 100% at the reset and the working sessions that reach it. The seven-day budget and stop hold sessions only from `weekly_guard_from_pct` in `pace.json` (default 50% used); below it a `weekly guard` line says it does not bind (basicly-zckf25d).

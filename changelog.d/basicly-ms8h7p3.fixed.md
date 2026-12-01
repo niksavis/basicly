@@ -1,1 +1,0 @@
-- **`basicly worktree cleanup` no longer refuses a lane when the engine cannot verify its Lefthook binary.** An engine without its prepared Lefthook artifacts now archives the lane's `.basicly/bin` and removes the lane without `--force`; an untracked file still refuses and is named (basicly-ms8h7p3).

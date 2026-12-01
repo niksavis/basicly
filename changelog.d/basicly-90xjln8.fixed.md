@@ -1,1 +1,0 @@
-- **`basicly worktree merge` no longer leaves the base mid-merge on a Lefthook pin raise.** Before it merges a lane, or fast-forwards after a pull request, that raises `min_version`, it installs the bundled Lefthook in the base when that meets the pin, and otherwise refuses before the merge starts and names the command (basicly-90xjln8).

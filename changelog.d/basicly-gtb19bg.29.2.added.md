@@ -1,1 +1,0 @@
-- `basicly install --profile gates-only` installs only the git hooks, agent hooks and permissions: no always-on instructions, skills, agents or output styles. `--profile full`, the default, installs everything, and switching profiles removes what the other profile projected.

@@ -1,1 +1,0 @@
-- **`basicly worktree merge --delivery pr` lands a lane behind `origin/main` without a rebuild.** It replays the lane onto `origin/main` in a candidate worktree, never moves the lane branch, and refuses a conflict or a changed three-dot diff. A lane that changes the engine gets the command to run from the candidate (basicly-mjugs61).
