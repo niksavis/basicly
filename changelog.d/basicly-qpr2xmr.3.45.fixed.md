@@ -1,0 +1,1 @@
+- `orch status` now shows a session as `blocked`, with the stage and check that refused, after a git hook refuses its commit or push. Before, such a session still showed as `working`. The next successful commit or push, or `orch state set --state`, clears it.
