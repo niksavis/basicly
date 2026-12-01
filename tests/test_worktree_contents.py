@@ -10,6 +10,7 @@ from pathlib import Path, PurePosixPath, PureWindowsPath
 import pytest
 
 from basicly import (
+    lefthook_artifacts,
     lefthook_binary,
     verify_cache,
     worktree,
@@ -113,15 +114,22 @@ def test_cleanup_recognizes_only_regular_bytecode_in_owned_python_cache(
 
 
 @pytest.mark.parametrize(
-    "contents", ["managed", "unknown", "binary", "license", "ignore", "symlink"]
+    "contents", ["managed", "unknown", "binary", "license", "ignore", "symlink", "unverifiable"]
 )
 def test_cleanup_deletes_verified_lefthook_assets_and_archives_the_rest(
-    safety_repo: Path, capsys: pytest.CaptureFixture[str], contents: str
+    safety_repo: Path,
+    capsys: pytest.CaptureFixture[str],
+    monkeypatch: pytest.MonkeyPatch,
+    contents: str,
 ) -> None:
     session = worktree.create("binary", repo_root=safety_repo)
     lefthook_binary.sync_binary(session.path)
     directory = session.path / ".basicly/bin"
-    if contents == "unknown":
+    if contents == "unverifiable":
+        empty = safety_repo.parent / "no-artifacts"
+        empty.mkdir()
+        monkeypatch.setattr(lefthook_artifacts, "artifact_directory", lambda: empty)
+    elif contents == "unknown":
         (directory / "notes.txt").write_text("retain this", encoding="utf-8")
     elif contents == "binary":
         lefthook_binary.binary_path(session.path).write_bytes(b"consumer executable")
