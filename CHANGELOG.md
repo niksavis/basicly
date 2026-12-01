@@ -6,6 +6,8 @@ to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+This patch release fixes the hook runner and the pull request landing. basicly bundles Lefthook 2.2.3, so an install no longer writes the older 2.2.2 runner over a checkout that pins 2.2.3 (basicly-td3ejm0). A refused pull request push prints git's own output, with secrets and machine paths redacted (basicly-fcitete). The pull request push runs from a checkout whose Lefthook meets the pushed pin, so a Lefthook bump lands with no manual binary copy (basicly-nfyxlc0).
+
 ## v0.57.4 - 2026-11-30
 
 Delta: v0.57.3..v0.57.4
