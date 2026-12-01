@@ -225,6 +225,11 @@ def _add_query_parsers(sub: Any) -> None:
             view.add_argument("--limit", type=int, default=None, help="at most this many")
             view.add_argument("--mine", action="store_true", help="only records you hold")
             all_projects_argument(view)
+    flow = sub.add_parser(
+        "flow", help="per day: items delivered, median lead time, and the oldest waiting item"
+    )
+    flow.add_argument("directory", help=DIRECTORY_HELP)
+    flow.add_argument("--days", type=int, default=7, help="the UTC days to print, today last")
 
 
 def _add_write_parsers(sub: Any) -> None:
