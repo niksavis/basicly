@@ -1,0 +1,1 @@
+- **Switching `[orchestration]` off now removes what it projected.** `basicly install` removes the `Agent(orchestrator)` deny rule and the empty `.agents/roles/` folder. Only rules that basicly adds from this version on, recorded in `.basicly/state/permissions.json`, are removed; a hand-written rule stays, and so does a rule an older version added (basicly-gtb19bg.29.3).

@@ -435,6 +435,9 @@ def sync_agents(
     for orphan in orphaned_projections(repo_root, {agent.slug for agent in sources}):
         orphan.unlink()
         pruned.append(orphan)
+    for folder in {path.parent for path in pruned}:
+        if folder.is_dir() and not any(folder.iterdir()):
+            folder.rmdir()
     return result, pruned
 
 
