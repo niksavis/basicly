@@ -29,12 +29,15 @@ def _home() -> str:
     return os.path.normpath(os.environ.get("HOME") or str(Path.home()))
 
 
-def store_of(word: str, home: str) -> str | None:
-    text = _REDIRECT.sub("", word)
+def _expanded(text: str, home: str) -> str:
     for form in _HOME_FORMS:
-        if text.startswith(form):
-            text = f"{home}/{text[len(form) :]}"
-            break
+        if text.startswith(form) or text == form.rstrip("/"):
+            return f"{home}/{text[len(form) :]}"
+    return text
+
+
+def store_of(word: str, home: str) -> str | None:
+    text = _expanded(_REDIRECT.sub("", word), home)
     if not text:
         return None
     normal = os.path.normpath(text).replace(os.sep, "/")
@@ -68,12 +71,23 @@ def reading(command: str, home: str | None = None) -> list[tuple[str, str]]:
     return found
 
 
+def store_within(folder: str, home: str) -> str | None:
+    prefix = os.path.normpath(folder).replace(os.sep, "/").rstrip("/") + "/"
+    for store in STORES:
+        if f"{home}/{store}".startswith(prefix):
+            return store
+    return None
+
+
 def read_target(tool: str, args: dict[str, object], home: str | None = None) -> str | None:
     root = home or _home()
     for field in PATH_FIELDS.get(tool, ()):
         value = args.get(field)
         if isinstance(value, str):
-            found = store_of(str(Path(value).expanduser()), root)
+            path = str(Path(value).expanduser())
+            found = store_of(path, root)
+            if not found and tool == "grep":
+                found = store_within(str(Path(_expanded(value, root)).absolute()), root)
             if found:
                 return found
     return None
@@ -111,7 +125,7 @@ def refusal(payload: dict[str, object]) -> str | None:
         return None
     store = read_target(tool, args)
     if store:
-        return f"credential-read-guard: refusing the {tool} of ~/{store}: {ADVICE}"
+        return f"credential-read-guard: refusing a {tool} that reaches ~/{store}: {ADVICE}"
     return None
 
 
