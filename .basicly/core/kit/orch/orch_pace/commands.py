@@ -26,6 +26,8 @@ SETUP = (
 PACE_CONFIG = "pace.json"
 SESSION_RATE = "session_rate_pct_per_hour"
 SESSION_RATE_DEFAULT = 5.0
+WEEKLY_GUARD = "weekly_guard_from_pct"
+WEEKLY_GUARD_DEFAULT = 50.0
 START_MARK = "[pace start]"
 DONE_MARK = "[pace done]"
 START_NOTE = re.compile(
@@ -104,15 +106,20 @@ def show(
     hold = None
     if seven is not None:
         used = plan.number(seven, "used_percentage")
-        today = budget.today(seven, now, stored_stop(root, now))
-        advice = budget.advise(used, today)
+        guard = weekly_guard(root)
+        stored = stored_stop(root, now)
+        binds = used >= guard or stored is not None
+        today = budget.today(seven, now, stored)
+        advice = budget.advise(used, today) if binds else budget.advise(used, None)
         advices.append(advice)
         lines.append(budget.seven_line(seven, five, now, advice))
         lines.append(budget.today_line(today))
+        lines.append(budget.guard_line(used, guard, binds, stored is not None))
         hold = budget.sessions_hold(used, today, advice)
     lines.append(f"advice: {max(advices, key=plan.ADVICE.index, default='hold')}")
     if five is not None:
         count = working_count(cwd, environ)
+        lines.append(plan.target_line(five, now, count))
         lines.append(plan.fit_line(five, now, count))
         assumed = session_rate(root)
         lines.append(hold or plan.sessions_line(five, now, count, assumed))
@@ -135,17 +142,31 @@ def stored_stop(root: Path | None, now: int) -> budget.Stop | None:
     return budget.stored_stop(value, budget.day(now), path)
 
 
-def session_rate(root: Path | None) -> float:
+def _setting(root: Path | None, key: str, default: float, top: float | None = None) -> float:
     value, path = pace_config(root)
     if not path:
-        return SESSION_RATE_DEFAULT
-    found = value.get(SESSION_RATE, SESSION_RATE_DEFAULT) if isinstance(value, dict) else None
-    if isinstance(found, bool) or not isinstance(found, int | float) or found <= 0:
+        return default
+    found = value.get(key, default) if isinstance(value, dict) else None
+    if (
+        isinstance(found, bool)
+        or not isinstance(found, int | float)
+        or found <= 0
+        or (top is not None and found > top)
+    ):
+        limit = f"above 0 and at most {top:g}" if top is not None else "above 0"
         raise RefusedError(
-            f"the pace config {path} needs {SESSION_RATE} as a number above 0, "
-            f'for example {{"{SESSION_RATE}": {SESSION_RATE_DEFAULT:g}}}'
+            f"the pace config {path} needs {key} as a number {limit}, "
+            f'for example {{"{key}": {default:g}}}'
         )
     return float(found)
+
+
+def session_rate(root: Path | None) -> float:
+    return _setting(root, SESSION_RATE, SESSION_RATE_DEFAULT)
+
+
+def weekly_guard(root: Path | None) -> float:
+    return _setting(root, WEEKLY_GUARD, WEEKLY_GUARD_DEFAULT, 100.0)
 
 
 def _dead(session: dict[str, object]) -> bool:

@@ -149,6 +149,27 @@ def sessions_line(window: Window, now: int, working: int, assumed: float) -> str
     )
 
 
+def target_line(window: Window, now: int, working: int) -> str:
+    found = pace("five_hour", window, now)
+    head = f"five_hour target: {CLOSE_AT:.0f}% at the reset"
+    if found.over:
+        return f"{head}; the window reset and has no reading yet; start"
+    state = (
+        "under target"
+        if found.projected < HOLD_AT
+        else "over target"
+        if found.projected > CLOSE_AT
+        else "at target"
+    )
+    count, basis = fit(window, now, working)
+    noun = "session reaches" if count == 1 else "sessions reach"
+    reach = f"{count} working {noun} it" if count is not None else "sessions unknown"
+    return (
+        f"{head} {clock(found.resets_at)}, projected {found.projected:.1f}% ({state}); "
+        f"{reach} ({basis})"
+    )
+
+
 def fit_line(window: Window, now: int, working: int) -> str:
     count, basis = fit(window, now, working)
     if count is None:
