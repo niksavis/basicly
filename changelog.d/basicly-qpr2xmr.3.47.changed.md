@@ -1,0 +1,1 @@
+- **The orchestration skill asks for evidence before a claim.** It tells the orchestrator to cite a tool's file:line before it states how the tool behaves, to start a design proposal with an inventory of existing code, to pass the model on every Agent call, and to reset the working folder before a tracker write (basicly-qpr2xmr.3.47).
