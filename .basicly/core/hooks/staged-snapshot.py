@@ -141,19 +141,6 @@ def prepare(root: Path, directory: Path, commit: str | None = None) -> Snapshot:
     )
     normalize_checkout(root, paths, env, original_tree)
     (snapshot / ".git").write_text(f"gitdir: {common}\n", encoding="utf-8")
-    untracked = (
-        [] if commit else git(root, "ls-files", "--others", "--exclude-standard", "-z").split(b"\0")
-    )
-    for name in untracked:
-        if not name:
-            continue
-        relative = Path(os.fsdecode(name))
-        if relative.name.startswith(".env"):
-            continue
-        source = root / relative
-        destination = snapshot / relative
-        destination.parent.mkdir(parents=True, exist_ok=True)
-        shutil.copyfile(source, destination, follow_symlinks=False)
     for name in LINKED:
         source = root / name
         if source.is_dir() and not (snapshot / name).exists():

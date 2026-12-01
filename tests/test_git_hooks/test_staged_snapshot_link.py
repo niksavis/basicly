@@ -160,3 +160,19 @@ def test_a_staged_path_missing_from_the_snapshot_is_refused_by_name(tmp_path: Pa
     assert index.read_bytes() == before
     assert (root / "b" / "keep.md").read_text(encoding="utf-8") == "k\n"
     assert not index.with_name(index.name + ".lock").exists()
+
+
+def test_an_untracked_file_stays_out_of_the_snapshot(tmp_path: Path) -> None:
+    module = _load_staged_snapshot()
+    root = _staged_repository(tmp_path)
+    (root / "b" / "untracked.md").write_text("u\n", encoding="utf-8")
+    (root / "loose.py").write_text("x = 1\n", encoding="utf-8")
+    directory = tmp_path / "hook"
+    directory.mkdir()
+
+    state = module.prepare(root, directory)
+
+    assert not (state.tree / "b" / "untracked.md").exists()
+    assert not (state.tree / "loose.py").exists()
+    assert (state.tree / "pin").read_text(encoding="utf-8") == "2\n"
+    assert (root / "loose.py").read_text(encoding="utf-8") == "x = 1\n"
