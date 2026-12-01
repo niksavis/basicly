@@ -7,6 +7,7 @@ from pathlib import Path
 import pytest
 import yaml
 
+from basicly import catalog_profile
 from tests import status_records
 from tests.doc_blocks import block_body, cells
 
@@ -147,6 +148,26 @@ def test_always_on_table_measures_each_surface_against_its_target_cap() -> None:
         "the table must state each target's own unit; codex enforces project_doc_max_bytes "
         "in bytes and a character count under-reports it"
     )
+
+
+def test_profile_table_records_the_always_on_size_of_each_profile() -> None:
+    text = (REPO / ARCHITECTURE_MD).read_text(encoding="utf-8")
+    always_on = {
+        cells(row)[0].partition(" ")[0]: cells(row)[1]
+        for row in block_body(text, "always-on-sizes")
+        if row.startswith("| `")
+    }
+    rows = block_body(text, "profile-sizes")
+    header = cells(next(row for row in rows if row.startswith("| Profile")))
+    profiles = {cells(row)[0].strip("`"): cells(row) for row in rows if row.startswith("| `")}
+
+    assert set(profiles) == set(catalog_profile.PROFILES)
+    for name, row in profiles.items():
+        families = catalog_profile.PROFILES[name]
+        for surface, size in zip(header[2:], row[2:], strict=True):
+            unit = always_on[surface].split()[1]
+            expected = always_on[surface] if "instructions" in families else f"0 {unit}"
+            assert size == expected, f"{name} {surface}: table says {size}"
 
 
 def test_skills_readme_names_exactly_the_skill_sources_on_disk() -> None:
