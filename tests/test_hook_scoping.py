@@ -53,3 +53,51 @@ def test_the_scope_covers_the_sources_the_lint_reads() -> None:
         assert pattern.search(path), f"{path} is outside the scope"
     for path in ("README.md", "src/basicly/cli.py", "basicly.toml.bak"):
         assert not pattern.search(path), f"{path} is inside the scope"
+
+
+def test_manifest_lists_every_catalog_hook() -> None:
+    specs = load_hook_specs()
+    ids = {spec.id for spec in specs}
+    assert ids == {
+        "markdownlint",
+        "identity-guard",
+        "hook-contracts",
+        "pre-commit-script",
+        "catalog-lint",
+        "secret-scan",
+        "tracker-path-scan",
+        "internal-info-scan",
+        "kit-boundary",
+        "no-comments",
+        "git-env-check",
+        "discard-guard",
+        "credential-read-guard",
+        "credential-read-guard-codex",
+        "credential-read-guard-copilot",
+        "local-test-guard",
+        "local-test-guard-codex",
+        "local-test-guard-copilot",
+        "headroom-guard",
+        "commit-msg-script",
+        "tracker-commit-msg-script",
+        "tracker-claim-script",
+        "pre-push-script",
+        "orch-commit-note",
+        "protect-generated",
+        "protect-generated-commit",
+        "unsplit-loop-guard",
+        "pipe-status-guard",
+        "pkill-self-match",
+        "lefthook-guard",
+        "bare-var-guard",
+        "rg-replace-guard",
+        "tool-usage",
+        "token-redaction",
+        "tool-usage-copilot",
+        "session-start",
+        "session-start-copilot",
+        "tracker-fold",
+        "tier-injection",
+        "protect-generated-codex",
+        "session-start-codex",
+    }

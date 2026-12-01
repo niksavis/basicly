@@ -230,6 +230,23 @@ hooks:
     stage: pretooluse
     manager: claude
     matcher: Bash
+  - id: credential-read-guard
+    description: "Refuse a Bash command, Read or Grep that reads a credential store such as ~/.copilot/config.json, and name the safe login checks (basicly-i0yyjj1)."
+    script: credential-read-guard.py
+    stage: pretooluse
+    manager: claude
+    matcher: Bash|Read|Grep
+  - id: credential-read-guard-codex
+    description: "Refuse a Codex shell command that reads a credential store (basicly-i0yyjj1)."
+    script: credential-read-guard.py
+    stage: pretooluse
+    manager: codex
+    matcher: Bash
+  - id: credential-read-guard-copilot
+    description: "Refuse a Copilot shell command or file view that reads a credential store (basicly-i0yyjj1)."
+    script: credential-read-guard.py
+    stage: pretooluse
+    manager: copilot
   - id: local-test-guard
     description: "Refuse a local test set: pytest with no file, a folder or several unchanged files, npm test with no file, basicly verify --mode full and basicly consumer-proof (basicly-1513mc2)."
     script: local-test-guard.py
@@ -279,6 +296,12 @@ hooks:
     stage: posttooluse
     manager: claude
     matcher: Bash|Skill
+  - id: token-redaction
+    description: "Replace each GitHub token in Bash output with [redacted:github-token] before the agent reads it (basicly-i0yyjj1)."
+    script: token-redaction.py
+    stage: posttooluse
+    manager: claude
+    matcher: Bash
   - id: tool-usage-copilot
     description: "Count which terminal tools and skills the agent actually invokes (PostToolUse hook)."
     script: tool-usage.py

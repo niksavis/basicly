@@ -65,12 +65,16 @@ module docstring, and gated by `.scripts/docs_claims.py`.
 | `bare-var-guard` | `pretooluse` | `claude` | [`bare-var-guard.py`](bare-var-guard.py) | Refuse a command whose head is a bare `$VAR` that same command assigned a phrase. |
 | `rg-replace-guard` | `pretooluse` | `claude` | [`rg-replace-guard.py`](rg-replace-guard.py) | Refuse an `rg` short-flag cluster that swallows `-r`'s replacement value. |
 | `discard-guard` | `pretooluse` | `claude` | [`discard-guard.py`](discard-guard.py) | Refuse a shell command that discards uncommitted work unless it names a fresh approval (basicly-qpr2xmr.3.24), and refuse any force-push and name the pr/ branch route (basicly-0xbq6hb). |
+| `credential-read-guard` | `pretooluse` | `claude` | [`credential-read-guard.py`](credential-read-guard.py) | Refuse a Bash command, Read or Grep that reads a credential store such as ~/.copilot/config.json, and name the safe login checks (basicly-i0yyjj1). |
+| `credential-read-guard-codex` | `pretooluse` | `codex` | [`credential-read-guard.py`](credential-read-guard.py) | Refuse a Codex shell command that reads a credential store (basicly-i0yyjj1). |
+| `credential-read-guard-copilot` | `pretooluse` | `copilot` | [`credential-read-guard.py`](credential-read-guard.py) | Refuse a Copilot shell command or file view that reads a credential store (basicly-i0yyjj1). |
 | `local-test-guard` | `pretooluse` | `claude` | [`local-test-guard.py`](local-test-guard.py) | Refuse a local test set: pytest with no file, a folder or several unchanged files, npm test with no file, basicly verify --mode full and basicly consumer-proof (basicly-1513mc2). |
 | `local-test-guard-codex` | `pretooluse` | `codex` | [`local-test-guard.py`](local-test-guard.py) | Refuse a local test set in a Codex session, whose shell tool hooks see as Bash (basicly-1co00la). |
 | `local-test-guard-copilot` | `pretooluse` | `copilot` | [`local-test-guard.py`](local-test-guard.py) | Refuse a local test set in a Copilot session; the script reads its bash or powershell tool (basicly-1co00la). |
 | `headroom-guard` | `pretooluse` | `claude` | [`headroom-guard.py`](headroom-guard.py) | Put a Python module's remaining ratchet room in context before it is edited. |
 | `protect-generated-commit` | `pre-commit` | `git` | [`protect-generated-commit.py`](protect-generated-commit.py) | Block a commit that stages a hand-edited basicly-generated file (git backstop). |
 | `tool-usage` | `posttooluse` | `claude` | [`tool-usage.py`](tool-usage.py) | Count which terminal tools and skills the agent actually invokes (PostToolUse hook). |
+| `token-redaction` | `posttooluse` | `claude` | [`token-redaction.py`](token-redaction.py) | Replace each GitHub token in Bash output with [redacted:github-token] before the agent reads it (basicly-i0yyjj1). |
 | `tool-usage-copilot` | `posttooluse` | `copilot` | [`tool-usage.py`](tool-usage.py) | Count which terminal tools and skills the agent actually invokes (PostToolUse hook). |
 | `session-start` | `sessionstart` | `claude` | [`session-start.py`](session-start.py) | Put the ledger's orientation in an agent's context at session open (basicly-yru8eu). |
 | `session-start-copilot` | `sessionstart` | `copilot` | [`session-start.py`](session-start.py) | Put the ledger's orientation in an agent's context at session open (basicly-yru8eu). |
