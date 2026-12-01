@@ -58,6 +58,9 @@ def test_vault_mark_ready_takes_a_record_claimed_through_the_vault_alone(
     assert done.returncode == 0, done.stdout + done.stderr
     listed = _run(root, "list", LEDGER, "--ready-for-delivery")
     assert [row["record"] for row in listed["records"]] == [record]
+    flowed = _run(root, "flow", LEDGER, "--days", "1")
+    assert flowed["waiting"] == 1
+    assert flowed["oldest_waiting"]["record"] == record
 
 
 def test_vault_mark_ready_refuses_a_record_held_by_another_holder(
