@@ -1,0 +1,1 @@
+- The tracker kit prints daily flow metrics with `cli.py flow .basicly/ledger --days 7`: records delivered per UTC day (closed after a ci-verified landing), their median lead time from first claim to close, and the oldest open record that `mark-ready` marked.

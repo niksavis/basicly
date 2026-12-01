@@ -80,7 +80,9 @@ def drop_lines(path: Path, *lines: str) -> None:
 
 def make_host(root: Path, env: dict[str, str]) -> Path:
 
-    shutil.copytree(REPO_ROOT / KIT_RELATIVE, root / KIT_RELATIVE)
+    shutil.copytree(
+        REPO_ROOT / KIT_RELATIVE, root / KIT_RELATIVE, ignore=shutil.ignore_patterns("__pycache__")
+    )
     for name in (".gitattributes", ".gitignore"):
         shutil.copy2(REPO_ROOT / name, root / name)
     init(root, env)
