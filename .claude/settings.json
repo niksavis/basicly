@@ -95,7 +95,11 @@
       "Bash(git *push* upstream +*)",
       "Bash(git *push -d *)",
       "Bash(git *push* origin -d *)",
-      "Bash(git *push* upstream -d *)"
+      "Bash(git *push* upstream -d *)",
+      "Read(~/.copilot/config.json)",
+      "Read(~/.config/gh/hosts.yml)",
+      "Read(~/.claude/.credentials.json)",
+      "Read(~/.codex/auth.json)"
     ]
   },
   "worktree": {
