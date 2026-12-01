@@ -175,7 +175,11 @@ def sessions_hold(used: float, found: Today | None, advice: str) -> str | None:
     return f"sessions: no new session (seven_day at {used:.1f}%, today's stop {stop})"
 
 
-def guard_line(used: float, guard: float, binds: bool) -> str:
+def guard_line(used: float, guard: float, binds: bool, owner: bool = False) -> str:
+    if owner and used < guard:
+        return (
+            f"weekly guard: binds by the owner stop of the day (at {used:.1f}%, guard {guard:g}%)"
+        )
     if binds:
         return f"weekly guard: binds from {guard:g}% seven_day used; at {used:.1f}% the stop rules"
     return (

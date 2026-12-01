@@ -162,7 +162,8 @@ def target_line(window: Window, now: int, working: int) -> str:
         else "at target"
     )
     count, basis = fit(window, now, working)
-    reach = f"{count} working sessions reach it" if count is not None else "sessions unknown"
+    noun = "session reaches" if count == 1 else "sessions reach"
+    reach = f"{count} working {noun} it" if count is not None else "sessions unknown"
     return (
         f"{head} {clock(found.resets_at)}, projected {found.projected:.1f}% ({state}); "
         f"{reach} ({basis})"
