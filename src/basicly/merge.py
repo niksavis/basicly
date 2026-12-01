@@ -14,6 +14,7 @@ from . import (
     ci_landing,
     decompose,
     delivery_pr,
+    landing_candidate,
     landing_guard,
     lefthook_artifacts,
     orch_note,
@@ -34,7 +35,7 @@ from .worktree import Session, current_branch, git, load_session
 
 MERGE_GATE = "merge"
 
-CONFLICT_STATUSES = ("rebase-conflicts", "merge-conflicts")
+CONFLICT_STATUSES = ("rebase-conflicts", "merge-conflicts", landing_candidate.CONFLICT)
 
 ENGINE_PATHS = (owned_store.LEDGER_DIR.as_posix() + "/",)
 
@@ -799,7 +800,9 @@ def stale_lane_engine(session: Session, engine: Path = ENGINE_DIR) -> str:
     return (
         f"the landing engine runs from lane {session.name} at {head}, which does not contain "
         f"{session.base} at {base}, so it would run landing code older than the base; nothing "
-        f"was checked or pushed; rebase the lane first: {rebase}, then run the merge again"
+        f"was checked or pushed; rebase the lane first: {rebase}, then run the merge again; "
+        f"or, for --delivery pr, run the merge from the base checkout, which replays the "
+        f"lane onto {session.base} without moving it"
     )
 
 
@@ -837,12 +840,33 @@ def _replay_verify_merge(
     clock: _Landing,
     delivery: str = "lander",
 ) -> MergeResult:
+    lefthook_artifacts.provision_lane(session.path, (clock.repo_root,))
+    if delivery == delivery_pr.ADAPTER and (
+        routed := _candidate_route(session, verify_mode, clock)
+    ):
+        return routed
+    return _replay_verify_lane(
+        session,
+        verify_mode=verify_mode,
+        override_gate=override_gate,
+        clock=clock,
+        delivery=delivery,
+    )
+
+
+def _replay_verify_lane(
+    session: Session,
+    *,
+    verify_mode: str,
+    override_gate: bool,
+    clock: _Landing,
+    delivery: str,
+) -> MergeResult:
 
     repo_root, bead = clock.repo_root, clock.bead
     name, base, branch = session.name, session.base, session.branch
     worktree_path = session.path
 
-    lefthook_artifacts.provision_lane(worktree_path, (repo_root,))
     replayed = rebase.replay(repo_root, worktree_path, base, branch)
     clock.mark("rebase")
     if not replayed.ok:
@@ -880,6 +904,29 @@ def _replay_verify_merge(
     if landed.merged and regenerated:
         landed = replace(landed, detail=f"{landed.detail} (regenerated {', '.join(regenerated)})")
     return replace(landed, verification=clock.report) if landed.merged else landed
+
+
+def _candidate_route(session: Session, verify_mode: str, clock: _Landing) -> MergeResult | None:
+    built = landing_candidate.build(clock.repo_root, session, ENGINE_DIR)
+    if not built.ok:
+        return MergeResult(session.name, built.status, built.detail, conflicts=built.conflicts)
+    return _land_candidate(built.session, verify_mode, clock) if built.session else None
+
+
+def _land_candidate(candidate: Session, verify_mode: str, clock: _Landing) -> MergeResult:
+    clock.mark("rebase")
+    try:
+        subject = landing_guard.capture(clock.repo_root, candidate, verify_mode, record=clock.bead)
+    except landing_guard.SubjectUnavailableError:
+        landing_candidate.finish(clock.repo_root, candidate, ENGINE_DIR)
+        raise
+    if _engine_preflight(candidate, subject, clock, verify_mode) is not None:
+        said = landing_candidate.handoff(clock.repo_root, candidate, candidate.name, clock.bead)
+        return MergeResult(candidate.name, "not-ready", said)
+    landed = _deliver_pr(candidate, subject, clock)
+    if note := landing_candidate.finish(clock.repo_root, candidate, ENGINE_DIR):
+        landed = replace(landed, detail=f"{landed.detail}; {note}")
+    return landed
 
 
 @dataclass(frozen=True)

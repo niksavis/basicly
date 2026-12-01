@@ -40,7 +40,7 @@ layers =
     catalog_lint | contention | cost_rollup | curate | health | landing_gate | scaffold_write | tracker_import | tracker_query | tracker_write | user_skills
     tracker_board_json
     commit | landing_recovery | merge | release_delivery
-    delivery_pr
+    delivery_pr | landing_candidate
     ci_landing | pr_push | rebase | repair_brief | wip | working_set
     classify | context_meter | decompose | loop_state | plan_entry | retrospective | rubrics
     validate_gate

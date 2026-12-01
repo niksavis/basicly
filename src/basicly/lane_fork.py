@@ -7,12 +7,12 @@ from .checkout import git
 
 def fork_point(name: str, base: str, repo_root: Path | str | None) -> tuple[str, str, list[str]]:
 
-    start, left_out = _upstream(name, base, repo_root)
+    start, left_out = upstream(name, base, repo_root)
     head = git(["rev-parse", "--short", start], cwd=repo_root).stdout.strip()
     return start, head, left_out
 
 
-def _upstream(name: str, base: str, repo_root: Path | str | None) -> tuple[str, list[str]]:
+def upstream(name: str, base: str, repo_root: Path | str | None) -> tuple[str, list[str]]:
 
     tracked = git(
         ["rev-parse", "--abbrev-ref", "--symbolic-full-name", f"{base}@{{upstream}}"],
