@@ -5,7 +5,7 @@ from pathlib import Path
 
 import yaml
 
-from . import skill_pairing
+from . import catalog_profile, skill_pairing
 from .copilot_tools import (
     _COPILOT_TOOL_NAMES,
     _WRITE_TOOLS_FOLDED,
@@ -383,6 +383,8 @@ def hand_written_targets(
     features: frozenset[str] = frozenset(),
 ) -> list[Path]:
     found: list[Path] = []
+    if not catalog_profile.includes(repo_root, "agents"):
+        return found
     for agent in sources:
         if not agent_selected(agent, selection, features):
             continue
@@ -419,10 +421,11 @@ def sync_agents(
     hand_written = hand_written_targets(repo_root, sources, selection, features)
     if hand_written:
         raise HandWrittenAgentError(hand_written)
+    enabled = catalog_profile.includes(repo_root, "agents")
     result = SyncResult()
     pruned: list[Path] = []
     for agent in sources:
-        selected = agent_selected(agent, selection, features)
+        selected = enabled and agent_selected(agent, selection, features)
         for out_root in output_roots(agent):
             target_path = out_root.target(repo_root, agent.slug)
             if selected:
@@ -449,14 +452,16 @@ def check_synced_agents(
     roots = default_agent_roots(repo_root)
     blocks = discover_blocks(roots)
     sources = discover_agents(roots)
+    enabled = catalog_profile.includes(repo_root, "agents")
+    reason = "excluded by technology selection" if enabled else catalog_profile.EXCLUDED
     mismatches: list[tuple[Path, str]] = []
     for agent in sources:
-        selected = agent_selected(agent, selection, features)
+        selected = enabled and agent_selected(agent, selection, features)
         for out_root in output_roots(agent):
             target_path = out_root.target(repo_root, agent.slug)
             if not selected:
                 if _is_generated_agent(target_path):
-                    mismatches.append((target_path, "excluded by technology selection"))
+                    mismatches.append((target_path, reason))
                 continue
             if not target_path.exists():
                 mismatches.append((target_path, "missing"))

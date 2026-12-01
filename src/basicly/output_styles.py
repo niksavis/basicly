@@ -5,6 +5,7 @@ from pathlib import Path
 
 import yaml
 
+from . import catalog_profile
 from .projection import SyncResult, resolve_roots, sync_file
 from .schema import ValidationError, technology_selected
 
@@ -110,11 +111,12 @@ def sync_styles(
     selection: frozenset[str] | None = None,
 ) -> tuple[SyncResult, list[Path]]:
     styles = discover_styles(repo_root, source_dir)
+    enabled = catalog_profile.includes(repo_root, "output-styles")
     result = SyncResult()
     pruned: list[Path] = []
 
     for style in styles:
-        selected = technology_selected(list(style.technologies), selection)
+        selected = enabled and technology_selected(list(style.technologies), selection)
         for root in roots:
             target = _target(root, style)
             if selected:
@@ -122,6 +124,9 @@ def sync_styles(
             elif _is_generated_style(target):
                 target.unlink()
                 pruned.append(target)
+    if not enabled:
+        for root in roots:
+            catalog_profile.remove_empty(root, repo_root)
 
     return result, pruned
 
@@ -150,15 +155,17 @@ def check_synced_styles(
     selection: frozenset[str] | None = None,
 ) -> list[tuple[Path, str]]:
     styles = discover_styles(repo_root, source_dir)
+    enabled = catalog_profile.includes(repo_root, "output-styles")
+    reason = "excluded by technology selection" if enabled else catalog_profile.EXCLUDED
     mismatches: list[tuple[Path, str]] = []
 
     for style in styles:
-        selected = technology_selected(list(style.technologies), selection)
+        selected = enabled and technology_selected(list(style.technologies), selection)
         for root in roots:
             target = _target(root, style)
             if not selected:
                 if _is_generated_style(target):
-                    mismatches.append((target, "excluded by technology selection"))
+                    mismatches.append((target, reason))
                 continue
             rendered = render_style_md(style).encode("utf-8")
             if not target.exists():

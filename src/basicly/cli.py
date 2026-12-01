@@ -27,6 +27,7 @@ from . import (
     board_cli,
     board_facts,
     catalog_lint,
+    catalog_profile,
     catalog_verify,
     checkout,
     ci_landing,
@@ -284,10 +285,11 @@ def _load_context(repo_root: Path, paths: ProjectPaths) -> tuple[list[Any], list
     fragments = load_fragments_from_roots(roots, target_names)
     selection = load_technology_selection(repo_root)
     features = load_enabled_features(repo_root)
+    instructions = catalog_profile.includes(repo_root, "instructions")
     fragments = [
         f
         for f in fragments
-        if catalog_item_selected(f.technologies, f.requires, selection, features)
+        if instructions and catalog_item_selected(f.technologies, f.requires, selection, features)
     ]
     return fragments, targets
 
@@ -1764,6 +1766,10 @@ def _install(args: argparse.Namespace) -> int:
         dry_run=dry_run,
     ) or _hand_written_agents_refused(repo_root, selection):
         return 1
+    if profile := getattr(args, "profile", None):
+        if not dry_run:
+            catalog_profile.record(repo_root, profile)
+        print(f"{'Would record' if dry_run else 'Recorded'} profile in {CONFIG_FILE}: {profile}")
 
     steps: list[tuple[str, Any, argparse.Namespace]] = [
         ("build", cmd_build, argparse.Namespace(target=None, verify=False, report_stale=False)),
@@ -5049,6 +5055,11 @@ def _add_lifecycle_parsers(subparsers: argparse._SubParsersAction) -> None:
         "--codex-user",
         action="store_true",
         help="Also clean the generated basicly policy out of local Codex configuration",
+    )
+    install_parser.add_argument(
+        "--profile",
+        choices=sorted(catalog_profile.PROFILES),
+        help="Catalog families to project, recorded in basicly.toml (default: full)",
     )
     install_parser.add_argument(
         "--technologies",

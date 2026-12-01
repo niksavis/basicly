@@ -271,3 +271,65 @@ def test_a_hand_written_rule_stays_when_its_unit_is_switched_off(tmp_path: Path)
     assert result.returncode == 0, result.stdout + result.stderr
     settings = json.loads((consumer / ".claude/settings.json").read_text(encoding="utf-8"))
     assert "Agent(orchestrator)" in settings["permissions"]["deny"]
+
+
+ALWAYS_ON = (".claude/CLAUDE.md", "AGENTS.md", ".github/copilot-instructions.md")
+
+
+def test_gates_only_projects_no_always_on_instruction_file(tmp_path: Path) -> None:
+    consumer = _consumer(tmp_path, "")
+
+    result = _install(consumer, "--technologies", "python", "--profile", "gates-only")
+
+    assert result.returncode == 0, result.stdout + result.stderr
+    projected = _projected(consumer)
+    assert not [name for name in ALWAYS_ON if name in projected]
+    assert not [
+        name
+        for name in projected
+        if name.startswith((".claude/skills/", ".agents/skills/", ".claude/agents/"))
+        or name.startswith((".github/agents/", ".claude/output-styles/"))
+    ]
+    assert "lefthook.yml" in projected
+    assert json.loads(projected[".claude/settings.json"])["permissions"]["deny"]
+    for check in ("check", "skills-check", "styles-check", "agents-check"):
+        assert _basicly(consumer, check).returncode == 0, check
+
+
+@pytest.mark.parametrize(("before", "after"), [("gates-only", "full"), ("full", "gates-only")])
+def test_a_switched_profile_matches_a_fresh_install_of_the_new_profile(
+    tmp_path: Path, before: str, after: str
+) -> None:
+    switched = _consumer(tmp_path / "switched", "")
+    fresh = _consumer(tmp_path / "fresh", "")
+    assert _install(switched, "--technologies", "python", "--profile", before).returncode == 0
+
+    for consumer in (switched, fresh):
+        result = _install(consumer, "--technologies", "python", "--profile", after)
+        assert result.returncode == 0, result.stdout + result.stderr
+
+    assert _projected(switched) == _projected(fresh)
+    assert _folders(switched) == _folders(fresh)
+
+
+def test_no_profile_installs_what_the_full_profile_installs(tmp_path: Path) -> None:
+    plain = _consumer(tmp_path / "plain", "")
+    full = _consumer(tmp_path / "full", "")
+
+    assert _install(plain, "--technologies", "python").returncode == 0
+    assert _install(full, "--technologies", "python", "--profile", "full").returncode == 0
+
+    toml = "basicly.toml"
+    assert 'profile = "full"' in (full / toml).read_text(encoding="utf-8")
+    assert {k: v for k, v in _projected(plain).items() if k != toml} == {
+        k: v for k, v in _projected(full).items() if k != toml
+    }
+
+
+def test_an_unknown_profile_is_refused_by_name(tmp_path: Path) -> None:
+    result = _install(_consumer(tmp_path, ""), "--profile", "tracker-lite")
+
+    assert result.returncode == 2
+    assert "tracker-lite" in result.stderr
+    assert "gates-only" in result.stderr
+    assert not (tmp_path / ".basicly").exists()

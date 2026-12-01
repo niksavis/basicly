@@ -8,7 +8,7 @@ from dataclasses import dataclass
 from functools import partial
 from pathlib import Path
 
-from basicly import cli
+from basicly import catalog_profile, cli
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(Path(__file__).resolve().parent))
@@ -113,6 +113,29 @@ def _always_on_sizes(root: Path) -> list[str]:
     if not rows:
         raise ClaimError(f"{TARGETS_DIR}: no enabled target declares an always-on output")
     return _table(["Surface", "size", "cap", "headroom", "lines", "line cap"], rows)
+
+
+def _profile_sizes(root: Path) -> list[str]:
+    surfaces: list[tuple[str, str, int]] = []
+    for target_path in sorted((root / TARGETS_DIR).glob("*.yaml")):
+        target = load_yaml(target_path)
+        if not target.get("enabled", False):
+            continue
+        unit = str(target.get("max_size_unit", "characters"))
+        for _, output in sorted((target.get("outputs") or {}).items()):
+            if surface := output.get("path"):
+                text = read_text(root / surface)
+                size = len(text.encode("utf-8")) if unit == "bytes" else len(text)
+                surfaces.append((surface, unit, size))
+    rows = [
+        [
+            f"`{name}`",
+            ", ".join(family for family in catalog_profile.FAMILIES if family in families),
+            *(f"{size if 'instructions' in families else 0} {unit}" for _, unit, size in surfaces),
+        ]
+        for name, families in sorted(catalog_profile.PROFILES.items())
+    ]
+    return _table(["Profile", "families", *(f"`{s}`" for s, _, _ in surfaces)], rows)
 
 
 def _catalog_skills(root: Path) -> list[str]:
@@ -283,6 +306,7 @@ class Assertion:
 
 BLOCKS: tuple[Block, ...] = (
     Block("always-on-sizes", ARCHITECTURE_MD, _always_on_sizes),
+    Block("profile-sizes", ARCHITECTURE_MD, _profile_sizes),
     Block("catalog-skills", SKILLS_README, _catalog_skills),
     Block("catalog-hooks", HOOKS_README, _catalog_hooks),
     Block("status-view", status_view.STATUS_MD, status_view.render_status_view),

@@ -7,6 +7,7 @@ from pathlib import Path
 
 import yaml
 
+from . import catalog_profile
 from .projection import SyncResult, resolve_roots, sync_file, write_if_changed
 from .schema import ValidationError, catalog_item_selected, technology_selected
 from .skill_source import (
@@ -208,11 +209,14 @@ def sync_skills(
 ) -> tuple[SyncResult, list[Path]]:
 
     skills = discover_skills(repo_root, source_dir)
+    enabled = catalog_profile.includes(repo_root, "skills")
     result = SyncResult()
     pruned: list[Path] = []
 
     for skill in skills:
-        selected = catalog_item_selected(skill.technologies, skill.requires, selection, features)
+        selected = enabled and catalog_item_selected(
+            skill.technologies, skill.requires, selection, features
+        )
         for root in roots:
             skill_dir = root / skill.slug
             if selected:
@@ -224,6 +228,8 @@ def sync_skills(
     for root in roots:
         for retired in _retired_skill_dirs(root, known_slugs):
             pruned.extend(_prune_skill_dir(retired))
+        if not enabled:
+            catalog_profile.remove_empty(root, repo_root)
 
     return result, pruned
 
@@ -273,10 +279,11 @@ def check_synced_skills(
     features: frozenset[str] = frozenset(),
 ) -> list[tuple[Path, str]]:
     skills = discover_skills(repo_root, source_dir)
+    enabled = catalog_profile.includes(repo_root, "skills")
     mismatches: list[tuple[Path, str]] = []
 
     for skill in skills:
-        reason = _exclusion(skill, selection, features)
+        reason = _exclusion(skill, selection, features) if enabled else catalog_profile.EXCLUDED
         for root in roots:
             skill_dir = root / skill.slug
             if reason is not None:
