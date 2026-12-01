@@ -4,7 +4,7 @@ import importlib.util
 import statistics
 import sys
 from collections.abc import Iterable, Mapping
-from datetime import UTC, datetime, timedelta
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any
 
@@ -30,11 +30,13 @@ landing_evidence = _load("landing_evidence.py", "basicly_tracker_kit_landing_evi
 
 DEFAULT_DAYS = 7
 HOUR = timedelta(hours=1)
+UTC = timezone(timedelta(0))
 CLAIM_KINDS = frozenset({"claim", "take"})
 
 
 def _moment(stamp: str) -> datetime:
-    parsed = datetime.fromisoformat(stamp)
+    normalized = stamp[:-1] + "+00:00" if stamp.endswith("Z") else stamp
+    parsed = datetime.fromisoformat(normalized)
     return parsed if parsed.tzinfo else parsed.replace(tzinfo=UTC)
 
 
