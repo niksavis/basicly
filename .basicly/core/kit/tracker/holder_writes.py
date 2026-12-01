@@ -103,7 +103,7 @@ def unassign(
 def _ready_refusal(state: Any, record: str, by: str, *, again: bool, clear: bool) -> str:
     holder = str(state.fields.get(holders.HOLDER_FIELD) or "")
     marked = str(state.fields.get(holders.READY_FIELD) or "")
-    if state.status != holders.IN_PROGRESS:
+    if state.status != holders.IN_PROGRESS and not (state.status == "open" and holder):
         return (
             f"{record} is {state.status}; only an in_progress record waits for delivery; "
             f"claim it first"
