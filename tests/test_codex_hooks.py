@@ -39,10 +39,11 @@ def test_native_event_runs_each_declared_tool_matcher() -> None:
     specs = [
         HookSpec("guard", "guard.py", "pretooluse", manager="codex", matcher="apply_patch"),
         HookSpec("shell", "shell.py", "pretooluse", manager="codex", matcher="exec_command|Bash"),
+        HookSpec("again", "again.py", "pretooluse", manager="codex", matcher="apply_patch"),
     ]
     settings = codex_hooks.merge_hooks({}, specs, ".basicly/core/hooks")
     matcher = settings["hooks"]["PreToolUse"][0]["matcher"]
-    assert matcher != "*"
+    assert matcher == "apply_patch|exec_command|Bash"
     for tool in ("apply_patch", "exec_command", "Bash"):
         assert re.fullmatch(matcher, tool)
     assert re.fullmatch(matcher, "write_stdin") is None
