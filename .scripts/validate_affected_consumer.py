@@ -249,7 +249,7 @@ class Proof:
         self.commit(repo, record, "prepare installed fixture")
         binary = repo / ".basicly/bin" / ("lefthook.exe" if os.name == "nt" else "lefthook")
         version, _ = self.call([binary, "version"], repo)
-        assert version.strip() == "2.2.2"
+        assert version.strip() == "2.2.3"
         assert (binary.parent / "LICENSE.lefthook").is_file()
         return repo, record, install_duration
 
