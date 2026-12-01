@@ -10,7 +10,7 @@ from pathlib import Path
 import yaml
 from ruamel.yaml import YAML
 
-from . import hook_python, lefthook_artifacts
+from . import checkout, hook_python, lefthook_artifacts
 from .legacy_hooks import foreign_git_hook
 from .projection import SyncResult, sync_file
 from .scaffolds import UVX_COMMAND
@@ -18,6 +18,7 @@ from .scaffolds import UVX_COMMAND
 CONFIG = "lefthook.yml"
 MANAGED_CONFIG = ".basicly/lefthook.yml"
 RUNTIME = "lefthook-runtime.py"
+HOOK_KIT = ".basicly/core/hooks"
 INTERPRETER = hook_python.COMMAND
 
 
@@ -206,3 +207,18 @@ def render_git_launcher(stage: str, core_hooks_dir: Path, saved_body: bytes) -> 
         ])
     lines.append(f'exec {INTERPRETER} "{runtime}" git {stage} "$@"')
     return ("\n".join(lines) + "\n").encode("utf-8")
+
+
+def unstaged_hook_remedy(root: Path) -> str | None:
+    listed = checkout.git(
+        ["ls-files", "--others", "--exclude-standard", "--", CONFIG, MANAGED_CONFIG, HOOK_KIT],
+        cwd=root,
+        check=False,
+    )
+    if listed.returncode != 0 or not listed.stdout.strip():
+        return None
+    return (
+        "The hook files are not committed yet; the pre-commit hook refuses every commit "
+        f"that lacks them. Stage them with: git add {CONFIG} {MANAGED_CONFIG} {HOOK_KIT}, "
+        "then commit"
+    )

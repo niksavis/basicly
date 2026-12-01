@@ -9,7 +9,7 @@ from pathlib import Path
 import pytest
 import yaml
 
-from basicly import claude_settings, lefthook_binary, lefthook_config
+from basicly import checkout, claude_settings, lefthook_binary, lefthook_config
 from basicly import hooks as hooks_module
 from basicly.hooks import (
     COPILOT_EVENTS,
@@ -561,12 +561,9 @@ def test_staged_checks_reuse_prepared_uv_environment_without_building(
         assert "missing-snapshot-dependency" in result.stdout + result.stderr
 
 
-@pytest.mark.parametrize("stage", ["pre-commit", "pre-push"])
-@pytest.mark.parametrize("changed", [False, True])
-@pytest.mark.parametrize("gate_code", [0, 1])
-def test_native_gate_runs_once_without_changing_foreign_file_filters(
+def _native_gate_repo(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, stage: str, changed: bool, gate_code: int
-) -> None:
+) -> tuple[Path, Path, Path]:
     tmp_path = tmp_path / "repo"
     tmp_path.mkdir()
     monkeypatch.setenv("UV_PYTHON", sys.executable)
@@ -613,15 +610,45 @@ def test_native_gate_runs_once_without_changing_foreign_file_filters(
         tmp_path, [HookSpec("gate", "gate.py", stage, always_run=True)], CORE_HOOKS_DIR.as_posix()
     )
     assert install_hooks(tmp_path, [stage])[0]
-    result = subprocess.run(
-        ["sh", str(tmp_path / ".git/hooks" / stage)],
-        cwd=tmp_path,
+    return tmp_path, counter, foreign_counter
+
+
+def _run_native_hook(repo: Path, stage: str) -> subprocess.CompletedProcess[str]:
+    return subprocess.run(
+        ["sh", str(repo / ".git/hooks" / stage)],
+        cwd=repo,
         input="",
         text=True,
         encoding="utf-8",
         capture_output=True,
         check=False,
     )
+
+
+@pytest.mark.parametrize("stage", ["pre-commit", "pre-push"])
+@pytest.mark.parametrize("changed", [False, True])
+@pytest.mark.parametrize("gate_code", [0, 1])
+def test_native_gate_runs_once_without_changing_foreign_file_filters(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, stage: str, changed: bool, gate_code: int
+) -> None:
+    repo, counter, foreign_counter = _native_gate_repo(
+        tmp_path, monkeypatch, stage, changed, gate_code
+    )
+    if stage == "pre-commit":
+        checkout.git(
+            ["add", "lefthook.yml", ".basicly/lefthook.yml", CORE_HOOKS_DIR.as_posix()], cwd=repo
+        )
+    result = _run_native_hook(repo, stage)
     assert result.returncode == gate_code, result.stdout + result.stderr
     assert counter.read_text() == "run\n"
     assert not foreign_counter.exists()
+
+
+def test_a_commit_without_the_hook_configuration_is_refused_by_name(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    repo, counter, _ = _native_gate_repo(tmp_path, monkeypatch, "pre-commit", True, 0)
+    result = _run_native_hook(repo, "pre-commit")
+    assert result.returncode == 2, result.stdout + result.stderr
+    assert "add lefthook.yml .basicly/lefthook.yml .basicly/core/hooks, then" in result.stderr
+    assert not counter.exists()

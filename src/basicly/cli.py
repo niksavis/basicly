@@ -54,6 +54,7 @@ from . import (
     lane_log,
     lane_split,
     lefthook_binary,
+    lefthook_config,
     loop,
     loop_state,
     markdownlint,
@@ -1802,6 +1803,8 @@ def _install(args: argparse.Namespace) -> int:
         "\nbasicly install complete: repo converged. Re-run the same command to upgrade.",
         style="ok",
     )
+    if remedy := lefthook_config.unstaged_hook_remedy(repo_root):
+        ui.say(remedy, style="warn")
     return 0
 
 

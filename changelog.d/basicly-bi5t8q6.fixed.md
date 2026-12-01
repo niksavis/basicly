@@ -1,1 +1,1 @@
-- **A pre-commit hook now sees exactly the staged tree.** The hook snapshot no longer copies untracked working-tree files, so a hook never judges a mix of the commit and loose files; a file the commit needs but lacks now fails the hook by name (basicly-bi5t8q6).
+- **A pre-commit hook now sees exactly the staged tree.** Untracked files no longer enter the hook snapshot. A commit without the hook files is refused with `git add lefthook.yml .basicly/lefthook.yml .basicly/core/hooks`; install prints it too (basicly-bi5t8q6).
