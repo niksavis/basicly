@@ -9,6 +9,7 @@ import pytest
 
 from basicly import ci_landing, delivery_pr, merge, verify
 from basicly import cli as basicly_cli
+from basicly.worktree import Session
 from tests.test_merge import _HAS_WORK, _FakeGit, _patch_git, _Proc, _session
 
 
@@ -215,3 +216,38 @@ def test_the_pr_command_never_pushes_the_base_and_cleans_up_the_lane(
         {"bead": "basicly-x1", "verify_mode": "ci", "delivery": "pr", "queue_wait_s": 12.5},
         {"feat": 1},
     ]
+
+
+def test_a_lane_engine_landing_still_closes_its_record_and_names_the_cleanup(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    engine_root = Path(basicly_cli.__file__).resolve().parents[2]
+    lane = Session("feat", "harness/feat", "main", "abc123", str(engine_root), "now")
+    landed = merge.MergeResult("feat", "merged", "pull/5 merged", landed_head="f" * 40)
+    closed: list[tuple[str, str]] = []
+
+    def land_close(_root: Path, record: str, name: str, _recover: object) -> tuple[bool, str]:
+        closed.append((record, name))
+        return True, "closed"
+
+    monkeypatch.setattr(basicly_cli, "_repo_root", lambda: tmp_path)
+    monkeypatch.setattr(
+        basicly_cli.landing_lock, "hold", lambda *_a, **_k: contextlib.nullcontext(0.0)
+    )
+    monkeypatch.setattr(basicly_cli.merge, "merge_worktree", lambda *_a, **_k: landed)
+    monkeypatch.setattr(basicly_cli.worktree, "load_session", lambda _name, _root: lane)
+    monkeypatch.setattr(
+        basicly_cli.worktree, "cleanup", lambda *_a, **_k: pytest.fail("removed its own engine")
+    )
+    monkeypatch.setattr(basicly_cli.process_confirmation, "land_close", land_close)
+    args = argparse.Namespace(
+        name="feat", bead="basicly-x1", mode="full", wait=0, delivery="pr", close=True
+    )
+
+    code = basicly_cli._cmd_worktree_merge(args)
+
+    assert closed == [("basicly-x1", "feat")]
+    said = capsys.readouterr().out
+    assert "basicly-x1: closed" in said
+    assert "clean it up from the base: basicly worktree cleanup feat" in said
+    assert code == 1
