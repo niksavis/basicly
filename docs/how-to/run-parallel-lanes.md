@@ -204,6 +204,7 @@ basicly worktree cleanup <name>
 - Run the merge with `uv run basicly`. The globally installed `basicly` does not put the project's `.venv` on the path of a check, so a check that runs a bare `pytest` fails.
 - When the lane changes the landing engine, the merge refuses with `NOT-READY` and names the command to run from the lane's engine. Run that command.
 - To land through a pull request, add `--delivery pr`, or set `[delivery] adapter = "pr"` in `basicly.toml`. basicly's own repository sets it, so its lanes land through pull requests; `--delivery lander` is the fallback when GitHub is down. GitHub merges the pull request when every landing workflow is green on its exact head, and the merge never pushes the base itself.
+- With `--delivery pr`, a lane behind `origin/main` needs no rebuild. The merge replays its commits onto `origin/main` in a candidate worktree named `LANE--replay`, without moving the lane branch, and opens the pull request from that candidate. It refuses by name when the replay conflicts or when the replayed diff differs from the lane's three-dot diff. When the lane also changes the landing engine, the merge stops with `NOT-READY` and names the command to run from the candidate's engine. After a failed check the candidate stays, so a rerun proves the same head; remove it with `basicly worktree cleanup LANE--replay` once you rebuild or drop the lane.
 
 ## Watching a lane
 
