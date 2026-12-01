@@ -122,7 +122,7 @@ def test_an_approval_is_written_to_a_relay_file_too(
     tmp_path: Path, workspace: list[str], capsys: pytest.CaptureFixture[str]
 ) -> None:
     argv = ["approve", "--item", "deploy", "--repo", "niksavis/basicly", "--action", ACTION]
-    argv += ["--words", "go", "--record", "dev-1"]
+    argv += ["--words", "go", "--record", "dev-1", "--board-task", "51"]
 
     assert cli.run(argv, tmp_path, SESSION) == 0
 

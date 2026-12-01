@@ -1,0 +1,1 @@
+- `orch approve` refuses an item the person approves, such as `reversible-delete`, `rule-change`, `deploy` or `settings-file-edit`, unless `--board-task ID` names the board task that shows it to the person, and the relay carries `Board task: ID`; the `orch decide` refusal of these items names that route.

@@ -120,6 +120,7 @@ def _relay_parsers(groups: argparse._SubParsersAction) -> None:
     out.add_argument("--to", required=True, help="the session name")
     groups.choices["approve"].add_argument("--words", required=True)
     groups.choices["approve"].add_argument("--diff", action="store_true")
+    groups.choices["approve"].add_argument("--board-task", default="", help="the board task id")
     send = groups.add_parser("send")
     send.add_argument("--order", action="store_true", required=True)
     send.add_argument("--to", required=True)
@@ -157,7 +158,7 @@ def relay(args: argparse.Namespace, writer: messages.Writer) -> str:
         args.project_record.strip(),
     )
     if args.group == "approve":
-        return writer.approve(act, args.words, args.diff)
+        return writer.approve(act, args.words, args.diff, args.board_task)
     why = messages.Decision(
         args.rule,
         args.rule_date,

@@ -191,11 +191,11 @@ def test_approve_accepts_only_the_class_the_person_approves_through_the_orchestr
 ) -> None:
     fake = FakeTracker([])
     if refusal is None:
-        text = writer(repo, fake).approve(act(item), "push it")
+        text = writer(repo, fake).approve(act(item), "push it", False, "51")
         assert '"push it"' in text and fake.comments == [("x-0", text)]
         return
     with pytest.raises(log.RefusedError, match=refusal):
-        writer(repo, fake).approve(act(item), "push it")
+        writer(repo, fake).approve(act(item), "push it", False, "51")
     assert fake.comments == []
 
 
@@ -209,7 +209,7 @@ def test_approve_accepts_only_the_class_the_person_approves_through_the_orchestr
 def test_approve_states_the_time_limit_for_a_diff_and_for_a_command(
     repo: Path, diff: bool, limit: str
 ) -> None:
-    text = writer(repo, FakeTracker([])).approve(act("rule-change"), "go", diff)
+    text = writer(repo, FakeTracker([])).approve(act("rule-change"), "go", diff, "51")
 
     assert limit in text
 
