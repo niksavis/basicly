@@ -57,7 +57,7 @@ jobs:
           tests/test_git_hooks/test_staged_snapshot_link.py
           tests/test_lefthook_config.py tests/test_lefthook_migration.py
           tests/test_verify_progress.py
-          -q
+          -n 4 -q
       - name: Build and exercise the wheel as a consumer
         shell: bash
         run: |
