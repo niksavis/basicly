@@ -89,5 +89,5 @@ comments remain in the root configuration. Foreign pre-commit configurations
 require migration to Lefthook before basicly removes the old managed wiring.
 
 The immutable release archives, checksums, source archive and MIT license live
-under `../vendor/lefthook/2.2.2`. The selected binary and license materialize in
+under `../vendor/lefthook/2.2.3`. The selected binary and license materialize in
 `.basicly/bin` without a download. The Python runtime and uv are still required.
