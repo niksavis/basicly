@@ -4835,8 +4835,10 @@ def _cmd_worktree_merge(args: argparse.Namespace) -> int:
         notes = _clean_landed_lane(root, args.name)
     for note in notes:
         print(f"  {note}")
-    if close and (result.merged or result.status == merge.ALREADY_LANDED) and not notes:
-        return _close_landed(root, args.bead, args.name, pr)
+    blocking = [note for note in notes if not note.startswith(LANE_ENGINE_NOTE)]
+    if close and (result.merged or result.status == merge.ALREADY_LANDED) and not blocking:
+        closed = _close_landed(root, args.bead, args.name, pr)
+        return closed if not notes else 1
     return 0 if result.merged and not notes else 1
 
 
@@ -4851,12 +4853,14 @@ def _close_landed(root: Path, record: str, lane: str, pr: bool) -> int:
     return 0 if closed else 1
 
 
+LANE_ENGINE_NOTE = "the lane landed; this engine runs from the lane"
+
+
 def _clean_landed_lane(root: Path, name: str) -> list[str]:
     lane = worktree.load_session(name, root)
     if lane is not None and Path(__file__).resolve().is_relative_to(lane.path.resolve()):
         return [
-            f"the lane landed; this engine runs from the lane, so clean it up from the base: "
-            f"basicly worktree cleanup {name}"
+            f"{LANE_ENGINE_NOTE}, so clean it up from the base: basicly worktree cleanup {name}"
         ]
     try:
         worktree.cleanup(name, repo_root=root, missing_ok=True)
