@@ -14,6 +14,7 @@ NAME = re.compile(r"[A-Za-z0-9][A-Za-z0-9._-]*")
 UNSAFE = re.compile(r"[^A-Za-z0-9._-]")
 TIMEOUT = 30.0
 USAGE = "orch relay send --file PATH --to NAME"
+MAX_SAME_NAME = 100
 
 Feed = Callable[[list[str], bytes, float], runner.Done]
 
@@ -25,6 +26,18 @@ def entry_stamp(text: str) -> str:
     return found["stamp"]
 
 
+def _create(folder: Path, base: str, data: bytes) -> Path:
+    for n in range(1, MAX_SAME_NAME + 1):
+        path = folder / (f"{base}.txt" if n == 1 else f"{base}-{n}.txt")
+        try:
+            with path.open("xb") as out:
+                out.write(data)
+        except FileExistsError:
+            continue
+        return path
+    raise FileExistsError(f"{MAX_SAME_NAME} relay files already named {base}")
+
+
 def publish(root: Path | None, text: str, record: str) -> str:
     stamp = entry_stamp(text)
     failed = (
@@ -34,11 +47,10 @@ def publish(root: Path | None, text: str, record: str) -> str:
     if root is None:
         raise RefusedError(f"{failed} (no orch store)")
     folder = root / FOLDER
-    path = folder / f"{UNSAFE.sub('-', stamp)}-{UNSAFE.sub('-', record)}.txt"
+    base = f"{UNSAFE.sub('-', stamp)}-{UNSAFE.sub('-', record)}"
     try:
         folder.mkdir(parents=True, exist_ok=True)
-        with path.open("xb") as out:
-            out.write(text.encode("utf-8"))
+        path = _create(folder, base, text.encode("utf-8"))
     except OSError as broken:
         raise RefusedError(f"{failed} ({broken.strerror or broken})") from None
     return "\n".join([

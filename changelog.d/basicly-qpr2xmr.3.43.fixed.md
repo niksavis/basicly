@@ -1,0 +1,1 @@
+- `orch decide` and `orch approve` now write a separate relay file for a second decision on the same record in the same second, with a `-2` suffix, instead of refusing after the entry is written and leaving it to be voided.
