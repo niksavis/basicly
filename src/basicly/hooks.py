@@ -196,6 +196,8 @@ def remove_copilot_hooks(repo_root: Path) -> int:
 def sync_hooks(
     repo_root: Path, core_hooks_dir: Path, selection: frozenset[str] | None = None
 ) -> SyncResult:
+    if older := lefthook_binary.older_than_pin(repo_root):
+        raise lefthook_binary.OlderLefthookError(older)
     dst = repo_root / core_hooks_dir
     if not dst.is_dir():
         raise ValidationError("core hooks are not materialized; run `basicly install` first", dst)
@@ -331,9 +333,9 @@ def install_hooks(
         return False, "uv is not on PATH; install uv, then `basicly hooks-build`"
     try:
         writes = _hook_installation_plan(repo_root, stages, core_hooks_dir)
+        lefthook_binary.sync_binary(repo_root)
     except ValueError as exc:
         return False, str(exc)
-    lefthook_binary.sync_binary(repo_root)
     for path, content, mode in writes:
         write_if_changed(path, content)
         path.chmod(mode & 0o777)

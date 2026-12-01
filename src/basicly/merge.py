@@ -17,6 +17,7 @@ from . import (
     landing_candidate,
     landing_guard,
     lefthook_artifacts,
+    lefthook_binary,
     orch_note,
     owned_store,
     policy,
@@ -538,6 +539,9 @@ def _merge_and_prove(
 ) -> MergeResult:
 
     base, branch = subject.base, subject.branch
+    needed = lefthook_binary.pin_at(repo_root, subject.candidate)
+    if unmet := lefthook_binary.prepare(repo_root, needed):
+        return MergeResult(name, "not-ready", unmet)
     record = run_record.latest_record(repo_root, bead)
     carried = carried_commits(repo_root, subject.destination, subject.candidate)
     try:
