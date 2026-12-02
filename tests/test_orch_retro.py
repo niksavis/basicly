@@ -179,30 +179,7 @@ def test_a_previous_session_with_no_retro_locks_send_until_a_retro_names_it(
     assert cli.run(list(SEND), repo, SESSION) == 0
     store = importlib.import_module("orch_state.store")
     saved = store.read(store.session_path(repo / ".orchestrator", "s1"))
-    assert saved["retro_checked"] == f"s0@{RESTARTED if restarted else EARLY}"
-
-
-@pytest.mark.usefixtures("orchestrator")
-def test_a_resumed_session_writes_the_retro_of_a_session_that_ran_between(repo: Path) -> None:
-    store = importlib.import_module("orch_state.store")
-    base = repo / ".orchestrator"
-    first = {"started_at": "2026-11-18T16:00:00+00:00", "briefed_at": START}
-    store.save(base, "s1", {**first, "restarted_at": START}, lambda: T0)
-    between = {"name": "Orchestrator", "started_at": EARLY, "retro_required": True}
-    store.save(base, "s0", between, lambda: T0)
-    with pytest.raises(log.RefusedError, match=r"--for-session s0"):
-        cli.run(list(SEND), repo, SESSION)
-
-    argv = ["retro", "add", "--repo", "proj", "--improvements", "kit-old", "--refusals", "0"]
-    with pytest.raises(log.RefusedError, match=r"created before this session started"):
-        cli.run(argv, repo, SESSION)
-    assert cli.run([*argv, "--for-session", "s0"], repo, SESSION) == 0
-    assert cli.run(list(SEND), repo, SESSION) == 0
-
-    resumed = {"name": "Orchestrator", "started_at": "2026-11-18T16:30:00+00:00"}
-    store.save(base, "s2", {**resumed, "restarted_at": RESTARTED}, lambda: T0)
-    with pytest.raises(log.RefusedError, match=r"created before this session started"):
-        cli.run([*argv, "--for-session", "s2"], repo, SESSION)
+    assert saved["retro_checked"] == f"s0@{EARLY}"
 
 
 def _retro_note(session: str, stamp: str) -> str:
@@ -211,36 +188,83 @@ def _retro_note(session: str, stamp: str) -> str:
     return retro.text(stamp, guard.SESSION_LINE.format(short=session[:8]), "proj", ["kit-old"], 0)
 
 
+def _starts(repo: Path, *steps: tuple[str, str]) -> None:
+    store = importlib.import_module("orch_state.store")
+    start_steps = importlib.import_module("orch_state.start_steps")
+    base = repo / ".orchestrator"
+    for session, hour in steps:
+        fields: dict[str, object] = {"name": "Orchestrator", "retro_required": True}
+        store.save(base, session, fields, lambda: T0)
+        start_steps.log_start(base, session, f"2026-11-18T{hour}:00+00:00")
+    store.save(base, "s1", {"briefed_at": START}, lambda: T0)
+
+
+RETRO = ("retro", "add", "--repo", "proj", "--refusals", "0", "--improvements")
+
+
+@pytest.mark.usefixtures("orchestrator")
+def test_a_resumed_session_writes_the_retro_of_a_session_that_ran_between(repo: Path) -> None:
+    _starts(repo, ("s1", "16:00"), ("s0", "17:00"), ("s1", "19:00"))
+    with pytest.raises(log.RefusedError, match=r"--for-session s0"):
+        cli.run(list(SEND), repo, SESSION)
+    with pytest.raises(log.RefusedError, match=r"created before this session started"):
+        cli.run([*RETRO, "kit-old"], repo, SESSION)
+    with pytest.raises(log.RefusedError, match=r"created after"):
+        cli.run([*RETRO, "kit-new", "--for-session", "s0"], repo, SESSION)
+    assert cli.run([*RETRO, "kit-old", "--for-session", "s0"], repo, SESSION) == 0
+    assert cli.run(list(SEND), repo, SESSION) == 0
+
+
+@pytest.mark.usefixtures("orchestrator")
+def test_a_resumed_predecessor_owns_only_its_last_run(repo: Path) -> None:
+    _starts(repo, ("s2", "16:30"), ("s0", "17:00"), ("s2", "18:30"))
+    with pytest.raises(log.RefusedError, match=r"--for-session s2"):
+        cli.run(list(SEND), repo, SESSION)
+    with pytest.raises(log.RefusedError, match=r"created before this session started"):
+        cli.run([*RETRO, "kit-old", "--for-session", "s2"], repo, SESSION)
+    assert cli.run([*RETRO, "kit-old", "--for-session", "s0"], repo, SESSION) == 0
+    with pytest.raises(log.RefusedError, match=r"--for-session s2"):
+        cli.run(list(SEND), repo, SESSION)
+
+
 def test_a_retro_written_before_the_previous_session_resumed_does_not_unlock(
     repo: Path, orchestrator: dict[str, list[str]]
 ) -> None:
-    store = importlib.import_module("orch_state.store")
-    base = repo / ".orchestrator"
-    resumed = {"name": "Orchestrator", "started_at": "2026-11-18T16:00:00+00:00"}
-    store.save(
-        base, "sa", {**resumed, "restarted_at": RESTARTED, "retro_required": True}, lambda: T0
-    )
-    store.save(base, "sb", {"name": "Orchestrator", "started_at": EARLY}, lambda: T0)
-    store.save(base, "s1", {"briefed_at": START}, lambda: T0)
+    _starts(repo, ("sa", "16:00"), ("sb", "17:00"), ("sa", "18:30"))
     orchestrator["dev-1"] = [_retro_note("sa", "2026-11-18T17:30:00+00:00")]
     with pytest.raises(log.RefusedError, match=r"--for-session sa"):
         cli.run(list(SEND), repo, SESSION)
+    with pytest.raises(log.RefusedError, match=r"created before this session started"):
+        cli.run([*RETRO, "kit-old", "--for-session", "sa"], repo, SESSION)
 
 
 def test_a_previous_session_that_resumed_after_its_check_locks_again(
     repo: Path, orchestrator: dict[str, list[str]]
 ) -> None:
-    store = importlib.import_module("orch_state.store")
-    base = repo / ".orchestrator"
-    _previous(repo, flagged=True)
+    _starts(repo, ("s0", "17:00"))
     orchestrator["dev-1"] = [_retro_note("s0", "2026-11-18T18:00:00+00:00")]
     assert cli.run(list(SEND), repo, SESSION) == 0
 
-    store.save(base, "s0", {"restarted_at": "2026-11-18T19:30:00+00:00"}, lambda: T0)
-    later = "2026-11-18T20:00:00+00:00"
-    store.save(base, "s1", {"restarted_at": later, "briefed_at": later}, lambda: T0)
+    _starts(repo, ("s0", "19:30"), ("s1", "20:00"))
     with pytest.raises(log.RefusedError, match=r"--for-session s0"):
         cli.run(list(SEND), repo, SESSION)
+    with pytest.raises(log.RefusedError, match=r"created before this session started"):
+        cli.run([*RETRO, "kit-old", "--for-session", "s0"], repo, SESSION)
+    assert cli.run([*RETRO, "kit-new", "--for-session", "s0"], repo, SESSION) == 0
+    assert cli.run(list(SEND), repo, SESSION) == 0
+
+
+def test_alternating_sessions_need_a_retro_of_the_last_run_and_keep_their_records(
+    repo: Path, orchestrator: dict[str, list[str]]
+) -> None:
+    _starts(repo, ("s1", "15:00"), ("s0", "16:00"), ("s1", "17:00"), ("s0", "18:30"))
+    orchestrator["dev-1"] = [_retro_note("s0", "2026-11-18T17:30:00+00:00")]
+    with pytest.raises(log.RefusedError, match=r"--for-session s0"):
+        cli.run(list(SEND), repo, SESSION)
+    with pytest.raises(log.RefusedError, match=r"created before this session started"):
+        cli.run([*RETRO, "kit-old", "--for-session", "s0"], repo, SESSION)
+    with pytest.raises(log.RefusedError, match=r"created before this session started"):
+        cli.run([*RETRO, "kit-old"], repo, SESSION)
 
 
 @pytest.mark.usefixtures("orchestrator")
