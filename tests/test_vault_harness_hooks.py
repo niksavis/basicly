@@ -235,6 +235,27 @@ def test_native_exempt_message_forms_are_preserved(
     assert (root / "MSG").read_text(encoding="utf-8") == message
 
 
+@pytest.mark.parametrize("entry", ["kit", "harness"])
+@pytest.mark.parametrize("variable", ["CLAUDE_CODE_SESSION_ID", "ORCH_SESSION_ID"])
+def test_a_claim_and_a_commit_under_one_agent_session_variable_agree_on_the_holder(
+    tmp_path: Path, bare: Path, entry: str, variable: str, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    root = _frozen(tmp_path, bare)
+    monkeypatch.delenv("BASICLY_TRACKER_SESSION", raising=False)
+    monkeypatch.setenv(variable, "agent-7")
+
+    claimed = _kit(root, "claim", "acme-a1b2")
+    own = _run(root, entry, "fix: preserve the queue (acme-a1b2)\n")
+    monkeypatch.setenv(variable, "agent-8")
+    other = _run(root, entry, "fix: preserve the queue (acme-a1b2)\n")
+
+    assert claimed.returncode == 0, claimed.stdout + claimed.stderr
+    assert own.returncode == 0, own.stdout + own.stderr
+    assert "does not hold" not in own.stdout + own.stderr
+    assert other.returncode == 1, other.stdout + other.stderr
+    assert "acme-a1b2 is held by another session" in other.stdout + other.stderr
+
+
 @pytest.mark.parametrize("entry", ["standalone", "harness"])
 def test_real_git_commit_uses_native_claims_once_and_preserves_history(
     tmp_path: Path, bare: Path, entry: str, monkeypatch: pytest.MonkeyPatch
