@@ -16,7 +16,7 @@ Probe = Callable[[], dict[str, object]]
 GATED = frozenset({"SessionStart", "PreToolUse"})
 SUBAGENT = (
     "Overseer refused: the overseer agent runs only as the main session, "
-    f"started with: {overseer.START_LINE}"
+    f"started with: {overseer.START_LINE}. Run: orch overseer check"
 )
 
 
@@ -41,11 +41,14 @@ def decide(
         return SUBAGENT
     session, where = event.get("session_id"), event.get("cwd")
     if not isinstance(session, str) or not session:
-        return "Overseer refused: the hook event names no session id"
+        return "Overseer refused: the hook event names no session id. Run: orch overseer check"
     cwd = Path(where) if isinstance(where, str) and where else Path.cwd()
     root = store.find(cwd, environ)
     if root is None:
-        return f"Overseer refused: no orchestrator store above {cwd}; start it in the workspace"
+        return (
+            f"Overseer refused: no orchestrator store above {cwd}; start it in the workspace. "
+            "Run: orch overseer check"
+        )
     now = clock()
     held = overseer.seat(root)
     if held.get("session") == session and held.get("lease_until"):
@@ -68,7 +71,10 @@ def run(raw: str, environ: dict[str, str]) -> tuple[int, str]:
     except Exception as failed:  # noqa: BLE001
         gated = event.get("agent_type") == overseer.ROLE
         refused = (
-            f"Overseer refused: the seat check failed ({type(failed).__name__})" if gated else None
+            f"Overseer refused: the seat check failed ({type(failed).__name__}). "
+            "Run: orch overseer check"
+            if gated
+            else None
         )
     if refused is None:
         return 0, ""
