@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+import json
+from dataclasses import dataclass
 from datetime import datetime
 from pathlib import Path
 
@@ -11,6 +13,7 @@ BRIEFED = "briefed_at"
 STARTED = "started_at"
 STARTED_BY = "started_by"
 RESTARTED = "restarted_at"
+STARTS = "starts.jsonl"
 RETRO_REQUIRED = "retro_required"
 RETRO_CHECKED = "retro_checked"
 GATED = frozenset({"decide", "approve", "send", "report", "start", "void"})
@@ -118,43 +121,74 @@ def last_start(record: dict[str, object]) -> datetime | None:
     return when(latest_start(record))
 
 
-def checked_key(name: str, record: dict[str, object]) -> str:
-    last = latest_start(record)
-    return f"{name}@{last}" if isinstance(last, str) and last else name
+@dataclass(frozen=True)
+class Run:
+    session: str
+    start: datetime
+    end: datetime | None
 
 
-def retro_start(root: Path, session: str) -> datetime | None:
-    own = store.read(store.session_path(root, session))
-    first, last = first_start(own), last_start(own)
-    folder = root / store.SESSIONS
-    if first is None or last is None or last <= first or not folder.is_dir():
-        return first
-    for path in folder.glob("*.json"):
-        other = store.read(path)
-        if path.stem == session or not relay_guard.reserved(other.get("name")):
+def log_start(root: Path, session: str, moment: str) -> None:
+    with (root / STARTS).open("a", encoding="utf-8") as target:
+        target.write(json.dumps({"at": moment, "session": session}, sort_keys=True) + "\n")
+
+
+def _logged(root: Path, named: set[str]) -> set[tuple[datetime, str]]:
+    try:
+        lines = (root / STARTS).read_text(encoding="utf-8").splitlines()
+    except OSError:
+        return set()
+    found: set[tuple[datetime, str]] = set()
+    for line in lines:
+        try:
+            entry = json.loads(line)
+        except ValueError:
             continue
-        for moment in (first_start(other), last_start(other)):
-            if moment is not None and first < moment < last:
-                return last
-    return first
+        session = entry.get("session") if isinstance(entry, dict) else None
+        moment = when(entry.get("at")) if isinstance(entry, dict) else None
+        if isinstance(session, str) and session in named and moment is not None:
+            found.add((moment, session))
+    return found
 
 
-def previous(root: Path, session: str) -> tuple[str, dict[str, object]] | None:
-    own = last_start(store.read(store.session_path(root, session)))
+def runs(root: Path) -> list[Run]:
     folder = root / store.SESSIONS
-    if own is None or not folder.is_dir():
+    named: set[str] = set()
+    found: set[tuple[datetime, str]] = set()
+    for path in sorted(folder.glob("*.json")) if folder.is_dir() else []:
+        record = store.read(path)
+        if relay_guard.reserved(record.get("name")):
+            named.add(path.stem)
+            if (began := first_start(record)) is not None:
+                found.add((began, path.stem))
+    found |= _logged(root, named)
+    blocks: list[Run] = []
+    for moment, session in sorted(found):
+        if blocks and blocks[-1].session == session:
+            continue
+        if blocks:
+            blocks[-1] = Run(blocks[-1].session, blocks[-1].start, moment)
+        blocks.append(Run(session, moment, None))
+    return blocks
+
+
+def last_run(root: Path, session: str, before: datetime | None = None) -> Run | None:
+    mine = [r for r in runs(root) if r.session == session and (before is None or r.start < before)]
+    return mine[-1] if mine else None
+
+
+def previous(root: Path, session: str) -> tuple[Run, dict[str, object]] | None:
+    blocks = runs(root)
+    mine = [n for n, r in enumerate(blocks) if r.session == session]
+    if not mine or mine[-1] == 0:
         return None
-    found: list[tuple[datetime, str, dict[str, object]]] = []
-    for path in folder.glob("*.json"):
-        found_record = store.read(path)
-        began = last_start(found_record)
-        named = relay_guard.reserved(found_record.get("name"))
-        if path.stem != session and named and began is not None and began < own:
-            found.append((began, path.stem, found_record))
-    if not found:
-        return None
-    _, name, latest = max(found, key=lambda item: (item[0], item[1]))
-    return (name, latest) if latest.get(RETRO_REQUIRED) is True else None
+    run = blocks[mine[-1] - 1]
+    record = store.read(store.session_path(root, run.session))
+    return (run, record) if record.get(RETRO_REQUIRED) is True else None
+
+
+def checked_key(run: Run) -> str:
+    return f"{run.session}@{run.start.isoformat()}"
 
 
 def prompt_line(root: Path, session: str) -> str | None:

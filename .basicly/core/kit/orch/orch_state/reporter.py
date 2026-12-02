@@ -148,7 +148,9 @@ def write_state(event: dict[str, object], environ: dict[str, str], clock: store.
         claims_ok = not claims
     if named and not keeps_reserved and claims_ok:
         changes["name"] = named
-    store.save(root, session, changes, clock)
+    saved = store.save(root, session, changes, clock)
+    if starting and relay_guard.reserved(saved.get("name")):
+        start_steps.log_start(root, session, str(changes["state_at"]))
 
 
 def remind(event: dict[str, object], environ: dict[str, str]) -> None:
