@@ -52,6 +52,7 @@ from . import (
     landing_lock,
     landing_recovery,
     lane_log,
+    lane_owner,
     lane_split,
     lefthook_binary,
     lefthook_config,
@@ -4962,6 +4963,7 @@ def _cmd_worktree_create(args: argparse.Namespace) -> int:
         print(f"Error: {refusal}", file=sys.stderr)
         return 1
     session = worktree.create(args.name, base=args.base or config.base_branch, repo_root=repo_root)
+    lane_owner.record(worktree.session_file(session.name, repo_root))
     if record is None:
         return 0
     return _bind_provisioned_worktree(repo_root, args.name, session)

@@ -37,7 +37,10 @@ class Context:
     discard: frozenset[str] = frozenset()
     bound: Mapping[str, str] = field(default_factory=dict)
     live: Mapping[Path, str] = field(default_factory=dict)
+    texts: tuple[tuple[str, str], ...] = ()
+    end: bool = False
     home: Path = field(default_factory=Path.home)
+    temp: Path = field(default_factory=lambda: Path(tempfile.gettempdir()))
 
 
 def _out(args: list[str], cwd: Path) -> tuple[int, str]:
@@ -55,15 +58,18 @@ def default_branch(main: Path) -> str:
     return ref.removeprefix(f"{REMOTE}/") if code == 0 and ref.startswith(f"{REMOTE}/") else ""
 
 
-def open_lanes(main: Path) -> dict[str, str]:
-    found: dict[str, str] = {}
+def open_records(main: Path) -> tuple[dict[str, str], tuple[tuple[str, str], ...]]:
+    bound: dict[str, str] = {}
+    texts: list[tuple[str, str]] = []
     for record in tracker.all_records(main):
         if record.get("status") == "closed":
             continue
+        ident = str(record.get("id"))
         binding = loop_state.parse_worktree_ref(record.get("external_ref"))
         if binding is not None:
-            found[binding.name] = found[binding.branch] = str(record.get("id"))
-    return found
+            bound[binding.name] = bound[binding.branch] = ident
+        texts.append((ident, json.dumps(record, ensure_ascii=False)))
+    return bound, tuple(texts)
 
 
 def _store(main: Path, environ: Mapping[str, str]) -> Path | None:
@@ -78,19 +84,15 @@ def _store(main: Path, environ: Mapping[str, str]) -> Path | None:
 
 def _alive(pid: int, began: object) -> bool:
     stat = Path(f"/proc/{pid}/stat")
-    if isinstance(began, int) and began and Path("/proc/self/stat").is_file():
-        try:
-            text = stat.read_text(encoding="utf-8")
-        except OSError:
-            return False
-        return int(text[text.rindex(")") + 2 :].split()[19]) == began
-    try:
-        os.kill(pid, 0)
-    except ProcessLookupError:
-        return False
-    except OSError:
+    if not Path("/proc/self/stat").is_file():
         return True
-    return True
+    try:
+        text = stat.read_text(encoding="utf-8")
+    except OSError:
+        return False
+    if not isinstance(began, int) or not began:
+        return True
+    return int(text[text.rindex(")") + 2 :].split()[19]) == began
 
 
 def live_sessions(main: Path, environ: Mapping[str, str]) -> dict[Path, str]:
@@ -123,14 +125,14 @@ def merged(ctx: Context, branch: str) -> str:
             f"not merged: the fetch of {REMOTE} or its default branch failed, "
             "so it was not compared"
         )
-    code, out = _out(["cherry", f"{REMOTE}/{ctx.default}", branch], ctx.main)
+    span = f"{REMOTE}/{ctx.default}...{branch}"
+    code, out = _out(["rev-list", "--cherry-pick", "--right-only", span], ctx.main)
     if code != 0:
-        return f"not merged: git cherry failed: {out}"
-    ahead = [line for line in out.splitlines() if line.startswith("+")]
-    if not ahead:
+        return f"not merged: git rev-list --cherry-pick failed: {out}"
+    if not out:
         return ""
     return (
-        f"not merged: {len(ahead)} commit(s) are not on {REMOTE}/{ctx.default}; "
+        f"not merged: {len(out.splitlines())} commit(s) are not on {REMOTE}/{ctx.default}; "
         "pass --discard with the lane name to bundle the branch and delete it"
     )
 
@@ -169,7 +171,7 @@ def lane_item(ctx: Context, lane: worktree.Session) -> Item:
         return _refused(item, f"not own: no creation log names its session; {CLAIM_LATER}")
     if made != ctx.session:
         return _refused(item, "not own: another session created it")
-    record = ctx.bound.get(lane.name) or ctx.bound.get(lane.branch)
+    record = ctx.bound.get(lane.name) or ctx.bound.get(lane.branch) or _named(ctx, lane)
     if record:
         return _refused(item, f"an open record names it as its lane: {record}")
     for reason in (live(ctx, lane), clean(lane.path)):
@@ -179,6 +181,12 @@ def lane_item(ctx: Context, lane: worktree.Session) -> Item:
     if unmerged and lane.name not in ctx.discard:
         return _refused(item, unmerged)
     return Item(item.kind, item.name, head, "", item.path, item.branch, bool(unmerged))
+
+
+def _named(ctx: Context, lane: worktree.Session) -> str:
+    return next(
+        (ident for ident, text in ctx.texts if lane.name in text or lane.branch in text), ""
+    )
 
 
 def _refused(item: Item, reason: str) -> Item:
@@ -221,8 +229,18 @@ def scratch(ctx: Context, environ: Mapping[str, str]) -> list[Item]:
     claude = lane_owner.session_id(environ, ("CLAUDE_CODE_SESSION_ID",))
     uid = getattr(os, "getuid", lambda: None)()
     if claude and uid is not None:
-        folders += sorted(Path(tempfile.gettempdir(), f"claude-{uid}").glob(f"*/{claude}"))
-    return [Item("scratch", folder.name, path=str(folder)) for folder in folders if folder.is_dir()]
+        folders += sorted((ctx.temp / f"claude-{uid}").glob(f"*/{claude}/scratchpad"))
+    reason = "" if ctx.end else "kept: this session is live; pass --end when the session ends"
+    return [
+        Item(
+            "scratch",
+            folder.relative_to(folder.parents[1]).as_posix(),
+            refusal=reason,
+            path=str(folder),
+        )
+        for folder in folders
+        if folder.is_dir()
+    ]
 
 
 def plan(ctx: Context, environ: Mapping[str, str]) -> list[Item]:

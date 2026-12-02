@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import argparse
+import os
 from pathlib import Path
 
 import pytest
@@ -45,7 +46,7 @@ def test_deletes_a_patch_equivalent_lane_and_lists_its_last_commit(main, ledger,
 def test_discard_bundles_and_names_it_before_deleting(main, ledger, tmp_path, monkeypatch):
     path, head = make_lane(main, "lane")
     home = tmp_path / "home"
-    bundle = home / ".cache/basicly/bundles/repo" / f"harness-lane-{head[:12]}.bundle"
+    bundle = home / ".local/share/basicly/bundles/repo" / f"harness-lane-{head[:12]}.bundle"
     seen: list[bool] = []
 
     def record(_root, _id, body):
@@ -56,7 +57,7 @@ def test_discard_bundles_and_names_it_before_deleting(main, ledger, tmp_path, mo
     cleanup(main, home, discard=("lane",))
     assert seen == [True]
     assert (
-        f"bundle ~/.cache/basicly/bundles/repo/harness-lane-{head[:12]}.bundle"
+        f"bundle ~/.local/share/basicly/bundles/repo/harness-lane-{head[:12]}.bundle"
         in ledger.comments[0]
     )
     assert not path.exists() and not branch_exists(main, "lane")
@@ -78,13 +79,26 @@ def test_a_failed_record_write_deletes_nothing(main, tmp_path, monkeypatch):
 
 
 @pytest.mark.usefixtures("ledger")
-def test_deletes_only_its_own_scratch_folder(main, tmp_path):
+def test_deletes_only_its_own_scratch_folders(main, tmp_path):
     root = tmp_path / "home" / ".cache/basicly/scratch"
     (root / SESSION).mkdir(parents=True)
     (root / "other-session").mkdir()
-    lines = cleanup(main, tmp_path / "home")
-    assert f"deleted scratch {SESSION}" in lines
+    claude = tmp_path / "temp" / f"claude-{os.getuid()}" / "project"
+    (claude / "claude-own" / "scratchpad").mkdir(parents=True)
+    (claude / "claude-own" / "tasks").mkdir()
+    env = {**ENV, "CLAUDE_CODE_SESSION_ID": "claude-own"}
+    kept = cleanup(main, tmp_path / "home", env=env)
+    assert (
+        f"scratch scratch/{SESSION}: kept: this session is live; pass --end when the session ends"
+        in kept
+    )
+    assert (root / SESSION).is_dir()
+    lines = cleanup(main, tmp_path / "home", end=True, env=env)
+    assert f"deleted scratch scratch/{SESSION}" in lines
+    assert "deleted scratch claude-own/scratchpad" in lines
     assert not (root / SESSION).exists() and (root / "other-session").is_dir()
+    assert not (claude / "claude-own" / "scratchpad").exists()
+    assert (claude / "claude-own" / "tasks").is_dir()
 
 
 @pytest.mark.usefixtures("ledger")
@@ -101,4 +115,20 @@ def test_the_command_has_no_flag_that_skips_the_bundle_or_forces():
     own_cleanup_run.add_parser(groups)
     actions = groups.choices["cleanup"]._actions
     flags = {flag for action in actions for flag in action.option_strings}
-    assert flags == {"-h", "--help", "--dry-run", "--record", "--discard"}
+    assert flags == {"-h", "--help", "--dry-run", "--record", "--discard", "--end"}
+
+
+@pytest.mark.usefixtures("ledger")
+def test_keeps_a_branch_the_worktree_content_check_keeps(main, tmp_path):
+    path, _ = make_lane(main, "lane")
+    other = tmp_path / "other"
+    git(["clone", "-q", str(tmp_path / "origin.git"), str(other)], cwd=tmp_path)
+    for key, value in (("user.name", "Test"), ("user.email", "test@example.invalid")):
+        git(["config", key, value], cwd=other)
+    git(["fetch", "-q", str(main), "harness/lane"], cwd=other)
+    git(["cherry-pick", "-x", "FETCH_HEAD"], cwd=other)
+    git(["push", "-q", "origin", "main"], cwd=other)
+    lines = cleanup(main, tmp_path / "home")
+    assert verdict(lines, "lane").endswith(": delete")
+    assert any(line.startswith("kept branch harness/lane: ") for line in lines)
+    assert not path.exists() and branch_exists(main, "lane")
