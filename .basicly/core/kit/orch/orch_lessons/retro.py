@@ -101,7 +101,9 @@ def has_retro(comments: list[str], session_line: str, started: datetime) -> bool
     return False
 
 
-def _orchestrator(cwd: Path, environ: dict[str, str]) -> tuple[str, datetime] | None:
+def _orchestrator(
+    cwd: Path, environ: dict[str, str]
+) -> tuple[str, datetime, datetime | None] | None:
     root = store.find(cwd, environ)
     session = relay_guard.caller(environ)
     if root is None or not session:
@@ -115,7 +117,7 @@ def _orchestrator(cwd: Path, environ: dict[str, str]) -> tuple[str, datetime] | 
             "this Orchestrator session has no start time in the orch store; run orch brief "
             "from its SessionStart hook first"
         )
-    return relay_guard.SESSION_LINE.format(short=session[:8]), own.start
+    return relay_guard.SESSION_LINE.format(short=session[:8]), own.start, own.end
 
 
 def _predecessor(
@@ -162,8 +164,7 @@ def run(args: argparse.Namespace, cwd: Path, environ: dict[str, str]) -> int:
     found = _orchestrator(cwd, environ)
     if found is None:
         raise RefusedError("orch retro add runs only in the session named Orchestrator")
-    _, started = found
-    before = None
+    _, started, before = found
     if args.for_session:
         session_line, started, before = _predecessor(cwd, environ, args.for_session, started)
     workspace = log.repo_root(cwd)
@@ -190,7 +191,7 @@ def require(
     found = _orchestrator(cwd, environ)
     if found is None:
         return
-    session_line, started = found
+    session_line, started, _ = found
     tracker = tracker or record.Tracker(log.repo_root(cwd))
     target = named or record.find(tracker)
     if not has_retro(tracker.comments(target), session_line, started):

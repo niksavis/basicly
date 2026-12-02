@@ -195,7 +195,7 @@ def _starts(repo: Path, *steps: tuple[str, str]) -> None:
     for session, hour in steps:
         fields: dict[str, object] = {"name": "Orchestrator", "retro_required": True}
         store.save(base, session, fields, lambda: T0)
-        start_steps.log_start(base, session, f"2026-11-18T{hour}:00+00:00")
+        start_steps.log_start(base, session, datetime.fromisoformat(f"2026-11-18T{hour}:00+00:00"))
     store.save(base, "s1", {"briefed_at": START}, lambda: T0)
 
 
@@ -252,6 +252,60 @@ def test_a_previous_session_that_resumed_after_its_check_locks_again(
         cli.run([*RETRO, "kit-old", "--for-session", "s0"], repo, SESSION)
     assert cli.run([*RETRO, "kit-new", "--for-session", "s0"], repo, SESSION) == 0
     assert cli.run(list(SEND), repo, SESSION) == 0
+
+
+@pytest.mark.usefixtures("orchestrator")
+def test_a_lost_log_line_still_finds_the_previous_run(repo: Path) -> None:
+    store = importlib.import_module("orch_state.store")
+    start_steps = importlib.import_module("orch_state.start_steps")
+    base = repo / ".orchestrator"
+    _starts(repo, ("s1", "16:00"), ("s0", "17:00"))
+    first = "2026-11-18T16:00:00+00:00"
+    store.save(base, "s1", {"started_at": first, "restarted_at": START}, lambda: T0)
+    logged = (base / start_steps.STARTS).read_text(encoding="utf-8")
+    assert START not in logged
+    with pytest.raises(log.RefusedError, match=r"--for-session s0"):
+        cli.run(list(SEND), repo, SESSION)
+    with pytest.raises(log.RefusedError, match=r"created before this session started"):
+        cli.run([*RETRO, "kit-old"], repo, SESSION)
+
+
+@pytest.mark.usefixtures("orchestrator")
+def test_an_own_retro_ends_at_the_next_start_of_another_session(repo: Path) -> None:
+    _starts(repo, ("s3", "19:15"))
+    with pytest.raises(log.RefusedError, match=r"created after"):
+        cli.run([*RETRO, "kit-new"], repo, SESSION)
+
+
+@pytest.mark.usefixtures("orchestrator")
+def test_starts_in_the_same_moment_keep_their_log_order(repo: Path) -> None:
+    _starts(repo, ("s2", "17:00"), ("s0", "17:00"))
+    with pytest.raises(log.RefusedError, match=r"--for-session s0"):
+        cli.run(list(SEND), repo, SESSION)
+
+
+@pytest.mark.usefixtures("orchestrator")
+def test_a_missing_start_log_falls_back_to_the_records_and_warns(
+    repo: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    _previous(repo, flagged=True)
+    with pytest.raises(log.RefusedError, match=r"--for-session s0"):
+        cli.run(list(SEND), repo, SESSION)
+    assert "starts.jsonl: the start log is missing" in capsys.readouterr().err
+
+
+@pytest.mark.usefixtures("orchestrator")
+def test_a_torn_log_line_is_skipped_and_the_next_start_still_counts(
+    repo: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    start_steps = importlib.import_module("orch_state.start_steps")
+    _starts(repo, ("s0", "17:00"))
+    with (repo / ".orchestrator" / start_steps.STARTS).open("a", encoding="utf-8") as target:
+        target.write('{"at": "2026-11-18T17:3')
+    _starts(repo, ("s2", "18:00"))
+    with pytest.raises(log.RefusedError, match=r"--for-session s2"):
+        cli.run(list(SEND), repo, SESSION)
+    assert "skipped 1 damaged line(s)" in capsys.readouterr().err
 
 
 def test_alternating_sessions_need_a_retro_of_the_last_run_and_keep_their_records(
