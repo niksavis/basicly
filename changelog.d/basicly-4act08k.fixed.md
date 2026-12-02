@@ -1,0 +1,1 @@
+- A second `SessionStart` of an Orchestrator session (resume, clear or compact) keeps its `started_at` and writes `restarted_at`, so `orch retro add --for-session` and the retro lock read the session's first start; a store record that an older kit rewrote counts its earlier `briefed_at`.

@@ -109,7 +109,7 @@ def _orchestrator(cwd: Path, environ: dict[str, str]) -> tuple[str, datetime] | 
     found = store.read(store.session_path(root, session))
     if not relay_guard.reserved(found.get("name")):
         return None
-    started = start_steps.when(found.get(start_steps.STARTED))
+    started = start_steps.first_start(found)
     if started is None:
         raise RefusedError(
             "this Orchestrator session has no start time in the orch store; run orch brief "
@@ -127,7 +127,7 @@ def _predecessor(
         raise RefusedError(f"--for-session {name}: no Orchestrator session of that id in the store")
     if root is not None and name in relay_guard.live_orchestrators(root):
         raise RefusedError(f"--for-session {name}: that session is live; it writes its own retro")
-    began = start_steps.when(found.get(start_steps.STARTED))
+    began = start_steps.first_start(found)
     if began is None or began >= caller:
         raise RefusedError(f"--for-session {name}: it did not start before this session")
     return relay_guard.SESSION_LINE.format(short=name[:8]), began
@@ -213,7 +213,7 @@ def lock(
     if found is None or own.get(start_steps.RETRO_CHECKED) == found[0]:
         return
     name, previous = found
-    started = start_steps.when(previous.get(start_steps.STARTED))
+    started = start_steps.first_start(previous)
     tracker = tracker or record.Tracker(log.repo_root(cwd))
     target = record.find(tracker)
     line = relay_guard.SESSION_LINE.format(short=name[:8])

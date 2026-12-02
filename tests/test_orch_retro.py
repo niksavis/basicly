@@ -135,6 +135,7 @@ def test_a_retro_with_a_new_and_a_delivered_improvement_lets_the_session_end(
 
 
 EARLY = "2026-11-18T17:00:00+00:00"
+RESTARTED = "2026-11-18T18:30:00+00:00"
 SEND = (
     "send",
     "--order",
@@ -153,9 +154,11 @@ SEND = (
 )
 
 
-def _previous(repo: Path, flagged: bool) -> None:
+def _previous(repo: Path, flagged: bool, restarted: bool = False) -> None:
     store = importlib.import_module("orch_state.store")
     fields: dict[str, object] = {"name": "Orchestrator", "started_at": EARLY}
+    if restarted:
+        fields.update({"started_at": RESTARTED, "briefed_at": EARLY})
     if flagged:
         fields["retro_required"] = True
     store.save(repo / ".orchestrator", "s0", fields, lambda: T0)
@@ -163,8 +166,11 @@ def _previous(repo: Path, flagged: bool) -> None:
 
 
 @pytest.mark.usefixtures("orchestrator")
-def test_a_previous_session_with_no_retro_locks_send_until_a_retro_names_it(repo: Path) -> None:
-    _previous(repo, flagged=True)
+@pytest.mark.parametrize("restarted", [False, True])
+def test_a_previous_session_with_no_retro_locks_send_until_a_retro_names_it(
+    repo: Path, restarted: bool
+) -> None:
+    _previous(repo, flagged=True, restarted=restarted)
     with pytest.raises(log.RefusedError, match=r"--for-session s0"):
         cli.run(list(SEND), repo, SESSION)
 
