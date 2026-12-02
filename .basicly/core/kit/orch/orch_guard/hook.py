@@ -61,6 +61,10 @@ TRACKER_WRITES = frozenset({
 SUBSTITUTION = re.compile(r"\$[({]|`|[<>]\(")
 FLATTEN = re.compile(r"\$\(|`|[<>]\(|\)|[\"']")
 TRACKER_CONFIG = ".basicly-tracker.toml"
+_WORD = r"(?:[A-Za-z0-9._/=:@,+-]+|'[^'$`\n\\]*'|\"[^\"$`\n\\]*\")"
+STRICT = re.compile(
+    rf"[ \t]*(?:cd[ \t]+[A-Za-z0-9._/-]+[ \t]*&&[ \t]*)?{_WORD}(?:[ \t]+{_WORD})*[ \t]*"
+)
 FOLDER_FLAGS = frozenset({"-C", "-D", "--directory", "--project", "--chdir", "--cwd", "--wd"})
 UV_VALUE_FLAGS = frozenset({"--directory", "--project", "--python"})
 UV_FLAGS = frozenset({"--no-project", "--frozen", "--locked", "--offline", "--quiet", "-q"})
@@ -105,6 +109,7 @@ def _own_vault(folder: Path) -> str | None:
 def _words(command: str) -> list[str]:
     lexer = shlex.shlex(command, posix=True, punctuation_chars=True)
     lexer.whitespace_split = True
+    lexer.commenters = ""
     try:
         return list(lexer)
     except ValueError:
@@ -236,7 +241,11 @@ def tracker_refusal(event: dict[str, object]) -> str | None:
         return None
     here = Path(str(cwd))
     foreign: list[str] = []
-    targets = _targets(words, here, not hidden, foreign)
+    strict = not hidden and STRICT.fullmatch(command) is not None
+    targets = _targets(words, here, strict, foreign)
+    if not strict:
+        bases = [here, *targets]
+        targets += [base / word for base in bases for word in words if (base / word).is_dir()]
     if foreign:
         return (
             f"orchestrator tracker guard: this tracker write names --vault {foreign[0]}, which "

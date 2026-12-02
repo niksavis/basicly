@@ -192,6 +192,13 @@ def test_refuses_an_edit_in_the_project_that_holds_the_orchestrator_cwd(workspac
         ("project", "basicly tracker write -- mark-ready acme-1"),
         ("project", "basicly tracker write assign acme-1"),
         ("project", "python3 .basicly/core/kit/tracker/cli.py dep .basicly/ledger acme-1 acme-2"),
+        (
+            "project",
+            "cd {workspace} && basicly tracker comment dev-1 a#;cd project;"
+            "basicly tracker comment acme-1 body",
+        ),
+        (".", "$'cd' ./project && basicly tracker comment acme-1 --text hi"),
+        (".", "$'pushd' ./project && basicly tracker comment acme-1 --text hi"),
     ],
     ids=[
         "cwd",
@@ -236,6 +243,9 @@ def test_refuses_an_edit_in_the_project_that_holds_the_orchestrator_cwd(workspac
         "tracker-write-dashes",
         "tracker-write",
         "kit-verb-dep",
+        "hash-mid-word",
+        "ansi-quoted-cd",
+        "ansi-quoted-pushd",
     ],
 )
 def test_refuses_a_tracker_write_that_lands_in_a_project(
@@ -307,3 +317,45 @@ def test_allows_a_tracker_write_that_names_the_workspace_vault(workspace: Path) 
     (workspace / ".basicly-tracker.toml").write_text('vault = "https://example.org/ws"\n')
     command = "basicly tracker comment dev-1 --vault https://example.org/ws --text hi"
     assert hook.refusal(bash(workspace, command)) is None
+
+
+@pytest.mark.parametrize(
+    "command",
+    [
+        "(cd ws) && basicly tracker close acme-1",
+        "cd ws && cd - && basicly tracker close acme-1",
+        "cd ~ && basicly tracker close acme-1",
+        "cd $OLDPWD && basicly tracker close acme-1",
+        "cd ws; basicly tracker close acme-1",
+        "pushd ws && basicly tracker close acme-1",
+        "false || cd ..; basicly tracker close acme-1",
+        "echo cd .. && basicly tracker close acme-1",
+        "cd .. | basicly tracker close acme-1",
+        "cd ..&&cd ws/project&&basicly tracker close acme-1",
+        "builtin cd project && basicly tracker close acme-1",
+        "find project -execdir basicly tracker close acme-1 ;",
+        'basicly tracker comment dev-1 --text "$(cd project && basicly tracker close acme-1)"',
+        "basicly tracker comment dev-1 --text `cd project`",
+        "basicly tracker comment dev-1 a#;cd project;basicly tracker comment acme-1 body",
+        "basicly tracker comment dev-1 --text hi > out",
+        "$'cd' ./project && basicly tracker comment acme-1 --text hi",
+        "$'pushd' ./project && basicly tracker comment acme-1 --text hi",
+        "cd ws && basicly tracker comment dev-1 --text 'a\\b'",
+        "cd ws && basicly tracker comment dev-1 && basicly tracker close acme-1",
+    ],
+)
+def test_the_strict_grammar_does_not_match_an_earlier_evasion(command: str) -> None:
+    assert hook.STRICT.fullmatch(command) is None
+
+
+@pytest.mark.parametrize(
+    "command",
+    [
+        "cd /ws && python3 .basicly/core/kit/tracker/cli.py comment "
+        ".basicly/ledger dev-1 --text hi",
+        "cd .. && basicly tracker comment dev-1 --text 'two words'",
+        'basicly tracker comment dev-1 --text "a note, with: marks"',
+    ],
+)
+def test_the_strict_grammar_matches_a_plain_workspace_write(command: str) -> None:
+    assert hook.STRICT.fullmatch(command) is not None
