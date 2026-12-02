@@ -292,7 +292,10 @@ def test_real_git_commit_uses_native_claims_once_and_preserves_history(
     accepted = git("commit", "-qm", "fix: preserve the queue (acme-a1b2)")
     assert accepted.returncode == 0, accepted.stdout + accepted.stderr
     assert accepted.stderr.count("this session does not hold") == 1
-    assert ("notice: this session does not hold" in accepted.stderr) == (entry == "harness")
+    notices = [line for line in accepted.stderr.splitlines() if "notice: " in line]
+    assert len(notices) == 1 and "this session does not hold" in notices[0]
+    assert "; run `claim acme-a1b2 --vault " in notices[0]
+    assert '"schema"' not in accepted.stderr
     claimed = _kit(root, "claim", "acme-a1b2")
     assert claimed.returncode == 0, claimed.stdout + claimed.stderr
     source.write_text("second\n", encoding="utf-8")
