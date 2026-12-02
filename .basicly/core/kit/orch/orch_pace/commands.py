@@ -132,6 +132,23 @@ def show(
     return "\n".join(lines)
 
 
+def order_stop(environ: dict[str, str], now: int, cwd: Path) -> tuple[str, bool]:
+    try:
+        _, _, windows = fresh(environ, now)
+    except RefusedError:
+        return "today's stop unknown (no fresh usage snapshot); run orch pace", False
+    seven = windows.get("seven_day")
+    if seven is None:
+        return "today's stop unknown (no seven_day reading); run orch pace", False
+    root = store.find(cwd, environ)
+    used = plan.number(seven, "used_percentage")
+    stored = stored_stop(root, now)
+    today = budget.today(seven, now, stored)
+    binds = used >= weekly_guard(root) or stored is not None
+    advice = budget.advise(used, today if binds else None)
+    return f"{budget.today_line(today)}; orch pace advice: {advice}", advice == "close idle"
+
+
 def pace_config(root: Path | None) -> tuple[object, str]:
     path = root / PACE_CONFIG if root else None
     if path is None or not path.is_file():

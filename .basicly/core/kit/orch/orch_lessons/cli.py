@@ -208,10 +208,28 @@ def run_install(args: argparse.Namespace, cwd: Path, environ: dict[str, str]) ->
     return 0
 
 
-def run_send(args: argparse.Namespace, cwd: Path, _environ: dict[str, str]) -> int:
-    text = messages.order(args.to, args.record, args.goal, args.limits, args.proof)
-    if exempt := goal_gate.check("orch send --order", args, cwd):
+def stop_gate(command: str, args: argparse.Namespace, cwd: Path, environ: dict[str, str]) -> str:
+    exempt = goal_gate.check(command, args, cwd)
+    line, over = pace.order_stop(environ, pace.now_s(), cwd)
+    if over and not exempt:
+        exempt = goal_gate.spend(
+            command,
+            args,
+            cwd,
+            f"{command} refuses a new order: seven_day is at or over today's stop ({line}). "
+            "Run orch pace; only the repair of a red CI run or a stop order passes: add "
+            f"--purpose repair|stop --purpose-record ID, at most {goal_gate.DAILY} times a day",
+        )
+    if exempt:
         print(exempt, file=sys.stderr)
+    return line
+
+
+def run_send(args: argparse.Namespace, cwd: Path, environ: dict[str, str]) -> int:
+    messages.order(args.to, args.record, args.goal, args.limits, args.proof)
+    line = stop_gate("orch send --order", args, cwd, environ)
+    limits = f"{args.limits}; {line}"
+    text = messages.order(args.to, args.record, args.goal, limits, args.proof)
     print(messages.order_step(args.to))
     print(text)
     return 0
@@ -227,8 +245,7 @@ def run_start(args: argparse.Namespace, cwd: Path, environ: dict[str, str]) -> i
         print(found.note)
         print(shlex.join(found.argv))
         return 0
-    if exempt := goal_gate.check("orch start --role worker", args, cwd):
-        print(exempt, file=sys.stderr)
+    stop_gate("orch start --role worker", args, cwd, environ)
     done = runner.bounded(found.argv, START_TIMEOUT)
     if done.code == runner.TIMED_OUT and not done.out:
         raise log.RefusedError(

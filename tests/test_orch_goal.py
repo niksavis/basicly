@@ -16,6 +16,8 @@ log = importlib.import_module("orch_lessons.log")
 cli = importlib.import_module("orch_lessons.cli")
 goals = importlib.import_module("orch_state.goals")
 runner = importlib.import_module("runner")
+snapshot = importlib.import_module("orch_pace.snapshot")
+pace = importlib.import_module("orch_pace.commands")
 
 NOW = datetime(2026, 11, 29, 18, 30, tzinfo=UTC)
 DAY = "2026-11-29"
@@ -30,6 +32,10 @@ SEND = (*ORDER, "--proof", "p", "--repo", "proj")
 
 @pytest.fixture
 def repo(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
+    return make_repo(tmp_path, monkeypatch)
+
+
+def make_repo(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
     (tmp_path / ".git").mkdir()
     (tmp_path / "proj" / ".git").mkdir(parents=True)
     hooks = tmp_path / ".basicly" / "core" / "hooks"
@@ -45,11 +51,17 @@ def repo(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
     }
     store.save(tmp_path / ".orchestrator", "s1", fields, lambda: NOW)
     monkeypatch.setattr(log, "utc_now", lambda: NOW)
+    monkeypatch.setattr(pace, "now_s", lambda: int(NOW.timestamp()))
+    monkeypatch.setitem(SESSION, snapshot.DIR_ENV, str(tmp_path / "usage"))
     return tmp_path
 
 
 @pytest.fixture
 def notes(monkeypatch: pytest.MonkeyPatch) -> list[dict[str, object]]:
+    return fake_tracker(monkeypatch)
+
+
+def fake_tracker(monkeypatch: pytest.MonkeyPatch) -> list[dict[str, object]]:
     record = importlib.import_module("orch_relay.record")
     held: list[dict[str, object]] = []
 
