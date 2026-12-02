@@ -45,7 +45,10 @@ def housed(folder: Path) -> Path | None:
 
 TRACKER_WRITES = frozenset({"comment", "create", "claim", "close", "update"})
 FOLDER_FLAGS = frozenset({"-C", "--directory", "--project"})
-SEPARATORS = frozenset({"&&", "||", ";", "|", "&"})
+PUNCTUATION = frozenset("();<>|&")
+GROUPING = frozenset({"(", ")", "|", "||", "&", "|&"})
+UNFOLLOWABLE = frozenset("$`*?[{")
+DIRECTORY_COMMANDS = frozenset({"cd", "pushd", "popd"})
 
 
 def _tracker_write(words: list[str]) -> bool:
@@ -56,35 +59,93 @@ def _tracker_write(words: list[str]) -> bool:
     return False
 
 
-def _segments(words: list[str]) -> list[list[str]]:
-    segments: list[list[str]] = [[]]
+def _words(command: str) -> list[str]:
+    lexer = shlex.shlex(command, posix=True, punctuation_chars=True)
+    lexer.whitespace_split = True
+    try:
+        return list(lexer)
+    except ValueError:
+        return command.split()
+
+
+def _segments(words: list[str]) -> list[tuple[str, list[str], str]]:
+    found: list[tuple[str, list[str], str]] = []
+    before, current = "", []
     for word in words:
-        if word in SEPARATORS:
-            segments.append([])
-        elif word.endswith(";"):
-            segments[-1].append(word[:-1])
-            segments.append([])
+        if word and set(word) <= PUNCTUATION:
+            found.append((before, current, word))
+            before, current = word, []
         else:
-            segments[-1].append(word)
-    return [segment for segment in segments if segment]
+            current.append(word)
+    found.append((before, current, ""))
+    return found
+
+
+def _plain(word: str) -> bool:
+    return bool(word) and not word.startswith(("-", "~")) and not set(word) & UNFOLLOWABLE
+
+
+def _followable(target: str) -> bool:
+    parts = Path(target).parts
+    if not _plain(target) or not parts or parts[0] not in {"/", ".", ".."}:
+        return False
+    named = [part for part in parts[1:] if part != ".."]
+    return ".." not in parts[parts.index(named[0]) :] if named else True
+
+
+def _option(segment: list[str], at: int) -> str | None:
+    word = segment[at]
+    for flag in FOLDER_FLAGS:
+        if word == flag and at + 1 < len(segment):
+            return segment[at + 1]
+        if word.startswith(flag + "=") and flag.startswith("--"):
+            return word[len(flag) + 1 :]
+    return None
+
+
+def _write_folder(segment: list[str], here: Path) -> tuple[Path, bool]:
+    folder, plain = here, True
+    for at, word in enumerate(segment):
+        if word == "tracker" or word.endswith("tracker/cli.py"):
+            if word.endswith("tracker/cli.py") and at + 2 < len(segment):
+                ledger = segment[at + 2]
+                folder, plain = folder / ledger, plain and _plain(ledger)
+            break
+        option = _option(segment, at)
+        if option is not None:
+            folder, plain = folder / option, plain and _plain(option)
+    return folder, plain
 
 
 def _targets(words: list[str], cwd: Path) -> list[Path]:
-    found, here = [], cwd
-    for segment in _segments(words):
-        base = ledger = None
-        for at, word in enumerate(segment):
-            following = segment[at + 1] if at + 1 < len(segment) else ""
-            if word.lstrip("(") == "cd" and following:
-                here = here / following
-            elif word in FOLDER_FLAGS and following:
-                base = here / following
-            elif word.endswith(".basicly/ledger"):
-                ledger = word
-        if _tracker_write(segment):
-            folder = base or here
-            found.append(folder / ledger if ledger else folder)
-    return found
+    found, moves, here, followed = [], [], cwd, True
+    if any(word in GROUPING or "`" in word for word in words):
+        followed = False
+    for before, segment, after in _segments(words):
+        head = segment[0] if segment else ""
+        for at, word in enumerate(segment[1:], start=1):
+            if word in DIRECTORY_COMMANDS:
+                followed = False
+                if at + 1 < len(segment):
+                    moves.append(here / segment[at + 1])
+        if head in DIRECTORY_COMMANDS:
+            target = segment[1] if len(segment) == 2 else ""
+            folder = here / target
+            if (
+                head != "cd"
+                or not _followable(target)
+                or before not in {"", "&&"}
+                or after != "&&"
+                or not folder.is_dir()
+            ):
+                followed = False
+            here = folder
+            moves.append(folder)
+        elif _tracker_write(segment):
+            folder, plain = _write_folder(segment, here)
+            followed = followed and plain
+            found.append(folder)
+    return found if followed else [cwd, *moves, *found]
 
 
 def tracker_refusal(event: dict[str, object]) -> str | None:
@@ -93,10 +154,7 @@ def tracker_refusal(event: dict[str, object]) -> str | None:
     cwd = event.get("cwd")
     if not isinstance(command, str) or not cwd:
         return None
-    try:
-        words = shlex.split(command)
-    except ValueError:
-        words = command.split()
+    words = _words(command)
     if not _tracker_write(words):
         return None
     here = Path(str(cwd))

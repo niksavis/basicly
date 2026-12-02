@@ -1,0 +1,1 @@
+- The orchestrator tracker guard lets a plain `cd` to the workspace, or the workspace ledger path, decide where a tracker write lands. It still checks the session folder when it cannot follow a `cd`, and reads `--directory=X` and a ledger path with a trailing slash.

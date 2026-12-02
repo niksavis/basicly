@@ -131,13 +131,59 @@ def test_refuses_an_edit_in_the_project_that_holds_the_orchestrator_cwd(workspac
             "basicly tracker comment dev-1 --text hi && cd project && "
             "basicly tracker close acme-1 --reason done",
         ),
+        ("project", "(cd {workspace}) && basicly tracker close acme-1 --reason done"),
+        ("project", "cd {workspace} && cd - && basicly tracker close acme-1 --reason done"),
+        ("project", "cd ~ && basicly tracker close acme-1 --reason done"),
+        ("project", "cd $OLDPWD && basicly tracker close acme-1 --reason done"),
+        ("project", "cd {workspace}/missing; basicly tracker close acme-1 --reason done"),
+        ("project", "cd {workspace}; basicly tracker close acme-1 --reason done"),
+        ("project", "pushd {workspace} && basicly tracker close acme-1 --reason done"),
+        ("project", "false || cd ..; basicly tracker close acme-1 --reason done"),
+        ("project", "echo cd .. && basicly tracker close acme-1 --reason done"),
+        ("project", "cd .. | basicly tracker close acme-1 --reason done"),
+        ("project", "basicly tracker comment acme-1 --text {workspace}/.basicly/ledger"),
+        (
+            ".",
+            "python3 project/.basicly/core/kit/tracker/cli.py comment "
+            "project/.basicly/ledger/ acme-1 --text hi",
+        ),
+        (".", "uv run --directory=project basicly tracker claim acme-1"),
+        (".", "cd ..&&cd {workspace}/project&&basicly tracker close acme-1 --reason done"),
+        (".", "builtin cd project && basicly tracker close acme-1 --reason done"),
+        ("project", "cd src && basicly tracker comment dev-1 --text hi"),
+        ("project", "cd {workspace}/project/src/.. && basicly tracker comment dev-1 --text hi"),
     ],
-    ids=["cwd", "cd", "directory", "ledger-path", "cli-in-cwd", "second-write"],
+    ids=[
+        "cwd",
+        "cd",
+        "directory",
+        "ledger-path",
+        "cli-in-cwd",
+        "second-write",
+        "subshell-cd",
+        "cd-back",
+        "cd-home",
+        "cd-variable",
+        "failed-cd",
+        "cd-semicolon",
+        "pushd",
+        "cd-after-or",
+        "cd-as-argument",
+        "cd-in-pipeline",
+        "ledger-in-text",
+        "ledger-trailing-slash",
+        "directory-equals",
+        "glued-cd",
+        "builtin-cd",
+        "cd-bare-name",
+        "dotdot-after-name",
+    ],
 )
 def test_refuses_a_tracker_write_that_lands_in_a_project(
     workspace: Path, folder: str, command: str
 ) -> None:
-    message = hook.refusal(bash(workspace / folder, command))
+    (workspace / "project" / "src").mkdir()
+    message = hook.refusal(bash(workspace / folder, command.format(workspace=workspace)))
     assert message is not None
     assert f"lands in the project {workspace / 'project'}" in message
     in_project = folder == "project"
