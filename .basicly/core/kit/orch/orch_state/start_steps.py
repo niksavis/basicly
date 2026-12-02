@@ -114,15 +114,35 @@ def first_start(record: dict[str, object]) -> datetime | None:
     return min(began, done)
 
 
+def last_start(record: dict[str, object]) -> datetime | None:
+    return when(latest_start(record))
+
+
+def retro_start(root: Path, session: str) -> datetime | None:
+    own = store.read(store.session_path(root, session))
+    first, last = first_start(own), last_start(own)
+    folder = root / store.SESSIONS
+    if first is None or last is None or last <= first or not folder.is_dir():
+        return first
+    for path in folder.glob("*.json"):
+        other = store.read(path)
+        if path.stem == session or not relay_guard.reserved(other.get("name")):
+            continue
+        for moment in (first_start(other), last_start(other)):
+            if moment is not None and first < moment < last:
+                return last
+    return first
+
+
 def previous(root: Path, session: str) -> tuple[str, dict[str, object]] | None:
-    own = first_start(store.read(store.session_path(root, session)))
+    own = last_start(store.read(store.session_path(root, session)))
     folder = root / store.SESSIONS
     if own is None or not folder.is_dir():
         return None
     found: list[tuple[datetime, str, dict[str, object]]] = []
     for path in folder.glob("*.json"):
         found_record = store.read(path)
-        began = first_start(found_record)
+        began = last_start(found_record)
         named = relay_guard.reserved(found_record.get("name"))
         if path.stem != session and named and began is not None and began < own:
             found.append((began, path.stem, found_record))
