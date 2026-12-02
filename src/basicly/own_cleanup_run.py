@@ -4,15 +4,28 @@ import argparse
 import os
 import re
 import shutil
+import tempfile
 from collections.abc import Callable, Mapping
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
 
-from . import lane_owner, own_cleanup, remote_branches, tracker, worktree
+from . import (
+    lane_owner,
+    lefthook_binary,
+    own_cleanup,
+    remote_branches,
+    tracker,
+    worktree,
+    worktree_preservation,
+)
 from .checkout import git, main_checkout
 from .own_cleanup import Context, Item
 
-BUNDLES = Path(".cache/basicly/bundles")
+BUNDLES = Path(".local/share/basicly/bundles")
+KNOWN_LIMIT = (
+    "known limit: a live session is seen only through the worktree lock, the landing lock "
+    "and the working folder in the orch session store"
+)
 NO_SESSION = (
     "basicly cleanup needs the session id: run it inside an agent session, "
     "or set BASICLY_TRACKER_SESSION"
@@ -38,6 +51,9 @@ def add_parser(subparsers: argparse._SubParsersAction) -> None:
         metavar="LANE",
         help="Bundle an own unmerged lane branch, name the bundle on --record, then delete it",
     )
+    parser.add_argument(
+        "--end", action="store_true", help="The session ends: also remove its own scratch folders"
+    )
 
 
 def line(item: Item) -> str:
@@ -46,17 +62,19 @@ def line(item: Item) -> str:
     return f"{item.kind} {item.name}{head}: {verdict}"
 
 
-def context(
-    main: Path, environ: Mapping[str, str], session: str, discard: list[str], home: Path
-) -> Context:
+def context(main: Path, environ: Mapping[str, str], session: str, options: Options) -> Context:
+    bound, texts = own_cleanup.open_records(main)
     return Context(
         main,
         session,
         own_cleanup.default_branch(main),
-        frozenset(discard),
-        own_cleanup.open_lanes(main),
+        frozenset(options.discard),
+        bound,
         own_cleanup.live_sessions(main, environ),
-        home,
+        texts,
+        options.end,
+        options.home,
+        options.temp,
     )
 
 
@@ -78,20 +96,55 @@ def _entry(item: Item, bundles: Mapping[str, str]) -> str:
     return text
 
 
+def _branch(main: Path, branch: str) -> bool:
+    ref = ["show-ref", "--verify", "--quiet", f"refs/heads/{branch}"]
+    return git(ref, cwd=main, check=False).returncode == 0
+
+
+def _remove(ctx: Context, item: Item) -> str:
+    path = Path(item.path)
+    lefthook_binary.refuse_cleanup(ctx.main, item.name)
+    if path.exists():
+        worktree._assert_removable_checkout(ctx.main, path, item.branch)
+        verdict = worktree._worktree_removal_verdict(path)
+        if not verdict.may_remove:
+            return verdict.holds
+        worktree_preservation.preserve(ctx.main, path, verdict.preserve)
+        done = git(["worktree", "remove", item.path], cwd=ctx.main, check=False)
+        if done.returncode != 0:
+            return (done.stderr or done.stdout).strip()
+    git(["worktree", "prune"], cwd=ctx.main, check=False)
+    if (ctx.main / "lefthook.yml").exists():
+        worktree.install_worktree_hooks(ctx.main)
+    return ""
+
+
 def _delete(ctx: Context, item: Item) -> str:
     if item.kind == "scratch":
         shutil.rmtree(item.path)
         return f"deleted scratch {item.name}"
     lane = worktree.load_session(item.name, ctx.main)
-    if Path(item.path).exists():
-        git(["worktree", "remove", item.path], cwd=ctx.main)
-    git(["worktree", "prune"], cwd=ctx.main, check=False)
-    if item.head:
-        git(["branch", "-D", item.branch], cwd=ctx.main)
+    try:
+        held = _remove(ctx, item)
+    except SystemExit as exc:
+        held = str(exc)
+    if held:
+        return f"kept worktree {item.name}: {held}"
     note = f"deleted worktree {item.name}"
-    if item.head and not item.bundle:
-        kept = remote_branches.reclaim(ctx.main, item.branch, lane, worktree.unlanded_paths)
-        note += f"; remote branch kept: {kept}" if kept else ""
+    if item.head and _branch(ctx.main, item.branch):
+        base = lane.base if lane else None
+        kept = (
+            ""
+            if item.bundle
+            else worktree._reclaim_branch(ctx.main, item.branch, base, force=False)
+        )
+        if kept:
+            return f"kept branch {item.branch}: {kept}"
+        if item.bundle:
+            git(["branch", "-D", item.branch], cwd=ctx.main)
+        else:
+            remote = remote_branches.reclaim(ctx.main, item.branch, lane, worktree.unlanded_paths)
+            note += f"; remote branch kept: {remote}" if remote else ""
     lane_owner.forget(worktree.session_file(item.name, ctx.main))
     return note
 
@@ -102,6 +155,8 @@ class Options:
     record: str | None
     discard: list[str]
     home: Path
+    end: bool = False
+    temp: Path = field(default_factory=lambda: Path(tempfile.gettempdir()))
 
 
 def run(
@@ -110,13 +165,13 @@ def run(
     options: Options,
     out: Callable[[str], None] = print,
 ) -> int:
-    dry_run, record, discard, home = options.dry_run, options.record, options.discard, options.home
+    dry_run, record, discard = options.dry_run, options.record, options.discard
     session = lane_owner.session_id(environ)
     if not session:
         raise SystemExit(NO_SESSION)
     if not dry_run and not record:
         raise SystemExit(NO_RECORD)
-    items = own_cleanup.plan(context(main, environ, session, discard, home), environ)
+    items = own_cleanup.plan(context(main, environ, session, options), environ)
     unknown = set(discard) - {item.name for item in items if item.kind == "worktree"}
     if unknown:
         raise SystemExit(
@@ -125,9 +180,10 @@ def run(
         )
     for item in items:
         out(line(item))
+    out(KNOWN_LIMIT)
     if dry_run or not record:
         return 0
-    ctx = context(main, environ, session, discard, home)
+    ctx = context(main, environ, session, options)
     still = {
         (i.kind, i.name, i.head, i.bundle) for i in own_cleanup.plan(ctx, environ) if not i.refusal
     }
@@ -139,11 +195,12 @@ def run(
     tracker.add_comment(
         main, record, "\n".join([f"basicly cleanup by session {session}:", *entries])
     )
-    for item in chosen:
-        out(_delete(ctx, item))
-    return 0
+    notes = [_delete(ctx, item) for item in chosen]
+    for note in notes:
+        out(note)
+    return 1 if any(note.startswith("kept ") for note in notes) else 0
 
 
 def cmd_cleanup(args: argparse.Namespace) -> int:
-    options = Options(args.dry_run, args.record, args.discard, Path.home())
+    options = Options(args.dry_run, args.record, args.discard, Path.home(), args.end)
     return run(main_checkout(), os.environ, options)

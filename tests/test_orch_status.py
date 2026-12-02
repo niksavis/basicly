@@ -197,6 +197,7 @@ def test_hooks_write_the_session_state_without_herdr(
     record = json.loads((base / "sessions" / "sess-1.json").read_text(encoding="utf-8"))
     assert record["state"] == expected
     assert record["project"] == "project"
+    assert record["cwd"] == str(repo)
     assert capsys.readouterr().out == ""
 
 

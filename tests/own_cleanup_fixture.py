@@ -1,7 +1,8 @@
 from __future__ import annotations
 
+from collections.abc import Mapping
 from pathlib import Path
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Any
 
 from basicly import lane_owner, own_cleanup_run, tracker, worktree
 from basicly.checkout import git
@@ -53,7 +54,7 @@ def make_repo(tmp_path: Path) -> Path:
 
 def make_lane(main: Path, name: str, owner: str | None = SESSION) -> tuple[Path, str]:
     branch = f"harness/{name}"
-    path = main.parent / "lanes" / name
+    path = worktree.worktrees_root(main) / name
     git(["worktree", "add", "-q", "-b", branch, str(path), "main"], cwd=main)
     base = git(["rev-parse", "HEAD"], cwd=main).stdout.strip()
     head = commit(path, f"{name}.txt")
@@ -69,11 +70,11 @@ def land(main: Path, head: str) -> None:
     git(["push", "-q", "origin", "main"], cwd=main)
 
 
-def cleanup(
-    main: Path, home: Path, *, dry_run: bool = False, discard: tuple[str, ...] = (), env=ENV
-):
+def cleanup(main: Path, home: Path, env: Mapping[str, str] = ENV, **flags: Any) -> list[str]:
     lines: list[str] = []
-    options = own_cleanup_run.Options(dry_run, RECORD, list(discard), home)
+    discard = list(flags.get("discard", ()))
+    end, temp = bool(flags.get("end")), home.parent / "temp"
+    options = own_cleanup_run.Options(bool(flags.get("dry_run")), RECORD, discard, home, end, temp)
     own_cleanup_run.run(main, env, options, lines.append)
     return lines
 

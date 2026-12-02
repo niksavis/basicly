@@ -13,6 +13,7 @@ from tests.own_cleanup_fixture import (
     Ledger,
     branch_exists,
     cleanup,
+    commit,
     install_ledger,
     land,
     make_lane,
@@ -111,3 +112,35 @@ def test_dry_run_changes_nothing(main, ledger, tmp_path):
     assert verdict(lines, "lane").endswith(": delete")
     assert git(["for-each-ref", "refs/heads", "refs/tags"], cwd=main).stdout == refs
     assert path.exists() and scratch.is_dir() and ledger.comments == []
+
+
+@pytest.mark.usefixtures("ledger")
+def test_refuses_a_lane_whose_only_unlanded_work_is_a_merge_resolution(main, tmp_path):
+    path, head = make_lane(main, "lane")
+    first = commit(main, "main-side.txt")
+    git(["push", "-q", "origin", "main"], cwd=main)
+    land(main, head)
+    git(["merge", "-q", "--no-commit", "--no-ff", first], cwd=path)
+    (path / "resolution.txt").write_text("resolved", encoding="utf-8")
+    git(["add", "resolution.txt"], cwd=path)
+    git(["commit", "-q", "-m", "merge with resolution"], cwd=path)
+    cherry = git(["cherry", "origin/main", "harness/lane"], cwd=main).stdout
+    assert "+" not in cherry
+    assert "not merged: 1 commit(s)" in verdict(cleanup(main, tmp_path / "home"), "lane")
+    assert path.exists() and branch_exists(main, "lane")
+
+
+def test_refuses_a_lane_an_open_record_names_in_its_text(main, ledger, tmp_path):
+    path, head = make_lane(main, "lane-in-text")
+    land(main, head)
+    note = {"text": "work goes on in harness/lane-in-text"}
+    ledger.records.append({"id": "basicly-text", "status": "open", "comments": [note]})
+    lines = cleanup(main, tmp_path / "home")
+    assert "an open record names it as its lane: basicly-text" in verdict(lines, "lane-in-text")
+    assert path.exists()
+
+
+@pytest.mark.usefixtures("ledger")
+def test_dry_run_names_the_known_limit_of_the_live_check(main, tmp_path):
+    lines = cleanup(main, tmp_path / "home", dry_run=True)
+    assert any(line.startswith("known limit: a live session is seen only") for line in lines)
