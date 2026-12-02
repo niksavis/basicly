@@ -6,6 +6,44 @@ to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## v0.57.7 - 2026-12-02
+
+Delta: v0.57.6..v0.57.7
+
+This patch release repairs the Orchestrator's retro gate and tightens the orchestration kit. Each `SessionStart` of an Orchestrator session now appends to an append-only start log instead of rewriting `started_at`, so a resumed session no longer locks `orch send`, `decide` and `approve` behind a retro it cannot write (basicly-4act08k). `orch decide` and `orch approve` give two decisions in one second their own stamps and relay files (basicly-qpr2xmr.3.43), a voided brief names its cause (basicly-qpr2xmr.3.44), `orch status` shows a session blocked by a git hook (basicly-qpr2xmr.3.45), and `orch approve` needs a board task for an item the person approves (basicly-qpr2xmr.3.48). `orch pace` names the sessions to stop when the five-hour projection is over 100% (basicly-qpr2xmr.3.42), and `orch send --order` carries today's stop line and refuses a new order at the stop (basicly-d3k86c1). The orchestrator tracker guard follows a plain `cd` to the workspace and refuses a write to another vault (basicly-kobnu5w), and its refusal names the cwd and the reset command (basicly-qpr2xmr.3.46). The orchestration skill asks for evidence before a claim (basicly-qpr2xmr.3.47), the swarm skill collects each reply from the agent's output file (basicly-4dokmth), the standalone vault commit hook prints one notice line (basicly-ivg3hdi), and `worktree merge --close` closes the record after a landing from the lane's own engine (basicly-se5m5vh).
+
+### Added
+
+- **The swarm skill collects each reply from the agent's output file.** `scripts/collect.py --lens LENS --dir DIR --output FILE` writes the agent's last reply as `DIR/LENS.md` and refuses an output with no reply; the skill now keeps the artifact under review outside `DIR` (basicly-4dokmth).
+
+- **`orch pace` names the sessions to stop when the five-hour projection at reset is over 100%.** Its `stop:` line lists idle sessions first, then working sessions from the lowest priority, down to the number that fits (basicly-qpr2xmr.3.42).
+
+### Changed
+
+- `orch send --order` adds today's stop line from `orch pace` to the order's limits. `orch send --order` and `orch start --role worker` refuse a new order at or over today's stop and name `orch pace`; a `--purpose repair|stop` exempt use still passes. (basicly-d3k86c1)
+
+- **The orchestration skill asks for evidence before a claim.** It tells the orchestrator to cite a tool's file:line before it states how the tool behaves, to start a design proposal with an inventory of existing code, to pass the model on every Agent call, and to reset the working folder before a tracker write (basicly-qpr2xmr.3.47).
+
+- `orch approve` refuses an item the person approves, such as `reversible-delete`, `rule-change`, `deploy` or `settings-file-edit`, unless `--board-task ID` names the board task that shows it to the person, and the relay carries `Board task: ID`; the `orch decide` refusal of these items names that route. (basicly-qpr2xmr.3.48)
+
+### Fixed
+
+- Each `SessionStart` of an Orchestrator session appends one line to the append-only `.orchestrator/starts.jsonl` and no longer rewrites `started_at`; `orch retro add`, `--for-session` and the retro lock read runs from that log, so a resumed session neither skips a retro nor takes another run's records. (basicly-4act08k)
+
+- **The standalone vault commit hook prints one notice line, not the JSON report.** A commit that it accepts with a warning now shows one stderr line that starts with `notice:` and names the claim command to run, as the Lefthook runner does. A refusal still shows the refusal and the next command (basicly-ivg3hdi).
+
+- The orchestrator tracker guard lets a plain `cd` to the workspace, or the workspace ledger path, decide where a tracker write lands. It keeps the session folder in the check for any `cd` or wrapper it cannot follow, reads every kit write verb and `--vault`, and refuses a write to another vault. (basicly-kobnu5w)
+
+- `orch decide` and `orch approve` now give a second decision in the same second the next free second as its entry stamp and its own relay file, so it no longer fails after its entry is written, and `orch void` and the one-use check of `orch accept` tell the two apart. (basicly-qpr2xmr.3.43)
+
+- **orch names what voided the Orchestrator's brief.** When a session start, such as a context compaction, voids an earlier `orch brief`, `orch decide` and the other gated commands now refuse with the start's source and time, the time of the voided brief, and `run: orch brief` (basicly-qpr2xmr.3.44).
+
+- `orch status` now shows a session as `blocked`, with the stage and check that refused, after a git hook refuses its commit or push. Before, such a session still showed as `working`. The next successful commit or push, or `orch state set --state`, clears it. (basicly-qpr2xmr.3.45)
+
+- **orch-guard names the cwd and the reset command.** When it refuses an Orchestrator tracker write because the session cwd is inside a project, the refusal now names that cwd and the exact `cd <workspace>` command that resets it (basicly-qpr2xmr.3.46).
+
+- **`basicly worktree merge --close` now closes the record after a landing run from the lane's own engine.** It still prints the command that cleans up the lane from the base and exits 1 until that cleanup runs (basicly-se5m5vh).
+
 ## v0.57.6 - 2026-12-01
 
 Delta: v0.57.5..v0.57.6

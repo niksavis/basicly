@@ -1,1 +1,0 @@
-- **`basicly worktree merge --close` now closes the record after a landing run from the lane's own engine.** It still prints the command that cleans up the lane from the base and exits 1 until that cleanup runs (basicly-se5m5vh).

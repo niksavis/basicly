@@ -1,1 +1,0 @@
-- **The standalone vault commit hook prints one notice line, not the JSON report.** A commit that it accepts with a warning now shows one stderr line that starts with `notice:` and names the claim command to run, as the Lefthook runner does. A refusal still shows the refusal and the next command (basicly-ivg3hdi).
