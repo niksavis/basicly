@@ -280,7 +280,11 @@ def test_a_new_session_start_asks_for_orch_brief_again(
         return datetime(2026, 11, 19, 21, 0, tzinfo=UTC)
 
     event = {"hook_event_name": "SessionStart", "session_id": ORCH_ID, "cwd": str(workspace)}
+    first = store.read(store.session_path(workspace / ".orchestrator", ORCH_ID)).get("started_at")
     reporter.write_state({**event, **({"source": source} if source else {})}, {}, later)
+    saved = store.read(store.session_path(workspace / ".orchestrator", ORCH_ID))
+    assert saved.get("started_at") == (first or "2026-11-19T21:00:00+00:00")
+    assert saved["restarted_at"] == "2026-11-19T21:00:00+00:00"
     voided = (
         rf"orch decide refuses: a {named} at 2026-11-19T21:00:00\+00:00 voided the brief of "
         rf"{re.escape(str(briefed))}; run: orch brief"

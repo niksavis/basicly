@@ -10,6 +10,7 @@ from orch_state import relay_guard, store
 BRIEFED = "briefed_at"
 STARTED = "started_at"
 STARTED_BY = "started_by"
+RESTARTED = "restarted_at"
 RETRO_REQUIRED = "retro_required"
 RETRO_CHECKED = "retro_checked"
 GATED = frozenset({"decide", "approve", "send", "report", "start", "void"})
@@ -38,8 +39,13 @@ PROMPT_LINE = (
 )
 
 
+def latest_start(record: dict[str, object]) -> object:
+    restarted = record.get(RESTARTED)
+    return restarted if isinstance(restarted, str) and restarted else record.get(STARTED)
+
+
 def briefed(record: dict[str, object]) -> bool:
-    done, began = record.get(BRIEFED), record.get(STARTED)
+    done, began = record.get(BRIEFED), latest_start(record)
     if not isinstance(done, str):
         return False
     return not isinstance(began, str) or done >= began
@@ -74,7 +80,7 @@ def gate(group: str, cwd: Path, environ: dict[str, str]) -> None:
             VOIDED.format(
                 group=group,
                 source=source if isinstance(source, str) and source else "session start",
-                started=record.get(STARTED),
+                started=latest_start(record),
                 briefed=record.get(BRIEFED),
                 open=opened,
             )
@@ -100,15 +106,23 @@ def when(value: object) -> datetime | None:
         return None
 
 
+def first_start(record: dict[str, object]) -> datetime | None:
+    began = when(record.get(STARTED))
+    done = when(record.get(BRIEFED))
+    if began is None or done is None:
+        return began
+    return min(began, done)
+
+
 def previous(root: Path, session: str) -> tuple[str, dict[str, object]] | None:
-    own = when(store.read(store.session_path(root, session)).get(STARTED))
+    own = first_start(store.read(store.session_path(root, session)))
     folder = root / store.SESSIONS
     if own is None or not folder.is_dir():
         return None
     found: list[tuple[datetime, str, dict[str, object]]] = []
     for path in folder.glob("*.json"):
         found_record = store.read(path)
-        began = when(found_record.get(STARTED))
+        began = first_start(found_record)
         named = relay_guard.reserved(found_record.get("name"))
         if path.stem != session and named and began is not None and began < own:
             found.append((began, path.stem, found_record))
