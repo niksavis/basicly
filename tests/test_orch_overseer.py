@@ -114,6 +114,7 @@ def test_the_hook_blocks_a_refused_tool_call_and_only_informs_at_session_start(
 
     assert code == hook.BLOCK
     assert "0 live Orchestrator" in text
+    assert "orch overseer check" in text
     assert start_code == 0
     assert "orch overseer check" in start_text
 
@@ -128,6 +129,7 @@ def test_an_overseer_subagent_is_refused(workspace: Path) -> None:
     refused = decide(workspace, {**event(FIRST), "agent_id": "a-1"})
     assert refused is not None
     assert "main session" in refused
+    assert "orch overseer check" in refused
 
 
 @pytest.mark.parametrize("setup", ["none", "two", "other-host", "dead"])
@@ -148,6 +150,7 @@ def test_an_overseer_starts_only_under_exactly_one_live_orchestrator_on_this_hos
 
     assert refused is not None
     assert "exactly one" in refused
+    assert "orch overseer check" in refused
     assert seat(workspace) == {}
 
 
@@ -167,6 +170,7 @@ def test_a_live_seat_from_another_host_refuses_the_start(workspace: Path) -> Non
 
     assert refused is not None
     assert "machine-2" in refused
+    assert "orch overseer check" in refused
 
 
 def test_a_seat_with_an_expired_lease_is_taken_over(workspace: Path) -> None:
@@ -210,13 +214,60 @@ def test_sleep_refuses_without_a_cadence_and_for_another_session(workspace: Path
         overseer.sleep(root, {"CLAUDE_CODE_SESSION_ID": SECOND}, NOW)
 
 
-def test_a_released_overseer_is_refused_its_next_tool_call(workspace: Path) -> None:
+def test_a_released_overseer_is_refused_at_its_next_tool_call(workspace: Path) -> None:
+    root = workspace / ".orchestrator"
+    decide(workspace, event(FIRST, "SessionStart"))
+    overseer.release(root, {"CLAUDE_CODE_SESSION_ID": FIRST}, NOW)
+
+    refused = decide(workspace, event(FIRST), now=NOW + timedelta(minutes=1))
+
+    assert refused is not None
+    assert "stopped or released" in refused
+    assert seat(workspace)["lease_until"] == ""
+    assert seat(workspace)["released_at"] == NOW.isoformat(timespec="seconds")
+
+
+def test_a_new_session_takes_the_seat_after_a_release(workspace: Path) -> None:
     root = workspace / ".orchestrator"
     decide(workspace, event(FIRST, "SessionStart"))
     overseer.release(root, {"CLAUDE_CODE_SESSION_ID": FIRST}, NOW)
 
     assert overseer.check(root, NOW, alive, HOST).startswith("no Overseer is live")
     assert decide(workspace, event(SECOND), pid=300) is None
+    assert seat(workspace)["session"] == SECOND
+
+
+def test_an_overseer_stopped_for_an_unread_stop_request_stays_stopped(workspace: Path) -> None:
+    root = workspace / ".orchestrator"
+    decide(workspace, event(FIRST, "SessionStart"))
+    overseer.stop(
+        root, argparse.Namespace(wait=False, force=False), lambda: NOW, overseer.Place(alive, HOST)
+    )
+    decide(workspace, event(FIRST), now=NOW + timedelta(minutes=5))
+    later = NOW + timedelta(minutes=11)
+    overseer.check(root, later, alive, HOST)
+
+    refused = decide(workspace, event(FIRST), now=later)
+
+    assert refused is not None
+    assert "stopped or released" in refused
+    assert seat(workspace)["stop_request"] == NOW.isoformat(timespec="seconds")
+    assert seat(workspace)["stopped_at"] == later.isoformat(timespec="seconds")
+    assert seat(workspace)["lease_until"] == ""
+
+
+def test_after_a_dead_parent_stop_the_old_overseer_stays_out_and_a_new_one_starts(
+    workspace: Path,
+) -> None:
+    root = workspace / ".orchestrator"
+    decide(workspace, event(FIRST, "SessionStart"))
+    orchestrator(root, ORCH, pid=999)
+    overseer.check(root, NOW, alive, HOST)
+    orchestrator(root, "44444444-orchestrator", pid=100)
+
+    assert decide(workspace, event(FIRST)) is not None
+    assert decide(workspace, event(SECOND), pid=300) is None
+    assert seat(workspace)["parent_session"] == "44444444-orchestrator"
 
 
 def test_two_simultaneous_starts_admit_exactly_one(
