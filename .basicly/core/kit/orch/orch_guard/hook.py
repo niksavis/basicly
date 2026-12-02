@@ -4,6 +4,7 @@ import json
 import re
 import shlex
 import sys
+import tomllib
 from pathlib import Path
 
 ROLE = "orchestrator"
@@ -43,7 +44,23 @@ def housed(folder: Path) -> Path | None:
     return project
 
 
-TRACKER_WRITES = frozenset({"comment", "create", "claim", "close", "update"})
+TRACKER_WRITES = frozenset({
+    "assign",
+    "child",
+    "claim",
+    "close",
+    "comment",
+    "confirm",
+    "create",
+    "dep",
+    "mark-ready",
+    "review",
+    "unassign",
+    "update",
+})
+SUBSTITUTION = re.compile(r"\$[({]|`|[<>]\(")
+FLATTEN = re.compile(r"\$\(|`|[<>]\(|\)|[\"']")
+TRACKER_CONFIG = ".basicly-tracker.toml"
 FOLDER_FLAGS = frozenset({"-C", "-D", "--directory", "--project", "--chdir", "--cwd", "--wd"})
 UV_VALUE_FLAGS = frozenset({"--directory", "--project", "--python"})
 UV_FLAGS = frozenset({"--no-project", "--frozen", "--locked", "--offline", "--quiet", "-q"})
@@ -57,9 +74,32 @@ DIRECTORY_COMMANDS = frozenset({"cd", "pushd", "popd"})
 def _tracker_write(words: list[str]) -> bool:
     for at, word in enumerate(words[:-1]):
         verb = words[at + 1]
+        if word == "tracker" and verb == "write":
+            return True
         if verb in TRACKER_WRITES and (word == "tracker" or word.endswith("tracker/cli.py")):
             return True
     return False
+
+
+def _vault_given(segment: list[str]) -> str | None:
+    for at, word in enumerate(segment):
+        if word == "--vault":
+            return segment[at + 1] if at + 1 < len(segment) else ""
+        if word.startswith("--vault="):
+            return word[len("--vault=") :]
+    return None
+
+
+def _own_vault(folder: Path) -> str | None:
+    for place in (folder, *folder.parents):
+        config = place / TRACKER_CONFIG
+        if config.is_file():
+            try:
+                found = tomllib.loads(config.read_text(encoding="utf-8")).get("vault")
+            except OSError, ValueError:
+                return None
+            return found if isinstance(found, str) else None
+    return None
 
 
 def _words(command: str) -> list[str]:
@@ -143,8 +183,10 @@ def _write_folder(segment: list[str], here: Path) -> tuple[Path, bool]:
     return folder, plain
 
 
-def _targets(words: list[str], cwd: Path) -> list[Path]:
-    found, moves, here, followed = [], [], cwd, True
+def _targets(words: list[str], cwd: Path, followed: bool, foreign: list[str]) -> list[Path]:
+    found: list[Path] = []
+    moves: list[Path] = []
+    here = cwd
     if any(word in GROUPING or "`" in word for word in words):
         followed = False
     for before, segment, after in _segments(words):
@@ -173,6 +215,11 @@ def _targets(words: list[str], cwd: Path) -> list[Path]:
             if not _direct(segment) or before not in {"", "&&"}:
                 followed = False
                 moves += [here / word for word in segment if (here / word).is_dir()]
+            vault = _vault_given(segment)
+            if vault is not None:
+                followed = False
+                if vault != _own_vault(folder.resolve()):
+                    foreign.append(vault)
             found.append(folder)
     return found if followed else [cwd, *moves, *found]
 
@@ -183,11 +230,20 @@ def tracker_refusal(event: dict[str, object]) -> str | None:
     cwd = event.get("cwd")
     if not isinstance(command, str) or not cwd:
         return None
-    words = _words(command)
+    hidden = SUBSTITUTION.search(command) is not None
+    words = _words(FLATTEN.sub(" ; ", command) if hidden else command)
     if not _tracker_write(words):
         return None
     here = Path(str(cwd))
-    for folder in _targets(words, here):
+    foreign: list[str] = []
+    targets = _targets(words, here, not hidden, foreign)
+    if foreign:
+        return (
+            f"orchestrator tracker guard: this tracker write names --vault {foreign[0]}, which "
+            "is not the vault of the folder it runs in. The orchestrator writes only its own "
+            "vault. Send the exact comment or change to the session of that vault's project."
+        )
+    for folder in targets:
         project = housed(folder.resolve())
         if project is None:
             continue

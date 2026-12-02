@@ -165,6 +165,33 @@ def test_refuses_an_edit_in_the_project_that_holds_the_orchestrator_cwd(workspac
         (".", "sudo -D project basicly tracker close acme-1 --reason done"),
         (".", "nsenter --wd=project basicly tracker close acme-1 --reason done"),
         ("project", "cd {workspace} && X=1 basicly tracker close acme-1 --reason done"),
+        (
+            "project",
+            "cd {workspace} && basicly tracker comment dev-1 --text "
+            '"$(cd project && basicly tracker close acme-1 --reason d)"',
+        ),
+        (
+            "project",
+            "cd {workspace} && basicly tracker comment dev-1 --text "
+            '"$(cd project; basicly tracker close acme-1 --reason d)"',
+        ),
+        (
+            ".",
+            'basicly tracker comment dev-1 --text "$(cd project && basicly tracker close acme-1)"',
+        ),
+        (
+            "project",
+            "cd .. && basicly tracker comment acme-1 --vault https://example.org/v --text hi",
+        ),
+        (
+            "project",
+            "cd .. && python3 .basicly/core/kit/tracker/cli.py comment .basicly/ledger acme-1 "
+            "--vault=https://example.org/v --text hi",
+        ),
+        (".", "basicly tracker comment acme-1 --vault https://example.org/v --text hi"),
+        ("project", "basicly tracker write -- mark-ready acme-1"),
+        ("project", "basicly tracker write assign acme-1"),
+        ("project", "python3 .basicly/core/kit/tracker/cli.py dep .basicly/ledger acme-1 acme-2"),
     ],
     ids=[
         "cwd",
@@ -200,14 +227,27 @@ def test_refuses_an_edit_in_the_project_that_holds_the_orchestrator_cwd(workspac
         "sudo-directory",
         "nsenter-wd",
         "assignment-prefix",
+        "substitution-and",
+        "substitution-semicolon",
+        "substitution-from-workspace",
+        "vault",
+        "vault-equals-cli",
+        "vault-from-workspace",
+        "tracker-write-dashes",
+        "tracker-write",
+        "kit-verb-dep",
     ],
 )
 def test_refuses_a_tracker_write_that_lands_in_a_project(
     workspace: Path, folder: str, command: str
 ) -> None:
     (workspace / "project" / "src").mkdir()
+    (workspace / ".basicly-tracker.toml").write_text('vault = "https://example.org/ws"\n')
     message = hook.refusal(bash(workspace / folder, command.format(workspace=workspace)))
     assert message is not None
+    if "--vault" in command:
+        assert "names --vault https://example.org/v" in message
+        return
     assert f"lands in the project {workspace / 'project'}" in message
     in_project = folder == "project"
     assert (f"The session cwd is {workspace / folder}, inside" in message) is in_project
@@ -256,3 +296,14 @@ def test_the_orchestrator_agent_hands_shell_commands_to_the_guard() -> None:
         encoding="utf-8"
     )
     assert 'matcher: "Edit|Write|MultiEdit|NotebookEdit|Bash"' in agent
+
+
+def test_the_guard_counts_every_kit_only_tracker_verb_as_a_write() -> None:
+    verbs = importlib.import_module("basicly.tracker_kit_verbs")
+    assert verbs.KIT_ONLY_VERBS == hook.TRACKER_WRITES
+
+
+def test_allows_a_tracker_write_that_names_the_workspace_vault(workspace: Path) -> None:
+    (workspace / ".basicly-tracker.toml").write_text('vault = "https://example.org/ws"\n')
+    command = "basicly tracker comment dev-1 --vault https://example.org/ws --text hi"
+    assert hook.refusal(bash(workspace, command)) is None
