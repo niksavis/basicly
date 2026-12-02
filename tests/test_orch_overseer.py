@@ -245,3 +245,18 @@ def test_the_host_is_the_machine_id(tmp_path: Path, monkeypatch: pytest.MonkeyPa
     monkeypatch.setattr(store, "MACHINE_ID", path)
 
     assert store.host() == "abc123"
+
+
+def test_a_seat_check_that_fails_refuses_the_tool_call(
+    workspace: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    def broken(*_args: object) -> None:
+        raise OSError("disk")
+
+    monkeypatch.setattr(overseer, "admit", broken)
+    payload = {"cwd": str(workspace), **event(FIRST)}
+
+    code, text = hook.run(json.dumps(payload), {})
+
+    assert code == hook.BLOCK
+    assert "seat check failed (OSError)" in text

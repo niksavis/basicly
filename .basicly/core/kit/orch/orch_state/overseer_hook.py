@@ -7,6 +7,7 @@ from collections.abc import Callable
 from pathlib import Path
 
 import runner
+from orch_lessons.log import RefusedError
 
 from orch_state import overseer, store
 
@@ -68,7 +69,7 @@ def run(raw: str, environ: dict[str, str]) -> tuple[int, str]:
         return 0, ""
     try:
         refused = decide(event, environ)
-    except Exception as failed:  # noqa: BLE001
+    except (RefusedError, OSError, ValueError, TypeError, KeyError, AttributeError) as failed:
         gated = event.get("agent_type") == overseer.ROLE
         refused = (
             f"Overseer refused: the seat check failed ({type(failed).__name__}). "

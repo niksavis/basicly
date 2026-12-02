@@ -13,6 +13,9 @@ from pathlib import Path
 
 from orch_lessons.log import MARKER
 
+if sys.platform == "win32":
+    import winreg
+
 FORMAT = 1
 PROCESS_PLATFORM = "linux"
 PROCESS_FIELDS = ("pid", "pid_start")
@@ -99,8 +102,6 @@ def host() -> str:
         if found:
             return found
     if sys.platform == "win32":
-        import winreg  # noqa: PLC0415 - the registry module exists only on Windows
-
         with (
             contextlib.suppress(OSError),
             winreg.OpenKey(winreg.HKEY_LOCAL_MACHINE, MACHINE_KEY) as key,
