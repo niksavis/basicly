@@ -126,14 +126,149 @@ def test_refuses_an_edit_in_the_project_that_holds_the_orchestrator_cwd(workspac
             "project",
             "python3 .basicly/core/kit/tracker/cli.py update .basicly/ledger acme-1 --status open",
         ),
+        (
+            ".",
+            "basicly tracker comment dev-1 --text hi && cd project && "
+            "basicly tracker close acme-1 --reason done",
+        ),
+        ("project", "(cd {workspace}) && basicly tracker close acme-1 --reason done"),
+        ("project", "cd {workspace} && cd - && basicly tracker close acme-1 --reason done"),
+        ("project", "cd ~ && basicly tracker close acme-1 --reason done"),
+        ("project", "cd $OLDPWD && basicly tracker close acme-1 --reason done"),
+        ("project", "cd {workspace}/missing; basicly tracker close acme-1 --reason done"),
+        ("project", "cd {workspace}; basicly tracker close acme-1 --reason done"),
+        ("project", "pushd {workspace} && basicly tracker close acme-1 --reason done"),
+        ("project", "false || cd ..; basicly tracker close acme-1 --reason done"),
+        ("project", "echo cd .. && basicly tracker close acme-1 --reason done"),
+        ("project", "cd .. | basicly tracker close acme-1 --reason done"),
+        ("project", "basicly tracker comment acme-1 --text {workspace}/.basicly/ledger"),
+        (
+            ".",
+            "python3 project/.basicly/core/kit/tracker/cli.py comment "
+            "project/.basicly/ledger/ acme-1 --text hi",
+        ),
+        (".", "uv run --directory=project basicly tracker claim acme-1"),
+        (".", "cd ..&&cd {workspace}/project&&basicly tracker close acme-1 --reason done"),
+        (".", "builtin cd project && basicly tracker close acme-1 --reason done"),
+        ("project", "cd src && basicly tracker comment dev-1 --text hi"),
+        ("project", "cd {workspace}/project/src/.. && basicly tracker comment dev-1 --text hi"),
+        (".", "env --chdir=project basicly tracker close acme-1 --reason done"),
+        (".", "env --chdir project basicly tracker close acme-1 --reason done"),
+        (".", "env -Cproject basicly tracker close acme-1 --reason done"),
+        (
+            "project",
+            "cd {workspace} && env --chdir=project basicly tracker close acme-1 --reason done",
+        ),
+        (".", "find project/src -execdir basicly tracker close acme-1 --reason done ;"),
+        ("project", "cd {workspace} && nice basicly tracker close acme-1 --reason done"),
+        (".", "make -C project tracker close acme-1"),
+        (".", "sudo -D project basicly tracker close acme-1 --reason done"),
+        (".", "nsenter --wd=project basicly tracker close acme-1 --reason done"),
+        ("project", "cd {workspace} && X=1 basicly tracker close acme-1 --reason done"),
+        (
+            "project",
+            "cd {workspace} && basicly tracker comment dev-1 --text "
+            '"$(cd project && basicly tracker close acme-1 --reason d)"',
+        ),
+        (
+            "project",
+            "cd {workspace} && basicly tracker comment dev-1 --text "
+            '"$(cd project; basicly tracker close acme-1 --reason d)"',
+        ),
+        (
+            ".",
+            'basicly tracker comment dev-1 --text "$(cd project && basicly tracker close acme-1)"',
+        ),
+        (
+            "project",
+            "cd .. && basicly tracker comment acme-1 --vault https://example.org/v --text hi",
+        ),
+        (
+            "project",
+            "cd .. && python3 .basicly/core/kit/tracker/cli.py comment .basicly/ledger acme-1 "
+            "--vault=https://example.org/v --text hi",
+        ),
+        (".", "basicly tracker comment acme-1 --vault https://example.org/v --text hi"),
+        ("project", "basicly tracker write -- mark-ready acme-1"),
+        ("project", "basicly tracker write assign acme-1"),
+        ("project", "python3 .basicly/core/kit/tracker/cli.py dep .basicly/ledger acme-1 acme-2"),
+        (
+            "project",
+            "cd {workspace} && basicly tracker comment dev-1 a#;cd project;"
+            "basicly tracker comment acme-1 body",
+        ),
+        (".", "$'cd' ./project && basicly tracker comment acme-1 --text hi"),
+        (".", "$'pushd' ./project && basicly tracker comment acme-1 --text hi"),
+        (
+            "project",
+            "echo a#; python3 .basicly/core/kit/tracker/cli.py create .basicly/ledger --title x",
+        ),
+        ("project", "echo a#; basicly tracker comment b-1 x"),
+        ("project", "uv run --project {workspace} basicly tracker create --title x"),
+        ("project", "uv run --project={workspace} basicly tracker create --title x"),
     ],
-    ids=["cwd", "cd", "directory", "ledger-path", "cli-in-cwd"],
+    ids=[
+        "cwd",
+        "cd",
+        "directory",
+        "ledger-path",
+        "cli-in-cwd",
+        "second-write",
+        "subshell-cd",
+        "cd-back",
+        "cd-home",
+        "cd-variable",
+        "failed-cd",
+        "cd-semicolon",
+        "pushd",
+        "cd-after-or",
+        "cd-as-argument",
+        "cd-in-pipeline",
+        "ledger-in-text",
+        "ledger-trailing-slash",
+        "directory-equals",
+        "glued-cd",
+        "builtin-cd",
+        "cd-bare-name",
+        "dotdot-after-name",
+        "env-chdir-equals",
+        "env-chdir",
+        "env-short-glued",
+        "cd-then-env-chdir",
+        "find-execdir",
+        "nice",
+        "make-directory",
+        "sudo-directory",
+        "nsenter-wd",
+        "assignment-prefix",
+        "substitution-and",
+        "substitution-semicolon",
+        "substitution-from-workspace",
+        "vault",
+        "vault-equals-cli",
+        "vault-from-workspace",
+        "tracker-write-dashes",
+        "tracker-write",
+        "kit-verb-dep",
+        "hash-mid-word",
+        "ansi-quoted-cd",
+        "ansi-quoted-pushd",
+        "hash-hides-cli-create",
+        "hash-hides-comment",
+        "uv-project-keeps-the-folder",
+        "uv-project-equals-keeps-the-folder",
+    ],
 )
 def test_refuses_a_tracker_write_that_lands_in_a_project(
     workspace: Path, folder: str, command: str
 ) -> None:
-    message = hook.refusal(bash(workspace / folder, command))
+    (workspace / "project" / "src").mkdir()
+    (workspace / ".basicly-tracker.toml").write_text('vault = "https://example.org/ws"\n')
+    message = hook.refusal(bash(workspace / folder, command.format(workspace=workspace)))
     assert message is not None
+    if "--vault" in command:
+        assert "names --vault https://example.org/v" in message
+        return
     assert f"lands in the project {workspace / 'project'}" in message
     in_project = folder == "project"
     assert (f"The session cwd is {workspace / folder}, inside" in message) is in_project
@@ -147,13 +282,34 @@ def test_refuses_a_tracker_write_that_lands_in_a_project(
         ("project", "basicly tracker ready"),
         ("project", "python3 .basicly/core/kit/tracker/cli.py list .basicly/ledger"),
         (".", "basicly tracker comment dev-1 --text hi"),
+        (
+            "project",
+            "cd {workspace} && python3 .basicly/core/kit/tracker/cli.py comment "
+            ".basicly/ledger dev-1 --text hi",
+        ),
+        ("project", "cd .. && basicly tracker close dev-1 --reason done"),
+        (
+            "project",
+            "python3 {workspace}/.basicly/core/kit/tracker/cli.py comment "
+            "{workspace}/.basicly/ledger dev-1 --text hi",
+        ),
+        ("project", "uv run --directory {workspace} basicly tracker claim dev-1"),
     ],
-    ids=["show", "ready", "list", "workspace-write"],
+    ids=[
+        "show",
+        "ready",
+        "list",
+        "workspace-write",
+        "cd-workspace-ledger",
+        "cd-up",
+        "workspace-ledger-path",
+        "workspace-directory",
+    ],
 )
 def test_allows_a_tracker_read_and_a_workspace_tracker_write(
     workspace: Path, folder: str, command: str
 ) -> None:
-    assert hook.refusal(bash(workspace / folder, command)) is None
+    assert hook.refusal(bash(workspace / folder, command.format(workspace=workspace))) is None
 
 
 def test_the_orchestrator_agent_hands_shell_commands_to_the_guard() -> None:
@@ -161,3 +317,56 @@ def test_the_orchestrator_agent_hands_shell_commands_to_the_guard() -> None:
         encoding="utf-8"
     )
     assert 'matcher: "Edit|Write|MultiEdit|NotebookEdit|Bash"' in agent
+
+
+def test_the_guard_counts_every_kit_only_tracker_verb_as_a_write() -> None:
+    verbs = importlib.import_module("basicly.tracker_kit_verbs")
+    assert verbs.KIT_ONLY_VERBS == hook.TRACKER_WRITES
+
+
+def test_allows_a_tracker_write_that_names_the_workspace_vault(workspace: Path) -> None:
+    (workspace / ".basicly-tracker.toml").write_text('vault = "https://example.org/ws"\n')
+    command = "basicly tracker comment dev-1 --vault https://example.org/ws --text hi"
+    assert hook.refusal(bash(workspace, command)) is None
+
+
+@pytest.mark.parametrize(
+    "command",
+    [
+        "(cd ws) && basicly tracker close acme-1",
+        "cd ws && cd - && basicly tracker close acme-1",
+        "cd ~ && basicly tracker close acme-1",
+        "cd $OLDPWD && basicly tracker close acme-1",
+        "cd ws; basicly tracker close acme-1",
+        "pushd ws && basicly tracker close acme-1",
+        "false || cd ..; basicly tracker close acme-1",
+        "echo cd .. && basicly tracker close acme-1",
+        "cd .. | basicly tracker close acme-1",
+        "cd ..&&cd ws/project&&basicly tracker close acme-1",
+        "builtin cd project && basicly tracker close acme-1",
+        "find project -execdir basicly tracker close acme-1 ;",
+        'basicly tracker comment dev-1 --text "$(cd project && basicly tracker close acme-1)"',
+        "basicly tracker comment dev-1 --text `cd project`",
+        "basicly tracker comment dev-1 a#;cd project;basicly tracker comment acme-1 body",
+        "basicly tracker comment dev-1 --text hi > out",
+        "$'cd' ./project && basicly tracker comment acme-1 --text hi",
+        "$'pushd' ./project && basicly tracker comment acme-1 --text hi",
+        "cd ws && basicly tracker comment dev-1 --text 'a\\b'",
+        "cd ws && basicly tracker comment dev-1 && basicly tracker close acme-1",
+    ],
+)
+def test_the_strict_grammar_does_not_match_an_earlier_evasion(command: str) -> None:
+    assert hook.STRICT.fullmatch(command) is None
+
+
+@pytest.mark.parametrize(
+    "command",
+    [
+        "cd /ws && python3 .basicly/core/kit/tracker/cli.py comment "
+        ".basicly/ledger dev-1 --text hi",
+        "cd .. && basicly tracker comment dev-1 --text 'two words'",
+        'basicly tracker comment dev-1 --text "a note, with: marks"',
+    ],
+)
+def test_the_strict_grammar_matches_a_plain_workspace_write(command: str) -> None:
+    assert hook.STRICT.fullmatch(command) is not None
