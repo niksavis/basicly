@@ -101,7 +101,7 @@ def has_retro(comments: list[str], session_line: str, started: datetime) -> bool
     return False
 
 
-def _orchestrator(cwd: Path, environ: dict[str, str]) -> tuple[str, datetime] | None:
+def _orchestrator(cwd: Path, environ: dict[str, str]) -> tuple[str, datetime, datetime] | None:
     root = store.find(cwd, environ)
     session = relay_guard.caller(environ)
     if root is None or not session:
@@ -109,13 +109,14 @@ def _orchestrator(cwd: Path, environ: dict[str, str]) -> tuple[str, datetime] | 
     found = store.read(store.session_path(root, session))
     if not relay_guard.reserved(found.get("name")):
         return None
-    started = start_steps.first_start(found)
-    if started is None:
+    started = start_steps.retro_start(root, session)
+    latest = start_steps.last_start(found)
+    if started is None or latest is None:
         raise RefusedError(
             "this Orchestrator session has no start time in the orch store; run orch brief "
             "from its SessionStart hook first"
         )
-    return relay_guard.SESSION_LINE.format(short=session[:8]), started
+    return relay_guard.SESSION_LINE.format(short=session[:8]), started, latest
 
 
 def _predecessor(
@@ -161,10 +162,10 @@ def run(args: argparse.Namespace, cwd: Path, environ: dict[str, str]) -> int:
     found = _orchestrator(cwd, environ)
     if found is None:
         raise RefusedError("orch retro add runs only in the session named Orchestrator")
-    _, started = found
+    _, started, latest = found
     before = None
     if args.for_session:
-        before = started
+        before = latest
         session_line, started = _predecessor(cwd, environ, args.for_session, before)
     workspace = log.repo_root(cwd)
     names = ids(args.improvements)
@@ -190,7 +191,7 @@ def require(
     found = _orchestrator(cwd, environ)
     if found is None:
         return
-    session_line, started = found
+    session_line, started, _ = found
     tracker = tracker or record.Tracker(log.repo_root(cwd))
     target = named or record.find(tracker)
     if not has_retro(tracker.comments(target), session_line, started):

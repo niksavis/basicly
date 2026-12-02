@@ -183,6 +183,24 @@ def test_a_previous_session_with_no_retro_locks_send_until_a_retro_names_it(
 
 
 @pytest.mark.usefixtures("orchestrator")
+def test_a_resumed_session_writes_the_retro_of_a_session_that_ran_between(repo: Path) -> None:
+    store = importlib.import_module("orch_state.store")
+    base = repo / ".orchestrator"
+    first = {"started_at": "2026-11-18T16:00:00+00:00", "briefed_at": START}
+    store.save(base, "s1", {**first, "restarted_at": START}, lambda: T0)
+    between = {"name": "Orchestrator", "started_at": EARLY, "retro_required": True}
+    store.save(base, "s0", between, lambda: T0)
+    with pytest.raises(log.RefusedError, match=r"--for-session s0"):
+        cli.run(list(SEND), repo, SESSION)
+
+    argv = ["retro", "add", "--repo", "proj", "--improvements", "kit-old", "--refusals", "0"]
+    with pytest.raises(log.RefusedError, match=r"created before this session started"):
+        cli.run(argv, repo, SESSION)
+    assert cli.run([*argv, "--for-session", "s0"], repo, SESSION) == 0
+    assert cli.run(list(SEND), repo, SESSION) == 0
+
+
+@pytest.mark.usefixtures("orchestrator")
 def test_a_retro_for_a_previous_session_refuses_an_id_filed_after_this_session_started(
     repo: Path,
 ) -> None:
