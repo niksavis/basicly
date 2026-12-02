@@ -252,15 +252,17 @@ def note(
     tracker: record.Tracker | None = None,
 ) -> str:
     by = getattr(args, "by", "manual")
+    comment = getattr(args, "comment", None)
     _, _, windows = fresh(environ, now)
     five = windows["five_hour"]
     used, resets = float(five["used_percentage"]), int(five["resets_at"])  # type: ignore[arg-type, call-overload]
-    found = tracker or record.Tracker(log.repo_root(cwd))
     head = f"five_hour={used:.1f} resets_at={resets}"
     if args.moment == "start":
         text = f"{START_MARK} {head}{working(cwd, environ)} by={by}"
-        found.comment(args.record, text)
+        write = comment or (tracker or record.Tracker(log.repo_root(cwd))).comment
+        write(args.record, text)
         return f"noted on {args.record}: {text}"
+    found = tracker or record.Tracker(log.repo_root(cwd))
     shown = json.loads(found.runner([*found.base, "show", found.ledger, args.record]))
     notes = shown.get("comment_log", []) if isinstance(shown, dict) else []
     starts = [
@@ -297,7 +299,8 @@ def auto(cwd: Path, environ: dict[str, str], args: argparse.Namespace) -> bool:
         repo = log.repo_root(cwd)
         if not (repo / VAULT_CONFIG).is_file():
             return False
-        note(args, cwd, environ, now_s(), record.Tracker(repo, quick))
+        tracker = None if getattr(args, "comment", None) else record.Tracker(repo, quick)
+        note(args, cwd, environ, now_s(), tracker)
     except RefusedError, OSError, ValueError, KeyError, TypeError:
         return False
     return True
