@@ -26,7 +26,7 @@ from orch_relay import (
     uses,
     void,
 )
-from orch_state import commands, goal_gate, goals, relay_guard, start_steps, store
+from orch_state import commands, goal_gate, goals, overseer, relay_guard, start_steps, store
 
 from orch_lessons import doctor, log, retro
 
@@ -387,6 +387,8 @@ def run(argv: list[str], cwd: Path, environ: dict[str, str]) -> int:
         report = doctor.run(cwd, environ)
         print("\n".join(report.lines))
         return 1 if report.failed else 0
+    if (args.group, args.action) == ("lessons", "end-session"):
+        overseer.require_stopped(store.find(cwd, environ), log.utc_now(), store.alive, store.host())
     root = log.find_root(cwd, environ)
     scan = log.scanner(log.repo_root(cwd))
     if (args.group, args.action) == ("lessons", "end-session"):

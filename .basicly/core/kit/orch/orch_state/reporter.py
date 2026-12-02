@@ -9,7 +9,7 @@ from pathlib import Path
 
 import runner
 
-from orch_state import commands, herdr, relay_guard, start_steps, store
+from orch_state import commands, herdr, overseer, relay_guard, start_steps, store
 
 INPUT_MAX = 1_000_000
 BLOCKED_TTL_MS = 600_000
@@ -147,7 +147,12 @@ def write_state(event: dict[str, object], environ: dict[str, str], clock: store.
         claims_ok = not relay_guard.second_refused(root, session, clock)
     else:
         claims_ok = not claims
-    if named and not keeps_reserved and claims_ok:
+    if (
+        named
+        and not keeps_reserved
+        and claims_ok
+        and overseer.canonical(named) != overseer.OVERSEER
+    ):
         changes["name"] = named
     saved = store.save(root, session, changes, clock)
     if starting and relay_guard.reserved(saved.get("name")):

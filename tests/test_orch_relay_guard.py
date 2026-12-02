@@ -86,13 +86,18 @@ def test_an_orch_session_id_alone_is_ignored(workspace: Path) -> None:
         guard.check("approve", workspace, {"ORCH_SESSION_ID": ORCH_ID}, _clock)
 
 
-def test_orch_state_set_cannot_claim_the_orchestrator_name(workspace: Path) -> None:
+@pytest.mark.parametrize(
+    ("given", "reserved"), [("orchestrator", "Orchestrator"), ("overseer ", "Overseer")]
+)
+def test_orch_state_set_cannot_claim_a_reserved_name(
+    workspace: Path, given: str, reserved: str
+) -> None:
     commands = importlib.import_module("orch_state.commands")
     args = argparse.Namespace(
-        name="orchestrator", now=None, next=None, waiting=None, state=None, session=None
+        name=given, now=None, next=None, waiting=None, state=None, session=None
     )
 
-    with pytest.raises(log.RefusedError, match="cannot give or change the name Orchestrator"):
+    with pytest.raises(log.RefusedError, match=f"cannot give or change the name {reserved}"):
         commands.set_state(args, workspace, {guard.HARNESS_ENV: WORKER_ID}, _clock)
 
 
