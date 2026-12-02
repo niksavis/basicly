@@ -179,7 +179,7 @@ def test_a_previous_session_with_no_retro_locks_send_until_a_retro_names_it(
     assert cli.run(list(SEND), repo, SESSION) == 0
     store = importlib.import_module("orch_state.store")
     saved = store.read(store.session_path(repo / ".orchestrator", "s1"))
-    assert saved["retro_checked"] == "s0"
+    assert saved["retro_checked"] == f"s0@{RESTARTED if restarted else EARLY}"
 
 
 @pytest.mark.usefixtures("orchestrator")
@@ -203,6 +203,44 @@ def test_a_resumed_session_writes_the_retro_of_a_session_that_ran_between(repo: 
     store.save(base, "s2", {**resumed, "restarted_at": RESTARTED}, lambda: T0)
     with pytest.raises(log.RefusedError, match=r"created before this session started"):
         cli.run([*argv, "--for-session", "s2"], repo, SESSION)
+
+
+def _retro_note(session: str, stamp: str) -> str:
+    retro = importlib.import_module("orch_lessons.retro")
+    guard = importlib.import_module("orch_state.relay_guard")
+    return retro.text(stamp, guard.SESSION_LINE.format(short=session[:8]), "proj", ["kit-old"], 0)
+
+
+def test_a_retro_written_before_the_previous_session_resumed_does_not_unlock(
+    repo: Path, orchestrator: dict[str, list[str]]
+) -> None:
+    store = importlib.import_module("orch_state.store")
+    base = repo / ".orchestrator"
+    resumed = {"name": "Orchestrator", "started_at": "2026-11-18T16:00:00+00:00"}
+    store.save(
+        base, "sa", {**resumed, "restarted_at": RESTARTED, "retro_required": True}, lambda: T0
+    )
+    store.save(base, "sb", {"name": "Orchestrator", "started_at": EARLY}, lambda: T0)
+    store.save(base, "s1", {"briefed_at": START}, lambda: T0)
+    orchestrator["dev-1"] = [_retro_note("sa", "2026-11-18T17:30:00+00:00")]
+    with pytest.raises(log.RefusedError, match=r"--for-session sa"):
+        cli.run(list(SEND), repo, SESSION)
+
+
+def test_a_previous_session_that_resumed_after_its_check_locks_again(
+    repo: Path, orchestrator: dict[str, list[str]]
+) -> None:
+    store = importlib.import_module("orch_state.store")
+    base = repo / ".orchestrator"
+    _previous(repo, flagged=True)
+    orchestrator["dev-1"] = [_retro_note("s0", "2026-11-18T18:00:00+00:00")]
+    assert cli.run(list(SEND), repo, SESSION) == 0
+
+    store.save(base, "s0", {"restarted_at": "2026-11-18T19:30:00+00:00"}, lambda: T0)
+    later = "2026-11-18T20:00:00+00:00"
+    store.save(base, "s1", {"restarted_at": later, "briefed_at": later}, lambda: T0)
+    with pytest.raises(log.RefusedError, match=r"--for-session s0"):
+        cli.run(list(SEND), repo, SESSION)
 
 
 @pytest.mark.usefixtures("orchestrator")

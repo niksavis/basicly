@@ -211,13 +211,16 @@ def lock(
     if not relay_guard.reserved(own.get("name")):
         return
     found = start_steps.previous(root, session)
-    if found is None or own.get(start_steps.RETRO_CHECKED) == found[0]:
+    if found is None:
         return
     name, previous = found
-    started = start_steps.first_start(previous)
+    checked = start_steps.checked_key(name, previous)
+    if own.get(start_steps.RETRO_CHECKED) == checked:
+        return
+    started = start_steps.retro_start(root, name)
     tracker = tracker or record.Tracker(log.repo_root(cwd))
     target = record.find(tracker)
     line = relay_guard.SESSION_LINE.format(short=name[:8])
     if started is None or not has_retro(tracker.comments(target), line, started):
         raise RefusedError(LOCKED.format(group=group, short=name[:8], record=target, session=name))
-    store.save(root, session, {start_steps.RETRO_CHECKED: name}, store.utc_now)
+    store.save(root, session, {start_steps.RETRO_CHECKED: checked}, store.utc_now)
