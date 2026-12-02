@@ -116,9 +116,10 @@ def write_state(event: dict[str, object], environ: dict[str, str], clock: store.
     root = store.find(cwd, environ)
     if root is None:
         return
+    moment = clock()
     changes: dict[str, object] = {
         "state": state,
-        "state_at": store.stamp(clock),
+        "state_at": store.stamp(lambda: moment),
         "project": store.project(cwd),
         **commands.process_fields(os.getppid()),
     }
@@ -150,7 +151,7 @@ def write_state(event: dict[str, object], environ: dict[str, str], clock: store.
         changes["name"] = named
     saved = store.save(root, session, changes, clock)
     if starting and relay_guard.reserved(saved.get("name")):
-        start_steps.log_start(root, session, clock())
+        start_steps.log_start(root, session, moment)
 
 
 def remind(event: dict[str, object], environ: dict[str, str]) -> None:

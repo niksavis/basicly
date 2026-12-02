@@ -140,8 +140,8 @@ def log_start(root: Path, session: str, moment: datetime) -> None:
                 target.seek(size - 1)
                 torn = target.read(1) != b"\n"
             target.write((("\n" if torn else "") + line + "\n").encode("utf-8"))
-    except OSError:
-        return
+    except OSError as failed:
+        sys.stderr.write(f"orch: {STARTS}: start of {session} not logged: {failed.strerror}\n")
 
 
 def _warn(text: str) -> None:
