@@ -204,6 +204,8 @@ def test_refuses_an_edit_in_the_project_that_holds_the_orchestrator_cwd(workspac
             "echo a#; python3 .basicly/core/kit/tracker/cli.py create .basicly/ledger --title x",
         ),
         ("project", "echo a#; basicly tracker comment b-1 x"),
+        ("project", "uv run --project {workspace} basicly tracker create --title x"),
+        ("project", "uv run --project={workspace} basicly tracker create --title x"),
     ],
     ids=[
         "cwd",
@@ -253,6 +255,8 @@ def test_refuses_an_edit_in_the_project_that_holds_the_orchestrator_cwd(workspac
         "ansi-quoted-pushd",
         "hash-hides-cli-create",
         "hash-hides-comment",
+        "uv-project-keeps-the-folder",
+        "uv-project-equals-keeps-the-folder",
     ],
 )
 def test_refuses_a_tracker_write_that_lands_in_a_project(

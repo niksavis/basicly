@@ -65,7 +65,7 @@ _WORD = r"(?:[A-Za-z0-9._/=:@,+-]+|'[^'$`\n\\]*'|\"[^\"$`\n\\]*\")"
 STRICT = re.compile(
     rf"[ \t]*(?:cd[ \t]+[A-Za-z0-9._/-]+[ \t]*&&[ \t]*)?{_WORD}(?:[ \t]+{_WORD})*[ \t]*"
 )
-FOLDER_FLAGS = frozenset({"-C", "-D", "--directory", "--project", "--chdir", "--cwd", "--wd"})
+FOLDER_FLAGS = frozenset({"-C", "-D", "--directory", "--chdir", "--cwd", "--wd"})
 UV_VALUE_FLAGS = frozenset({"--directory", "--project", "--python"})
 UV_FLAGS = frozenset({"--no-project", "--frozen", "--locked", "--offline", "--quiet", "-q"})
 PYTHON = re.compile(r"python(?:3(?:\.\d+)?)?")
