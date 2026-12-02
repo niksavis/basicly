@@ -280,13 +280,45 @@ def test_a_new_session_start_asks_for_orch_brief_again(
         return datetime(2026, 11, 19, 21, 0, tzinfo=UTC)
 
     event = {"hook_event_name": "SessionStart", "session_id": ORCH_ID, "cwd": str(workspace)}
+    first = store.read(store.session_path(workspace / ".orchestrator", ORCH_ID)).get("started_at")
     reporter.write_state({**event, **({"source": source} if source else {})}, {}, later)
+    saved = store.read(store.session_path(workspace / ".orchestrator", ORCH_ID))
+    assert saved.get("started_at") == (first or "2026-11-19T21:00:00+00:00")
+    assert saved["restarted_at"] == "2026-11-19T21:00:00+00:00"
+    logged = (workspace / ".orchestrator" / start_steps.STARTS).read_text(encoding="utf-8")
+    assert '{"at": "2026-11-19T21:00:00.000000+00:00", "session": "' + ORCH_ID + '"}' in logged
     voided = (
         rf"orch decide refuses: a {named} at 2026-11-19T21:00:00\+00:00 voided the brief of "
         rf"{re.escape(str(briefed))}; run: orch brief"
     )
     with pytest.raises(log.RefusedError, match=voided):
         start_steps.gate("decide", workspace, ORCH_ENV)
+
+
+def test_one_session_start_reads_the_clock_once(workspace: Path) -> None:
+    base = workspace / ".orchestrator"
+    store.save(base, "s0", {"name": "Orchestrator", "retro_required": True}, _clock)
+    start_steps.log_start(base, "s0", datetime(2026, 11, 19, 21, 0, 0, tzinfo=UTC))
+    moments = iter([
+        datetime(2026, 11, 19, 20, 59, 59, 900000, tzinfo=UTC),
+        datetime(2026, 11, 19, 21, 0, 0, 100000, tzinfo=UTC),
+    ])
+    last = [datetime(2026, 11, 19, 21, 0, 0, 100000, tzinfo=UTC)]
+
+    def ticking() -> datetime:
+        last[0] = next(moments, last[0])
+        return last[0]
+
+    event = {"hook_event_name": "SessionStart", "session_id": ORCH_ID, "cwd": str(workspace)}
+    reporter.write_state(event, {}, ticking)
+    assert start_steps.previous(base, ORCH_ID) is None
+
+
+def test_a_start_that_cannot_be_logged_warns_and_does_not_raise(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    start_steps.log_start(tmp_path / "missing", ORCH_ID, _clock())
+    assert f"starts.jsonl: start of {ORCH_ID} not logged" in capsys.readouterr().err
 
 
 def test_each_owner_turn_names_the_missing_start_steps_until_orch_brief(

@@ -116,16 +116,18 @@ def write_state(event: dict[str, object], environ: dict[str, str], clock: store.
     root = store.find(cwd, environ)
     if root is None:
         return
+    moment = clock()
     changes: dict[str, object] = {
         "state": state,
-        "state_at": store.stamp(clock),
+        "state_at": store.stamp(lambda: moment),
         "project": store.project(cwd),
         **commands.process_fields(os.getppid()),
     }
     if event.get("hook_event_name") in REQUEST_EVENTS:
         changes["request_at"] = changes["state_at"]
     title = event.get("session_title")
-    current = store.read(store.session_path(root, session)).get("name")
+    existing = store.read(store.session_path(root, session))
+    current = existing.get("name")
     if isinstance(title, str) and title.strip():
         named = store.clean(title, 40)
     elif not current:
@@ -134,7 +136,9 @@ def write_state(event: dict[str, object], environ: dict[str, str], clock: store.
         named = None
     starting = event.get("hook_event_name") == "SessionStart"
     if starting:
-        changes[start_steps.STARTED] = changes["state_at"]
+        if not existing.get(start_steps.STARTED):
+            changes[start_steps.STARTED] = changes["state_at"]
+        changes[start_steps.RESTARTED] = changes["state_at"]
         source = event.get("source")
         changes[start_steps.STARTED_BY] = store.clean(source, 20) if isinstance(source, str) else ""
     keeps_reserved = relay_guard.reserved(current)
@@ -145,7 +149,9 @@ def write_state(event: dict[str, object], environ: dict[str, str], clock: store.
         claims_ok = not claims
     if named and not keeps_reserved and claims_ok:
         changes["name"] = named
-    store.save(root, session, changes, clock)
+    saved = store.save(root, session, changes, clock)
+    if starting and relay_guard.reserved(saved.get("name")):
+        start_steps.log_start(root, session, moment)
 
 
 def remind(event: dict[str, object], environ: dict[str, str]) -> None:
