@@ -118,6 +118,11 @@ def last_start(record: dict[str, object]) -> datetime | None:
     return when(latest_start(record))
 
 
+def checked_key(name: str, record: dict[str, object]) -> str:
+    last = latest_start(record)
+    return f"{name}@{last}" if isinstance(last, str) and last else name
+
+
 def retro_start(root: Path, session: str) -> datetime | None:
     own = store.read(store.session_path(root, session))
     first, last = first_start(own), last_start(own)
