@@ -11,6 +11,7 @@ from pathlib import Path
 from . import (
     checkout,
     lane_fork,
+    lane_owner,
     lefthook_artifacts,
     lefthook_binary,
     remote_branches,
@@ -72,9 +73,9 @@ def session_file(name: str, cwd: Path | str | None = None) -> Path:
 
 
 def save_session(session: Session, cwd: Path | str | None = None) -> None:
-    session_file(session.name, cwd).write_text(
-        json.dumps(asdict(session), indent=2) + "\n", encoding="utf-8"
-    )
+    path = session_file(session.name, cwd)
+    path.write_text(json.dumps(asdict(session), indent=2) + "\n", encoding="utf-8")
+    lane_owner.record(path)
 
 
 def load_session(name: str, cwd: Path | str | None = None) -> Session | None:
@@ -455,7 +456,7 @@ def cleanup(
         kept = remote_branches.reclaim(main, branch, record, unlanded_paths)
     remote_branches.report_extras(main, name, record, list_sessions(main))
     if not kept:
-        session_file(name, main).unlink(missing_ok=True)
+        lane_owner.forget(session_file(name, main))
         print(f"Cleaned up worktree {name!r} (worktree + branch + metadata).")
     else:
         print(f"Removed worktree {name!r}; kept branch {branch} and its record ({kept}).")
