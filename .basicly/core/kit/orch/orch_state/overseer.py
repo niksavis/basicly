@@ -91,7 +91,10 @@ def locked(root: Path, pause: Sleep = time.sleep) -> Iterator[None]:
         finally:
             path.unlink(missing_ok=True)
         return
-    raise RefusedError(f"the Overseer seat is locked by another call; remove {path} if stale")
+    raise RefusedError(
+        f"the Overseer seat is locked by another call; remove {path} if stale. "
+        "Run: orch overseer check"
+    )
 
 
 def live(record: dict[str, object], now: datetime, alive: Alive, here: str) -> bool:
@@ -109,6 +112,12 @@ def orchestrators(root: Path, alive: Alive, here: str) -> list[str]:
     return [s for s in found if store.read(store.session_path(root, s)).get("host") == here]
 
 
+def ended(record: dict[str, object]) -> bool:
+    return bool(
+        record.get("released_at") or record.get("stopped_at") or not record.get("lease_until")
+    )
+
+
 def _short(session: object) -> str:
     return str(session or "?")[:8]
 
@@ -120,6 +129,12 @@ def admit(
     with locked(root):
         current = seat(root)
         mine = current.get("session") == session
+        if mine and ended(current):
+            when_ended = current.get("released_at") or current.get("stopped_at") or "?"
+            return (
+                f"Overseer refused: session {_short(session)} was stopped or released at "
+                f"{when_ended}; a stopped Overseer does not restart. Run: orch overseer check"
+            )
         if not mine and live(current, now, alive, here):
             return (
                 f"Overseer refused: Overseer {_short(current.get('session'))} on host "
@@ -127,7 +142,10 @@ def admit(
                 "one Overseer at a time. Run: orch overseer check"
             )
         if not here:
-            return "Overseer refused: this machine has no machine id to bind the seat to"
+            return (
+                "Overseer refused: this machine has no machine id to bind the seat to. "
+                "Run: orch overseer check"
+            )
         parents = orchestrators(root, alive, here)
         if len(parents) != 1:
             return (
