@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import json
+import sys
 from dataclasses import dataclass
 from datetime import datetime
 from pathlib import Path
@@ -128,42 +129,67 @@ class Run:
     end: datetime | None
 
 
-def log_start(root: Path, session: str, moment: str) -> None:
-    with (root / STARTS).open("a", encoding="utf-8") as target:
-        target.write(json.dumps({"at": moment, "session": session}, sort_keys=True) + "\n")
+def log_start(root: Path, session: str, moment: datetime) -> None:
+    path = root / STARTS
+    line = json.dumps({"at": moment.isoformat(timespec="microseconds"), "session": session})
+    try:
+        with path.open("a+b") as target:
+            size = target.seek(0, 2)
+            torn = False
+            if size:
+                target.seek(size - 1)
+                torn = target.read(1) != b"\n"
+            target.write((("\n" if torn else "") + line + "\n").encode("utf-8"))
+    except OSError:
+        return
 
 
-def _logged(root: Path, named: set[str]) -> set[tuple[datetime, str]]:
+def _warn(text: str) -> None:
+    sys.stderr.write(f"orch: {STARTS}: {text}; runs fall back to the session records\n")
+
+
+def _logged(root: Path, named: set[str]) -> list[tuple[datetime, str]]:
     try:
         lines = (root / STARTS).read_text(encoding="utf-8").splitlines()
     except OSError:
-        return set()
-    found: set[tuple[datetime, str]] = set()
+        if named:
+            _warn("the start log is missing")
+        return []
+    found: list[tuple[datetime, str]] = []
+    skipped = 0
     for line in lines:
         try:
-            entry = json.loads(line)
+            entry = json.loads(line) if line.strip() else None
         except ValueError:
-            continue
+            entry = None
         session = entry.get("session") if isinstance(entry, dict) else None
         moment = when(entry.get("at")) if isinstance(entry, dict) else None
-        if isinstance(session, str) and session in named and moment is not None:
-            found.add((moment, session))
+        if isinstance(session, str) and moment is not None:
+            if session in named:
+                found.append((moment, session))
+        elif line.strip():
+            skipped += 1
+    if skipped:
+        _warn(f"skipped {skipped} damaged line(s)")
     return found
 
 
 def runs(root: Path) -> list[Run]:
     folder = root / store.SESSIONS
-    named: set[str] = set()
-    found: set[tuple[datetime, str]] = set()
+    named: dict[str, dict[str, object]] = {}
     for path in sorted(folder.glob("*.json")) if folder.is_dir() else []:
         record = store.read(path)
         if relay_guard.reserved(record.get("name")):
-            named.add(path.stem)
-            if (began := first_start(record)) is not None:
-                found.add((began, path.stem))
-    found |= _logged(root, named)
+            named[path.stem] = record
+    points = _logged(root, set(named))
+    seconds = {(m.replace(microsecond=0), s) for m, s in points}
+    for session, record in named.items():
+        for began in (first_start(record), when(latest_start(record))):
+            if began is not None and (began.replace(microsecond=0), session) not in seconds:
+                points.append((began, session))
+                seconds.add((began.replace(microsecond=0), session))
     blocks: list[Run] = []
-    for moment, session in sorted(found):
+    for moment, session in sorted(points, key=lambda point: point[0]):
         if blocks and blocks[-1].session == session:
             continue
         if blocks:

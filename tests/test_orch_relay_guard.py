@@ -286,7 +286,7 @@ def test_a_new_session_start_asks_for_orch_brief_again(
     assert saved.get("started_at") == (first or "2026-11-19T21:00:00+00:00")
     assert saved["restarted_at"] == "2026-11-19T21:00:00+00:00"
     logged = (workspace / ".orchestrator" / start_steps.STARTS).read_text(encoding="utf-8")
-    assert '{"at": "2026-11-19T21:00:00+00:00", "session": "' + ORCH_ID + '"}' in logged
+    assert '{"at": "2026-11-19T21:00:00.000000+00:00", "session": "' + ORCH_ID + '"}' in logged
     voided = (
         rf"orch decide refuses: a {named} at 2026-11-19T21:00:00\+00:00 voided the brief of "
         rf"{re.escape(str(briefed))}; run: orch brief"

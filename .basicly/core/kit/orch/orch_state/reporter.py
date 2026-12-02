@@ -150,7 +150,7 @@ def write_state(event: dict[str, object], environ: dict[str, str], clock: store.
         changes["name"] = named
     saved = store.save(root, session, changes, clock)
     if starting and relay_guard.reserved(saved.get("name")):
-        start_steps.log_start(root, session, str(changes["state_at"]))
+        start_steps.log_start(root, session, clock())
 
 
 def remind(event: dict[str, object], environ: dict[str, str]) -> None:
