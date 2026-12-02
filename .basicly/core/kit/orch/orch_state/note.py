@@ -3,7 +3,7 @@ from __future__ import annotations
 import argparse
 import importlib
 import sys
-from collections.abc import Mapping
+from collections.abc import Callable, Mapping
 from datetime import UTC, datetime
 from pathlib import Path
 
@@ -64,7 +64,13 @@ def _save(
     return True
 
 
-def pace(cwd: Path, environ: Mapping[str, str], record: str, moment: str) -> bool:
+def pace(
+    cwd: Path,
+    environ: Mapping[str, str],
+    record: str,
+    moment: str,
+    comment: Callable[[str, str], None] | None = None,
+) -> bool:
     session = next((environ[key] for key in SESSION_ENVS if environ.get(key)), "")
     if not session or not record or moment not in PACE_BY:
         return False
@@ -76,6 +82,7 @@ def pace(cwd: Path, environ: Mapping[str, str], record: str, moment: str) -> boo
             return False
         commands = importlib.import_module("orch_pace.commands")
         args = argparse.Namespace(record=record, moment=moment, by=PACE_BY[moment])
+        args.comment = comment
         return bool(commands.auto(cwd, dict(environ), args))
     except OSError, ValueError, ImportError:
         return False

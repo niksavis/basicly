@@ -31,6 +31,7 @@ vault_shapes = _load("vault_shapes.py", "basicly_tracker_kit_vault_shapes")
 vault_fold = _load("vault_fold.py", "basicly_tracker_kit_vault_fold")
 vault_clone = _load("vault_clone.py", "basicly_tracker_kit_vault_clone")
 vault_queue = _load("vault_queue.py", "basicly_tracker_kit_vault_queue")
+vault_orch = _load("vault_orch.py", "basicly_tracker_kit_vault_orch")
 vault_share = _load("vault_share.py", "basicly_tracker_kit_vault_share")
 vault_repair = _load("vault_repair.py", "basicly_tracker_kit_vault_repair")
 vault_hooks = _load("vault_hooks.py", "basicly_tracker_kit_vault_hooks")
@@ -242,29 +243,15 @@ def _init_vault(args: argparse.Namespace, _clock: Clock) -> dict[str, object]:
     return shown
 
 
-def _orch_note(**fields: object) -> None:
-    _orch_kit("note", **fields)
+def _queued_comment(args: argparse.Namespace, clock: Clock) -> Callable[[str, str], None]:
+    def comment(record: str, text: str) -> None:
+        note = argparse.Namespace(record=record, text=text, vault=args.vault, state=args.state)
+        try:
+            _queue_comment(note, vault_write.WriteContext(None, clock))
+        except (vault_write.events.LedgerError, vault_claim.git_runner.GitRunnerError) as exc:
+            raise ValueError(str(exc)) from None
 
-
-def _orch_pace(record: str, moment: str) -> None:
-    _orch_kit("pace", record=record, moment=moment)
-
-
-def _orch_kit(name: str, **fields: object) -> None:
-    source = _HERE.parent / "orch" / "orch_state" / "note.py"
-    if not source.is_file():
-        return
-    spec = importlib.util.spec_from_file_location("basicly_orch_note", source)
-    if spec is None or spec.loader is None:
-        return
-    module = sys.modules.get("basicly_orch_note") or importlib.util.module_from_spec(spec)
-    try:
-        if "basicly_orch_note" not in sys.modules:
-            spec.loader.exec_module(module)
-            sys.modules["basicly_orch_note"] = module
-        getattr(module, name)(Path.cwd(), os.environ, **fields)
-    except OSError, ValueError, ImportError:
-        return
+    return comment
 
 
 def _claim_vault(args: argparse.Namespace, clock: Clock) -> dict[str, object]:
@@ -278,8 +265,8 @@ def _claim_vault(args: argparse.Namespace, clock: Clock) -> dict[str, object]:
     )
     shown = vault_claim.claim(ask, deadline=args.deadline)
     if shown.get("exit") == vault_claim.LANDED:
-        _orch_note(item=args.record, last=f"claimed {args.record}")
-        _orch_pace(args.record, "start")
+        timing = vault_orch.after_claim(args.record, _queued_comment(args, clock), os.environ)
+        shown.setdefault("timing", {}).update(timing)
     if shown.get("exit") == vault_claim.UNREACHABLE and vault_init.no_genesis(args.vault):
         return {
             "exit": vault_init.NO_GENESIS,
