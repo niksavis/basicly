@@ -60,6 +60,7 @@ from . import (
     loop_state,
     markdownlint,
     merge,
+    own_cleanup_run,
     owned_store,
     owned_write,
     permissions,
@@ -6099,8 +6100,8 @@ def _build_parser() -> argparse.ArgumentParser:
     _add_decompose_parser(subparsers)
     _add_release_parser(subparsers)
     _add_loop_parser(subparsers)
-    _add_runner_parser(subparsers)
-    _add_rubric_parser(subparsers)
+    for add in (_add_runner_parser, _add_rubric_parser, own_cleanup_run.add_parser):
+        add(subparsers)
 
     return parser
 
@@ -6129,6 +6130,7 @@ def _handlers() -> dict[str, Callable[[argparse.Namespace], int]]:
         "permissions-check": cmd_permissions_check,
         "catalog": cmd_catalog,
         "worktree": cmd_worktree,
+        "cleanup": own_cleanup_run.cmd_cleanup,
         "verify": cmd_verify,
         "commit": cmd_commit,
         "policy": cmd_policy,

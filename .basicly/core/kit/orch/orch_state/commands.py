@@ -112,6 +112,7 @@ def set_state(
     changes: dict[str, object] = {
         "name": _name(args, environ, current),
         "project": store.project(cwd),
+        "cwd": str(cwd),
         "next": store.clean(args.next) if args.next is not None else None,
         "waiting_on": store.clean(args.waiting) if args.waiting is not None else None,
         "state": args.state,

@@ -1,0 +1,1 @@
+- Add `basicly cleanup`. It removes a session's own worktrees, branches and scratch folders when the session made them, they are merged (patch-equivalent counts) and clean, and no live session or open record uses them. It names the failed condition for each kept artifact. `--dry-run` changes nothing. `--discard LANE` bundles an unmerged branch first.
