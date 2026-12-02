@@ -6,6 +6,8 @@ to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+This patch release repairs the Orchestrator's retro gate and tightens the orchestration kit. Each `SessionStart` of an Orchestrator session now appends to an append-only start log instead of rewriting `started_at`, so a resumed session no longer locks `orch send`, `decide` and `approve` behind a retro it cannot write (basicly-4act08k). `orch decide` and `orch approve` give two decisions in one second their own stamps and relay files (basicly-qpr2xmr.3.43), a voided brief names its cause (basicly-qpr2xmr.3.44), `orch status` shows a session blocked by a git hook (basicly-qpr2xmr.3.45), and `orch approve` needs a board task for an item the person approves (basicly-qpr2xmr.3.48). `orch pace` names the sessions to stop when the five-hour projection is over 100% (basicly-qpr2xmr.3.42), and `orch send --order` carries today's stop line and refuses a new order at the stop (basicly-d3k86c1). The orchestrator tracker guard follows a plain `cd` to the workspace and refuses a write to another vault (basicly-kobnu5w), and its refusal names the cwd and the reset command (basicly-qpr2xmr.3.46). The orchestration skill asks for evidence before a claim (basicly-qpr2xmr.3.47), the swarm skill collects each reply from the agent's output file (basicly-4dokmth), the standalone vault commit hook prints one notice line (basicly-ivg3hdi), and `worktree merge --close` closes the record after a landing from the lane's own engine (basicly-se5m5vh).
+
 ## v0.57.6 - 2026-12-01
 
 Delta: v0.57.5..v0.57.6
