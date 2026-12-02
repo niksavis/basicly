@@ -1,1 +1,0 @@
-- Each `SessionStart` of an Orchestrator session appends one line to the append-only `.orchestrator/starts.jsonl` and no longer rewrites `started_at`; `orch retro add`, `--for-session` and the retro lock read runs from that log, so a resumed session neither skips a retro nor takes another run's records.

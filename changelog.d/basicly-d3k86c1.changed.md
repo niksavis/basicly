@@ -1,1 +1,0 @@
-- `orch send --order` adds today's stop line from `orch pace` to the order's limits. `orch send --order` and `orch start --role worker` refuse a new order at or over today's stop and name `orch pace`; a `--purpose repair|stop` exempt use still passes.
