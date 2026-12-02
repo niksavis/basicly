@@ -199,6 +199,11 @@ def test_a_resumed_session_writes_the_retro_of_a_session_that_ran_between(repo: 
     assert cli.run([*argv, "--for-session", "s0"], repo, SESSION) == 0
     assert cli.run(list(SEND), repo, SESSION) == 0
 
+    resumed = {"name": "Orchestrator", "started_at": "2026-11-18T16:30:00+00:00"}
+    store.save(base, "s2", {**resumed, "restarted_at": RESTARTED}, lambda: T0)
+    with pytest.raises(log.RefusedError, match=r"created before this session started"):
+        cli.run([*argv, "--for-session", "s2"], repo, SESSION)
+
 
 @pytest.mark.usefixtures("orchestrator")
 def test_a_retro_for_a_previous_session_refuses_an_id_filed_after_this_session_started(

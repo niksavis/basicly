@@ -128,7 +128,7 @@ def _predecessor(
         raise RefusedError(f"--for-session {name}: no Orchestrator session of that id in the store")
     if root is not None and name in relay_guard.live_orchestrators(root):
         raise RefusedError(f"--for-session {name}: that session is live; it writes its own retro")
-    began = start_steps.first_start(found)
+    began = start_steps.retro_start(root, name) if root is not None else None
     if began is None or began >= caller:
         raise RefusedError(f"--for-session {name}: it did not start before this session")
     return relay_guard.SESSION_LINE.format(short=name[:8]), began
