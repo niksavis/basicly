@@ -148,11 +148,11 @@ def _warn(text: str) -> None:
     sys.stderr.write(f"orch: {STARTS}: {text}; runs fall back to the session records\n")
 
 
-def _logged(root: Path, named: set[str]) -> list[tuple[datetime, str]]:
+def _logged(root: Path, named: dict[str, dict[str, object]]) -> list[tuple[datetime, str]]:
     try:
         lines = (root / STARTS).read_text(encoding="utf-8").splitlines()
     except OSError:
-        if named:
+        if any(RESTARTED in record for record in named.values()):
             _warn("the start log is missing")
         return []
     found: list[tuple[datetime, str]] = []
@@ -181,7 +181,7 @@ def runs(root: Path) -> list[Run]:
         record = store.read(path)
         if relay_guard.reserved(record.get("name")):
             named[path.stem] = record
-    points = _logged(root, set(named))
+    points = _logged(root, named)
     seconds = {(m.replace(microsecond=0), s) for m, s in points}
     for session, record in named.items():
         for began in (first_start(record), when(latest_start(record))):

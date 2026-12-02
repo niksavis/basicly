@@ -288,7 +288,13 @@ def test_starts_in_the_same_moment_keep_their_log_order(repo: Path) -> None:
 def test_a_missing_start_log_falls_back_to_the_records_and_warns(
     repo: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
+    store = importlib.import_module("orch_state.store")
     _previous(repo, flagged=True)
+    with pytest.raises(log.RefusedError, match=r"--for-session s0"):
+        cli.run(list(SEND), repo, SESSION)
+    assert "starts.jsonl" not in capsys.readouterr().err
+
+    store.save(repo / ".orchestrator", "s0", {"restarted_at": EARLY}, lambda: T0)
     with pytest.raises(log.RefusedError, match=r"--for-session s0"):
         cli.run(list(SEND), repo, SESSION)
     assert "starts.jsonl: the start log is missing" in capsys.readouterr().err
