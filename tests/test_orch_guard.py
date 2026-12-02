@@ -199,6 +199,11 @@ def test_refuses_an_edit_in_the_project_that_holds_the_orchestrator_cwd(workspac
         ),
         (".", "$'cd' ./project && basicly tracker comment acme-1 --text hi"),
         (".", "$'pushd' ./project && basicly tracker comment acme-1 --text hi"),
+        (
+            "project",
+            "echo a#; python3 .basicly/core/kit/tracker/cli.py create .basicly/ledger --title x",
+        ),
+        ("project", "echo a#; basicly tracker comment b-1 x"),
     ],
     ids=[
         "cwd",
@@ -246,6 +251,8 @@ def test_refuses_an_edit_in_the_project_that_holds_the_orchestrator_cwd(workspac
         "hash-mid-word",
         "ansi-quoted-cd",
         "ansi-quoted-pushd",
+        "hash-hides-cli-create",
+        "hash-hides-comment",
     ],
 )
 def test_refuses_a_tracker_write_that_lands_in_a_project(
