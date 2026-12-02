@@ -44,7 +44,10 @@ def housed(folder: Path) -> Path | None:
 
 
 TRACKER_WRITES = frozenset({"comment", "create", "claim", "close", "update"})
-FOLDER_FLAGS = frozenset({"-C", "--directory", "--project"})
+FOLDER_FLAGS = frozenset({"-C", "-D", "--directory", "--project", "--chdir", "--cwd", "--wd"})
+UV_VALUE_FLAGS = frozenset({"--directory", "--project", "--python"})
+UV_FLAGS = frozenset({"--no-project", "--frozen", "--locked", "--offline", "--quiet", "-q"})
+PYTHON = re.compile(r"python(?:3(?:\.\d+)?)?")
 PUNCTUATION = frozenset("();<>|&")
 GROUPING = frozenset({"(", ")", "|", "||", "&", "|&"})
 UNFOLLOWABLE = frozenset("$`*?[{")
@@ -98,9 +101,32 @@ def _option(segment: list[str], at: int) -> str | None:
     for flag in FOLDER_FLAGS:
         if word == flag and at + 1 < len(segment):
             return segment[at + 1]
-        if word.startswith(flag + "=") and flag.startswith("--"):
-            return word[len(flag) + 1 :]
+        glued = flag + "=" if flag.startswith("--") else flag
+        if word.startswith(glued) and len(word) > len(glued):
+            return word[len(glued) :]
     return None
+
+
+def _command_at(segment: list[str], at: int) -> bool:
+    rest = segment[at:]
+    if rest[:2] == ["basicly", "tracker"]:
+        return True
+    return len(rest) > 1 and bool(PYTHON.fullmatch(rest[0])) and rest[1].endswith("tracker/cli.py")
+
+
+def _direct(segment: list[str]) -> bool:
+    if segment[:2] != ["uv", "run"]:
+        return _command_at(segment, 0)
+    at = 2
+    while at < len(segment):
+        word = segment[at]
+        if word in UV_VALUE_FLAGS:
+            at += 2
+        elif word in UV_FLAGS or any(word.startswith(flag + "=") for flag in UV_VALUE_FLAGS):
+            at += 1
+        else:
+            break
+    return _command_at(segment, at)
 
 
 def _write_folder(segment: list[str], here: Path) -> tuple[Path, bool]:
@@ -144,6 +170,9 @@ def _targets(words: list[str], cwd: Path) -> list[Path]:
         elif _tracker_write(segment):
             folder, plain = _write_folder(segment, here)
             followed = followed and plain
+            if not _direct(segment) or before not in {"", "&&"}:
+                followed = False
+                moves += [here / word for word in segment if (here / word).is_dir()]
             found.append(folder)
     return found if followed else [cwd, *moves, *found]
 
