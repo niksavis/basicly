@@ -126,8 +126,13 @@ def test_refuses_an_edit_in_the_project_that_holds_the_orchestrator_cwd(workspac
             "project",
             "python3 .basicly/core/kit/tracker/cli.py update .basicly/ledger acme-1 --status open",
         ),
+        (
+            ".",
+            "basicly tracker comment dev-1 --text hi && cd project && "
+            "basicly tracker close acme-1 --reason done",
+        ),
     ],
-    ids=["cwd", "cd", "directory", "ledger-path", "cli-in-cwd"],
+    ids=["cwd", "cd", "directory", "ledger-path", "cli-in-cwd", "second-write"],
 )
 def test_refuses_a_tracker_write_that_lands_in_a_project(
     workspace: Path, folder: str, command: str
@@ -147,13 +152,34 @@ def test_refuses_a_tracker_write_that_lands_in_a_project(
         ("project", "basicly tracker ready"),
         ("project", "python3 .basicly/core/kit/tracker/cli.py list .basicly/ledger"),
         (".", "basicly tracker comment dev-1 --text hi"),
+        (
+            "project",
+            "cd {workspace} && python3 .basicly/core/kit/tracker/cli.py comment "
+            ".basicly/ledger dev-1 --text hi",
+        ),
+        ("project", "cd .. && basicly tracker close dev-1 --reason done"),
+        (
+            "project",
+            "python3 {workspace}/.basicly/core/kit/tracker/cli.py comment "
+            "{workspace}/.basicly/ledger dev-1 --text hi",
+        ),
+        ("project", "uv run --directory {workspace} basicly tracker claim dev-1"),
     ],
-    ids=["show", "ready", "list", "workspace-write"],
+    ids=[
+        "show",
+        "ready",
+        "list",
+        "workspace-write",
+        "cd-workspace-ledger",
+        "cd-up",
+        "workspace-ledger-path",
+        "workspace-directory",
+    ],
 )
 def test_allows_a_tracker_read_and_a_workspace_tracker_write(
     workspace: Path, folder: str, command: str
 ) -> None:
-    assert hook.refusal(bash(workspace / folder, command)) is None
+    assert hook.refusal(bash(workspace / folder, command.format(workspace=workspace))) is None
 
 
 def test_the_orchestrator_agent_hands_shell_commands_to_the_guard() -> None:

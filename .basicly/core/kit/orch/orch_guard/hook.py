@@ -45,6 +45,7 @@ def housed(folder: Path) -> Path | None:
 
 TRACKER_WRITES = frozenset({"comment", "create", "claim", "close", "update"})
 FOLDER_FLAGS = frozenset({"-C", "--directory", "--project"})
+SEPARATORS = frozenset({"&&", "||", ";", "|", "&"})
 
 
 def _tracker_write(words: list[str]) -> bool:
@@ -55,18 +56,35 @@ def _tracker_write(words: list[str]) -> bool:
     return False
 
 
-def _folders(words: list[str], cwd: Path) -> list[Path]:
+def _segments(words: list[str]) -> list[list[str]]:
+    segments: list[list[str]] = [[]]
+    for word in words:
+        if word in SEPARATORS:
+            segments.append([])
+        elif word.endswith(";"):
+            segments[-1].append(word[:-1])
+            segments.append([])
+        else:
+            segments[-1].append(word)
+    return [segment for segment in segments if segment]
+
+
+def _targets(words: list[str], cwd: Path) -> list[Path]:
     found, here = [], cwd
-    for at, word in enumerate(words):
-        following = words[at + 1] if at + 1 < len(words) else ""
-        if word == "cd" and following:
-            here = here / following
-            found.append(here)
-        elif word in FOLDER_FLAGS and following:
-            found.append(here / following)
-        elif word.endswith(".basicly/ledger"):
-            found.append(here / word)
-    return [cwd, *found]
+    for segment in _segments(words):
+        base = ledger = None
+        for at, word in enumerate(segment):
+            following = segment[at + 1] if at + 1 < len(segment) else ""
+            if word.lstrip("(") == "cd" and following:
+                here = here / following
+            elif word in FOLDER_FLAGS and following:
+                base = here / following
+            elif word.endswith(".basicly/ledger"):
+                ledger = word
+        if _tracker_write(segment):
+            folder = base or here
+            found.append(folder / ledger if ledger else folder)
+    return found
 
 
 def tracker_refusal(event: dict[str, object]) -> str | None:
@@ -82,7 +100,7 @@ def tracker_refusal(event: dict[str, object]) -> str | None:
     if not _tracker_write(words):
         return None
     here = Path(str(cwd))
-    for at, folder in enumerate(_folders(words, here)):
+    for folder in _targets(words, here):
         project = housed(folder.resolve())
         if project is None:
             continue
@@ -91,7 +109,7 @@ def tracker_refusal(event: dict[str, object]) -> str | None:
             "The orchestrator does not write a project's tracker. Send the exact comment or "
             "change to that project's session; a read (show, list, ready) needs no change."
         )
-        if at == 0:
+        if housed(here.resolve()) == project:
             message += (
                 f" The session cwd is {here}, inside that project; run "
                 f"`cd {repository(project.parent)}` to reset it to the workspace."
