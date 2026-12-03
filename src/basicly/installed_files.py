@@ -10,6 +10,8 @@ from . import checkout
 
 RECORD = "basicly-installed.json"
 GONE = ""
+LOCAL_CONFIG = "basicly.local.toml"
+SOURCES = (".basicly-local/", "basicly.d/", "basicly.toml")
 
 
 def _record(repo_root: Path) -> Path | None:
@@ -45,7 +47,7 @@ def _known(record: Path) -> dict[str, str]:
 
 
 @contextmanager
-def recorded(repo_root: Path, *, write: bool) -> Iterator[None]:
+def recorded(repo_root: Path, *overlays: Path, write: bool) -> Iterator[None]:
     record = _record(repo_root) if write else None
     dirty = _changed(repo_root) if record else None
     if record is None or dirty is None:
@@ -54,8 +56,13 @@ def recorded(repo_root: Path, *, write: bool) -> Iterator[None]:
     known = _known(record)
     held = _contents(repo_root, dirty & known.keys())
     mine = {name for name in dirty if name not in held or held[name] != known[name]}
+    sources = (*SOURCES, *(f"{one.as_posix()}/" for one in overlays))
+    trusted = not (
+        (repo_root / LOCAL_CONFIG).exists() or any(name.startswith(sources) for name in mine)
+    )
     try:
         yield
     finally:
-        written = _contents(repo_root, (_changed(repo_root) or set()) - mine)
+        names = (_changed(repo_root) or set()) - mine if trusted else set()
+        written = _contents(repo_root, names)
         record.write_text(json.dumps(written, indent=2, sort_keys=True) + "\n", encoding="utf-8")

@@ -1740,7 +1740,9 @@ def cmd_install(args: argparse.Namespace) -> int:
         stopped := install_lane.check(_repo_root(), lane, dry_run=bool(args.dry_run))
     ) is not None:
         return stopped
-    with installed_files.recorded(_repo_root(), write=not getattr(args, "dry_run", False)):
+    root, write = _repo_root(), not getattr(args, "dry_run", False)
+    overlays = load_project_paths(root).overlay_fragments_dirs
+    with installed_files.recorded(root, *overlays, write=write):
         return _install(args)
 
 
