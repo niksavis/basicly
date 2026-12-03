@@ -33,6 +33,8 @@ def _repo(tmp_path: Path, *, vendored: bool, folds: bool = True) -> Path:
             "git_layout.py",
             "ledger_freeze.py",
             "ledger_files.py",
+            "vault_join.py",
+            "vault_config.py",
         ):
             source = (REPO_ROOT / KIT_RELATIVE / name).read_text(encoding="utf-8")
             target.with_name(name).write_text(source, encoding="utf-8")

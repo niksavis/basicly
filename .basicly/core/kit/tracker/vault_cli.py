@@ -304,6 +304,12 @@ def harness_config(root: Path) -> Any:
     base = config.path.parent if config is not None else Path(root)
     archive = ledger_freeze.check_source(base / ledger_freeze.LEDGER)
     if config is not None and archive is None:
+        join = _load("vault_join.py", "basicly_tracker_kit_vault_join")
+        if join.wanted(base / ledger_freeze.LEDGER) is not None:
+            raise vault_config.ConfigError(
+                f"{vault_config.CONFIG_PATH} names a vault, and this project is not connected "
+                "to it yet; run basicly install, or the installer of the tracker kit"
+            )
         raise vault_config.ConfigError(
             f"the configured vault lacks its frozen {ledger_freeze.LEDGER.as_posix()} file "
             "and preserved archive; "
