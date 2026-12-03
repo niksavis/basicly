@@ -31,6 +31,7 @@ from basicly.runner import (
     RunnerSpec,
     RunResult,
 )
+from tests.invariant_script import invariants
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 
@@ -1533,52 +1534,9 @@ def test_every_engine_dispatch_site_declares_a_class() -> None:
     assert not unbudgeted, "unbudgeted agent dispatch site(s): " + "; ".join(unbudgeted)
 
 
-WALL_CLOCK_EXEMPT = {
-    "base_lock.py": "lock staleness subtracts a filesystem mtime, not a reading of ours",
-    "supervise.py": "lock staleness subtracts a filesystem mtime, not a reading of ours",
-    "policy.py": "the confirm-code TTL is persisted to disk and read back by another process",
-}
-
-STAMP_COMPARISON_EXEMPT = {
-    "board_sections.py": 1,
-    "board_wall.py": 1,
-}
-
-
 def test_no_engine_interval_is_measured_on_a_wall_clock() -> None:
 
-    src = Path(__file__).resolve().parents[1] / "src" / "basicly"
-    offenders: list[str] = []
-    seen_exempt: set[str] = set()
-    stamped: dict[str, int] = {}
-    for path in sorted(src.glob("*.py")):
-        lines = path.read_text(encoding="utf-8").splitlines()
-        for number, line in enumerate(lines):
-            if ".total_seconds()" in line:
-                if path.name in STAMP_COMPARISON_EXEMPT:
-                    stamped[path.name] = stamped.get(path.name, 0) + 1
-                else:
-                    offenders.append(
-                        f"{path.name}:{number + 1}: duration from a datetime difference"
-                    )
-                continue
-            if "time.time()" not in line:
-                continue
-            if path.name not in WALL_CLOCK_EXEMPT:
-                offenders.append(f"{path.name}:{number + 1}: {line.strip()}")
-                continue
-            window = "\n".join(lines[max(0, number - 3) : number + 1])
-            if "def _now(" not in window:
-                offenders.append(f"{path.name}:{number + 1}: outside the exempt _now() seam")
-            else:
-                seen_exempt.add(path.name)
-    assert not offenders, "wall-clock interval(s) in the engine: " + "; ".join(offenders)
-    assert stamped == STAMP_COMPARISON_EXEMPT, (
-        f"stamp-comparison exemptions moved: recorded {STAMP_COMPARISON_EXEMPT}, found {stamped}"
-    )
-    assert seen_exempt == set(WALL_CLOCK_EXEMPT), (
-        f"stale wall-clock exemption(s): {sorted(set(WALL_CLOCK_EXEMPT) - seen_exempt)}"
-    )
+    assert invariants.engine_clocks(Path(__file__).resolve().parents[1]) == []
 
 
 def _wait_until(predicate: Callable[[], bool], *, timeout: float) -> None:

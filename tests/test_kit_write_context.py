@@ -1,12 +1,11 @@
 from __future__ import annotations
 
-import ast
 from pathlib import Path
 
 import pytest
 
+from tests.invariant_script import invariants
 from tests.test_kit_vault_write import (
-    KIT,
     _environment,
     _ledger_bytes,
     _queued,
@@ -61,26 +60,11 @@ def test_a_bare_redactor_given_to_record_process_still_redacts_the_ledger_write(
     assert "<hidden>-check" in written
 
 
-def _constructors(folder: Path) -> list[str]:
-    found = []
-    for path in sorted(folder.glob("*.py")):
-        if path.name == "cli.py":
-            continue
-        for node in ast.walk(ast.parse(path.read_text(encoding="utf-8"))):
-            if not isinstance(node, ast.Call):
-                continue
-            called = node.func
-            name = called.attr if isinstance(called, ast.Attribute) else getattr(called, "id", "")
-            if name == "WriteContext":
-                found.append(f"{path.name}:{node.lineno}")
-    return found
-
-
 def test_only_the_cli_adapter_builds_the_write_context(tmp_path: Path) -> None:
-    planted = tmp_path / "planted"
-    planted.mkdir()
+    planted = tmp_path / invariants.TRACKER_KIT
+    planted.mkdir(parents=True)
     (planted / "cli.py").write_text("vault_write.WriteContext(None, clock)\n", encoding="utf-8")
     (planted / "rogue.py").write_text("context = WriteContext(None, clock)\n", encoding="utf-8")
 
-    assert _constructors(planted) == ["rogue.py:1"]
-    assert _constructors(KIT) == []
+    assert [one.split()[0] for one in invariants.write_contexts(tmp_path)] == ["rogue.py:1"]
+    assert invariants.write_contexts(invariants.REPO_ROOT) == []

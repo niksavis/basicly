@@ -14,6 +14,8 @@ from typing import Any
 import pytest
 import yaml
 
+from tests.invariant_script import invariants
+
 ROOT = Path(__file__).resolve().parents[1]
 HOOKS = ROOT / ".basicly" / "core" / "hooks"
 LOCAL = ("fast", "staged")
@@ -22,6 +24,12 @@ TEST_RUN = re.compile(
 )
 LEDGER_PATHS = (".basicly/ledger", "basicly.d/x.toml", "pyproject.toml")
 SECONDS = 10.0
+SCRIPTS = {
+    "docs-citations": "check_docs_citations.py",
+    "invariants": "check_invariants.py",
+    "noqa-debt": "check_noqa_debt.py",
+    "wired-or-deleted": "wired_or_deleted.py",
+}
 
 
 def _timed_argv(name: str) -> list[str]:
@@ -29,7 +37,7 @@ def _timed_argv(name: str) -> list[str]:
         binary = shutil.which("lint-imports", path=sysconfig.get_path("scripts"))
         assert binary is not None
         return [binary, "--no-cache"]
-    return [sys.executable, str(ROOT / ".scripts" / "check_docs_citations.py")]
+    return [sys.executable, str(ROOT / ".scripts" / SCRIPTS[name])]
 
 
 def _check_runner() -> Any:
@@ -92,26 +100,8 @@ def test_a_ledger_only_check_runs_on_a_ledger_waiver_or_config_commit_only(name:
 
 
 def test_a_one_file_change_selects_only_seconds_long_local_checks() -> None:
-    runner = _check_runner()
-    local = {check["name"] for check in _checks() if "fast" in (check.get("modes") or [])}
-
-    chosen = local - set(runner.scoped_skips(ROOT, "fast", ["src/basicly/tuning.py"]))
-
-    assert chosen <= {
-        "ruff",
-        "ruff-format",
-        "kit-deployment",
-        "test-naming",
-        "spend-accuracy",
-        "no-comments",
-        "docs-claims",
-        "waivers",
-        "release-notes",
-        "corpus-drift",
-        "lint-imports",
-        "docs-citations",
-    }
-    for name in ("lint-imports", "docs-citations"):
+    assert invariants.local_checks(ROOT) == []
+    for name in ("lint-imports", *SCRIPTS):
         started = time.monotonic()
         done = subprocess.run(_timed_argv(name), cwd=ROOT, capture_output=True, check=False)
         took = time.monotonic() - started

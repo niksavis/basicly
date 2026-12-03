@@ -16,6 +16,7 @@ from typing import Any
 import pytest
 
 from tests.committed_ledger import committed_ledger
+from tests.invariant_script import invariants
 
 REPO_ROOT = Path(__file__).parent.parent
 KIT_DIR = REPO_ROOT / ".basicly" / "core" / "kit" / "tracker"
@@ -319,44 +320,12 @@ def test_the_recorded_timestamp_is_exactly_what_the_injected_clock_said(
     ]
 
 
-WALL_CLOCK_ATTRIBUTES = frozenset({"time.time", "time.time_ns", "datetime.now", "datetime.utcnow"})
-
-PERMITTED_CLOCK_READS = [("wall_clock", "time.time")]
-
 WALL_CLOCK_CALLERS = [("cli.py", "_run"), ("events.py", "append")]
-
-
-def _dotted(node: ast.expr) -> str:
-    parts: list[str] = []
-    current = node
-    while isinstance(current, ast.Attribute):
-        parts.append(current.attr)
-        current = current.value
-    if not isinstance(current, ast.Name):
-        return ""
-    parts.append(current.id)
-    return ".".join(reversed(parts))
 
 
 def test_no_wall_clock_is_read_outside_the_one_injected_default() -> None:
 
-    found: list[tuple[str, str]] = []
-    for path in sorted(KIT_DIR.glob("*.py")):
-        tree = ast.parse(path.read_text(encoding="utf-8"))
-        owners: dict[int, str] = {}
-        for node in ast.walk(tree):
-            if isinstance(node, ast.FunctionDef):
-                for line in range(node.lineno, (node.end_lineno or node.lineno) + 1):
-                    owners[line] = node.name
-        for node in ast.walk(tree):
-            if not isinstance(node, ast.Attribute):
-                continue
-            dotted = _dotted(node)
-            if dotted in WALL_CLOCK_ATTRIBUTES or node.attr == "total_seconds":
-                found.append((owners.get(node.lineno, f"{path.name}:module"), dotted or node.attr))
-    assert sorted(found) == sorted(PERMITTED_CLOCK_READS), (
-        f"wall-clock read(s) in the tracker kit: {sorted(found)}"
-    )
+    assert invariants.kit_clocks(REPO_ROOT) == []
 
 
 def test_every_caller_of_the_one_wall_clock_is_named() -> None:

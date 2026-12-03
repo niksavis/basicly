@@ -3,12 +3,12 @@ from __future__ import annotations
 import argparse
 import dataclasses
 import re
-from collections import Counter
 from pathlib import Path
 
 import pytest
 
-from basicly import agents, cli, config, hooks, schema, tracker_paths
+from basicly import cli, config, schema, tracker_paths
+from tests.invariant_script import invariants
 
 ARCHITECTURE_MD = Path(__file__).parent.parent / "docs" / "architecture" / "architecture.md"
 CLI_MD = Path(__file__).parent.parent / "docs" / "reference" / "cli.md"
@@ -16,13 +16,7 @@ FRAGMENT_SECTION = "## 13. The fragment model"
 
 
 def test_tutorial_status_hook_counts_match_the_shipped_catalog() -> None:
-    tutorial = (ARCHITECTURE_MD.parents[1] / "tutorial/first-loop.md").read_text(encoding="utf-8")
-    documented = {
-        manager: int(count)
-        for manager, count in re.findall(r"│ (git|claude|copilot)\s+│ (\d+)\s+│", tutorial)
-    }
-    counts = Counter(spec.manager for spec in hooks.load_hook_specs())
-    assert documented == {manager: counts[manager] for manager in ("git", "claude", "copilot")}
+    assert invariants.hook_counts(Path(__file__).parent.parent) == []
 
 
 def _section(text: str, heading: str) -> str:
@@ -135,14 +129,8 @@ def test_section_36_1_names_the_mode_each_hook_stage_runs(architecture: str) -> 
     assert f"**pre-commit** stage runs the narrower `{modes['pre-commit']}`" in section
 
 
-def test_section_30_counts_the_agent_sources_and_the_shared_blocks(architecture: str) -> None:
-    core = Path(__file__).parent.parent / agents.CORE_AGENTS_DIR
-    sources = len(list(core.glob(f"*/{agents.AGENT_SOURCE_FILE}")))
-    blocks = len(list((core / agents.BLOCKS_DIR_NAME).glob(agents.BLOCK_SOURCE_GLOB)))
-    section = _section(architecture, "## 30. Roles at dispatch")
-
-    assert f"{sources} agent.yaml sources" in section
-    assert f"plus {blocks} shared blocks" in section
+def test_section_30_counts_the_agent_sources_and_the_shared_blocks() -> None:
+    assert invariants.agent_counts(Path(__file__).parent.parent) == []
 
 
 def test_the_board_serve_row_names_every_serve_flag(cli_reference: str) -> None:

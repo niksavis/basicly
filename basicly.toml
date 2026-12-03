@@ -338,7 +338,7 @@ inputs = ["src/**/*.py", ".scripts/**/*.py", "pyproject.toml", "uv.lock"]
 [[verify.checks]]
 name = "wired-or-deleted"
 command = ["uv", "run", "python", ".scripts/wired_or_deleted.py"]
-modes = ["full"]
+modes = ["fast", "full"]
 inputs = [
   "src/**/*.py",
   "tests/**/*.py",
@@ -350,6 +350,12 @@ inputs = [
   "pyproject.toml",
   "uv.lock",
 ]
+
+[[verify.checks]]
+name = "invariants"
+command = ["uv", "run", "python", ".scripts/check_invariants.py"]
+modes = ["fast", "full"]
+inputs = ["**/*.py", "**/*.md", ".basicly/core/**/*", "basicly.toml", "basicly.d/**"]
 
 # The one-way kit boundary (basicly-vkh0.16). The kit's own `.basicly/core/kit/tracker/SPEC.md` §4 named
 # `lint-imports` below as the enforcement for it. That was not a gap in the wiring, it
@@ -584,7 +590,7 @@ inputs = ["src/**/*.py", "tests/**/*.py", ".scripts/**/*.py", ".basicly/core/**/
 [[verify.checks]]
 name = "noqa-debt"
 command = ["uv", "run", "python", ".scripts/check_noqa_debt.py"]
-modes = ["full"]
+modes = ["fast", "full"]
 inputs = [
   "src/**/*.py",
   "tests/**/*.py",
