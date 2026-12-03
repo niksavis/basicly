@@ -29,8 +29,9 @@ LOCK_TRIES = 100
 LOCK_PAUSE_S = 0.05
 LOCK_STALE_S = 30.0
 RULES = Path(".basicly-local") / "overseer" / "rules.md"
-CADENCE = re.compile(r"^cadence:\s*(?P<count>\d+)\s*(?P<unit>[mh])\s*$", re.MULTILINE)
-START_LINE = "claude --agent overseer -n Overseer --model MODEL"
+CADENCE = re.compile(r"^(?P<count>\d+)\s*(?P<unit>[mh])$")
+FIELD = re.compile(r"^(?P<key>[a-z_]+):\s*(?P<value>.*?)\s*$", re.MULTILINE)
+START_LINE = "orch start --vendor claude --role overseer --name Overseer"
 WAKE = "orch overseer: stop_request"
 
 Alive = Callable[[int, int], bool | None]
@@ -294,14 +295,19 @@ def _own(root: Path, environ: dict[str, str]) -> str:
     return session
 
 
+def rules_value(root: Path, key: str) -> str:
+    try:
+        text = (root.parent / RULES).read_text(encoding="utf-8")
+    except OSError:
+        return ""
+    head = text.split("---", 2)[1] if text.startswith("---") and text.count("---") >= 2 else ""
+    found = {m["key"]: m["value"].strip("\"'") for m in FIELD.finditer(head)}
+    return found.get(key, "")
+
+
 def cadence(root: Path) -> timedelta:
     path = root.parent / RULES
-    try:
-        text = path.read_text(encoding="utf-8")
-    except OSError:
-        text = ""
-    head = text.split("---", 2)[1] if text.startswith("---") and text.count("---") >= 2 else ""
-    found = CADENCE.search(head)
+    found = CADENCE.match(rules_value(root, "cadence"))
     if found is None or int(found["count"]) == 0:
         raise RefusedError(
             f"{path} has no cadence in its front matter; add a line such as cadence: 2h"

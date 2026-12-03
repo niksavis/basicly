@@ -16,6 +16,9 @@ PROJECTED = (
     ".claude/agents/orchestrator.md",
     ".github/agents/orchestrator.agent.md",
     ".agents/roles/orchestrator.md",
+    ".claude/agents/overseer.md",
+    ".github/agents/overseer.agent.md",
+    ".agents/roles/overseer.md",
 )
 LINTER = REPO_ROOT / "node_modules" / ".bin" / "markdownlint-cli2"
 

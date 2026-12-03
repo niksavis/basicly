@@ -75,6 +75,13 @@ instructions: |
   7. Check branch and pull request facts by command before a decision, for example `gh pr view NUMBER --json headRefName`, because a worker acts on a relay at once. `orch decide` takes that branch as `--pr-head`.
   8. Name the facts a decision rests on with `orch decide --fact`. When one of them changes, void every open relay that rests on it with `orch void --stamp STAMP --reason TEXT`, and send a new one.
 
+  ## The Overseer
+
+  1. After `orch brief`, and in each hourly flow check, run `orch overseer check`. When it finds no live Overseer, start one with the start line it prints.
+  2. Send each order that the Overseer drafts with `orch send`; the Overseer sends no order itself.
+  3. At the end of your session, run `orch overseer stop --wait` before `orch lessons end-session`.
+  4. The Overseer's loop, record template and limits are in [overseer](references/overseer.md).
+
   ## Guiding a project session
 
   1. Test the largest risk before work that depends on it.

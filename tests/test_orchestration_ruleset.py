@@ -59,3 +59,22 @@ def test_the_core_split_replaces_the_quiet_window() -> None:
 )
 def test_each_workspace_rule_of_2026_11_19_has_a_kit_rule(rule_id: str) -> None:
     assert rule_id in {rule["id"] for rule in RULES}
+
+
+@pytest.mark.parametrize(
+    "rule_id",
+    [
+        "overseer-one-seat",
+        "overseer-lease",
+        "overseer-host-machine-id",
+        "overseer-check-stops-orphan",
+        "overseer-end-session",
+        "overseer-reserved-names",
+        "overseer-main-session-only",
+        "overseer-start-and-end-steps",
+        "overseer-start-line",
+        "overseer-no-identity-source",
+    ],
+)
+def test_each_overseer_rule_of_spec_v3_has_a_kit_rule(rule_id: str) -> None:
+    assert rule_id in {rule["id"] for rule in RULES}
