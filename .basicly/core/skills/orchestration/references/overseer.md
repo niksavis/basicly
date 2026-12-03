@@ -41,7 +41,7 @@ Close it only with an after-measurement made by a script, recorded with its comm
 - Stop and report after 2 measurements in a row with no gain.
 - At most 1 worker on Overseer records at a time. The Overseer and its worker use at most the five_hour share in `.basicly-local/overseer/rules.md`.
 - Write only in your own lane worktree, on allowlisted paths: skill reference files other than the protected ones, `docs/`, changelog fragments, and test files that only add or extend checks.
-- `orch-guard-hook overseer` enforces these limits on every tool call. It allows listed tools, simple commands and allowlisted paths, and refuses the rest. Name your lane `overseer-NAME`. A worker or CI runs tests and measurement scripts for you.
+- `orch-overseer-guard` enforces these limits on every tool call. It allows listed tools, simple commands and allowlisted paths, and refuses the rest. Name your lane `overseer-NAME`. A worker or CI runs tests and measurement scripts for you.
 - Never edit a protected path: the guards, the session registry and seat code, every gate and check script and its `ruleset.json` entry, the value check, the pace line, the overseer agent and this file, the orchestration skill's `SKILL.md`, the orchestrator agent's owner-rule text, settings, hooks and permission files. File a record for them.
 
 ## Items for the person

@@ -1124,7 +1124,7 @@
       "source": "overseer-spec-v3, Orchestrator 2026-12-03 (basicly-02fzp7n.2)",
       "place": "agent",
       "file": ".basicly/core/agents/overseer/agent.yaml",
-      "anchor": "command: orch-guard-hook overseer"
+      "anchor": "command: orch-overseer-guard || exit 2"
     },
     {
       "id": "overseer-start-and-end-steps",

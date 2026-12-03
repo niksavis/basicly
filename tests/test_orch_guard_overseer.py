@@ -2,7 +2,6 @@ from __future__ import annotations
 
 import importlib
 import json
-import os
 import subprocess  # nosec B404
 import sys
 from pathlib import Path
@@ -13,7 +12,6 @@ REPO = Path(__file__).resolve().parent.parent
 KIT = REPO / ".basicly" / "core" / "kit" / "orch"
 sys.path.insert(0, str(KIT))
 
-hook = importlib.import_module("orch_guard.hook")
 overseer = importlib.import_module("orch_guard.overseer")
 
 
@@ -30,12 +28,8 @@ def lane(workspace: Path) -> Path:
     (workspace / ".orchestrator").mkdir()
     home = workspace / "project.worktrees" / "overseer-try"
     home.mkdir(parents=True)
-    env = {key: value for key, value in os.environ.items() if not key.startswith("GIT_")}
-    subprocess.run(  # nosec B603 B607
-        ["git", "init", "-q", "--separate-git-dir", str(workspace / "lane.git"), str(home)],
-        check=True,
-        env=env,
-    )
+    marker = f"gitdir: {workspace / 'project' / '.git' / 'worktrees' / 'overseer-try'}\n"
+    (home / ".git").write_text(marker, encoding="utf-8")
     (home / "tests").mkdir()
     (home / "tests" / "test_old.py").write_text("assert a\nassert b\n", encoding="utf-8")
     return home
@@ -59,6 +53,12 @@ def overseer_call(workspace: Path, cwd: Path, tool: str, **tool_input: object) -
         ("project/docs/a.md", False),
         ("project.worktrees/overseer-try/tests/test_old.py", False),
         ("project.worktrees/overseer-try/tests/conftest.py", False),
+        ("project.worktrees/overseer-try/docs/pyproject.toml", False),
+        ("project.worktrees/overseer-try/docs/p.worktrees/overseer-a/.git", False),
+        ("project.worktrees/overseer-try/docs/.claude/rules/a.md", False),
+        ("project.worktrees/overseer-try/docs/CLAUDE.md", False),
+        ("forged.worktrees/overseer-a/docs/a.md", False),
+        ("~/a.md", False),
         ("project.worktrees/overseer-try/docs/../src/a.py", False),
         ("project.worktrees/overseer-try/.claude/settings.json", False),
         (
@@ -71,16 +71,23 @@ def overseer_call(workspace: Path, cwd: Path, tool: str, **tool_input: object) -
 def test_the_overseer_writes_only_allowed_paths(
     workspace: Path, lane: Path, name: str, allowed: bool
 ) -> None:
-    refused = overseer_call(workspace, lane, "Write", file_path=str(workspace / name), content="x")
+    forged = workspace / "forged.worktrees" / "overseer-a"
+    forged.mkdir(parents=True)
+    (forged / ".git").write_text((lane / ".git").read_text(encoding="utf-8"), encoding="utf-8")
+    path = name if name.startswith("~") else str(workspace / name)
+    refused = overseer_call(workspace, lane, "Write", file_path=path, content="x")
     assert (refused is None) is allowed
 
 
 @pytest.mark.parametrize(
     ("old", "new", "allowed"),
     [
-        ("assert b", "assert b\nassert c", True),
+        ("assert b\n", "assert b\nassert c\n", True),
+        ("assert b\n", "assert b\npytestmark = 1\n", False),
         ("assert b", "assert b or True", False),
+        ("assert a", "assert c\nassert a", False),
         ("assert a\n", "", False),
+        ("assert z", "assert y", False),
     ],
 )
 def test_the_overseer_only_adds_lines_to_an_existing_test(
@@ -97,7 +104,7 @@ def test_the_overseer_only_adds_lines_to_an_existing_test(
         (".", "git -C project log --oneline -5", True),
         (".", "rg -n 'a|b' project | head -5", True),
         (".", "basicly worktree create overseer-try", True),
-        (".", "orch overseer sleep", True),
+        (".", "orch overseer sleep 2>&1", True),
         (".", "python3 .basicly/core/kit/tracker/cli.py comment .basicly/ledger dev-1 'a b'", True),
         ("lane", "git commit -m 'docs: a (acme-1)' -- docs/a.md", True),
         ("lane", "uv run basicly build", True),
@@ -135,6 +142,15 @@ def test_the_overseer_only_adds_lines_to_an_existing_test(
             "--text '[decision 1] go'",
             False,
         ),
+        (
+            ".",
+            "python3 .basicly/core/kit/tracker/cli.py comment .basicly/ledger dev-1 "
+            "'[approval 1] go'",
+            False,
+        ),
+        (".", "printf -v 'a[$(touch b)0]' x", False),
+        (".", "echo a | claude-console deep --dangerously-skip-permissions", False),
+        (".", "echo a 2>/dev/null& touch b", False),
         ("lane", "basicly worktree cleanup other-lane", False),
     ],
 )
@@ -150,24 +166,31 @@ def test_the_overseer_uses_only_listed_tools(workspace: Path, tool: str, allowed
     assert (overseer_call(workspace, workspace, tool) is None) is allowed
 
 
+@pytest.mark.parametrize(("to", "allowed"), [("Orchestrator", True), ("worker", False)])
+def test_the_overseer_messages_only_the_orchestrator(
+    workspace: Path, to: str, allowed: bool
+) -> None:
+    assert (overseer_call(workspace, workspace, "SendMessage", to=to) is None) is allowed
+
+
 @pytest.mark.parametrize(
     ("data", "code"),
     [
-        ("", hook.BLOCK),
-        ("{", hook.BLOCK),
-        ("[]", hook.BLOCK),
-        (json.dumps({"tool_name": "Bash"}), hook.BLOCK),
+        ("", overseer.BLOCK),
+        ("{", overseer.BLOCK),
+        ("[]", overseer.BLOCK),
+        (json.dumps({"tool_name": "Bash"}), overseer.BLOCK),
         (json.dumps({"tool_name": "Read"}), 0),
     ],
 )
 def test_the_overseer_hook_refuses_input_it_cannot_read(data: str, code: int) -> None:
-    run = "import sys; sys.path.insert(0, sys.argv.pop(1)); from orch_guard import hook; "
+    run = "import sys; sys.path.insert(0, sys.argv.pop(1)); from orch_guard import overseer; "
     done = subprocess.run(  # nosec B603
-        [sys.executable, "-c", run + "sys.exit(hook.main())", str(KIT), "overseer"],
+        [sys.executable, "-c", run + "sys.exit(overseer.main())", str(KIT)],
         input=data,
         capture_output=True,
         text=True,
         check=False,
     )
     assert done.returncode == code
-    assert ("the call is refused" in done.stderr) is (code == hook.BLOCK)
+    assert ("the call is refused" in done.stderr) is (code == overseer.BLOCK)

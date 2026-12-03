@@ -5,7 +5,7 @@ from dataclasses import dataclass, field
 
 TOKEN = re.compile(
     r"(?P<op>&&|\|\||\||;)"
-    r"|(?P<gap>[ \t]+)"
+    r"|(?P<gap>[ \t]+(?:2>(?:&1|/dev/null)(?=[ \t|;]|&&|$))?)"
     r"|'(?P<single>[^']*)'"
     r'|"(?P<double>[^"$`\\]*)"'
     r"|(?P<bare>[A-Za-z0-9._/:@,+%=-]+)"

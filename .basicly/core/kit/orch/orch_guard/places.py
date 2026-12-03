@@ -2,6 +2,8 @@ from __future__ import annotations
 
 from pathlib import Path
 
+WRITE_TOOLS = frozenset({"Edit", "Write", "MultiEdit", "NotebookEdit"})
+
 
 def is_repository(folder: Path) -> bool:
     marker = folder / ".git"

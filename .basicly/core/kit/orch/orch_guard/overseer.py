@@ -7,14 +7,13 @@ import sys
 from pathlib import Path, PurePosixPath
 
 import runner
-from orch_state import store
+from orch_state import relay_guard, store
 
 from orch_guard import shell
-from orch_guard.places import housed, is_repository, repository
+from orch_guard.places import WRITE_TOOLS, housed, is_repository, repository
 
 ROLE = "overseer"
 BLOCK = 2
-WRITE_TOOLS = frozenset({"Edit", "Write", "MultiEdit", "NotebookEdit"})
 SHELL_TOOLS = frozenset({"Bash", "PowerShell", "Monitor"})
 OTHER_TOOLS = frozenset({
     "CronCreate",
@@ -27,7 +26,6 @@ OTHER_TOOLS = frozenset({
     "REPL",
     "Read",
     "ScheduleWakeup",
-    "SendMessage",
     "Skill",
     "TaskCreate",
     "TaskGet",
@@ -41,20 +39,29 @@ OTHER_TOOLS = frozenset({
     "WebSearch",
 })
 LANE_PREFIX = "overseer-"
+LANES = ".worktrees"
 LANE_NAME = re.compile(r"overseer-[a-z0-9][a-z0-9-]*")
 STATE_FILES = ("memory.md", "state.json")
-FOLDERS = ("docs/", "changelog.d/")
-REFERENCE = re.compile(r"(?:\.basicly/core|\.claude|\.agents)/skills/[^/]+/references/.+")
+PART = r"(?!\.)[^/]+"
+GUIDE = re.compile(
+    r"(?:docs|changelog\.d|(?:\.basicly/core|\.claude|\.agents)/skills/[^/]+/references)"
+    rf"(?:/{PART})*/{PART}\.md"
+)
+INSTRUCTIONS = re.compile(
+    r"(?:.*/)?(?:claude|claude\.local|agents|gemini|skill)\.md", re.IGNORECASE
+)
 PROTECTED_REFERENCE = re.compile(r".*/skills/orchestration/references/overseer\.md", re.IGNORECASE)
 TEST = re.compile(r"tests/(?:.+/)?test_[^/]+\.py")
 KINDS = (
-    "skill reference files except the one of the Overseer, docs/, changelog fragments, "
-    "new test files and added lines in existing ones"
+    "Markdown files in docs/, changelog.d/ and skill references except the one of the Overseer, "
+    "new test files, and lines at the end of existing ones"
 )
+WEAKENS = re.compile(r"skip|xfail|pytestmark", re.IGNORECASE)
 PLAIN = frozenset({
     "basename",
     "cat",
     "cut",
+    "date",
     "diff",
     "dirname",
     "echo",
@@ -62,7 +69,6 @@ PLAIN = frozenset({
     "head",
     "jq",
     "ls",
-    "printf",
     "pwd",
     "realpath",
     "stat",
@@ -70,6 +76,7 @@ PLAIN = frozenset({
     "tr",
     "true",
     "wc",
+    "which",
 })
 RUNS_A_PROGRAM = ("--pre", "--hostname-bin")
 GIT_READS = frozenset({
@@ -93,7 +100,13 @@ GIT_LISTS = {
     "fetch": frozenset({"-q", "--quiet", "origin"}),
     "worktree": frozenset({"list", "--porcelain"}),
 }
-GH_READS = frozenset({("run", "list"), ("run", "view"), ("pr", "list"), ("pr", "view")})
+GH_READS = frozenset({
+    ("run", "list"),
+    ("run", "view"),
+    ("pr", "list"),
+    ("pr", "view"),
+    ("pr", "checks"),
+})
 ORCH_READS = frozenset({"brief", "doctor", "pace", "report", "state", "status"})
 ORCH_SEAT = frozenset({"check", "release", "sleep"})
 TRACKER_READS = frozenset({"blocked", "items", "list", "ready", "show", "stats"})
@@ -123,7 +136,7 @@ CHECKS = frozenset({
     "styles-check",
 })
 STAGED = ["verify", "--mode", "staged", "--affected"]
-DECISION = "[decision"
+RELAYS = ("[decision", "[approval")
 CONSOLE_TIERS = frozenset({"cheap", "deep", "research"})
 ORDERS = (
     "overseer guard: the Overseer never decides and never sends an order. "
@@ -148,34 +161,36 @@ def fail_closed(_kind: type[BaseException], error: BaseException, _trace: object
 
 def lane(path: Path) -> Path | None:
     found = repository(path)
-    if found is None or not (found / ".git").is_file():
+    if found is None or LANE_NAME.fullmatch(found.name) is None:
         return None
-    own = LANE_NAME.fullmatch(found.name) is not None and found.parent.name.endswith(".worktrees")
-    return found if own else None
+    if not found.parent.name.endswith(LANES) or not (found / ".git").is_file():
+        return None
+    marker = (found / ".git").read_text(encoding="utf-8").removeprefix("gitdir:").strip()
+    project = found.parent.with_name(found.parent.name.removesuffix(LANES))
+    registered = (found / marker).resolve().parent == (project / ".git" / "worktrees").resolve()
+    return found if registered else None
 
 
 def allowed_path(name: str) -> bool:
-    if PROTECTED_REFERENCE.fullmatch(name):
+    if PROTECTED_REFERENCE.fullmatch(name) or INSTRUCTIONS.fullmatch(name):
         return False
-    return name.startswith(FOLDERS) or any(
-        kind.fullmatch(name) is not None for kind in (REFERENCE, TEST)
-    )
+    return GUIDE.fullmatch(name) is not None or TEST.fullmatch(name) is not None
 
 
 def _after(tool: object, tool_input: dict[str, object], before: str) -> str | None:
     if tool == "Write":
         return str(tool_input.get("content", ""))
-    if tool != "Edit" or not tool_input.get("old_string"):
+    old = str(tool_input.get("old_string") or "")
+    if tool != "Edit" or not old or old not in before:
         return None
     count = -1 if tool_input.get("replace_all") else 1
-    return before.replace(str(tool_input["old_string"]), str(tool_input.get("new_string")), count)
+    return before.replace(old, str(tool_input.get("new_string")), count)
 
 
-def _keeps_lines(before: str, after: str | None) -> bool:
-    if after is None:
+def _only_adds(before: str, after: str | None) -> bool:
+    if after is None or not after.startswith(before):
         return False
-    rest = iter(after.splitlines())
-    return all(line in rest for line in before.splitlines())
+    return WEAKENS.search(after[len(before) :]) is None
 
 
 def _state_file(path: Path, cwd: Path, environ: dict[str, str]) -> bool:
@@ -190,7 +205,10 @@ def write_refusal(event: dict[str, object], environ: dict[str, str]) -> str | No
     tool_input, cwd = event["tool_input"], Path(str(event["cwd"]))
     if not isinstance(tool_input, dict):
         raise TypeError("tool_input")
-    path = (cwd / str(tool_input.get("file_path") or tool_input["notebook_path"])).resolve()
+    raw = str(tool_input.get("file_path") or tool_input["notebook_path"])
+    if raw.startswith("~"):
+        return "overseer guard: write the full path, without ~."
+    path = (cwd / raw).resolve()
     if _state_file(path, cwd, environ):
         return None
     home = lane(path.parent)
@@ -206,8 +224,8 @@ def write_refusal(event: dict[str, object], environ: dict[str, str]) -> str | No
         )
     if TEST.fullmatch(name) and path.exists():
         before = path.read_text(encoding="utf-8")
-        if not _keeps_lines(before, _after(event.get("tool_name"), tool_input, before)):
-            return f"overseer guard: {name} exists, so you may only add lines to it."
+        if not _only_adds(before, _after(event.get("tool_name"), tool_input, before)):
+            return f"overseer guard: {name} exists, so you may only add checks at its end."
     return None
 
 
@@ -248,7 +266,7 @@ def _git(args: list[str], here: Path, alone: bool) -> str | None:
 def _tracker(args: list[str], here: Path) -> bool:
     if len(args) < 2 or args[1] != LEDGER or any(arg.startswith("--vault") for arg in args):
         return False
-    if any(DECISION in arg.lower() for arg in args):
+    if any(relay in arg.lower() for arg in args for relay in RELAYS):
         return False
     own = lane(here) is not None or housed(here) is None
     return args[0] in TRACKER_READS or (args[0] in TRACKER_WRITES and own)
@@ -277,7 +295,9 @@ def _allowed(words: list[str], here: Path) -> bool:
         "python3": lambda: (
             args[:1] == [TRACKER_CLI] and is_repository(here) and _tracker(args[1:], here)
         ),
-        "claude-console": lambda: len(args) == 2 and args[0] in CONSOLE_TIERS,
+        "claude-console": lambda: (
+            len(args) == 2 and args[0] in CONSOLE_TIERS and (args[1] == "-" or args[1][:1] != "-")
+        ),
     }
     return head in PLAIN or (head in checks and checks[head]())
 
@@ -312,12 +332,20 @@ def shell_refusal(event: dict[str, object]) -> str | None:
     return next((refused for refused in found if refused is not None), None)
 
 
+def send_refusal(event: dict[str, object]) -> str | None:
+    tool_input = event["tool_input"]
+    to = tool_input.get("to") if isinstance(tool_input, dict) else None
+    return None if to == relay_guard.ORCHESTRATOR else ORDERS
+
+
 def refusal(event: dict[str, object], environ: dict[str, str]) -> str | None:
     tool = event.get("tool_name")
     if tool in SHELL_TOOLS:
         return shell_refusal(event)
     if tool in WRITE_TOOLS:
         return write_refusal(event, environ)
+    if tool == "SendMessage":
+        return send_refusal(event)
     if tool not in OTHER_TOOLS:
         return (
             f"overseer guard: the Overseer does not use the tool {tool}. "

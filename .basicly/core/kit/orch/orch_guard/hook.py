@@ -7,11 +7,9 @@ import sys
 import tomllib
 from pathlib import Path
 
-from orch_guard import overseer
-from orch_guard.places import housed, repository
+from orch_guard.places import WRITE_TOOLS, housed, repository
 
 ROLE = "orchestrator"
-WRITE_TOOLS = overseer.WRITE_TOOLS
 BLOCK = 2
 HOOKS_PATH = re.compile(r"core\.hookspath", re.IGNORECASE)
 HOOKS_REFUSAL = (
@@ -286,8 +284,6 @@ def refusal(event: dict[str, object]) -> str | None:
 
 
 def main() -> int:
-    if sys.argv[1:] == [overseer.ROLE]:
-        return overseer.main()
     try:
         event = json.loads(sys.stdin.read() or "{}")
     except ValueError:

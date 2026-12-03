@@ -22,7 +22,7 @@ claude:
           - type: command
             command: orch-overseer-hook
           - type: command
-            command: orch-guard-hook overseer
+            command: orch-overseer-guard || exit 2
 slots:
   role:
     - text: |
