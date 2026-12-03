@@ -108,7 +108,7 @@ GH_READS = frozenset({
     ("pr", "view"),
     ("pr", "checks"),
 })
-ORCH_READS = frozenset({"brief", "doctor", "pace", "report", "state", "status"})
+ORCH_READS = (["brief"], ["doctor"], ["pace"], ["status"])
 ORCH_SEAT = frozenset({"check", "release", "sleep"})
 TRACKER_READS = frozenset({"blocked", "items", "list", "ready", "show", "stats"})
 TRACKER_WRITES = frozenset({
@@ -139,7 +139,6 @@ CHECKS = frozenset({
 STAGED = ["verify", "--mode", "staged", "--affected"]
 RELAYS = ("[decision", "[approval")
 CD = re.compile(r"/|\.\.?(?:/|$)")
-CONSOLE_TIERS = frozenset({"cheap", "deep", "research"})
 ORDERS = (
     "overseer guard: the Overseer never decides and never sends an order. "
     "Draft the text and send it to the orchestrator session."
@@ -189,6 +188,33 @@ def _after(tool: object, tool_input: dict[str, object], before: str) -> str | No
     return before.replace(old, str(tool_input.get("new_string")), count)
 
 
+def _literal(node: ast.expr) -> bool:
+    try:
+        ast.literal_eval(node)
+    except ValueError:
+        return False
+    return True
+
+
+def _parametrize(node: ast.expr) -> bool:
+    return (
+        isinstance(node, ast.Call)
+        and ast.unparse(node.func) == "pytest.mark.parametrize"
+        and all(_literal(value) for value in [*node.args, *(k.value for k in node.keywords)])
+    )
+
+
+def _new_test(node: ast.stmt, before: str) -> bool:
+    return (
+        isinstance(node, ast.FunctionDef)
+        and node.name.startswith("test_")
+        and re.search(rf"\b{node.name}\b", before) is None
+        and not node.args.defaults
+        and not any(node.args.kw_defaults)
+        and all(_parametrize(item) for item in node.decorator_list)
+    )
+
+
 def _only_adds(before: str, after: str | None) -> bool:
     if after is None or not after.startswith(before) or not before.endswith("\n"):
         return False
@@ -197,12 +223,7 @@ def _only_adds(before: str, after: str | None) -> bool:
         nodes = ast.parse(added).body
     except SyntaxError:
         return False
-    return WEAKENS.search(added) is None and all(
-        isinstance(node, ast.FunctionDef)
-        and node.name.startswith("test_")
-        and re.search(rf"\b{node.name}\b", before) is None
-        for node in nodes
-    )
+    return WEAKENS.search(added) is None and all(_new_test(node, before) for node in nodes)
 
 
 def _state_file(path: Path, cwd: Path, environ: dict[str, str]) -> bool:
@@ -276,13 +297,23 @@ def _git(args: list[str], here: Path, alone: bool) -> str | None:
     return f"overseer guard: git {verb} is not allowed here."
 
 
+def _writes_here(args: list[str], here: Path) -> bool:
+    relays = any(relay in arg.lower() for arg in args for relay in RELAYS)
+    return not relays and (lane(here) is not None or housed(here) is None)
+
+
 def _tracker(args: list[str], here: Path) -> bool:
     if len(args) < 2 or args[1] != LEDGER or any(arg.startswith("--vault") for arg in args):
         return False
-    if any(relay in arg.lower() for arg in args for relay in RELAYS):
-        return False
-    own = lane(here) is not None or housed(here) is None
-    return args[0] in TRACKER_READS or (args[0] in TRACKER_WRITES and own)
+    return args[0] in TRACKER_READS or (args[0] in TRACKER_WRITES and _writes_here(args, here))
+
+
+def _orch(args: list[str], here: Path) -> bool:
+    if args[:2] == ["state", "set"]:
+        return not any(arg.startswith("--se") for arg in args)
+    if args[:1] == ["report"] or args[:2] == ["pace", "note"]:
+        return _writes_here(args, here)
+    return args in ORCH_READS or (args[:1] == ["overseer"] and set(args[1:]) <= ORCH_SEAT)
 
 
 def _basicly(args: list[str], here: Path) -> bool:
@@ -300,16 +331,10 @@ def _allowed(words: list[str], here: Path) -> bool:
     checks = {
         "rg": lambda: not any(arg.startswith(RUNS_A_PROGRAM) for arg in args),
         "gh": lambda: tuple(args[:2]) in GH_READS,
-        "orch": lambda: (
-            (args[:1] == ["overseer"] and set(args[1:2]) <= ORCH_SEAT)
-            or (args != [] and args[0] in ORCH_READS)
-        ),
+        "orch": lambda: _orch(args, here),
         "basicly": lambda: _basicly(args, here),
         "python3": lambda: (
             args[:1] == [TRACKER_CLI] and is_repository(here) and _tracker(args[1:], here)
-        ),
-        "claude-console": lambda: (
-            len(args) == 2 and args[0] in CONSOLE_TIERS and args[1][:1] != "-"
         ),
     }
     return head in PLAIN or (head in checks and checks[head]())
@@ -351,6 +376,11 @@ def send_refusal(event: dict[str, object]) -> str | None:
     return None if to == relay_guard.ORCHESTRATOR else ORDERS
 
 
+def _durable(event: dict[str, object]) -> bool:
+    tool_input = event["tool_input"]
+    return not isinstance(tool_input, dict) or bool(tool_input.get("durable"))
+
+
 def refusal(event: dict[str, object], environ: dict[str, str]) -> str | None:
     tool = event.get("tool_name")
     if tool in SHELL_TOOLS:
@@ -359,6 +389,8 @@ def refusal(event: dict[str, object], environ: dict[str, str]) -> str | None:
         return write_refusal(event, environ)
     if tool == "SendMessage":
         return send_refusal(event)
+    if tool == "CronCreate" and _durable(event):
+        return "overseer guard: a timer must end with your session. Leave out durable."
     if tool not in OTHER_TOOLS:
         return (
             f"overseer guard: the Overseer does not use the tool {tool}. "

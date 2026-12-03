@@ -88,6 +88,19 @@ def test_the_overseer_writes_only_allowed_paths(
         ("assert b\n", "assert b\ndef test_c():\n    assert c\n", True),
         ("assert b\n", "assert b\ndef test_a():\n    pass\n", False),
         ("assert b\n", "assert b\ndel a\n", False),
+        ("assert b\n", "assert b\ndef test_c(x=globals().clear()):\n    pass\n", False),
+        ("assert b\n", "assert b\ndef test_c(*, x=globals().clear()):\n    pass\n", False),
+        ("assert b\n", "assert b\n@pytest.fixture(autouse=True)\ndef test_c():\n    pass\n", False),
+        (
+            "assert b\n",
+            "assert b\n@pytest.mark.parametrize('x', [1])\ndef test_c(x):\n    pass\n",
+            True,
+        ),
+        (
+            "assert b\n",
+            "assert b\n@pytest.mark.parametrize('x', f())\ndef test_c(x):\n    pass\n",
+            False,
+        ),
         ("assert b\n", "assert b\npytestmark = 1\n", False),
         ("assert b", "assert b or True", False),
         ("assert a", "assert c\nassert a", False),
@@ -158,7 +171,14 @@ def test_the_overseer_only_adds_lines_to_an_existing_test(
             False,
         ),
         (".", "printf -v 'a[$(touch b)0]' x", False),
-        (".", "echo a | claude-console deep --dangerously-skip-permissions", False),
+        (".", "claude-console deep 'read a'", False),
+        (".", "orch state set --now a", True),
+        (".", "orch state set --session other --now a", False),
+        (".", "orch state set --sess=other --now a", False),
+        (".", "orch report --record dev-1 --state done --summary a", True),
+        ("project", "orch report --record acme-1 --state done --summary a", False),
+        (".", "orch pace note dev-1 start", True),
+        ("project", "orch pace note acme-1 start", False),
         (".", "echo a 2>/dev/null& touch b", False),
         ("lane", "basicly worktree cleanup other-lane", False),
     ],
@@ -173,6 +193,14 @@ def test_the_overseer_runs_only_listed_commands(
 @pytest.mark.parametrize(("tool", "allowed"), [("Read", True), ("Agent", False), ("mcp__a", False)])
 def test_the_overseer_uses_only_listed_tools(workspace: Path, tool: str, allowed: bool) -> None:
     assert (overseer_call(workspace, workspace, tool) is None) is allowed
+
+
+@pytest.mark.parametrize(("durable", "allowed"), [(False, True), (True, False)])
+def test_the_overseer_sets_no_timer_that_outlives_it(
+    workspace: Path, durable: bool, allowed: bool
+) -> None:
+    refused = overseer_call(workspace, workspace, "CronCreate", durable=durable)
+    assert (refused is None) is allowed
 
 
 @pytest.mark.parametrize(("to", "allowed"), [("Orchestrator", True), ("worker", False)])

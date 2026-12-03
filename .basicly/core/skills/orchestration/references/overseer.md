@@ -12,7 +12,7 @@ The Overseer improves the orchestration and the basicly kit from measured eviden
 ## The loop
 
 1. Wake on an event: an orchestrator handover, a retro, a gate failure, a landing report, a classifier refusal, red CI, or the cadence timer.
-2. Read only the new data since the cursor in `.basicly-local/overseer/state.json`. Send heavy reading to the Console and read its summary.
+2. Read only the new data since the cursor in `.basicly-local/overseer/state.json`. For heavy reading, ask the orchestrator to have a worker write a summary.
 3. Find the cause with the `root-cause` skill. For a special-cause failure, ask the orchestrator to have a worker run the `retrospector` agent.
 4. File an improvement record, or update an open one, with the template below.
 5. Build the change in your own lane worktree when its paths are on the allowlist. Otherwise draft an order for the orchestrator.
