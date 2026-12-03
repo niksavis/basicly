@@ -1,1 +1,0 @@
-- Orchestration kit: the `overseer` agent gated by `orch-overseer-hook`, reference `overseer.md`, Overseer steps for the orchestrator, ruleset entries, and `orch start --role overseer` (workspace model; Codex and Copilot refused).
