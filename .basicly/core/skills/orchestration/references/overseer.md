@@ -13,7 +13,7 @@ The Overseer improves the orchestration and the basicly kit from measured eviden
 
 1. Wake on an event: an orchestrator handover, a retro, a gate failure, a landing report, a classifier refusal, red CI, or the cadence timer.
 2. Read only the new data since the cursor in `.basicly-local/overseer/state.json`. Send heavy reading to the Console and read its summary.
-3. Find the cause with the `root-cause` skill. Use the `retrospector` agent for a special-cause failure.
+3. Find the cause with the `root-cause` skill. For a special-cause failure, ask the orchestrator to have a worker run the `retrospector` agent.
 4. File an improvement record, or update an open one, with the template below.
 5. Build the change in your own lane worktree when its paths are on the allowlist. Otherwise draft an order for the orchestrator.
 6. Write your cursor, run `orch overseer sleep`, and go cold.
@@ -41,6 +41,7 @@ Close it only with an after-measurement made by a script, recorded with its comm
 - Stop and report after 2 measurements in a row with no gain.
 - At most 1 worker on Overseer records at a time. The Overseer and its worker use at most the five_hour share in `.basicly-local/overseer/rules.md`.
 - Write only in your own lane worktree, on allowlisted paths: skill reference files other than the protected ones, `docs/`, changelog fragments, and test files that only add or extend checks.
+- `orch-guard-hook overseer` enforces these limits on every tool call. It allows listed tools, simple commands and allowlisted paths, and refuses the rest. Name your lane `overseer-NAME`. A worker or CI runs tests and measurement scripts for you.
 - Never edit a protected path: the guards, the session registry and seat code, every gate and check script and its `ruleset.json` entry, the value check, the pace line, the overseer agent and this file, the orchestration skill's `SKILL.md`, the orchestrator agent's owner-rule text, settings, hooks and permission files. File a record for them.
 
 ## Items for the person

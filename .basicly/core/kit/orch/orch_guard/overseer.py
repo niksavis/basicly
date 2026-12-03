@@ -4,7 +4,7 @@ import json
 import os
 import re
 import sys
-from pathlib import Path
+from pathlib import Path, PurePosixPath
 
 import runner
 from orch_state import store
@@ -16,6 +16,30 @@ ROLE = "overseer"
 BLOCK = 2
 WRITE_TOOLS = frozenset({"Edit", "Write", "MultiEdit", "NotebookEdit"})
 SHELL_TOOLS = frozenset({"Bash", "PowerShell", "Monitor"})
+OTHER_TOOLS = frozenset({
+    "CronCreate",
+    "CronDelete",
+    "CronList",
+    "Glob",
+    "Grep",
+    "ListAgents",
+    "Poll",
+    "REPL",
+    "Read",
+    "ScheduleWakeup",
+    "SendMessage",
+    "Skill",
+    "TaskCreate",
+    "TaskGet",
+    "TaskList",
+    "TaskOutput",
+    "TaskStop",
+    "TaskUpdate",
+    "TodoWrite",
+    "ToolSearch",
+    "WebFetch",
+    "WebSearch",
+})
 LANE_PREFIX = "overseer-"
 LANE_NAME = re.compile(r"overseer-[a-z0-9][a-z0-9-]*")
 STATE_FILES = ("memory.md", "state.json")
@@ -99,7 +123,7 @@ CHECKS = frozenset({
     "styles-check",
 })
 STAGED = ["verify", "--mode", "staged", "--affected"]
-PYTEST_FLAGS = frozenset({"-q", "-v", "-x"})
+DECISION = "[decision"
 CONSOLE_TIERS = frozenset({"cheap", "deep", "research"})
 ORDERS = (
     "overseer guard: the Overseer never decides and never sends an order. "
@@ -187,27 +211,18 @@ def write_refusal(event: dict[str, object], environ: dict[str, str]) -> str | No
     return None
 
 
-def _commit(args: list[str], home: Path) -> str | None:
-    at = 0
-    while at < len(args):
-        if args[at] in {"-m", "--message"} and at + 1 < len(args):
-            at += 2
-        elif args[at] in {"-q", "--quiet"}:
-            at += 1
-        else:
-            return f"overseer guard: git commit takes only -m and -q here, not {args[at]}."
-    done = runner.git_read(["status", "--porcelain"], str(home))
-    if done.code != 0:
-        return "overseer guard: git status failed, so the commit cannot be checked."
-    for line in done.out.splitlines():
-        kind, name = line[:1], line[3:]
-        if kind in {" ", "?", "!"}:
-            continue
-        if kind not in {"A", "M"} or not allowed_path(name):
-            return (
-                f"overseer guard: the staged change of {name} is not yours to commit. "
-                f"You may change {KINDS}. Unstaging needs the orchestrator; file a record."
-            )
+def _commit(args: list[str], here: Path) -> str | None:
+    quiet = [arg for arg in args if arg not in {"-q", "--quiet"}]
+    names = quiet[3:]
+    if quiet[:1] != ["-m"] or quiet[2:3] != ["--"] or not names or not is_repository(here):
+        return (
+            "overseer guard: name each file of the commit, from the top folder of your lane. "
+            "Run: git commit -m 'MESSAGE' -- FILE"
+        )
+    for name in names:
+        literal = not set(name) & set("*?[:\\") and ".." not in name.split("/")
+        if not literal or str(PurePosixPath(name)) != name or not allowed_path(name):
+            return f"overseer guard: {name} is not yours to commit. You may change {KINDS}."
     return None
 
 
@@ -224,7 +239,7 @@ def _git(args: list[str], here: Path, alone: bool) -> str | None:
     if home is not None and adds:
         return None
     if home is not None and verb == "commit" and alone:
-        return _commit(rest, home)
+        return _commit(rest, here)
     if verb == "commit":
         return "overseer guard: run git commit alone, in your lane, after git add in its own call."
     return f"overseer guard: git {verb} is not allowed here."
@@ -232,6 +247,8 @@ def _git(args: list[str], here: Path, alone: bool) -> str | None:
 
 def _tracker(args: list[str], here: Path) -> bool:
     if len(args) < 2 or args[1] != LEDGER or any(arg.startswith("--vault") for arg in args):
+        return False
+    if any(DECISION in arg.lower() for arg in args):
         return False
     own = lane(here) is not None or housed(here) is None
     return args[0] in TRACKER_READS or (args[0] in TRACKER_WRITES and own)
@@ -245,16 +262,9 @@ def _basicly(args: list[str], here: Path) -> bool:
     return lane(here) is not None and (args == STAGED or (len(args) == 1 and args[0] in CHECKS))
 
 
-def _pytest(args: list[str]) -> bool:
-    paths = [arg for arg in args if arg not in PYTEST_FLAGS]
-    return bool(paths) and all(TEST.fullmatch(path) and ".." not in path for path in paths)
-
-
 def _allowed(words: list[str], here: Path) -> bool:
     head, args = words[0], words[1:]
     if head == "uv" and args[:1] == ["run"] and lane(here) is not None:
-        if args[1:2] == ["pytest"]:
-            return is_repository(here) and _pytest(args[2:])
         return args[1:2] == ["basicly"] and _basicly(args[2:], here)
     checks = {
         "rg": lambda: not any(arg.startswith(RUNS_A_PROGRAM) for arg in args),
@@ -308,6 +318,11 @@ def refusal(event: dict[str, object], environ: dict[str, str]) -> str | None:
         return shell_refusal(event)
     if tool in WRITE_TOOLS:
         return write_refusal(event, environ)
+    if tool not in OTHER_TOOLS:
+        return (
+            f"overseer guard: the Overseer does not use the tool {tool}. "
+            "Ask the orchestrator to have a worker do it."
+        )
     return None
 
 

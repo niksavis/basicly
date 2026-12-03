@@ -99,7 +99,7 @@ def test_the_overseer_only_adds_lines_to_an_existing_test(
         (".", "basicly worktree create overseer-try", True),
         (".", "orch overseer sleep", True),
         (".", "python3 .basicly/core/kit/tracker/cli.py comment .basicly/ledger dev-1 'a b'", True),
-        ("lane", "uv run pytest tests/test_old.py -q", True),
+        ("lane", "git commit -m 'docs: a (acme-1)' -- docs/a.md", True),
         ("lane", "uv run basicly build", True),
         ("lane", "git add -A", True),
         ("project", "python3 .basicly/core/kit/tracker/cli.py close .basicly/ledger acme-1", False),
@@ -122,44 +122,52 @@ def test_the_overseer_only_adds_lines_to_an_existing_test(
         (".", "python3 -c 'x'", False),
         ("lane", "git add -A && git commit -m x", False),
         ("lane", "git push origin main", False),
-        ("lane", "uv run pytest --basetemp=/x tests/test_old.py", False),
+        ("lane", "git commit -m x", False),
+        ("lane", "git commit -m x -- src/a.py", False),
+        ("lane", "git commit -m x -- docs/a.md .", False),
+        ("lane", "git commit -m x -- 'docs/../src/a.py'", False),
+        ("lane", "git commit -m x -- '.claude/skills/*/references/a'", False),
+        ("lane/docs", "git commit -m x -- docs/a.md", False),
+        ("lane", "uv run pytest tests/test_old.py", False),
+        (
+            ".",
+            "python3 .basicly/core/kit/tracker/cli.py comment .basicly/ledger dev-1 "
+            "--text '[decision 1] go'",
+            False,
+        ),
         ("lane", "basicly worktree cleanup other-lane", False),
     ],
 )
 def test_the_overseer_runs_only_listed_commands(
     workspace: Path, lane: Path, folder: str, command: str, allowed: bool
 ) -> None:
-    cwd = lane if folder == "lane" else workspace / folder
+    cwd = lane / folder[5:] if folder.startswith("lane") else workspace / folder
     assert (overseer_call(workspace, cwd, "Bash", command=command) is None) is allowed
 
 
-@pytest.mark.parametrize(("name", "allowed"), [("docs/a.md", True), ("src/a.py", False)])
-def test_the_overseer_commits_only_allowed_paths(
-    workspace: Path, lane: Path, name: str, allowed: bool
-) -> None:
-    (lane / name).parent.mkdir()
-    (lane / name).write_text("x\n", encoding="utf-8")
-    env = {key: value for key, value in os.environ.items() if not key.startswith("GIT_")}
-    subprocess.run(["git", "add", name], cwd=lane, check=True, env=env)  # nosec B603 B607
-    refused = overseer_call(workspace, lane, "Bash", command="git commit -m 'docs: a (acme-1)'")
-    assert (refused is None) is allowed
+@pytest.mark.parametrize(("tool", "allowed"), [("Read", True), ("Agent", False), ("mcp__a", False)])
+def test_the_overseer_uses_only_listed_tools(workspace: Path, tool: str, allowed: bool) -> None:
+    assert (overseer_call(workspace, workspace, tool) is None) is allowed
 
 
-@pytest.mark.parametrize("data", ["", "{", "[]", json.dumps({"tool_name": "Bash"})])
-def test_the_overseer_hook_refuses_input_it_cannot_read(data: str) -> None:
+@pytest.mark.parametrize(
+    ("data", "code"),
+    [
+        ("", hook.BLOCK),
+        ("{", hook.BLOCK),
+        ("[]", hook.BLOCK),
+        (json.dumps({"tool_name": "Bash"}), hook.BLOCK),
+        (json.dumps({"tool_name": "Read"}), 0),
+    ],
+)
+def test_the_overseer_hook_refuses_input_it_cannot_read(data: str, code: int) -> None:
     run = "import sys; sys.path.insert(0, sys.argv.pop(1)); from orch_guard import hook; "
     done = subprocess.run(  # nosec B603
-        [
-            sys.executable,
-            "-c",
-            run + "sys.exit(hook.main())",
-            str(KIT),
-            "overseer",
-        ],
+        [sys.executable, "-c", run + "sys.exit(hook.main())", str(KIT), "overseer"],
         input=data,
         capture_output=True,
         text=True,
         check=False,
     )
-    assert done.returncode == hook.BLOCK
-    assert "the call is refused" in done.stderr
+    assert done.returncode == code
+    assert ("the call is refused" in done.stderr) is (code == hook.BLOCK)

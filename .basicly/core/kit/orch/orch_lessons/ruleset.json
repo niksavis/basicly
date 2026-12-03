@@ -1119,6 +1119,14 @@
       "anchor": "command: orch-overseer-hook"
     },
     {
+      "id": "overseer-write-guard",
+      "rule": "The guard hook keeps the Overseer's writes, commits and commands inside its own lane and refuses a call it cannot read.",
+      "source": "overseer-spec-v3, Orchestrator 2026-12-03 (basicly-02fzp7n.2)",
+      "place": "agent",
+      "file": ".basicly/core/agents/overseer/agent.yaml",
+      "anchor": "command: orch-guard-hook overseer"
+    },
+    {
       "id": "overseer-start-and-end-steps",
       "rule": "The Orchestrator runs orch overseer check after orch brief and hourly, and orch overseer stop --wait before orch lessons end-session.",
       "source": "overseer-spec-v3, Orchestrator 2026-12-02 (basicly-02fzp7n)",
