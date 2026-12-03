@@ -146,10 +146,17 @@ def test_a_landed_vault_claim_asks_for_the_start_pace_note(monkeypatch: pytest.M
     monkeypatch.setattr(vault_cli, "_clone", lambda _args: Path("clone"))
     monkeypatch.setattr(vault_cli, "_state", lambda _args: Path("state"))
     monkeypatch.setattr(vault_cli.vault_claim, "claim", lambda *_a, **_k: landed)
-    monkeypatch.setattr(vault_cli, "_orch_kit", lambda name, **fields: seen.append((name, fields)))
-    args = argparse.Namespace(record="acme-5", session="s1", deadline=30.0, vault="v")
-    assert vault_cli._claim_vault(args, time.time) == landed
-    assert seen == [
-        ("note", {"item": "acme-5", "last": "claimed acme-5"}),
-        ("pace", {"record": "acme-5", "moment": "start"}),
-    ]
+    monkeypatch.setattr(
+        vault_cli.vault_orch, "call", lambda name, _environ, **fields: seen.append((name, fields))
+    )
+    args = argparse.Namespace(record="acme-5", session="s1", deadline=30.0, vault="v", state=None)
+    shown = vault_cli._claim_vault(args, vault_cli.vault_write.WriteContext(None, time.time))
+    assert shown["exit"] == vault_cli.vault_claim.LANDED
+    assert set(shown["timing"]) == {"note_s", "pace_s"}
+    assert [name for name, _fields in seen] == ["note", "pace"]
+    assert seen[0][1] == {"item": "acme-5", "last": "claimed acme-5"}
+    assert {key: seen[1][1][key] for key in ("record", "moment")} == {
+        "record": "acme-5",
+        "moment": "start",
+    }
+    assert callable(seen[1][1]["comment"])

@@ -5,10 +5,12 @@ import importlib.util
 import json
 import os
 import sys
+import time
 from collections.abc import Callable, Sequence
 from pathlib import Path
 from typing import Any
 
+_STARTED = time.monotonic()
 _HERE = Path(__file__).resolve().parent
 
 
@@ -49,6 +51,7 @@ mirror = _load("mirror.py", "basicly_tracker_kit_mirror")
 settings = _load("settings.py", "basicly_tracker_kit_settings")
 beans = _load("beans.py", "basicly_tracker_kit_beans")
 refine_sheet = _load("refine_sheet.py", "basicly_tracker_kit_refine_sheet")
+claim_timing = _load("claim_timing.py", "basicly_tracker_kit_claim_timing")
 events = snapshot.events
 ids = events.ids
 
@@ -292,7 +295,7 @@ def _run_command(
         report = (
             _migration(args, redact, clock)
             if args.command == "migrate"
-            else vault(args, context if args.command == "comment-vault" else clock)
+            else vault(args, context if args.command in vault_cli.WRITE_CONTEXT else clock)
         )
         code = report.pop("exit", EXIT_OK)
         code = code if isinstance(code, int) else EXIT_OK
@@ -386,6 +389,7 @@ def main(argv: Sequence[str] | None = None, *, redact: Callable[[str], str] | No
     args = parser.parse_args(argv)
     with commands.vault_write.given_session(os.environ, getattr(args, "session", None)):
         code, report = invoke(args, redact)
+    claim_timing.add_total(report, _STARTED)
     reconfigure = getattr(sys.stdout, "reconfigure", None)
     if reconfigure is not None:
         reconfigure(encoding="utf-8")
