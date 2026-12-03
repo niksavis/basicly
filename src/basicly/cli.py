@@ -1760,7 +1760,7 @@ def _install(args: argparse.Namespace) -> int:
         refusals := scaffold_write.ci_workflow_refusals(repo_root)
     ):
         raise ValueError("\n".join(refusals))
-    markdownlint.require_prerequisites(repo_root, selection)
+    markdown = markdownlint.require_prerequisites(repo_root, selection, paths.core_root)
     if not dry_run:
         try:
             _preflight_install(repo_root, paths, args, technologies)
@@ -1780,6 +1780,7 @@ def _install(args: argparse.Namespace) -> int:
         dry_run=dry_run,
     ) or _hand_written_agents_refused(repo_root, selection):
         return 1
+    markdownlint.record_setting(repo_root, markdown, dry_run=dry_run)
     if profile := getattr(args, "profile", None):
         if not dry_run:
             catalog_profile.record(repo_root, profile)
@@ -1811,6 +1812,7 @@ def _install(args: argparse.Namespace) -> int:
         if rc != 0:
             print(f"basicly install: {step} failed (exit {rc})", file=sys.stderr)
             return rc
+    markdownlint.ignore_generated(repo_root, markdown, paths.core_root, paths.manifest_path)
 
     ui.say(
         "\nbasicly install complete: repo converged. Re-run the same command to upgrade.",

@@ -1,0 +1,1 @@
+- `basicly install` works in a new empty repository without Node. It turns the Markdown check off in the new `basicly.toml` and prints how to turn it on. Existing projects keep their check. Install also prints two commands for the first commit, and the hooks accept it.
