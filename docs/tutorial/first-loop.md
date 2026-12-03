@@ -24,7 +24,7 @@ use the [how-to guides](../how-to/) instead; the authoritative reference is
 | --- | --- | --- |
 | A git repo with at least one commit | The loop branches from a base commit | `git log --oneline` |
 | [uv](https://docs.astral.sh/uv/) on `PATH`, Python 3.14+ | The CLI and every projected git hook run through it | `uv --version` |
-| Node and local `markdownlint-cli2` | The default markdown gate refuses missing tools | `node --version` |
+| Node and local `markdownlint-cli2` | The walkthrough uses the markdown gate | `node --version` |
 
 Do this on a throwaway repo the first time. The loop rewrites hooks, adds
 generated files, and makes commits; you want to see all of that somewhere you
@@ -63,8 +63,8 @@ npm install --save-dev markdownlint-cli2
 The enabled hook reads repository-owned Markdown inputs. Keep an existing
 `.markdownlint-cli2.jsonc`, `.markdownlint-cli2.yaml`, `.markdownlint-cli2.cjs` or
 `.markdownlint-cli2.mjs` and its input and rule choices. A style-only `.markdownlint.json`
-configuration sets rules but does not select CLI2 inputs. Installation does not create
-an input or style policy for your repository.
+configuration sets rules but does not select CLI2 inputs. When you have no configuration,
+the first install writes one that ignores only the files that basicly generates.
 
 For this throwaway walkthrough, choose `README.md` and `NOTES.md` explicitly. If no CLI2
 configuration exists, create `.markdownlint-cli2.jsonc` with:
@@ -84,8 +84,9 @@ Start with a clean `README.md`. Keep an existing file; only create one when it i
 test -e README.md || printf '# Scratch repo\n' > README.md
 ```
 
-Commit the configuration and package files with the install output. The default install
-refuses missing Node or markdownlint before writing files. See
+Commit the configuration and package files with the install output. A first install without
+a `package.json` needs no Node and turns the markdown gate off. With a `package.json`,
+install refuses missing Node or markdownlint before writing files. See
 [markdown gate prerequisites](../how-to/upgrade-and-check-drift.md#markdown-gate-prerequisites)
 if the repository owner chooses an explicit opt-out.
 

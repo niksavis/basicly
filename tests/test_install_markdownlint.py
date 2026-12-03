@@ -28,9 +28,12 @@ def _files(root: Path) -> dict[str, bytes]:
     }
 
 
+@pytest.mark.parametrize("existing", ["package.json", "basicly.toml"])
 @pytest.mark.parametrize("dry_run", [False, True])
-def test_install_refuses_missing_markdownlint_before_writing(tmp_path: Path, dry_run: bool) -> None:
-    (tmp_path / "keep.txt").write_text("consumer data\n", encoding="utf-8")
+def test_install_refuses_missing_markdownlint_before_writing(
+    tmp_path: Path, dry_run: bool, existing: str
+) -> None:
+    (tmp_path / existing).write_text("{}\n" if "json" in existing else "", encoding="utf-8")
     before = _files(tmp_path)
 
     result = run_basicly_consumer(tmp_path, "install", *(["--dry-run"] if dry_run else []))

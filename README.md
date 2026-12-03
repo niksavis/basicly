@@ -31,9 +31,10 @@ irm https://niksavis.github.io/basicly/install.ps1 | iex
 ```
 
 You need git and [uv](https://docs.astral.sh/uv/). The script installs uv when it is
-missing, and uv gets Python 3.14 or later. You also need Node.js and the
-`markdownlint-cli2` package in the repository, for the markdown gate. Without them,
-install stops before it writes a file.
+missing, and uv gets Python 3.14 or later. A new repository needs no Node.js: install
+turns the markdown gate off there and prints how to turn it on. A repository with a
+`package.json` or a `basicly.toml` needs Node.js and the `markdownlint-cli2` package.
+Without them, install stops before it writes a file.
 [Markdown gate prerequisites](docs/how-to/upgrade-and-check-drift.md#markdown-gate-prerequisites)
 shows how to add the package, choose the files it checks, or turn the gate off.
 
