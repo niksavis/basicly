@@ -6,6 +6,8 @@ to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+This patch release makes basicly install in a new empty repository. One `basicly install` works without Node: it turns the Markdown check off in the new `basicly.toml`, prints how to turn it on, and prints the two commands for the first commit, which the hooks accept. Existing projects keep their Markdown check (basicly-bdmdgn6). A new project now joins an existing shared vault: write `.basicly-tracker.toml` with the `vault` and a new `prefix`, then run install (basicly-frwva71). The always-on instructions hold a short Writing Style section, and Copilot loads the shared text once (basicly-gtb19bg.68). `orch-overseer-guard` keeps the Overseer inside its own lane (basicly-02fzp7n.2), and a vault claim reports its whole time and is about 3 seconds faster (basicly-biqcqtz).
+
 ## v0.57.8 - 2026-12-03
 
 Delta: v0.57.7..v0.57.8
