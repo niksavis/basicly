@@ -16,4 +16,4 @@ def add_total(report: Any, started: float) -> None:
     spent["other_s"] = max(total - sum(spent.values()), 0.0)
     timing["other_s"] = round(spent["other_s"], 3)
     timing["total_s"] = round(total, 3)
-    timing["slow"] = sorted(name for name, value in spent.items() if value > SLOW_S)
+    report["slow"] = sorted(name for name, value in spent.items() if value > SLOW_S)

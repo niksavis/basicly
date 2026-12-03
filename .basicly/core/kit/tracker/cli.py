@@ -295,7 +295,7 @@ def _run_command(
         report = (
             _migration(args, redact, clock)
             if args.command == "migrate"
-            else vault(args, context if args.command == "comment-vault" else clock)
+            else vault(args, context if args.command in vault_cli.WRITE_CONTEXT else clock)
         )
         code = report.pop("exit", EXIT_OK)
         code = code if isinstance(code, int) else EXIT_OK
