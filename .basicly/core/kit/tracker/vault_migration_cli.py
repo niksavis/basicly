@@ -337,9 +337,10 @@ def _freeze(
     want = migrate.vault_view.Want(args.prefix)
     migrate.canonical.check(migrate.view_events(valid, want))
     held = {event.id: _identity(event) for event in migrate.vault_view.carried(valid, want)}
-    if any(held.get(event.id) != _identity(event) for event in prepared.result.events):
+    lost = (e.id for e in prepared.result.events if held.get(e.id) != _identity(e))
+    if first := next(lost, ""):
         raise ValueError(
-            "source events do not match the vault import; "
+            f"source events do not match the vault import, first {first}; "
             "run migrate --to-vault with the same redaction first"
         )
     existing = config.load(ledger.parent.parent)
