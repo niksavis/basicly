@@ -47,6 +47,7 @@ from . import (
     fleet,
     health,
     install_lane,
+    installed_files,
     integration_record,
     kit_load,
     landing_lock,
@@ -1739,7 +1740,10 @@ def cmd_install(args: argparse.Namespace) -> int:
         stopped := install_lane.check(_repo_root(), lane, dry_run=bool(args.dry_run))
     ) is not None:
         return stopped
-    return _install(args)
+    root, write = _repo_root(), not getattr(args, "dry_run", False)
+    overlays = load_project_paths(root).overlay_fragments_dirs
+    with installed_files.recorded(root, *overlays, write=write):
+        return _install(args)
 
 
 def _write_markdown_config(

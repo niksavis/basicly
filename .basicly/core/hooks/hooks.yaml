@@ -148,7 +148,7 @@ hooks:
     stage: commit-msg
     pass_filenames: true
   - id: tracker-claim-script
-    description: "Refuse a commit that changes files outside the ledger unless the committer holds a named record in progress."
+    description: "Refuse a commit that changes files outside the ledger unless the committer holds a named record in progress. In a repository with no record, a commit with only the files that `basicly install` wrote passes."
     script: tracker-claim.py
     stage: commit-msg
     pass_filenames: true
