@@ -87,3 +87,28 @@ def test_a_new_repository_installs_and_passes_the_printed_first_commit(
     reported = refused.stdout + refused.stderr
     assert re.search(r"(?m)^OWN\.md:.*MD009", reported)
     assert re.search(r"(?m)^\.claude/skills/own/SKILL\.md:.*MD009", reported)
+    owned = '{"ignores": ["vendor/**"]}\n'
+    (repo / ".markdownlint-cli2.jsonc").write_text(owned, encoding="utf-8")
+    assert run_basicly_consumer(repo, "install").returncode == 0
+    assert (repo / ".markdownlint-cli2.jsonc").read_text("utf-8") == owned
+
+
+def test_an_interrupted_first_install_completes_on_the_next_run(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setenv("BASICLY_TRACKER_STATE", str(tmp_path / "state"))
+    repo = tmp_path / "repo"
+    _run(["git", "init", "-q", str(repo)], tmp_path, env=_environment())
+    own = repo / ".claude/agents/reviewer.md"
+    own.parent.mkdir(parents=True)
+    own.write_text("# My reviewer\n", encoding="utf-8")
+    assert run_basicly_consumer(repo, "install").returncode == 1
+    first = json.loads((repo / ".markdownlint-cli2.jsonc").read_text("utf-8"))["ignores"]
+    own.rename(own.with_name("mine.md"))
+
+    done = run_basicly_consumer(repo, "install")
+
+    assert done.returncode == 0, done.stdout + done.stderr
+    later = json.loads((repo / ".markdownlint-cli2.jsonc").read_text("utf-8"))["ignores"]
+    assert ".claude/skills/node/**" in set(later) - set(first)
+    assert ".claude/agents/mine.md" not in later

@@ -100,3 +100,17 @@ def test_the_flag_refuses_a_name_that_is_not_a_scaffold(
 
     assert "invalid choice" in capsys.readouterr().err
     assert list(tmp_path.iterdir()) == []
+
+
+@pytest.mark.parametrize("owned", [b'{"ignores": []}\n', b'{"ignores": ["caf\xe9"]}\n'])
+def test_a_refresh_replaces_only_the_text_install_wrote_last(tmp_path: Path, owned: bytes) -> None:
+    scaffold_write.record_path(tmp_path).parent.mkdir(parents=True)
+    path = tmp_path / "lint.json"
+    scaffold_write.refresh_own(tmp_path, path.name, "first\n", create=True)
+    scaffold_write.refresh_own(tmp_path, path.name, "second\n", create=False)
+    assert path.read_text(encoding="utf-8") == "second\n"
+    path.write_bytes(owned)
+
+    scaffold_write.refresh_own(tmp_path, path.name, "third\n", create=False)
+
+    assert path.read_bytes() == owned

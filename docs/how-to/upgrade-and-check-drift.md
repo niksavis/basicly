@@ -95,6 +95,7 @@ or `.markdownlint-cli2.mjs`. Keep an existing configuration and its input and ru
 Style-only `.markdownlint.json` files configure rules, not CLI2 inputs. When a repository has
 no markdownlint configuration, the first install writes a `.markdownlint-cli2.jsonc` that
 ignores only the files that basicly generates. Your own files keep every default rule.
+Later installs refresh that file until you edit it.
 
 For a throwaway tutorial repository with a clean `README.md`, an explicit owner choice is:
 

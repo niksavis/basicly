@@ -52,8 +52,10 @@ def require_prerequisites(repo_root: Path, selection: frozenset[str] | None) -> 
 def first_install(
     repo_root: Path, selection: frozenset[str] | None, core_root: Path
 ) -> tuple[bool, bool]:
-    fresh = _selected(selection) and not (repo_root / core_root).exists()
-    off = fresh and not any((repo_root / name).exists() for name in SETTINGS)
+    fresh = not (repo_root / core_root).exists()
+    off = (
+        fresh and _selected(selection) and not any((repo_root / name).exists() for name in SETTINGS)
+    )
     if off:
         print(OFF_NOTE)
     else:
@@ -64,14 +66,13 @@ def first_install(
     return off, fresh and not configured
 
 
-def switch_off(repo_root: Path, *, write: bool) -> None:
+def switch_off(repo_root: Path, config: str, *, write: bool) -> None:
     if not write:
         return
-    path = repo_root / CONFIG_FILE
-    text = path.read_text(encoding="utf-8")
-    if OFF_SETTING not in text:
+    if OFF_SETTING not in config:
         raise ValueError(f"{CONFIG_FILE} lacks the hooks.markdownlint setting to switch off")
-    path.write_text(text.replace(OFF_SETTING, SETTING), encoding="utf-8")
+    (repo_root / CONFIG_FILE).write_text(config.replace(OFF_SETTING, SETTING), encoding="utf-8")
+    print(f"Wrote {CONFIG_FILE}")
 
 
 def _document(path: Path) -> dict[str, object]:
@@ -82,7 +83,7 @@ def _document(path: Path) -> dict[str, object]:
     return found if isinstance(found, dict) else {}
 
 
-def generated_markdown(repo_root: Path, core_root: Path, manifest: Path) -> list[str]:
+def config_text(repo_root: Path, core_root: Path, manifest: Path) -> str:
     outputs = _document(repo_root / manifest).get("outputs")
     files = [repo_root / name for name in (outputs if isinstance(outputs, dict) else ())]
     files += [
@@ -102,13 +103,4 @@ def generated_markdown(repo_root: Path, core_root: Path, manifest: Path) -> list
     ]
     found = {path.relative_to(repo_root).as_posix() for path in files if path.is_file()}
     found |= {f"{path.relative_to(repo_root).as_posix()}/**" for path in folders if path.is_dir()}
-    return sorted(found)
-
-
-def ignore_generated(repo_root: Path, core_root: Path, manifest: Path, *, write: bool) -> None:
-    if not write:
-        return
-    ignores = generated_markdown(repo_root, core_root, manifest)
-    text = json.dumps({"ignores": ignores}, indent=2) + "\n"
-    (repo_root / CONFIG).write_text(text, encoding="utf-8")
-    print(f"Wrote {CONFIG}: markdownlint skips the files that basicly generates")
+    return json.dumps({"ignores": sorted(found)}, indent=2) + "\n"
