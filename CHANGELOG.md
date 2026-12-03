@@ -6,6 +6,28 @@ to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## v0.57.9 - 2026-12-03
+
+Delta: v0.57.8..v0.57.9
+
+This patch release makes basicly install in a new empty repository. One `basicly install` works without Node: it turns the Markdown check off in the new `basicly.toml`, prints how to turn it on, and prints the two commands for the first commit, which the hooks accept. Existing projects keep their Markdown check (basicly-bdmdgn6). A new project now joins an existing shared vault: write `.basicly-tracker.toml` with the `vault` and a new `prefix`, then run install (basicly-frwva71). The always-on instructions hold a short Writing Style section, and Copilot loads the shared text once (basicly-gtb19bg.68). `orch-overseer-guard` keeps the Overseer inside its own lane (basicly-02fzp7n.2), and a vault claim reports its whole time and is about 3 seconds faster (basicly-biqcqtz).
+
+### Added
+
+- `orch-overseer-guard` keeps the Overseer inside its own lane. It refuses a write, a commit or a shell command outside the allowed paths and commands, and it refuses a call that it cannot read. (basicly-02fzp7n.2)
+
+### Changed
+
+- Always-on instructions now hold a short Writing Style section, and Copilot loads the shared text once when the generated files are identical. (basicly-gtb19bg.68)
+
+### Fixed
+
+- `basicly install` works in a new empty repository without Node. It turns the Markdown check off in the new `basicly.toml` and prints how to turn it on. Existing projects keep their check. Install also prints two commands for the first commit, and the hooks accept it. (basicly-bdmdgn6)
+
+- **A vault claim reports its whole time and is faster.** The claim report adds `total_s`, `note_s`, `pace_s`, `other_s` and a `slow` list of each part over 0.5 s. The orch pace start note is now written inside the claim process, not by a second tracker process, which cut about 3 s from a measured claim (basicly-biqcqtz).
+
+- `basicly install` now connects a new project to an existing shared vault. Write `.basicly-tracker.toml` with the `vault` and a new `prefix`, then run install. The tracker kit installer does the same. (basicly-frwva71)
+
 ## v0.57.8 - 2026-12-03
 
 Delta: v0.57.7..v0.57.8
