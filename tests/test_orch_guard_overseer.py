@@ -31,7 +31,9 @@ def lane(workspace: Path) -> Path:
     marker = f"gitdir: {workspace / 'project' / '.git' / 'worktrees' / 'overseer-try'}\n"
     (home / ".git").write_text(marker, encoding="utf-8")
     (home / "tests").mkdir()
-    (home / "tests" / "test_old.py").write_text("assert a\nassert b\n", encoding="utf-8")
+    (home / "tests" / "test_old.py").write_text(
+        "test_a = 1\nassert a\nassert b\n", encoding="utf-8"
+    )
     return home
 
 
@@ -57,6 +59,7 @@ def overseer_call(workspace: Path, cwd: Path, tool: str, **tool_input: object) -
         ("project.worktrees/overseer-try/docs/p.worktrees/overseer-a/.git", False),
         ("project.worktrees/overseer-try/docs/.claude/rules/a.md", False),
         ("project.worktrees/overseer-try/docs/CLAUDE.md", False),
+        ("project.worktrees/overseer-try/docs/AGENTS.override.md", False),
         ("forged.worktrees/overseer-a/docs/a.md", False),
         ("~/a.md", False),
         ("project.worktrees/overseer-try/docs/../src/a.py", False),
@@ -82,7 +85,9 @@ def test_the_overseer_writes_only_allowed_paths(
 @pytest.mark.parametrize(
     ("old", "new", "allowed"),
     [
-        ("assert b\n", "assert b\nassert c\n", True),
+        ("assert b\n", "assert b\ndef test_c():\n    assert c\n", True),
+        ("assert b\n", "assert b\ndef test_a():\n    pass\n", False),
+        ("assert b\n", "assert b\ndel a\n", False),
         ("assert b\n", "assert b\npytestmark = 1\n", False),
         ("assert b", "assert b or True", False),
         ("assert a", "assert c\nassert a", False),
@@ -131,6 +136,10 @@ def test_the_overseer_only_adds_lines_to_an_existing_test(
         ("lane", "git push origin main", False),
         ("lane", "git commit -m x", False),
         ("lane", "git commit -m x -- src/a.py", False),
+        ("lane", "git commit -m -q AGENTS.md -- docs/a.md", False),
+        ("lane", "cd ./tests && git status", True),
+        ("lane", "cd - && uv run basicly build", False),
+        ("lane", "cd tests && git status", False),
         ("lane", "git commit -m x -- docs/a.md .", False),
         ("lane", "git commit -m x -- 'docs/../src/a.py'", False),
         ("lane", "git commit -m x -- '.claude/skills/*/references/a'", False),

@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import ast
 import json
 import os
 import re
@@ -48,7 +49,7 @@ GUIDE = re.compile(
     rf"(?:/{PART})*/{PART}\.md"
 )
 INSTRUCTIONS = re.compile(
-    r"(?:.*/)?(?:claude|claude\.local|agents|gemini|skill)\.md", re.IGNORECASE
+    r"(?:.*/)?(?:claude|claude\.local|agents|agents\.override|gemini|skill)\.md", re.IGNORECASE
 )
 PROTECTED_REFERENCE = re.compile(r".*/skills/orchestration/references/overseer\.md", re.IGNORECASE)
 TEST = re.compile(r"tests/(?:.+/)?test_[^/]+\.py")
@@ -137,6 +138,7 @@ CHECKS = frozenset({
 })
 STAGED = ["verify", "--mode", "staged", "--affected"]
 RELAYS = ("[decision", "[approval")
+CD = re.compile(r"/|\.\.?(?:/|$)")
 CONSOLE_TIERS = frozenset({"cheap", "deep", "research"})
 ORDERS = (
     "overseer guard: the Overseer never decides and never sends an order. "
@@ -145,7 +147,7 @@ ORDERS = (
 COMPLEX = (
     "overseer guard: this command is not simple enough to check. Use plain words and quoted "
     "text, joined by &&, ||, ; or |, with no redirect, variable, glob or substitution. "
-    "Write files with the Edit and Write tools."
+    "Start the path of a cd with / or ./. Write files with the Edit and Write tools."
 )
 
 
@@ -188,9 +190,19 @@ def _after(tool: object, tool_input: dict[str, object], before: str) -> str | No
 
 
 def _only_adds(before: str, after: str | None) -> bool:
-    if after is None or not after.startswith(before):
+    if after is None or not after.startswith(before) or not before.endswith("\n"):
         return False
-    return WEAKENS.search(after[len(before) :]) is None
+    added = after[len(before) :]
+    try:
+        nodes = ast.parse(added).body
+    except SyntaxError:
+        return False
+    return WEAKENS.search(added) is None and all(
+        isinstance(node, ast.FunctionDef)
+        and node.name.startswith("test_")
+        and re.search(rf"\b{node.name}\b", before) is None
+        for node in nodes
+    )
 
 
 def _state_file(path: Path, cwd: Path, environ: dict[str, str]) -> bool:
@@ -225,14 +237,15 @@ def write_refusal(event: dict[str, object], environ: dict[str, str]) -> str | No
     if TEST.fullmatch(name) and path.exists():
         before = path.read_text(encoding="utf-8")
         if not _only_adds(before, _after(event.get("tool_name"), tool_input, before)):
-            return f"overseer guard: {name} exists, so you may only add checks at its end."
+            return (
+                f"overseer guard: {name} exists, so you may only add new test functions at its end."
+            )
     return None
 
 
 def _commit(args: list[str], here: Path) -> str | None:
-    quiet = [arg for arg in args if arg not in {"-q", "--quiet"}]
-    names = quiet[3:]
-    if quiet[:1] != ["-m"] or quiet[2:3] != ["--"] or not names or not is_repository(here):
+    names = args[3:]
+    if args[:1] != ["-m"] or args[2:3] != ["--"] or not names or not is_repository(here):
         return (
             "overseer guard: name each file of the commit, from the top folder of your lane. "
             "Run: git commit -m 'MESSAGE' -- FILE"
@@ -296,7 +309,7 @@ def _allowed(words: list[str], here: Path) -> bool:
             args[:1] == [TRACKER_CLI] and is_repository(here) and _tracker(args[1:], here)
         ),
         "claude-console": lambda: (
-            len(args) == 2 and args[0] in CONSOLE_TIERS and (args[1] == "-" or args[1][:1] != "-")
+            len(args) == 2 and args[0] in CONSOLE_TIERS and args[1][:1] != "-"
         ),
     }
     return head in PLAIN or (head in checks and checks[head]())
@@ -325,7 +338,7 @@ def shell_refusal(event: dict[str, object]) -> str | None:
     if parts[0].words[0] == "cd":
         here = (here / parts[0].words[-1]).resolve()
         moves = len(parts) > 1 and parts[1].before == "&&" and here.is_dir()
-        if len(parts[0].words) != 2 or not moves:
+        if len(parts[0].words) != 2 or not moves or CD.match(parts[0].words[1]) is None:
             return COMPLEX
         parts = parts[1:]
     found = (_part_refusal(part.words, here, len(parts) == 1) for part in parts)
