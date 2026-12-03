@@ -246,7 +246,8 @@ def test_config_set_prefix_starts_a_missing_ledger_so_the_create_remedy_works(
     ledger = tmp_path / ".basicly" / "ledger"
     code, refused = _run(capsys, "create", str(ledger), "--title", "First", *SHAPE)
     assert code != 0
-    assert f"config {ledger} set prefix NAME" in refused["refused"]
+    name = cli.settings.derived_prefix(tmp_path.name)
+    assert f"config {ledger} set prefix {name}`" in refused["refused"]
 
     code, report = _run(capsys, "config", str(ledger), "set", "prefix", "acme")
 

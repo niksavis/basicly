@@ -166,8 +166,10 @@ def test_a_create_naming_no_parent_is_refused_when_no_prefix_is_declared(
 
     repo = owned_repo(tmp_path)
 
-    with pytest.raises(owned_store.TrackerDivergenceError, match=r"declares\s+none"):
+    with pytest.raises(owned_store.TrackerDivergenceError, match=r"declares\s+none") as refusal:
         owned_write.create(repo, ["create", "a root", "-t", "epic", "--json"])
+    derived = owned_store.kit(repo, "settings").derived_prefix(repo.name)
+    assert owned_store.set_prefix_command(derived) in str(refusal.value)
     assert owned_store.kit(repo).read_ledger(owned_store.ledger_dir(repo)) == []
 
 

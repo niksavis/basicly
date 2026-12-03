@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import ast
 import json
 import os
 import subprocess
@@ -201,3 +202,22 @@ def test_an_agent_without_persistent_memory_never_starts_its_client(
     assert "tracker" in done.stderr.lower()
     assert "init" in done.stderr.lower() or "onboard" in done.stderr.lower()
     assert not marker.exists()
+
+
+@pytest.mark.parametrize("name", ["cli.py", "bootstrap.py"])
+def test_an_old_python_can_read_the_files_that_check_its_version(name: str) -> None:
+    source = Path(owned_store.packaged_kit("bootstrap").__file__).with_name(name)
+    ast.parse(source.read_text(encoding="utf-8"), feature_version=(3, 9))
+
+
+def test_an_old_python_is_told_the_version_and_a_command_that_works(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    bootstrap = owned_store.packaged_kit("bootstrap")
+    monkeypatch.setattr(sys, "argv", ["cli.py", "ready"])
+    with monkeypatch.context() as old:
+        old.setattr(sys, "version_info", (3, 12, 0))
+        with pytest.raises(SystemExit) as refused:
+            bootstrap.require_runtime()
+    assert "needs Python 3.14 or later, and this is Python 3.12" in str(refused.value)
+    assert str(refused.value).endswith("--python '>=3.14' python cli.py ready")

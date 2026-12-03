@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import calendar
 import importlib.util
+import secrets
 import sys
 import time
 from collections.abc import Mapping, Sequence
@@ -40,7 +41,8 @@ HOLDER_SECTION = "[basicly]"
 HOLDER_GIT_CONFIG = "git config basicly.holder"
 NO_PSEUDONYM = (
     "no pseudonymous holder is set, and the ledger must not record a real name; "
-    "run `git config basicly.holder PSEUDONYM`, or name the holder with --to"
+    f"run `git config basicly.holder dev-{secrets.token_hex(3)}`, choose another pseudonym, "
+    "or name the holder with --to"
 )
 SECONDS_PER_DAY = 86400
 

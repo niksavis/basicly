@@ -245,9 +245,10 @@ def unstaged_hook_remedy(root: Path) -> str | None:
     names = [
         name for name in INSTALLED if any(p == name or p.startswith(f"{name}/") for p in paths)
     ]
+    listed_names = " ".join(names)
     return (
         "The hook files are not committed yet; the pre-commit hook refuses every commit "
         "that lacks them. Commit the install first with these two commands:\n"
-        f"git add {' '.join(names)}\n"
-        'git commit -m "chore: install basicly" -m "Record: none"'
+        f"git add {listed_names}\n"
+        f'git commit -m "chore: install basicly" -m "Record: none" -- {listed_names}'
     )

@@ -209,7 +209,7 @@ def test_a_holder_name_comes_from_the_git_config_and_its_absence_is_refused(
     (home / ".gitconfig").write_text("[user]\n\tname = Alex Doe\n", encoding="utf-8")
     code, refused = _run(capsys, "assign", str(ledger), record)
     assert code == cli.EXIT_REFUSED
-    assert "git config basicly.holder PSEUDONYM" in refused["refused"]
+    assert "git config basicly.holder dev-" in refused["refused"]
 
     (home / ".gitconfig").write_text("[basicly]\n\tholder = alex-doe\n", encoding="utf-8")
     assert _run(capsys, "assign", str(ledger), record)[0] == cli.EXIT_OK

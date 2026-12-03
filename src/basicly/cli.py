@@ -170,6 +170,7 @@ from .scaffolds import (
     VSCODE_TASKS_JSON,
     docstring_contradictions,
     install_notes,
+    path_remedy,
 )
 from .schema import (
     CATEGORIES,
@@ -1826,7 +1827,7 @@ def _install(args: argparse.Namespace) -> int:
         "\nbasicly install complete: repo converged. Re-run the same command to upgrade.",
         style="ok",
     )
-    if remedy := lefthook_config.unstaged_hook_remedy(repo_root):
+    for remedy in filter(None, (path_remedy(), lefthook_config.unstaged_hook_remedy(repo_root))):
         ui.say(remedy, style="warn")
     return 0
 
