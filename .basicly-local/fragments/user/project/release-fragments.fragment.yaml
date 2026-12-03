@@ -12,11 +12,6 @@ applies_to: [all]
 tags:
 - release
 status: active
-scope:
-  paths:
-  - changelog.d/**
-  - src/**
-  - .basicly/core/**
 title: Release Fragments
 body: |
   - Include `changelog.d/<record-id>.<category>.md` with each consumer-visible change before closing: one bullet under 400 characters, e.g. `basicly-a3ab.4.changed.md`.

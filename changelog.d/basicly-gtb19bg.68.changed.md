@@ -1,0 +1,1 @@
+- Always-on instructions now hold a short Writing Style section, and Copilot loads the shared text once when the generated files are identical.
