@@ -492,6 +492,11 @@ it reports a configured project. An empty archive includes `.keep` for Git clone
 If attachment fails after genesis publication, the result reports that publication
 and refuses project configuration.
 
+To add a new project to a vault that already holds other projects, write
+`.basicly-tracker.toml` with the vault address and a new prefix, then run `basicly install`
+or the installer of the kit. Install checks that the vault is readable and creates the guard
+file and the empty archive. A project with local history must migrate it first.
+
 The tracker refuses changed archives and interrupted transitions even when the vault
 configuration is missing. Preserve both paths when an old tool writes after interruption.
 Do not accept a new fingerprint without reconciling that history with the vault.

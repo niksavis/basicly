@@ -1356,6 +1356,17 @@ def _tracker_prefix(repo_root: Path) -> str:
     return prefix
 
 
+def _join_vault(repo_root: Path, *, dry_run: bool) -> str:
+    join = owned_store.packaged_kit("vault_join").join
+    return str(join(repo_root / owned_store.LEDGER_DIR, dry_run=dry_run))
+
+
+def _preflight_tracker(repo_root: Path) -> None:
+    refuse_ignored_tracker_prefix(repo_root)
+    if not _join_vault(repo_root, dry_run=True):
+        _has_vault_tracker(repo_root)
+
+
 def _has_vault_tracker(repo_root: Path) -> bool:
     ledger = repo_root / owned_store.LEDGER_DIR
     return bool(
@@ -1372,6 +1383,9 @@ def _setup_tracker(repo_root: Path, *, dry_run: bool = False) -> None:
 
     refuse_ignored_tracker_prefix(repo_root)
     ledger = repo_root / owned_store.LEDGER_DIR
+    if joined := _join_vault(repo_root, dry_run=dry_run):
+        print(f"Tracker: {joined}.")
+        return
     if _has_vault_tracker(repo_root):
         print("Tracker vault binding exists; frozen ledger and archive left unchanged.")
         return
@@ -1739,8 +1753,7 @@ def _install(args: argparse.Namespace) -> int:
     repo_root = _repo_root()
     paths = load_project_paths(repo_root)
 
-    refuse_ignored_tracker_prefix(repo_root)
-    _has_vault_tracker(repo_root)
+    _preflight_tracker(repo_root)
     selection = frozenset(technologies) if technologies else load_technology_selection(repo_root)
     forced = scaffold_write.overwrite_set(repo_root, getattr(args, "overwrite_scaffolds", None))
     if scaffold_write.CI_WORKFLOW_LABEL not in forced and (

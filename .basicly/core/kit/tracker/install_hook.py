@@ -197,6 +197,10 @@ def ensure_ledger(root: Path, ledger: Path, *, dry_run: bool, stream: Any) -> st
     if freeze.check(ledger) is not None:
         stream.write("tracker: preserved the frozen ledger and its archive\n")
         return within
+    join = _load("vault_join.py", "basicly_tracker_kit_vault_join")
+    if joined := join.join(ledger, dry_run=dry_run):
+        stream.write(f"tracker: {joined}\n")
+        return within
     if not ledger.is_dir():
         if dry_run:
             stream.write(f"tracker: would create the ledger {within}\n")
@@ -301,6 +305,8 @@ def _frozen_install(ledger: Path, chosen: str, end_mirror: bool) -> bool:
     freeze = _load("ledger_freeze.py", "basicly_tracker_kit_ledger_freeze")
     try:
         frozen = freeze.check(ledger) is not None
+        join = _load("vault_join.py", "basicly_tracker_kit_vault_join")
+        frozen = frozen or join.wanted(ledger) is not None
     except ValueError as exc:
         raise SystemExit(f"tracker: {exc}") from exc
     if frozen and (chosen or end_mirror):
