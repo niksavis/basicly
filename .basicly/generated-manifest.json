@@ -2,13 +2,15 @@
   "version": "1",
   "outputs": {
     ".claude/CLAUDE.md": {
-      "hash": "sha256:7fdf3892934d2b61e14f42e563695719e5c3daac9cdd1195e9dd6547abf4fc18",
+      "hash": "sha256:6944320cb89eb24af7ef22b6e5f228b978962bc1c2c5ee379c46f922dd157fa9",
       "source_fragments": [
         "code-is-authoritative",
         "secure-coding",
         "require-explicit-confirmation",
         "project-overview",
         "agentic-kanban",
+        "release-fragments",
+        "writing-style",
         "commands",
         "knowledge-priming",
         "harness-loop",
@@ -26,20 +28,16 @@
         "session-completion"
       ]
     },
-    ".claude/rules/release-fragments.md": {
-      "hash": "sha256:27a9651bf1f432e032d36371991b8d10e57f66a3a440376235d604b2a87329e6",
-      "source_fragments": [
-        "release-fragments"
-      ]
-    },
     "AGENTS.md": {
-      "hash": "sha256:be6ab7b84d6ee9b7c6c76890b5eab7b52223a17a7651e1146ca5374f7c3271c2",
+      "hash": "sha256:6944320cb89eb24af7ef22b6e5f228b978962bc1c2c5ee379c46f922dd157fa9",
       "source_fragments": [
         "code-is-authoritative",
         "secure-coding",
         "require-explicit-confirmation",
         "project-overview",
         "agentic-kanban",
+        "release-fragments",
+        "writing-style",
         "commands",
         "knowledge-priming",
         "harness-loop",
@@ -54,18 +52,19 @@
         "quality-gate",
         "rendered-surfaces",
         "git-discipline",
-        "session-completion",
-        "release-fragments"
+        "session-completion"
       ]
     },
     ".github/copilot-instructions.md": {
-      "hash": "sha256:7fdf3892934d2b61e14f42e563695719e5c3daac9cdd1195e9dd6547abf4fc18",
+      "hash": "sha256:6944320cb89eb24af7ef22b6e5f228b978962bc1c2c5ee379c46f922dd157fa9",
       "source_fragments": [
         "code-is-authoritative",
         "secure-coding",
         "require-explicit-confirmation",
         "project-overview",
         "agentic-kanban",
+        "release-fragments",
+        "writing-style",
         "commands",
         "knowledge-priming",
         "harness-loop",

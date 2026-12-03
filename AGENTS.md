@@ -93,6 +93,17 @@ Agentic Kanban is the Kanban method for software work by AI agents. Agents run m
 10. Help when blocked or idle. An idle agent helps an older item move by reviewing, answering questions or fixing what blocks the delivery. It does not start new work.
 11. Explicit policy. These rules, the limits and the definition of done are written where every agent reads them. A change to them needs the approval of the person in charge.
 
+### Release Fragments
+
+- Include `changelog.d/<record-id>.<category>.md` with each consumer-visible change before closing: one bullet under 400 characters, e.g. `basicly-a3ab.4.changed.md`.
+- Releases read the tagged commit. A closed shipped record without its fragment blocks the next main commit.
+
+### Writing Style
+
+- Put the key points first. Use the terms of the user and the sources.
+- Make the final answer complete on its own. The reader has not seen your earlier updates.
+- Leave out shorthand, jargon and abbreviations from your own working notes.
+
 ### Knowledge Priming
 
 - The current user's instruction overrides this file; path-scoped instructions override it for matching files.
@@ -163,8 +174,3 @@ Agentic Kanban is the Kanban method for software work by AI agents. Agents run m
 ### Session Completion
 
 - Use `session-finish` only when a session or long run ends.
-
-### Release Fragments
-
-- Include `changelog.d/<record-id>.<category>.md` with each consumer-visible change before closing: one bullet under 400 characters, e.g. `basicly-a3ab.4.changed.md`.
-- Releases read the tagged commit. A closed shipped record without its fragment blocks the next main commit.
