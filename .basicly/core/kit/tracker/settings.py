@@ -162,9 +162,12 @@ def create_prefix(directory: Path | str, given: str) -> str:
     config = vault_config.load(Path(directory).resolve())
     chosen = given or templates.load(directory).prefix or (config.prefix if config else "")
     if not chosen:
+        ledger = Path(directory).resolve()
+        name = derived_prefix((_repository_root(ledger) or ledger.parent.parent).name)
         raise SettingError(
-            f"create needs an id prefix and {directory} sets none: pass --prefix NAME, or "
-            f"set it once for the ledger with `config {directory} set prefix NAME`"
+            f"create needs an id prefix and {directory} sets none: run "
+            f"`{holders.kit_cli()} config {directory} set prefix {name}`, "
+            f"or pass --prefix {name}"
         )
     return chosen
 

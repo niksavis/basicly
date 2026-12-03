@@ -1,11 +1,18 @@
 from __future__ import annotations
 
 import json
+import os
+import sys
+from pathlib import Path
+from typing import TYPE_CHECKING
 
 import yaml
 
 from basicly import __version__
-from basicly.scaffolds import CONSUMER_CI_WORKFLOW, DIST_SOURCE, VSCODE_TASKS_JSON
+from basicly.scaffolds import CONSUMER_CI_WORKFLOW, DIST_SOURCE, VSCODE_TASKS_JSON, path_remedy
+
+if TYPE_CHECKING:
+    import pytest
 
 _SCAFFOLDS = {"tasks.json": VSCODE_TASKS_JSON, "basicly-gates.yml": CONSUMER_CI_WORKFLOW}
 
@@ -74,3 +81,16 @@ def test_consumer_ci_prepares_runtime_before_checking_hook_drift() -> None:
     drift = next(i for i, command in enumerate(commands) if command.endswith(" hooks-check"))
     assert commands[bootstrap].endswith(" hooks-build --runtime-only")
     assert bootstrap < drift
+
+
+def test_install_names_the_command_that_puts_basicly_on_the_path(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    running = str(Path(sys.executable).parent)
+    monkeypatch.setenv("PATH", os.pathsep.join([running, str(tmp_path)]))
+    assert path_remedy().endswith(f"uv tool install --python '>=3.14' {DIST_SOURCE}")
+
+    command = tmp_path / ("basicly.exe" if os.name == "nt" else "basicly")
+    command.write_text("", encoding="utf-8")
+    command.chmod(0o755)
+    assert path_remedy() == ""

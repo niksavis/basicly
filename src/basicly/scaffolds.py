@@ -1,14 +1,17 @@
 from __future__ import annotations
 
+import os
 import re
+import shutil
+import sys
 import tomllib
+from pathlib import Path
 from typing import TYPE_CHECKING
 
 from . import __version__
 
 if TYPE_CHECKING:
     from collections.abc import Callable
-    from pathlib import Path
 
 
 def wheel_url(version: str) -> str:
@@ -32,6 +35,17 @@ def engine_gap(pinned: str | None, running: str = __version__) -> str | None:
         f"engine: this basicly is {running} and the repository pins {want.group()} in "
         ".basicly/state/install.json; upgrade it with: "
         f"uv tool install --force {wheel_url(want.group())}"
+    )
+
+
+def path_remedy() -> str:
+    own = Path(sys.executable).parent
+    places = [one for one in os.environ.get("PATH", "").split(os.pathsep) if Path(one) != own]
+    if shutil.which("basicly", path=os.pathsep.join(places)):
+        return ""
+    return (
+        "This shell has no `basicly` command yet. To add it, run: "
+        f"uv tool install --python '>=3.14' {DIST_SOURCE}"
     )
 
 

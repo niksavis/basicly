@@ -52,6 +52,8 @@ def test_a_new_repository_installs_and_passes_the_printed_first_commit(
     private = repo / ".claude/settings.local.json"
     private.parent.mkdir()
     private.write_text("{}\n", encoding="utf-8")
+    (repo / "draft.txt").write_text("mine\n", encoding="utf-8")
+    _run(["git", "add", "draft.txt"], repo, env=env)
     if case == "vault":
         _share_vault(tmp_path, repo, env=env)
     if case == "node":
@@ -72,7 +74,7 @@ def test_a_new_repository_installs_and_passes_the_printed_first_commit(
     assert [one for one in generated if not any(re.match(p, one) for p in patterns)] == []
     left = _run(["git", "status", "--porcelain", "-uall"], repo, env=env).splitlines()
     left = [line for line in left if "node_modules/" not in line and "package" not in line]
-    assert left == ["?? .claude/settings.local.json"]
+    assert left == ["A  draft.txt", "?? .claude/settings.local.json"]
     if case != "node":
         return
     for own in ("OWN.md", ".claude/skills/own/SKILL.md"):

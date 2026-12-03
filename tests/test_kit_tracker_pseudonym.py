@@ -42,7 +42,7 @@ def test_a_claim_with_only_a_real_git_name_is_refused_with_the_pseudonym_command
     code, refused = _run(capsys, argv[0], str(ledger), record, *argv[1:])
 
     assert code == cli.EXIT_REFUSED
-    assert "git config basicly.holder PSEUDONYM" in refused["refused"]
+    assert "git config basicly.holder dev-" in refused["refused"]
     assert _ledger_bytes(ledger) == before
 
 
@@ -64,5 +64,5 @@ def test_the_engine_claim_with_only_a_real_git_name_is_refused(
     blocked = loop._hold_for_this_session(_ctx(repo, "th-3"))
 
     assert blocked is not None
-    assert "git config basicly.holder PSEUDONYM" in repr(blocked)
+    assert "git config basicly.holder dev-" in repr(blocked)
     assert not (tracker.read_record(repo, "th-3") or {}).get("assignee")
