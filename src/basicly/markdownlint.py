@@ -2,7 +2,6 @@ from __future__ import annotations
 
 import json
 import sys
-from dataclasses import dataclass
 from pathlib import Path
 
 from . import agents, checkout, output_styles, skills
@@ -11,10 +10,15 @@ from .hooks import load_hook_specs, selected_hook_specs
 
 CONFIG = ".markdownlint-cli2.jsonc"
 CONFIG_FILE = "basicly.toml"
-LOCAL_CONFIG_FILE = "basicly.local.toml"
+SETTINGS = (
+    CONFIG_FILE,
+    "basicly.local.toml",
+    "basicly.d",
+    "package.json",
+    "node_modules/markdownlint-cli2",
+)
 SETTING = "[hooks.markdownlint]\nenabled = false\n"
 OFF_SETTING = "# [hooks.markdownlint]\n# enabled = false\n"
-PACKAGE = Path("node_modules") / "markdownlint-cli2"
 OFF_NOTE = (
     f"markdownlint: off in the new {CONFIG_FILE}, because this repository has no package.json. "
     "To turn it on, run `npm install --save-dev markdownlint-cli2` and set "
@@ -22,27 +26,14 @@ OFF_NOTE = (
 )
 
 
-@dataclass(frozen=True)
-class FirstInstall:
-    off: bool = False
-    unconfigured: bool = False
+def _selected(selection: frozenset[str] | None) -> bool:
+    specs = selected_hook_specs(load_hook_specs(), selection)
+    return any(spec.id == "markdownlint" for spec in specs)
 
 
-def _starts_without_node(repo_root: Path) -> bool:
-    settings = (CONFIG_FILE, LOCAL_CONFIG_FILE, "basicly.d", "package.json", PACKAGE)
-    return not any((repo_root / name).exists() for name in settings)
-
-
-def require_prerequisites(
-    repo_root: Path, selection: frozenset[str] | None, core_root: Path
-) -> FirstInstall:
-    selected = selected_hook_specs(load_hook_specs(), selection)
-    if not any(spec.id == "markdownlint" for spec in selected):
-        return FirstInstall()
-    unconfigured = _unconfigured(repo_root, core_root)
-    if _starts_without_node(repo_root):
-        print(OFF_NOTE)
-        return FirstInstall(off=True, unconfigured=unconfigured)
+def require_prerequisites(repo_root: Path, selection: frozenset[str] | None) -> None:
+    if not _selected(selection):
+        return
     result = checkout.run(
         [
             sys.executable,
@@ -56,11 +47,25 @@ def require_prerequisites(
         print(result.stdout, end="")
     if result.returncode != 0:
         raise ValueError(result.stderr.strip() or "markdownlint prerequisite check failed")
-    return FirstInstall(unconfigured=unconfigured)
 
 
-def record_setting(repo_root: Path, first: FirstInstall, *, dry_run: bool) -> None:
-    if dry_run or not first.off:
+def first_install(
+    repo_root: Path, selection: frozenset[str] | None, core_root: Path
+) -> tuple[bool, bool]:
+    fresh = _selected(selection) and not (repo_root / core_root).exists()
+    off = fresh and not any((repo_root / name).exists() for name in SETTINGS)
+    if off:
+        print(OFF_NOTE)
+    else:
+        require_prerequisites(repo_root, selection)
+    configured = any(repo_root.glob(".markdownlint*")) or "markdownlint-cli2" in _document(
+        repo_root / "package.json"
+    )
+    return off, fresh and not configured
+
+
+def switch_off(repo_root: Path, *, write: bool) -> None:
+    if not write:
         return
     path = repo_root / CONFIG_FILE
     text = path.read_text(encoding="utf-8")
@@ -75,14 +80,6 @@ def _document(path: Path) -> dict[str, object]:
     except OSError, ValueError:
         return {}
     return found if isinstance(found, dict) else {}
-
-
-def _unconfigured(repo_root: Path, core_root: Path) -> bool:
-    return not (
-        (repo_root / core_root).exists()
-        or any(repo_root.glob(".markdownlint*"))
-        or "markdownlint-cli2" in _document(repo_root / "package.json")
-    )
 
 
 def generated_markdown(repo_root: Path, core_root: Path, manifest: Path) -> list[str]:
@@ -108,8 +105,8 @@ def generated_markdown(repo_root: Path, core_root: Path, manifest: Path) -> list
     return sorted(found)
 
 
-def ignore_generated(repo_root: Path, first: FirstInstall, core_root: Path, manifest: Path) -> None:
-    if not first.unconfigured:
+def ignore_generated(repo_root: Path, core_root: Path, manifest: Path, *, write: bool) -> None:
+    if not write:
         return
     ignores = generated_markdown(repo_root, core_root, manifest)
     text = json.dumps({"ignores": ignores}, indent=2) + "\n"
