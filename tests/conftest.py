@@ -257,7 +257,7 @@ def work_repo(
         for name in LIVE_TRACKER_PATHS:
             (work / name).unlink(missing_ok=True)
         (work / ".basicly/ledger").unlink()
-        shutil.rmtree(work / ".basicly/ledger-archive")
+        shutil.rmtree(work / ".basicly/ledger-archive", ignore_errors=True)
         shutil.copytree(committed_ledger(REPO_ROOT), work / ".basicly/ledger")
     artifacts = REPO_ROOT / "build/lefthook"
     if artifacts.is_dir():

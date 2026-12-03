@@ -97,13 +97,35 @@ def _capture(root: Path, session: LandingSession, mode: str, record: str) -> Lan
     )
 
 
+def _retires_archive(root: Path, destination: str, candidate: str, vault: str, diff: str) -> bool:
+    fields = diff.rstrip("\0").split("\0")
+    rows = dict(zip(fields[1::2], fields[::2], strict=True))
+    if rows.pop(".basicly/ledger", "") != "M" or not rows:
+        return False
+    if any(
+        kind != "D" or not path.startswith(".basicly/ledger-archive/")
+        for path, kind in rows.items()
+    ):
+        return False
+    left = ["ls-tree", "-r", "--name-only", candidate, "--", ".basicly/ledger-archive"]
+    if checkout.git(left, cwd=root).stdout:
+        return False
+    before, after = (
+        checkout.git(["show", f"{ref}:.basicly/ledger"], cwd=root).stdout
+        for ref in (destination, candidate)
+    )
+    return owned_store.packaged_kit("ledger_freeze").retires(before, after, vault)
+
+
 def frozen_tracker_change(root: Path, destination: str, candidate: str) -> str:
-    if owned_store.packaged_kit("vault_cli").harness_config(root) is None:
+    config = owned_store.packaged_kit("vault_cli").harness_config(root)
+    if config is None:
         return ""
     changed = checkout.git(
         [
             "diff",
-            "--name-only",
+            "--name-status",
+            "--no-renames",
             "-z",
             destination,
             candidate,
@@ -114,7 +136,7 @@ def frozen_tracker_change(root: Path, destination: str, candidate: str) -> str:
         ],
         cwd=root,
     ).stdout
-    if changed:
+    if changed and not _retires_archive(root, destination, candidate, config.vault, changed):
         return (
             "The candidate changes frozen tracker data or its vault binding; "
             "preserve the lane, inspect late events with `migrate LEDGER --to-vault --preview`, "
