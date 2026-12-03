@@ -3,8 +3,6 @@ from __future__ import annotations
 import argparse
 import json
 import os
-import subprocess  # nosec B404
-import sys
 import time
 from typing import TYPE_CHECKING, Any
 
@@ -73,16 +71,10 @@ def test_the_fenced_cli_claim_takes_the_agent_session_when_no_tracker_session_is
     assert done.returncode == 0, done.stdout + done.stderr
     assert vault_claim.holder(repo.clone, repo.record)[1] == "agent-7"
     timing = json.loads(done.stdout)["timing"]
-    assert 0 <= wall - timing["total_s"] <= 0.2 + _interpreter_start()
+    assert 0 <= wall - timing["total_s"] <= 0.2
     parts = ("claim_s", "note_s", "pace_s", "other_s")
     assert sum(timing[name] for name in parts) == pytest.approx(timing["total_s"], abs=0.01)
     assert timing["slow"] == sorted(name for name in parts if timing[name] > 0.5)
-
-
-def _interpreter_start() -> float:
-    began = time.monotonic()
-    subprocess.run([sys.executable, "-I", "-c", "pass"], check=True)
-    return time.monotonic() - began
 
 
 def test_a_cli_claim_queues_its_pace_start_note_for_the_next_share(
