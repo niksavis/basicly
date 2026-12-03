@@ -13,6 +13,7 @@ classifiers = [
 orch-state-hook = "orch_state.reporter:main"
 orch = "orch_lessons.cli:main"
 orch-guard-hook = "orch_guard.hook:main"
+orch-overseer-guard = "orch_guard.overseer:main"
 orch-overseer-hook = "orch_state.overseer_hook:main"
 orch-statusline-tap = "orch_pace.tap:main"
 
