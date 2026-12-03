@@ -74,7 +74,8 @@ def cleanup(main: Path, home: Path, env: Mapping[str, str] = ENV, **flags: Any) 
     lines: list[str] = []
     discard = list(flags.get("discard", ()))
     end, temp = bool(flags.get("end")), home.parent / "temp"
-    options = own_cleanup_run.Options(bool(flags.get("dry_run")), RECORD, discard, home, end, temp)
+    dry, backups = bool(flags.get("dry_run")), bool(flags.get("backups"))
+    options = own_cleanup_run.Options(dry, RECORD, discard, home, end, temp, backups)
     own_cleanup_run.run(main, env, options, lines.append)
     return lines
 
