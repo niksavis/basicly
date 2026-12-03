@@ -7,8 +7,11 @@ import sys
 import tomllib
 from pathlib import Path
 
+from orch_guard import overseer
+from orch_guard.places import housed, repository
+
 ROLE = "orchestrator"
-WRITE_TOOLS = frozenset({"Edit", "Write", "MultiEdit", "NotebookEdit"})
+WRITE_TOOLS = overseer.WRITE_TOOLS
 BLOCK = 2
 HOOKS_PATH = re.compile(r"core\.hookspath", re.IGNORECASE)
 HOOKS_REFUSAL = (
@@ -16,32 +19,6 @@ HOOKS_REFUSAL = (
     "or sends them elsewhere. Run the same command without the core.hooksPath setting; "
     "a read-only git command needs no hook change."
 )
-
-
-def is_repository(folder: Path) -> bool:
-    marker = folder / ".git"
-    if marker.is_dir():
-        return (marker / "HEAD").is_file()
-    if marker.is_file():
-        try:
-            return marker.read_text(encoding="utf-8", errors="replace").startswith("gitdir:")
-        except OSError:
-            return False
-    return False
-
-
-def repository(path: Path) -> Path | None:
-    for folder in (path, *path.parents):
-        if is_repository(folder):
-            return folder
-    return None
-
-
-def housed(folder: Path) -> Path | None:
-    project = repository(folder)
-    if project is None or repository(project.parent) is None:
-        return None
-    return project
 
 
 TRACKER_WRITES = frozenset({
@@ -309,6 +286,8 @@ def refusal(event: dict[str, object]) -> str | None:
 
 
 def main() -> int:
+    if sys.argv[1:] == [overseer.ROLE]:
+        return overseer.main()
     try:
         event = json.loads(sys.stdin.read() or "{}")
     except ValueError:
