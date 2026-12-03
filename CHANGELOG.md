@@ -6,7 +6,17 @@ to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## v0.57.8 - 2026-12-03
+
+Delta: v0.57.7..v0.57.8
+
 This patch release adds the Overseer, one session that improves the orchestration from measured evidence. `orch start --role overseer` prints the start line with the model of the workspace, and the new `overseer` agent and its reference in the orchestration skill hold its loop, its record template and its limits (basicly-02fzp7n.3). One Overseer runs at a time, under exactly one live Orchestrator on the same machine: `orch-overseer-hook` refuses every tool call of any other overseer session and fails closed, and `orch overseer check` reports and stops a seat whose Orchestrator is gone (basicly-02fzp7n.1).
+
+### Added
+
+- One Overseer at a time: `orch-overseer-hook` admits an overseer agent session only under exactly one live Orchestrator on the same machine, renews its lease on each tool call and refuses every tool call of a second one; `orch overseer check|stop|sleep|release` manage the seat, and `orch lessons end-session` refuses while an Overseer lease is live. (basicly-02fzp7n.1)
+
+- Orchestration kit: the `overseer` agent gated by `orch-overseer-hook`, reference `overseer.md`, Overseer steps for the orchestrator, ruleset entries, and `orch start --role overseer` (workspace model; Codex and Copilot refused). (basicly-02fzp7n.3)
 
 ## v0.57.7 - 2026-12-02
 

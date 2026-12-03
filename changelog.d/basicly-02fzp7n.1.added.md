@@ -1,1 +1,0 @@
-- One Overseer at a time: `orch-overseer-hook` admits an overseer agent session only under exactly one live Orchestrator on the same machine, renews its lease on each tool call and refuses every tool call of a second one; `orch overseer check|stop|sleep|release` manage the seat, and `orch lessons end-session` refuses while an Overseer lease is live.
