@@ -1,1 +1,0 @@
-- `orch-overseer-guard` keeps the Overseer inside its own lane. It refuses a write, a commit or a shell command outside the allowed paths and commands, and it refuses a call that it cannot read.

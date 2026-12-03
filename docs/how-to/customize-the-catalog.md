@@ -115,7 +115,7 @@ Technology-tagged sources (the shell references of `cli-tools`, shell and platfo
 fragments) are skipped at projection time when they fall outside your stack:
 
 ```sh
-uvx --from https://github.com/niksavis/basicly/releases/download/v0.57.8/basicly-0.57.8-py3-none-any.whl basicly install --technologies python,zsh
+uvx --from https://github.com/niksavis/basicly/releases/download/v0.57.9/basicly-0.57.9-py3-none-any.whl basicly install --technologies python,zsh
 ```
 
 `uvx` is one of three ways to reach the same verb, not the command itself:

@@ -1,1 +1,0 @@
-- `basicly install` now connects a new project to an existing shared vault. Write `.basicly-tracker.toml` with the `vault` and a new `prefix`, then run install. The tracker kit installer does the same. (basicly-frwva71)

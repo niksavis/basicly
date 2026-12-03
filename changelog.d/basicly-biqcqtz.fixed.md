@@ -1,1 +1,0 @@
-- **A vault claim reports its whole time and is faster.** The claim report adds `total_s`, `note_s`, `pace_s`, `other_s` and a `slow` list of each part over 0.5 s. The orch pace start note is now written inside the claim process, not by a second tracker process, which cut about 3 s from a measured claim (basicly-biqcqtz).
