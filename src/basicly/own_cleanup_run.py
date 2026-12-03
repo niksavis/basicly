@@ -12,6 +12,7 @@ from pathlib import Path
 from . import (
     lane_owner,
     lefthook_binary,
+    own_backups,
     own_cleanup,
     remote_branches,
     tracker,
@@ -21,7 +22,6 @@ from . import (
 from .checkout import git, main_checkout
 from .own_cleanup import Context, Item
 
-BUNDLES = Path(".local/share/basicly/bundles")
 KNOWN_LIMIT = (
     "known limit: a live session is seen only through the worktree lock, the landing lock "
     "and the working folder in the orch session store"
@@ -30,6 +30,12 @@ NO_SESSION = (
     "basicly cleanup needs the session id: run it inside an agent session, "
     "or set BASICLY_TRACKER_SESSION"
 )
+BACKUP_DELETES = False
+BACKUPS_OFF = (
+    "basicly cleanup --backups only lists for now and deletes nothing; "
+    "run it with --dry-run, or run basicly cleanup --record RECORD without --backups"
+)
+NO_CHANGE = "--backups needs --record RECORD, the closed record of the merged change"
 NO_RECORD = (
     "basicly cleanup deletes only with --record RECORD, which lists each delete; "
     "run basicly cleanup --dry-run to see the plan"
@@ -52,22 +58,33 @@ def add_parser(subparsers: argparse._SubParsersAction) -> None:
         help="Bundle an own unmerged lane branch, name the bundle on --record, then delete it",
     )
     parser.add_argument(
+        "--backups",
+        action="store_true",
+        help="With --dry-run: also list own older lane versions and backups of the merged --record",
+    )
+    parser.add_argument(
         "--end", action="store_true", help="The session ends: also remove its own scratch folders"
     )
 
 
+def command(record: str) -> str:
+    return f"basicly cleanup --record {record}"
+
+
 def line(item: Item) -> str:
-    verdict = item.refusal or ("discard after a bundle" if item.bundle else "delete")
+    chosen = "delete an older version of the merged change" if item.older else "delete"
+    verdict = item.refusal or ("discard after a bundle" if item.bundle else chosen)
     head = f" at {item.head[:12]}" if item.head else ""
     return f"{item.kind} {item.name}{head}: {verdict}"
 
 
 def context(main: Path, environ: Mapping[str, str], session: str, options: Options) -> Context:
     bound, texts = own_cleanup.open_records(main)
+    default = own_cleanup.default_branch(main)
     return Context(
         main,
         session,
-        own_cleanup.default_branch(main),
+        default,
         frozenset(options.discard),
         bound,
         own_cleanup.live_sessions(main, environ),
@@ -75,22 +92,38 @@ def context(main: Path, environ: Mapping[str, str], session: str, options: Optio
         options.end,
         options.home,
         options.temp,
+        _change(main, default, options),
     )
+
+
+def _change(main: Path, default: str, options: Options) -> own_backups.Change | None:
+    if not options.backups:
+        return None
+    if not options.record:
+        raise SystemExit(NO_CHANGE)
+    if not options.dry_run and not BACKUP_DELETES:
+        raise SystemExit(BACKUPS_OFF)
+    upstream = f"{own_cleanup.REMOTE}/{default}"
+    found = own_backups.merged_change(main, options.record, upstream)
+    if isinstance(found, str):
+        raise SystemExit(f"basicly cleanup --backups deletes nothing: {found}")
+    return found
 
 
 def _bundle(ctx: Context, item: Item) -> str:
     name = f"{re.sub(r'[^A-Za-z0-9._-]', '-', item.branch)}-{item.head[:12]}.bundle"
-    target = ctx.home / BUNDLES / ctx.main.name / name
+    target = ctx.home / own_backups.BUNDLES / ctx.main.name / name
     target.parent.mkdir(parents=True, exist_ok=True)
     git(["bundle", "create", str(target), item.branch], cwd=ctx.main)
     git(["bundle", "verify", str(target)], cwd=ctx.main)
-    return (Path("~") / BUNDLES / ctx.main.name / name).as_posix()
+    lane_owner.record(target, {lane_owner.SESSION_ENVS[0]: ctx.session})
+    return (Path("~") / own_backups.BUNDLES / ctx.main.name / name).as_posix()
 
 
 def _entry(item: Item, bundles: Mapping[str, str]) -> str:
     text = f"- {item.kind} {item.name}"
     if item.head:
-        text += f", branch {item.branch} at {item.head}"
+        text += f", branch {item.branch} at {item.head}" if item.branch else f" at {item.head}"
     if item.name in bundles:
         text += f", bundle {bundles[item.name]}"
     return text
@@ -123,6 +156,13 @@ def _delete(ctx: Context, item: Item) -> str:
     if item.kind == "scratch":
         shutil.rmtree(item.path)
         return f"deleted scratch {item.name}"
+    if item.kind == "backup":
+        path = Path(item.path)
+        if path.is_dir():
+            shutil.rmtree(path)
+        else:
+            lane_owner.forget(path)
+        return f"deleted backup {item.name}"
     lane = worktree.load_session(item.name, ctx.main)
     try:
         held = _remove(ctx, item)
@@ -135,12 +175,12 @@ def _delete(ctx: Context, item: Item) -> str:
         base = lane.base if lane else None
         kept = (
             ""
-            if item.bundle
+            if item.bundle or item.older
             else worktree._reclaim_branch(ctx.main, item.branch, base, force=False)
         )
         if kept:
             return f"kept branch {item.branch}: {kept}"
-        if item.bundle:
+        if item.bundle or item.older:
             git(["branch", "-D", item.branch], cwd=ctx.main)
         else:
             remote = remote_branches.reclaim(ctx.main, item.branch, lane, worktree.unlanded_paths)
@@ -157,6 +197,7 @@ class Options:
     home: Path
     end: bool = False
     temp: Path = field(default_factory=lambda: Path(tempfile.gettempdir()))
+    backups: bool = False
 
 
 def run(
@@ -202,5 +243,7 @@ def run(
 
 
 def cmd_cleanup(args: argparse.Namespace) -> int:
-    options = Options(args.dry_run, args.record, args.discard, Path.home(), args.end)
+    options = Options(
+        args.dry_run, args.record, args.discard, Path.home(), args.end, backups=args.backups
+    )
     return run(main_checkout(), os.environ, options)

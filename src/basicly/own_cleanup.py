@@ -7,10 +7,11 @@ from collections.abc import Mapping
 from dataclasses import dataclass, field
 from pathlib import Path
 
-from . import landing_lock, lane_owner, loop_state, tracker, worktree
+from . import landing_lock, lane_owner, loop_state, own_backups, tracker, worktree
 from .checkout import git
 
 REMOTE = "origin"
+NOT_OWN_BACKUP = "not own: no creation log names this session"
 STORE_ENV = "ORCH_STATE_ROOT"
 SCRATCH = Path(".cache/basicly/scratch")
 CLAIM_LATER = (
@@ -27,6 +28,7 @@ class Item:
     path: str = ""
     branch: str = ""
     bundle: bool = False
+    older: bool = False
 
 
 @dataclass(frozen=True)
@@ -41,6 +43,7 @@ class Context:
     end: bool = False
     home: Path = field(default_factory=Path.home)
     temp: Path = field(default_factory=lambda: Path(tempfile.gettempdir()))
+    change: own_backups.Change | None = None
 
 
 def _out(args: list[str], cwd: Path) -> tuple[int, str]:
@@ -178,9 +181,32 @@ def lane_item(ctx: Context, lane: worktree.Session) -> Item:
         if reason:
             return _refused(item, reason)
     unmerged = merged(ctx, lane.branch) if head else ""
-    if unmerged and lane.name not in ctx.discard:
+    bundle = bool(unmerged) and lane.name in ctx.discard
+    older = bool(unmerged) and not bundle and _older(ctx, lane)
+    if unmerged and not bundle and not older:
         return _refused(item, unmerged)
-    return Item(item.kind, item.name, head, "", item.path, item.branch, bool(unmerged))
+    return Item(item.kind, item.name, head, "", item.path, item.branch, bundle, older)
+
+
+def _older(ctx: Context, lane: worktree.Session) -> bool:
+    return ctx.change is not None and own_backups.is_older_version(
+        ctx.main, ctx.change, lane.name, lane.branch
+    )
+
+
+def backup_items(ctx: Context) -> list[Item]:
+    if ctx.change is None:
+        return []
+    return [
+        Item(
+            "backup",
+            found.name,
+            found.head,
+            found.refusal if found.owner == ctx.session else NOT_OWN_BACKUP,
+            str(found.path),
+        )
+        for found in own_backups.backups(ctx.main, ctx.home, ctx.change)
+    ]
 
 
 def _named(ctx: Context, lane: worktree.Session) -> str:
@@ -246,4 +272,5 @@ def scratch(ctx: Context, environ: Mapping[str, str]) -> list[Item]:
 def plan(ctx: Context, environ: Mapping[str, str]) -> list[Item]:
     lanes = worktree.list_sessions(ctx.main)
     items = [lane_item(ctx, lane) for lane in lanes]
-    return items + orphan_branches(ctx.main, lanes) + tags(ctx.main) + scratch(ctx, environ)
+    items += orphan_branches(ctx.main, lanes) + tags(ctx.main)
+    return items + backup_items(ctx) + scratch(ctx, environ)

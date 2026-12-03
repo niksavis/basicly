@@ -115,7 +115,7 @@ def test_the_command_has_no_flag_that_skips_the_bundle_or_forces():
     own_cleanup_run.add_parser(groups)
     actions = groups.choices["cleanup"]._actions
     flags = {flag for action in actions for flag in action.option_strings}
-    assert flags == {"-h", "--help", "--dry-run", "--record", "--discard", "--end"}
+    assert flags == {"-h", "--help", "--dry-run", "--record", "--discard", "--end", "--backups"}
 
 
 @pytest.mark.usefixtures("ledger")

@@ -4889,6 +4889,8 @@ def _close_landed(root: Path, record: str, lane: str, pr: bool) -> int:
     )
     closed, said = process_confirmation.land_close(root, record, lane, recover)
     print(f"  {record}: {said}")
+    if closed:
+        print(f"  delete what this session leaves: {own_cleanup_run.command(record)}")
     return 0 if closed else 1
 
 
