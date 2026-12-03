@@ -181,6 +181,9 @@ def test_install_names_the_hook_files_a_commit_still_lacks(tmp_path: Path) -> No
     remedy = unstaged_hook_remedy(tmp_path)
 
     assert remedy is not None
-    assert "git add lefthook.yml .basicly/lefthook.yml .basicly/core/hooks, then commit" in remedy
+    assert remedy.splitlines()[1:] == [
+        "git add .basicly lefthook.yml",
+        'git commit -m "chore: install basicly" -m "Record: none"',
+    ]
     checkout.git(["add", "-A"], cwd=tmp_path)
     assert unstaged_hook_remedy(tmp_path) is None

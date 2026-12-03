@@ -367,9 +367,9 @@
         <pre><span class="p">&gt; </span>irm https://niksavis.github.io/basicly/install.ps1 | iex</pre>
         <p class="muted">
           You need git and uv. The script installs uv when it is missing, and uv
-          gets Python 3.14 or later. You also need Node.js and the
-          <code>markdownlint-cli2</code> package in the repository, for the
-          markdown gate. Without them, install stops before it writes a file.
+          gets Python 3.14 or later. A new repository needs no Node.js. A
+          repository with a <code>package.json</code> needs Node.js and the
+          <code>markdownlint-cli2</code> package, for the markdown gate.
           The script installs the latest release. To read the script before you
           run it, or to pick a version, see the
           <a href="https://github.com/niksavis/basicly/blob/main/docs/how-to/upgrade-and-check-drift.md#install-options">install options</a>.
