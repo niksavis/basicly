@@ -179,6 +179,19 @@ def write_scaffold(one: Scaffold, *, force: bool, dry_run: bool = False) -> bool
     return True
 
 
+def refresh_own(
+    repo_root: Path, label: str, content: str, *, create: bool, dry_run: bool = False
+) -> None:
+    path, record = repo_root / label, record_path(repo_root)
+    existing = path.read_text(encoding="utf-8", errors="replace") if path.is_file() else None
+    own = create if existing is None else _digest(existing) == recorded(record).get(label)
+    if dry_run or not own or existing == content:
+        return
+    path.write_text(content, encoding="utf-8")
+    _remember(record, label, content)
+    print(f"{'Wrote' if existing is None else 'Refreshed'} {label}")
+
+
 def _scaffold(repo_root: Path, label: str) -> Scaffold:
     return Scaffold(repo_root / label, TEMPLATES[label], label, record_path(repo_root))
 

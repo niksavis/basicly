@@ -19,6 +19,29 @@ CONFIG = "lefthook.yml"
 MANAGED_CONFIG = ".basicly/lefthook.yml"
 RUNTIME = "lefthook-runtime.py"
 HOOK_KIT = ".basicly/core/hooks"
+INSTALLED = (
+    ".agents/skills",
+    ".basicly",
+    ".basicly-local",
+    ".basicly-tracker.toml",
+    ".claude/CLAUDE.md",
+    ".claude/agents",
+    ".claude/output-styles",
+    ".claude/settings.json",
+    ".claude/skills",
+    ".codex/hooks.json",
+    ".gitattributes",
+    ".github/agents",
+    ".github/copilot-instructions.md",
+    ".github/hooks",
+    ".github/workflows/basicly-gates.yml",
+    ".gitignore",
+    ".markdownlint-cli2.jsonc",
+    ".vscode/tasks.json",
+    "AGENTS.md",
+    "basicly.toml",
+    CONFIG,
+)
 INTERPRETER = hook_python.COMMAND
 
 
@@ -217,8 +240,14 @@ def unstaged_hook_remedy(root: Path) -> str | None:
     )
     if listed.returncode != 0 or not listed.stdout.strip():
         return None
+    changed = checkout.git(["status", "--porcelain", "-z", "-uall", "--", *INSTALLED], cwd=root)
+    paths = [entry[3:] for entry in changed.stdout.split("\0") if entry]
+    names = [
+        name for name in INSTALLED if any(p == name or p.startswith(f"{name}/") for p in paths)
+    ]
     return (
         "The hook files are not committed yet; the pre-commit hook refuses every commit "
-        f"that lacks them. Stage them with: git add {CONFIG} {MANAGED_CONFIG} {HOOK_KIT}, "
-        "then commit"
+        "that lacks them. Commit the install first with these two commands:\n"
+        f"git add {' '.join(names)}\n"
+        'git commit -m "chore: install basicly" -m "Record: none"'
     )

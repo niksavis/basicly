@@ -1741,6 +1741,13 @@ def cmd_install(args: argparse.Namespace) -> int:
     return _install(args)
 
 
+def _write_markdown_config(
+    repo_root: Path, paths: ProjectPaths, *, create: bool, dry_run: bool
+) -> None:
+    text = markdownlint.config_text(repo_root, paths.core_root, paths.manifest_path)
+    scaffold_write.refresh_own(repo_root, markdownlint.CONFIG, text, create=create, dry_run=dry_run)
+
+
 def _install(args: argparse.Namespace) -> int:
 
     technologies = _validate_install_technologies(getattr(args, "technologies", None))
@@ -1760,7 +1767,7 @@ def _install(args: argparse.Namespace) -> int:
         refusals := scaffold_write.ci_workflow_refusals(repo_root)
     ):
         raise ValueError("\n".join(refusals))
-    markdownlint.require_prerequisites(repo_root, selection)
+    off, unconfigured = markdownlint.first_install(repo_root, selection, paths.core_root)
     if not dry_run:
         try:
             _preflight_install(repo_root, paths, args, technologies)
@@ -1768,9 +1775,11 @@ def _install(args: argparse.Namespace) -> int:
             print(str(exc), file=sys.stderr)
             return 1
 
+    markdownlint.switch_off(repo_root, DEFAULT_CONFIG_TOML, write=off and not dry_run)
     upgrade = _sync_core(
         repo_root, paths, force=bool(getattr(args, "force", False)), dry_run=dry_run
     )
+    _write_markdown_config(repo_root, paths, create=unconfigured, dry_run=dry_run)
 
     if not _scaffold_repo(
         repo_root,
@@ -1811,6 +1820,7 @@ def _install(args: argparse.Namespace) -> int:
         if rc != 0:
             print(f"basicly install: {step} failed (exit {rc})", file=sys.stderr)
             return rc
+    _write_markdown_config(repo_root, paths, create=unconfigured, dry_run=False)
 
     ui.say(
         "\nbasicly install complete: repo converged. Re-run the same command to upgrade.",

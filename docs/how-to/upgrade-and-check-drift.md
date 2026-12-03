@@ -65,7 +65,11 @@ follow [the development setup](../../CONTRIBUTING.md#development-setup).
 
 ### Markdown gate prerequisites
 
-The markdown gate is enabled by default. The hook refuses a missing `markdownlint-cli2`
+A first install in a repository without `package.json`, `basicly.toml` and
+`markdownlint-cli2` turns the markdown gate off. It writes `[hooks.markdownlint]` with
+`enabled = false` into the new `basicly.toml` and prints how to turn the gate on.
+
+In every other repository the markdown gate is enabled by default. The hook refuses a missing `markdownlint-cli2`
 entry point or an unusable Node runtime. Install runs the same prerequisite check before
 writing files, including with `--dry-run`.
 
@@ -83,13 +87,15 @@ npm install --save-dev markdownlint-cli2
 
 Commit the package files. For a missing Node runtime, install Node, for example with
 `nvm install --lts`. On WSL, the hook refuses a Windows Node reached through `/mnt`.
-Install never adds dependencies or opts out automatically.
+Install never adds dependencies.
 
 The enabled hook runs without positional file arguments, so the repository must select
 inputs in `.markdownlint-cli2.jsonc`, `.markdownlint-cli2.yaml`, `.markdownlint-cli2.cjs`
 or `.markdownlint-cli2.mjs`. Keep an existing configuration and its input and rule choices.
-Style-only `.markdownlint.json` files configure rules, not CLI2 inputs. Installation creates
-no Markdown input or style policy.
+Style-only `.markdownlint.json` files configure rules, not CLI2 inputs. When a repository has
+no markdownlint configuration, the first install writes a `.markdownlint-cli2.jsonc` that
+ignores only the files that basicly generates. Your own files keep every default rule.
+Later installs refresh that file until you edit it.
 
 For a throwaway tutorial repository with a clean `README.md`, an explicit owner choice is:
 
