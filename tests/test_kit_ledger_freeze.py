@@ -390,7 +390,7 @@ def test_freeze_refuses_source_history_missing_from_the_vault_without_local_muta
     ])
     report = json.loads(capsys.readouterr().out)
     assert code == 1
-    assert "do not match the vault import" in report["refused"]
+    assert "do not match the vault import, first demo-a1b2#ev-" in report["refused"]
     assert freeze.fingerprint(ledger) == before
     assert not ledger.with_name("ledger-archive").exists()
     assert not (tmp_path / "project/.basicly-tracker.toml").exists()

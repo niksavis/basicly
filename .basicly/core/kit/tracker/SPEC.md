@@ -485,6 +485,12 @@ For existing history, initialize the vault without `--prefix`. Import the ledger
 Use the same redaction options. Freeze checks the imported events and template before
 it moves the source. Stop old writers before this step. A busy source refuses the move.
 
+When the vault holds the complete history and git holds the archive, remove the archive with
+`migrate .basicly/ledger --to-vault --retire --prefix NAME`. The command checks every event
+against the vault again before it removes anything. The marker then records the retired
+state. The tracker refuses an archive that comes back. Every checkout needs a tracker kit
+with this state first, because an older kit refuses the new marker.
+
 For a new project, `vault-init --yes --prefix NAME --vault ADDRESS` validates the base
 Git checkout before publication. It refuses existing configuration, history, templates,
 redirects and archives. A successful attachment installs the guard and archive before
