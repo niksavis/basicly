@@ -82,12 +82,14 @@ def test_a_decomposition_creates_types_and_wires_its_children_from_the_ledger_al
 
     result = decompose.decompose(flipped, ROOT, _children())
 
-    assert list(result.serial_order) == [f"{ROOT}.1", f"{ROOT}.2"]
+    assert all(child.startswith(f"{ROOT}.") for child in result.serial_order)
+    titles = [(tracker.read_record(flipped, child) or {})["title"] for child in result.serial_order]
+    assert titles == [spec.title for spec in _children()]
     kit = owned_store.kit(flipped)
     kinds = [
         event.kind
         for event in kit.read_ledger(owned_store.ledger_dir(flipped))
-        if event.record == f"{ROOT}.1"
+        if event.record == result.serial_order[0]
     ]
     assert kinds[:3] == [
         kit.events.KIND_CREATED,
@@ -102,16 +104,15 @@ def test_a_child_inherits_the_parents_label_so_the_pass_can_still_select_it(
     flipped: Path,
 ) -> None:
 
-    decompose.decompose(flipped, ROOT, _children())
+    first, second = decompose.decompose(flipped, ROOT, _children()).serial_order
 
     assert label_source.labelled(flipped, "phase-6") == {
         ROOT: "open",
-        f"{ROOT}.1": "open",
-        f"{ROOT}.2": "open",
+        first: "open",
+        second: "open",
     }
-    assert supervise.lane_selection(flipped, "phase-6", exclude=(ROOT,)) == (
-        (f"{ROOT}.1", "open"),
-        (f"{ROOT}.2", "open"),
+    assert supervise.lane_selection(flipped, "phase-6", exclude=(ROOT,)) == tuple(
+        (child, "open") for child in sorted((first, second))
     )
 
 
@@ -119,12 +120,13 @@ def test_a_child_inherits_the_parents_label_so_the_pass_can_still_select_it(
 def test_the_blocked_set_the_ready_set_and_the_cycles_all_answer(flipped: Path) -> None:
 
     first, second = _children()
-    decompose.decompose(flipped, ROOT, (first, replace(second, depends_on=(first.title,))))
-    _review(flipped, f"{ROOT}.1")
+    plan = (first, replace(second, depends_on=(first.title,)))
+    free, waiting = decompose.decompose(flipped, ROOT, plan).serial_order
+    _review(flipped, free)
 
-    assert loop_state.blocked_ids(flipped) == (f"{ROOT}.2",)
+    assert loop_state.blocked_ids(flipped) == (waiting,)
     assert dependency_graph.blocking_cycles(flipped) == ()
-    assert [node.issue_id for node in loop_state.ready_ranked(flipped)] == [f"{ROOT}.1"]
+    assert [node.issue_id for node in loop_state.ready_ranked(flipped)] == [free]
 
 
 @pytest.mark.usefixtures("no_br")
@@ -133,10 +135,11 @@ def test_a_cycle_the_engine_would_have_created_is_refused_from_the_ledger_alone(
 ) -> None:
 
     result = decompose.decompose(flipped, ROOT, _children())
-    tracker.write(flipped, ["dep", "add", f"{ROOT}.1", f"{ROOT}.2", "-t", "blocks"])
-    tracker.write(flipped, ["dep", "add", f"{ROOT}.2", f"{ROOT}.1", "-t", "blocks"])
+    first, second = result.serial_order
+    tracker.write(flipped, ["dep", "add", first, second, "-t", "blocks"])
+    tracker.write(flipped, ["dep", "add", second, first, "-t", "blocks"])
 
-    assert dependency_graph.blocking_cycles(flipped) == ((f"{ROOT}.1", f"{ROOT}.2"),)
+    assert [set(cycle) for cycle in dependency_graph.blocking_cycles(flipped)] == [{first, second}]
     with pytest.raises(RuntimeError, match="introduced a dependency cycle"):
         decompose._assert_no_new_cycles(flipped, set(result.serial_order))
 
@@ -167,10 +170,10 @@ def test_a_decomposed_child_carries_typed_criteria_and_the_parent_requirements(
     flipped: Path,
 ) -> None:
 
-    decompose.decompose(flipped, ROOT, _children())
-    _review(flipped, f"{ROOT}.1")
-    child = tracker.read_record(flipped, f"{ROOT}.1") or {}
+    first = decompose.decompose(flipped, ROOT, _children()).serial_order[0]
+    _review(flipped, first)
+    child = tracker.read_record(flipped, first) or {}
 
     assert child["acceptance_criteria"].startswith("- ")
     assert child["requirements"] == "- Standard library only"
-    assert f"{ROOT}.1" in {node.issue_id for node in loop_state.ready_ranked(flipped)}
+    assert first in {node.issue_id for node in loop_state.ready_ranked(flipped)}
