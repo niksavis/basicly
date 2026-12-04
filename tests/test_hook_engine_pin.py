@@ -13,6 +13,7 @@ import pytest
 HOOKS = Path(__file__).resolve().parents[1] / ".basicly" / "core" / "hooks"
 PINNED = "9.8.7"
 OLDER = "9.0.0"
+NEWER = "9.10.0"
 
 
 def _tool(folder: Path, name: str, version: str, log: Path) -> None:
@@ -136,6 +137,32 @@ def test_session_start_refuses_by_name_when_an_older_basicly_is_on_path(
     assert shown.returncode == 2
     assert _calls(log) == []
     assert OLDER in shown.stderr and PINNED in shown.stderr
+
+
+@pytest.mark.parametrize("uvx", [True, False], ids=["uvx", "no-uvx"])
+def test_session_start_runs_a_newer_basicly_on_path(tmp_path: Path, repo: Path, uvx: bool) -> None:
+    path, log = _path(tmp_path, basicly=NEWER, uvx=uvx)
+
+    shown = _run("session-start.py", repo, path, "{}")
+
+    assert (shown.returncode, shown.stderr) == (0, "")
+    assert shown.stdout == "ledger: stub report\n"
+    assert _calls(log) == [["basicly", "session", "start"]]
+
+
+@pytest.mark.parametrize("uvx", [True, False], ids=["uvx", "no-uvx"])
+def test_catalog_lint_never_advises_a_downgrade_when_a_newer_basicly_is_on_path(
+    tmp_path: Path, repo: Path, uvx: bool
+) -> None:
+    path, log = _path(tmp_path, basicly=NEWER, uvx=uvx)
+
+    shown = _run("catalog-lint.py", repo, path)
+
+    assert (shown.returncode == 0) is uvx
+    assert [call[0] for call in _calls(log)] == (["uvx"] if uvx else [])
+    assert NEWER in shown.stderr and PINNED in shown.stderr
+    assert "Upgrade this repository: basicly install" in shown.stderr
+    assert "uv tool install" not in shown.stderr
 
 
 def test_session_start_runs_basicly_on_path_when_its_version_matches(

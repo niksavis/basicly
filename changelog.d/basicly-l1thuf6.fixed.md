@@ -1,0 +1,1 @@
+- The session start hook now runs when the installed basicly is newer than the version a repository pins, and no hook message tells you to install an older basicly.

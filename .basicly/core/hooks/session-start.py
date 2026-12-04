@@ -33,7 +33,9 @@ def _repo_root() -> Path:
 
 
 def cli_command() -> list[str] | None:
-    return _engine_pin().engine_command(["session", "start"], _repo_root(), uvx_fallback=False)
+    return _engine_pin().engine_command(
+        ["session", "start"], _repo_root(), uvx_fallback=False, allow_newer=True
+    )
 
 
 def orientation() -> str | None:
