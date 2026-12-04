@@ -67,13 +67,19 @@ def claim(
     environ = commands.environment()
     if (landed := vault_write.claim(ledger, record, environ, context, take=take)) is not None:
         return landed
+    session = vault_write.redact.text(vault_write.session_of(environ))
+    held = _holder_draft(record, holder, take)
+    if session:
+        held.payload[holders.SESSION_KEY] = session
     drafts = [
-        _holder_draft(record, holder, take),
+        held,
         events.Draft(record, events.KIND_STATUS, {"status": "in_progress"}),
     ]
     with events.LedgerLock(ledger) as lock:
         state = commands._require(ledger, record)
         holders.refuse_a_claim_on_a_closed_record(state, ledger, record)
+        found = events.read_events(ledger)[0]
+        holders.refuse_another_session(found, record, holder, session, take)
         return commands._append(ledger, drafts, context, lock)
 
 

@@ -59,7 +59,7 @@ Use `--no-daemon` to isolate Codex from an existing shared server.
 Use the client's supported environment configuration for desktop or already-running servers.
 
 Set `BASICLY_HOLDER` to your chosen holder name.
-Set `BASICLY_TRACKER_SESSION` to your unique agent session before launching the server and Git hooks. When it is unset, the kit uses `ORCH_SESSION_ID`, else `CLAUDE_CODE_SESSION_ID`, so a claim and the commit-msg hook of one Claude Code session name the same session.
+Set `BASICLY_TRACKER_SESSION` to your unique agent session before launching the server and Git hooks. When it is unset, the kit uses `ORCH_SESSION_ID`, `CODEX_THREAD_ID`, `COPILOT_AGENT_SESSION_ID` or `CLAUDE_CODE_SESSION_ID`, in that order, so a claim and the commit-msg hook of one Codex, Copilot or Claude Code session name the same session.
 Use separate session values for concurrent agents.
 Tools cannot change the repository, vault, project prefix or session identity.
 Reconnect after changing tracker configuration.
@@ -351,8 +351,8 @@ A person writes or edits a story, often in the served page. The page adds the la
    before removing the label.
 
 Only an agent removes the label, and only when nothing is owed. The kit reads the writer
-class from `BR_AGENT_NAME` or `AI_AGENT` (set it to your agent's name), or from
-`CLAUDECODE=1`. A person's attempt is refused. While a record carries the label or fails
+class from `BR_AGENT_NAME` (set it to your agent's name), from the session id of Codex or
+Copilot, from `AI_AGENT`, or from `CLAUDECODE=1`. A person's attempt is refused. While a record carries the label or fails
 `dor`, `claim` and `update --status in_progress` are refused; `assign` still reserves it.
 
 Keep the intent of the person. When the intent is unclear, add a comment with the question

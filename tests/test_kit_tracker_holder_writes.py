@@ -73,6 +73,26 @@ def test_a_claim_without_a_holder_name_is_refused_by_name(story: tuple[Path, str
         holder_writes.claim(ledger, record, "")
 
 
+def test_a_second_session_of_the_same_holder_is_refused_unless_it_takes(
+    story: tuple[Path, str], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    ledger, record = story
+    for name in ("BASICLY_TRACKER_SESSION", *commands.vault_write.vault_session.FALLBACKS):
+        monkeypatch.delenv(name, raising=False)
+    first, second = "01a240a9-f452-7190-9ec9-282fc82c5546", "68321ad0-5811-4d45-b748-db7d39054f70"
+    monkeypatch.setenv("CODEX_THREAD_ID", first)
+    holder_writes.claim(ledger, record, "alex")
+    holder_writes.claim(ledger, record, "alex")
+    monkeypatch.setenv("CODEX_THREAD_ID", second)
+
+    with pytest.raises(holder_writes.holders.fields.RefusedFieldError, match=first):
+        holder_writes.claim(ledger, record, "alex")
+    holder_writes.claim(ledger, record, "alex", take=True)
+
+    claims = [e for e in events.read_events(ledger)[0] if e.payload.get("name") == "assignee"]
+    assert [e.payload["session"] for e in claims][-1] == second
+
+
 def test_only_the_holder_unassigns_unless_take_is_given(story: tuple[Path, str]) -> None:
     ledger, record = story
     holder_writes.claim(ledger, record, "alex")

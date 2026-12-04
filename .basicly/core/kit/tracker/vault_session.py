@@ -4,7 +4,9 @@ import contextlib
 from collections.abc import Iterator, Mapping, MutableMapping
 
 SESSION = "BASICLY_TRACKER_SESSION"
-FALLBACKS = ("ORCH_SESSION_ID", "CLAUDE_CODE_SESSION_ID")
+CODEX = "CODEX_THREAD_ID"
+COPILOT = "COPILOT_AGENT_SESSION_ID"
+FALLBACKS = ("ORCH_SESSION_ID", CODEX, COPILOT, "CLAUDE_CODE_SESSION_ID")
 
 
 def session_of(environ: Mapping[str, str], given: str | None = None) -> str:

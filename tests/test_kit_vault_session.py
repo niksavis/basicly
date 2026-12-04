@@ -33,6 +33,8 @@ __all__ = ["_environment", "bare"]
         ({"BASICLY_TRACKER_SESSION": "t", "ORCH_SESSION_ID": "o"}, None, "t"),
         ({"ORCH_SESSION_ID": "o", "CLAUDE_CODE_SESSION_ID": "c"}, None, "o"),
         ({"BASICLY_TRACKER_SESSION": "", "CLAUDE_CODE_SESSION_ID": "c"}, None, "c"),
+        ({"CODEX_THREAD_ID": "x", "CLAUDE_CODE_SESSION_ID": "c"}, None, "x"),
+        ({"COPILOT_AGENT_SESSION_ID": "p", "CLAUDE_CODE_SESSION_ID": "c"}, None, "p"),
         ({}, None, ""),
     ],
 )
@@ -51,12 +53,16 @@ def test_the_cli_ledger_claim_takes_the_session_flag_its_refusal_names(
     nameless = _cli(repo.root, "claim", ".basicly/ledger", repo.record)
     named = _cli(repo.root, "claim", ".basicly/ledger", repo.record, "--session", "s9")
 
-    assert "--session" in nameless.stdout
+    refused = json.loads(nameless.stdout)["refused"]
+    assert f"claim {repo.record} --session NAME`" in refused
     assert named.returncode == 0, named.stdout + named.stderr
     assert vault_claim.holder(repo.clone, repo.record)[1] == "s9"
 
 
-@pytest.mark.parametrize("variable", ["CLAUDE_CODE_SESSION_ID", "ORCH_SESSION_ID"])
+@pytest.mark.parametrize(
+    "variable",
+    ["CLAUDE_CODE_SESSION_ID", "ORCH_SESSION_ID", "CODEX_THREAD_ID", "COPILOT_AGENT_SESSION_ID"],
+)
 def test_the_fenced_cli_claim_takes_the_agent_session_when_no_tracker_session_is_set(
     tmp_path: Path, bare: Path, monkeypatch: pytest.MonkeyPatch, variable: str
 ) -> None:

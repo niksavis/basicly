@@ -29,6 +29,9 @@ writers = _load(KIT_DIR / "writers.py", "tracker_writers_under_test")
         ({"BR_AGENT_NAME": "codex"}, "agent:codex"),
         ({"AI_AGENT": "claude-code_2-1-280_agent"}, "agent:claude-code_2-1-280_agent"),
         ({"CLAUDECODE": "1"}, "agent:claude-code"),
+        ({"CODEX_THREAD_ID": "01a2-9ec9"}, "agent:codex"),
+        ({"CODEX_THREAD_ID": "01a2-9ec9", "AI_AGENT": "claude-code"}, "agent:codex"),
+        ({"COPILOT_AGENT_SESSION_ID": "6832-a5c0"}, "agent:copilot"),
         ({"CLAUDECODE": "0"}, "operator"),
         ({"BR_AGENT_NAME": "codex", "AI_AGENT": "other", "CLAUDECODE": "1"}, "agent:codex"),
         ({"BR_AGENT_NAME": "   "}, "operator"),
@@ -53,13 +56,20 @@ def test_a_long_marker_is_capped() -> None:
     assert capped == "agent:" + "a" * writers.MAX_NAME_CHARS
 
 
+@pytest.mark.parametrize(
+    ("variable", "value"), [("AI_AGENT", "codex"), ("CODEX_THREAD_ID", "01a2-9ec9")]
+)
 def test_a_standalone_write_records_the_writer_class(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+    variable: str,
+    value: str,
 ) -> None:
     cli = _load(KIT_DIR / "cli.py", "tracker_cli_writers")
-    for name in ("BR_AGENT_NAME", "AI_AGENT", "CLAUDECODE"):
+    for name in (*writers.AGENT_MARKERS, writers.CLAUDE_CODE_MARKER):
         monkeypatch.delenv(name, raising=False)
-    monkeypatch.setenv("AI_AGENT", "codex")
+    monkeypatch.setenv(variable, value)
     ledger = tmp_path / "ledger"
 
     assert cli.main(["create", str(ledger), "--prefix", "acme", "--title", "a"]) == cli.EXIT_OK

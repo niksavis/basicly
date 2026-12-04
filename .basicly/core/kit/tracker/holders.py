@@ -34,6 +34,7 @@ HOLDER_FIELD = events.HOLDER_FIELD
 READY_FIELD = "ready_for_delivery"
 READY_MARK = "ready"
 TAKE_KEY = events.TAKE_KEY
+SESSION_KEY = "session"
 HOLDER_VARIABLE = "BASICLY_HOLDER"
 NAME_VARIABLES = ("GIT_AUTHOR_NAME", "GIT_COMMITTER_NAME")
 USER_SECTION = "[user]"
@@ -142,6 +143,27 @@ def refuse_a_release_by_another(state: Any, record: str, by: str, take: bool) ->
     raise fields.RefusedFieldError(
         f"{record} is held by {holder} since {since}, not by {by}; only the holder gives it "
         f"back, or pass --take to release it on purpose, which the ledger records"
+    )
+
+
+def refuse_another_session(
+    found: Sequence[Any], record: str, holder: str, session: str, take: bool
+) -> None:
+
+    named = [
+        event
+        for event in found
+        if event.record == record
+        and event.kind == events.KIND_FIELD
+        and event.payload.get("name") == HOLDER_FIELD
+    ]
+    last = max(named, key=lambda event: event.seq).payload if named else {}
+    held = last.get(SESSION_KEY) if last.get("value") == holder else None
+    if take or not session or not held or held == session:
+        return
+    raise fields.RefusedFieldError(
+        f"{record} is held by {holder} in another session, {held}; ask that session, or pass "
+        f"--take to take it on purpose, which the ledger records"
     )
 
 

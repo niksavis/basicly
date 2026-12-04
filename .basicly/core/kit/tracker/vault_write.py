@@ -386,9 +386,10 @@ def _fetched(clone: Any, clock: Clock) -> bool:
 
 def release(target: Target, record: str, *, take: bool) -> dict[str, object]:
 
-    if not target.session:
-        return {"exit": vault_claim.FIX, "fix": vault_claim.NAME_SESSION}
     clone = target.clone
+    if not target.session:
+        fix = vault_claim.name_session("unassign", record)
+        return {"exit": vault_claim.FIX, "fix": fix}
     if not _fetched(clone, target.clock):
         return {
             "exit": vault_claim.UNREACHABLE,
