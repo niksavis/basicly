@@ -1,1 +1,0 @@
-- Tracker search finds words in any order. `tracker list --query "conflict merge"` returns each record that holds both words, or longer words that start with them, in any field or comment. The `tracker_list` MCP tool now returns summaries; use `tracker_show` for detail.
