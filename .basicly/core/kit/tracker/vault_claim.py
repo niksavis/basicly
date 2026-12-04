@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import importlib.util
 import math
+import shlex
 import sys
 import time
 import traceback
@@ -28,6 +29,7 @@ def _load(file_name: str, module_name: str) -> Any:
 
 
 git_runner = _load("git_runner.py", "basicly_tracker_kit_git_runner")
+locate = _load("locate.py", "basicly_tracker_kit_locate")
 events = _load("events.py", "basicly_tracker_kit_events")
 vault_clone = _load("vault_clone.py", "basicly_tracker_kit_vault_clone")
 vault_queue = _load("vault_queue.py", "basicly_tracker_kit_vault_queue")
@@ -45,10 +47,6 @@ TAKEOVER_MARGIN = 1.5
 TAKEOVER_NAME = "takeover.s"
 LANDED = 0
 FIX = 1
-NAME_SESSION = (
-    "name the session with --session, or set BASICLY_TRACKER_SESSION; "
-    "a Claude Code or orch session uses its own session id"
-)
 LOST = 3
 UNSETTLED = 4
 UNREACHABLE = 5
@@ -114,6 +112,14 @@ class _Budget:
     def left(self, cap: float | None = None) -> float:
         remaining = max(0.0, self._end - self._ticks())
         return remaining if cap is None else min(cap, remaining)
+
+
+def name_session(verb: str, record: str) -> str:
+    command = shlex.join([verb, record, "--session", "NAME"])
+    return (
+        f"no agent session is set; run `{locate.typed_in(_HERE / 'cli.py', Path.cwd())} "
+        f"{command}`, with a NAME that no other session uses"
+    )
 
 
 def _state(clone: Any, record: str) -> Any:
@@ -398,13 +404,13 @@ def claim(
 ) -> dict[str, object]:
 
     clone, record, session, clock = ask.clone, ask.record, ask.session, ask.clock
-    if not session:
-        return {"exit": FIX, "fix": NAME_SESSION}
     if not record or not record.isprintable() or record.startswith("-"):
         return {
             "exit": FIX,
             "fix": "name the record id to claim, as in claim acme-a1b2 --vault ...",
         }
+    if not session:
+        return {"exit": FIX, "fix": name_session("claim", record)}
     if refused := name_refusal(ask.name):
         return {"exit": FIX, "record": record, "fix": refused}
     try:

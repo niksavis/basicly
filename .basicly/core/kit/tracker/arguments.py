@@ -12,7 +12,8 @@ DEFAULT_STATUS = "open"
 DIRECTORY_HELP = "the ledger directory"
 SESSION_HELP = (
     "the tracker session for a vault claim "
-    "(default: BASICLY_TRACKER_SESSION, else ORCH_SESSION_ID or CLAUDE_CODE_SESSION_ID)"
+    "(default: BASICLY_TRACKER_SESSION, "
+    "else the session id of orch, Codex, Copilot or Claude Code)"
 )
 
 IMPORT_FORMATS = ("beads", "beans")

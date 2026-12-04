@@ -15,7 +15,8 @@ class _Form(argparse.ArgumentParser):
 
 
 SESSION_HELP = (
-    "the session (default: BASICLY_TRACKER_SESSION, else ORCH_SESSION_ID or CLAUDE_CODE_SESSION_ID)"
+    "the session (default: BASICLY_TRACKER_SESSION, "
+    "else the session id of orch, Codex, Copilot or Claude Code)"
 )
 
 
