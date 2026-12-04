@@ -24,7 +24,6 @@ def _load(name: str) -> Any:
 
 vault_config = _load("vault_config")
 ledger_freeze = _load("ledger_freeze")
-git_runner = _load("git_runner")
 
 
 def wanted(ledger: Path) -> Any:
@@ -79,6 +78,7 @@ def source(root: Path | None, prefix: str, url: str) -> Path | None:
         raise ValueError("vault-init --prefix needs a valid Git checkout")
     if (metadata / "commondir").is_file():
         raise ValueError("vault-init --prefix must run from the base checkout, not a worktree")
+    git_runner = _load("git_runner")
     try:
         actual = git_runner.run(["rev-parse", "--show-toplevel"], root).strip()
     except git_runner.GitRunnerError:
