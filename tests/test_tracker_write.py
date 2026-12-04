@@ -52,7 +52,7 @@ def test_a_create_prints_json_only_when_the_caller_asked_for_it(
 
     assert cli.main([*argv, "--json"]) == 0
     minted = json.loads(capsys.readouterr().out)["id"]
-    assert minted == f"{ROOT}.1"
+    assert minted.rpartition(".")[0] == ROOT
 
     assert cli.main(argv) == 0
     prose = capsys.readouterr().out

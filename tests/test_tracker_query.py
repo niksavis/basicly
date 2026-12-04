@@ -38,6 +38,10 @@ def backlog(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
 
     repo = flipped_tracker.flipped_repo(tmp_path)
     flipped_tracker.seed(repo, ROOT, title="the root")
+    minted = iter((f"{ROOT}.1", f"{ROOT}.2"))
+    monkeypatch.setattr(
+        owned_store.kit(repo).events.ids, "next_child_id", lambda *_args: next(minted)
+    )
     first = tracker.create_record(
         repo, ["create", "parse it", "-t", "task", "-p", "1", "--parent", ROOT, *SHAPED, "--json"]
     )

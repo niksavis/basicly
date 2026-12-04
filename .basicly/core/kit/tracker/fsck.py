@@ -214,6 +214,20 @@ def _malformed_findings(malformed: Iterable[tuple[int, Any, str]]) -> list[Findi
     ]
 
 
+def _clash(one: Any) -> str:
+    values = ", ".join(one.values)
+    if one.twins:
+        return (
+            f"two tasks got this one id, with the titles {values}, and one hides the other; "
+            f"create the hidden task again, then set the title of this one with update"
+        )
+    return (
+        f"two branches set {one.key} to {values} at sequence {one.seq}, "
+        f"so the value is a tie broken by id; choose it with update, or keep the "
+        f"current value with resolve"
+    )
+
+
 def _fork_findings(ordered: Sequence[Any]) -> list[Finding]:
 
     clashes = forks.conflicts(ordered)
@@ -223,11 +237,7 @@ def _fork_findings(ordered: Sequence[Any]) -> list[Finding]:
             kind=CONFLICTING_FORK,
             severity=BROKEN,
             subject=one.record,
-            detail=(
-                f"two branches set {one.key} to {', '.join(one.values)} at sequence {one.seq}, "
-                f"so the value is a tie broken by id; choose it with update, or keep the "
-                f"current value with resolve"
-            ),
+            detail=_clash(one),
         )
         for one in clashes
     ]

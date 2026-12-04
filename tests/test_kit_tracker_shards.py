@@ -188,6 +188,56 @@ def test_a_linked_worktree_writes_under_its_own_branch(repo: Path, tmp_path: Pat
     assert [path.name for path in events.pending_paths(ledger)] == ["pending-lane.jsonl"]
 
 
+def _merged_children(repo: Path, tmp_path: Path) -> tuple[Path, str, list[str]]:
+    parent = "demo-ab12"
+    _append(repo / "ledger", parent)
+    (repo / ".gitattributes").write_text("pending-*.jsonl -text merge=union\n", encoding="utf-8")
+    _git(repo, "add", "-A")
+    _git(repo, "commit", "-qm", "parent")
+    made = []
+    for lane in (WRITER, OTHER):
+        copy = tmp_path / lane
+        _git(repo, "worktree", "add", "-q", "-b", lane, str(copy))
+        fields = {"title": f"child of {lane}"}
+        made.append(cli.commands.create_child(copy / "ledger", parent, fields)[0].record)
+        _git(copy, "add", "-A")
+        _git(copy, "commit", "-qm", lane)
+    for lane in (WRITER, OTHER):
+        _git(repo, "merge", "-q", "--no-edit", lane)
+    return repo / "ledger", parent, made
+
+
+def test_children_of_two_branches_are_both_found_in_order_under_their_parent(
+    repo: Path, tmp_path: Path
+) -> None:
+    ledger, parent, made = _merged_children(repo, tmp_path)
+
+    rows = [str(row["record"]) for row in cli.commands.queries.query_records(ledger)]
+    shown = cli.record_view.read_record(ledger, parent)
+
+    assert len(set(made)) == 2
+    assert rows == [parent, *sorted(made)]
+    assert {row["id"] for row in shown["dependents"]} == set(made)
+
+
+def test_two_children_that_got_one_id_are_named_with_both_titles(
+    repo: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(cli.commands.ids, "next_child_id", lambda parent, _minted: f"{parent}.7")
+    ledger, _parent, (record, _same) = _merged_children(repo, tmp_path)
+    titles = [f"child of {WRITER}", f"child of {OTHER}"]
+
+    found = [one for one in fsck.check(ledger).findings if one.kind == fsck.CONFLICTING_FORK]
+    shown = cli.record_view.read_record(ledger, record)
+
+    assert [one.subject for one in found] == [record]
+    assert all(title in found[0].detail for title in titles)
+    assert [one["values"] for one in shown["conflicts"]] == [sorted(titles)]
+
+    cli.commands.update(ledger, record, fields={"title": titles[0]})
+    assert cli.record_view.read_record(ledger, record)["conflicts"] == []
+
+
 def test_a_writer_naming_a_path_is_refused_rather_than_escaping_the_ledger(tmp_path: Path) -> None:
     with pytest.raises(events.LedgerError, match="must match"):
         events.pending_path(tmp_path, "../escape")

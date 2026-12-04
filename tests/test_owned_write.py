@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import re
 import shutil
 import subprocess
 from pathlib import Path
@@ -132,7 +133,7 @@ def test_a_create_mints_a_child_id_and_records_the_whole_record(tmp_path: Path) 
         ["create", "a child", "-t", "task", "--parent", PARENT, "-l", "phase-6,ready", "--json"],
     )
 
-    assert record == f"{PARENT}.1"
+    assert re.fullmatch(re.escape(PARENT) + r"\.[1-9][0-9]{4}", record)
     assert [event.kind for event in events_of(repo, record)] == [
         kit.events.KIND_CREATED,
         kit.events.KIND_STATUS,
@@ -156,7 +157,8 @@ def test_two_creates_under_one_parent_get_distinct_ids(tmp_path: Path) -> None:
     first = owned_write.create(repo, [*argv])
     second = owned_write.create(repo, ["create", "another", "-t", "task", "--parent", PARENT])
 
-    assert [first, second] == [f"{PARENT}.1", f"{PARENT}.2"]
+    assert first != second
+    assert {first.rpartition(".")[0], second.rpartition(".")[0]} == {PARENT}
 
 
 @pytest.mark.usefixtures("no_br")
@@ -196,7 +198,7 @@ def test_a_child_of_a_child_nests_rather_than_flattening(tmp_path: Path) -> None
 
     grandchild = owned_write.create(repo, ["create", "g", "-t", "task", "--parent", child])
 
-    assert grandchild == f"{PARENT}.1.1"
+    assert grandchild.rpartition(".")[0] == child
 
 
 def edges_of(repo: Path, record: str) -> list[tuple[str, str]]:
@@ -328,7 +330,10 @@ def test_the_seam_refuses_a_create_inside_a_read_only_section(tmp_path: Path) ->
 
     with tracker.read_only("a pre-flight gate"), pytest.raises(tracker.TrackerWriteRefusedError):
         tracker.create_record(repo, ["create", "c", "-t", "task", "--parent", PARENT, "--json"])
-    assert events_of(repo, f"{PARENT}.1") == []
+    assert not any(
+        event.record.startswith(f"{PARENT}.")
+        for event in owned_store.kit(repo).read_ledger(owned_store.ledger_dir(repo))
+    )
 
 
 @pytest.mark.usefixtures("no_br")
