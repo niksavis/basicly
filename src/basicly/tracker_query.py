@@ -22,6 +22,7 @@ OPEN_STATUSES = ("open", "in_progress", "blocked", "deferred")
 ITEM_STATUSES = (*OPEN_STATUSES, "closed", OTHER_STATUS)
 WATCH = (owned_store.LEDGER_DIR / "*.jsonl").as_posix()
 WRITES = (("tracker", "write"),)
+VAULT_FOLDER_FLAG = "--vault-folder"
 RUNS_REPOSITORY_KIT = " (runs this repository's tracker kit code)"
 
 
@@ -247,8 +248,22 @@ def describe_report() -> dict[str, object]:
     }
 
 
-def cmd_describe(_args: argparse.Namespace) -> int:
-    print(json.dumps(describe_report(), ensure_ascii=False, separators=(",", ":")))
+def vault_folder(repo_root: Path) -> str:
+    reach = owned_store.vault_context(repo_root)
+    if reach is None:
+        raise owned_store.VaultViewError(
+            f"{VAULT_FOLDER_FLAG} prints the folder of the vault that .basicly-tracker.toml names, "
+            "and none names one here; run it in a repository that names a vault"
+        )
+    _view, clone, _config = reach
+    return str(clone.folder)
+
+
+def cmd_describe(args: argparse.Namespace) -> int:
+    report = describe_report()
+    if args.vault_folder:
+        report["folder"] = vault_folder(Path.cwd())
+    print(json.dumps(report, ensure_ascii=False, separators=(",", ":")))
     return 0
 
 
@@ -336,6 +351,11 @@ def add_parsers(tracker_sub: Any) -> None:
         "describe", help=f"Print this tracker's adapter description (contract v{CONTRACT_VERSION})"
     )
     described.add_argument("--json", action="store_true", required=True, help="Print JSON")
+    described.add_argument(
+        VAULT_FOLDER_FLAG,
+        action="store_true",
+        help="Add the folder of this repository's vault on this machine as the field folder",
+    )
 
     served = tracker_sub.add_parser(
         "serve", help="Serve the HTTP API and the board page" + RUNS_REPOSITORY_KIT
