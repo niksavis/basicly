@@ -54,5 +54,19 @@ jobs:
       - uses: actions/upload-pages-artifact@v5
         with:
           path: site
+      - name: Wait until GitHub lists the uploaded artifact
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          for attempt in $(seq 1 30); do
+            count=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/artifacts?name=github-pages" --jq .total_count || echo 0)
+            if [ "$count" -ge 1 ]; then
+              echo "listed after $attempt check(s)"
+              exit 0
+            fi
+            sleep 2
+          done
+          echo "::error::GitHub did not list the github-pages artifact within 60 seconds"
+          exit 1
       - id: deploy
         uses: actions/deploy-pages@v5
