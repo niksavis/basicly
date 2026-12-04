@@ -1,0 +1,1 @@
+- With orchestration enabled, the permission catalog denies `Agent(overseer)`, because the overseer runs only as a main session.
