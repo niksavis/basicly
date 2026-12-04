@@ -190,6 +190,41 @@ def test_describe_json_matches_contract_v1(tmp_path: Path) -> None:
     }
 
 
+def test_describe_names_the_vault_folder_of_the_kit_and_runs_no_repository_code(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setenv("BASICLY_TRACKER_STATE", str(tmp_path / "state"))
+    vault = tmp_path / "vault"
+    vault.mkdir()
+    repo = flipped_tracker.flipped_repo(tmp_path / "repo")
+    (repo / ".basicly-tracker.toml").write_text(
+        f'vault = "{vault.as_posix()}"\nprefix = "rs"\n', encoding="utf-8"
+    )
+    markers = tmp_path / "markers"
+    _plant(repo, markers)
+
+    result = _basicly(repo, "tracker", "describe", "--json", "--vault-folder")
+
+    assert result.returncode == 0, result.stderr
+    assert _ran(markers) == []
+    kit = [sys.executable, str(repo / tracker.KIT_TRACKER_DIR / "cli.py"), "status"]
+    shown = subprocess.run(  # nosec B603
+        kit, cwd=repo, capture_output=True, text=True, check=False
+    )
+    assert shown.returncode == 0, shown.stderr
+    assert json.loads(result.stdout)["folder"] == json.loads(shown.stdout)["folder"]
+    assert _ran(markers), "the planted kit never ran, so its absence above proves nothing"
+
+
+def test_describe_refuses_a_vault_folder_where_no_vault_is_named(tmp_path: Path) -> None:
+    result = _basicly(tmp_path, "tracker", "describe", "--json", "--vault-folder")
+
+    assert result.returncode == 1
+    assert result.stdout == ""
+    assert ".basicly-tracker.toml" in result.stderr
+    assert "run it in a repository that names a vault" in result.stderr
+
+
 def test_a_vault_repository_kit_missing_admission_is_refused_by_name(tmp_path: Path) -> None:
     repo = _seeded_repo(tmp_path)
     state.write_install_state(repo / ".basicly" / "state" / "install.json", "0.20.2", {})

@@ -1,1 +1,1 @@
-- The tracker writes a record from a sandbox that can write only the folder of one vault, and `status` prints that folder in the field `folder`.
+- The tracker writes a record from a sandbox that can write only the folder of one vault, and the `status` command of the tracker kit in a repository prints that folder in the field `folder`.
