@@ -13,6 +13,7 @@ from basicly import (
     loop_state,
     merge,
     needs_input,
+    owned_store,
     policy,
     run_record,
     runner,
@@ -413,7 +414,9 @@ def test_a_lane_runs_its_sub_tasks_in_sequence_then_integrates(harness_repo: Pat
     assert gates.can_advance
 
 
-def test_a_sub_task_is_not_closed_by_a_sibling_whose_id_extends_it(harness_repo: Path) -> None:
+def test_a_sub_task_is_not_closed_by_a_sibling_whose_id_extends_it(
+    harness_repo: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
 
     repo = harness_repo
     lane = _create_bead(repo, "collide the sub-task ids")
@@ -429,6 +432,9 @@ def test_a_sub_task_is_not_closed_by_a_sibling_whose_id_extends_it(harness_repo:
         ChildSpec(f"step {n}", (f"Given step {n} when run then done",), ("app.txt",), **_GATED)
         for n in range(1, 11)
     )
+    numbers = iter(range(1, 11))
+    ids = owned_store.kit(repo).events.ids
+    monkeypatch.setattr(ids, "next_child_id", lambda parent, _minted: f"{parent}.{next(numbers)}")
     loop.advance(repo, lane, inputs=loop.Inputs(children=plan))
     by_title = _subtasks_by_title(repo, lane)
     assert len(by_title) == 10

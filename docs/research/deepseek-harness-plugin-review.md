@@ -25,7 +25,7 @@ The deepseek-harness citations below are relative to the base URL. "Old" means a
 ## Changes since the last review
 
 1. **deepseek-harness withdrew two August concepts.** It removed the runtime-invariant plane after v0.2.0-rc.2 (remove-runtime-invariants/guide.md:12-14). Its goal fold now checks on replay, not before an append (packages/goal/goal/README.md:100 and :161). So "pre-append validation by an independent fold" no longer has an example to copy.
-2. **The basicly evidence for pre-append validation is gone.** The frozen fsck allowance it cited is empty (`pyproject.toml:313`). The tracker fold counts unknown event kinds (`_folded`, `.basicly/core/kit/tracker/events.py:747-755`), and fsck reports them as a warning (`_unfolded_kind_findings`, `fsck.py:385-404`).
+2. **The basicly evidence for pre-append validation is gone.** The frozen fsck allowance it cited is empty (`pyproject.toml:313`). The tracker fold counts unknown event kinds (`_folded`, `.basicly/core/kit/tracker/events.py:747-755`), and fsck reports them as a warning (`_unfolded_kind_findings`, `fsck.py:395-404`).
 3. **The stopReason idea has no surviving basicly caller.** Every caller of `provider_limit` is in `src/basicly/supervise.py`, which basicly-gtb19bg.30.2 removes.
 4. **Stale citations.** basicly-hnnmk9.4 and basicly-hnnmk9.8 cite the first lines of `provider_limit.py` and lines 78 to 80 of `events.py`. Commit 4f6922db stripped the prose at both places. The records also cite D-43 at the old lines 4833-4882 and deepseek-harness at rc.1.
 

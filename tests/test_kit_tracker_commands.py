@@ -102,7 +102,7 @@ def test_a_child_nests_under_its_parent_and_carries_the_edge(ledger: Path) -> No
 
     child = commands.create_child(ledger, record, {"title": "a child"})[0].record
 
-    assert child == record + ".1"
+    assert child.startswith(record + ".")
     views, children = queries.views_and_children(ledger)
     assert children[record] == [child]
     assert [edge.target for edge in views[child].dependencies] == [record]

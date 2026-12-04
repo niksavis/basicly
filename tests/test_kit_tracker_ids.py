@@ -11,7 +11,9 @@ from types import ModuleType
 import pytest
 
 from basicly.decisions import decision_id_for
+from basicly.loop import _worktree_name
 from basicly.run_record import cost_marker_id, marker_id
+from basicly.worktree import validate_worktree_name
 
 REPO_ROOT = Path(__file__).parent.parent
 KIT = REPO_ROOT / ".basicly" / "core" / "kit" / "tracker" / "ids.py"
@@ -183,7 +185,7 @@ def test_adaptive_length_never_alters_an_id_already_minted() -> None:
     assert early in grown
     assert ids.is_record_id(early)
     assert later != early
-    assert ids.next_child_id(early, grown) == f"{early}.1"
+    assert ids.next_child_id(early, grown).startswith(f"{early}.")
 
 
 def test_a_thousand_mints_never_repeat_an_id() -> None:
@@ -218,25 +220,41 @@ def test_a_tombstoned_id_is_never_handed_out_again() -> None:
     assert rng.consumed == 4, "the tombstoned root was never offered to the mint"
 
 
-def test_a_tombstoned_child_index_is_never_reused() -> None:
+class _ScriptedNumbers(random.Random):
+    def __init__(self, *numbers: int) -> None:
+        super().__init__(7)
+        self._numbers = iter(numbers)
+
+    def randrange(self, *_bounds: int) -> int:  # type: ignore[override]
+        return next(self._numbers)
+
+
+def test_a_tombstoned_child_number_is_never_reused() -> None:
     parent = "basicly-ab12"
-    live = {parent, f"{parent}.1", f"{parent}.3"}
-    tombstoned = {f"{parent}.2"}
-    space = ids.minted_ever(live, tombstoned)
-    assert ids.next_child_id(parent, space) == f"{parent}.4"
-    after_delete = ids.minted_ever(live - {f"{parent}.3"}, tombstoned | {f"{parent}.3"})
-    assert ids.next_child_id(parent, after_delete) == f"{parent}.4"
+    space = ids.minted_ever({parent, f"{parent}.20002.1"}, {f"{parent}.10001"})
+
+    record = ids.next_child_id(parent, space, rng=_ScriptedNumbers(10001, 20002, 30003))
+
+    assert record == f"{parent}.30003"
+
+
+def test_a_child_number_has_five_digits_beside_older_short_ones() -> None:
+    parent = "basicly-ab12"
+    older = {f"{parent}.{index}" for index in range(1, 60)}
+
+    record = ids.next_child_id(parent, older | {parent})
+
+    assert re.fullmatch(r"basicly-ab12\.[1-9][0-9]{4}", record)
 
 
 def test_a_child_id_nests_under_a_child() -> None:
-    assert ids.next_child_id("basicly-ab12", {"basicly-ab12"}) == "basicly-ab12.1"
-    assert ids.next_child_id("basicly-ab12.4", {"basicly-ab12.4"}) == "basicly-ab12.4.1"
-    assert ids.next_child_id("basicly-ab12.4", {"basicly-ab12.4.1"}) == "basicly-ab12.4.2"
+    assert ids.next_child_id("basicly-ab12.4", {"basicly-ab12.4"}).startswith("basicly-ab12.4.")
 
 
-def test_a_non_ascii_child_index_is_not_read_as_a_number() -> None:
+def test_a_parent_with_no_free_child_number_raises_rather_than_reusing() -> None:
     parent = "basicly-ab12"
-    assert ids.next_child_id(parent, {f"{parent}.٣", f"{parent}.1"}) == f"{parent}.2"
+    with pytest.raises(ids.IdSpaceExhaustedError):
+        ids.next_child_id(parent, {f"{parent}.10001"}, rng=_ScriptedNumbers(*[10001] * 999))
 
 
 def test_the_population_counts_roots_not_records() -> None:
@@ -387,11 +405,12 @@ def test_a_minted_record_id_passes_the_commit_message_gate() -> None:
     assert gate._candidate_ids(f"feat(tracker): mint ids ({record})", {record}) == {record}
 
 
-def test_a_minted_child_id_passes_the_commit_message_gate() -> None:
+def test_a_minted_child_id_passes_the_commit_message_gate_and_names_a_lane() -> None:
     root = ids.mint_root_id("basicly", frozenset())
     child = ids.next_child_id(root, {root})
     grandchild = ids.next_child_id(child, {root, child})
     for record in (child, grandchild):
+        validate_worktree_name(_worktree_name(record))
         message = f"fix(tracker): child work ({record})"
         is_valid, error = gate.validate(message, {record})
         assert is_valid, error
