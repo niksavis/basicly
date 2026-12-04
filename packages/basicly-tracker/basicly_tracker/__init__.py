@@ -228,6 +228,18 @@ def _init_args(args: list[str]) -> list[str]:
     return ["init", *remaining]
 
 
+def _repo_skills(args: list[str]) -> int:
+    parser = argparse.ArgumentParser(prog=f"{KIT.command} init")
+    parser.add_argument(
+        modes.REPO_SKILLS_FLAG,
+        action="store_true",
+        help="write only the tracker skill, to .agents/skills in the repository",
+    )
+    parser.add_argument("--into", type=Path, default=Path(), help="the repository root")
+    parsed = parser.parse_args(args[1:])
+    return modes.install_repo_skills(PACKAGE, parsed.into, sys.stdout)
+
+
 def _user(args: list) -> int:
     home = modes.user_home()
     if args[0] == "uninstall":
@@ -323,6 +335,7 @@ def main(argv=None) -> int:
         sys.stdout.write(
             "Package commands:\n"
             "  init [--scope user|project] install user skills by default\n"
+            "  init --repo-skills         write the tracker skill to .agents/skills\n"
             "  serve LEDGER [--port PORT]  run the human UI and HTTP API\n"
             "  mcp --repository ROOT      serve agent tools over MCP stdio\n"
             "  agent -- CLIENT [ARGS]     launch a client with its own tracker session\n"
@@ -348,6 +361,8 @@ def main(argv=None) -> int:
         return exports[args[0]](args[1:])
     if args[:1] == ["serve"]:
         return _serve(args)
+    if args[:1] == ["init"] and modes.REPO_SKILLS_FLAG in args:
+        return _repo_skills(args)
     if args[:1] == ["init"]:
         args = _init_args(args)
     if args == ["update"]:

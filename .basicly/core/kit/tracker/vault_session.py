@@ -10,8 +10,8 @@ FALLBACKS = ("ORCH_SESSION_ID", CODEX, COPILOT, "CLAUDE_CODE_SESSION_ID")
 
 
 def session_of(environ: Mapping[str, str], given: str | None = None) -> str:
-    names = (SESSION, *FALLBACKS)
-    return given or next((environ[name] for name in names if environ.get(name)), "")
+    held = (environ.get(name, "") for name in (SESSION, *FALLBACKS))
+    return given or next((one for one in held if one and not one.startswith("${")), "")
 
 
 @contextlib.contextmanager
