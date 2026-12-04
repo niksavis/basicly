@@ -205,7 +205,12 @@ def verify_value_loading(
             conditions["loading_verified"] = (
                 loading["native_models"] == [spec.model]
                 and loading["native_effort"] == [report["effort"]]
-                and loading["native_permission_mode"] == "acceptEdits"
+                and loading["native_permission_mode"]
+                == (
+                    "auto"
+                    if report.get("protocol", {}).get("kind") == "sessions"
+                    else "acceptEdits"
+                )
                 and loading["instructions_loaded"] == expected
                 and loading["root_instructions_verified"] == expected
                 and loading["project_skills_loaded"]

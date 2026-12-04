@@ -2,7 +2,6 @@ from __future__ import annotations
 
 import dataclasses
 import importlib
-import json
 import sys
 from pathlib import Path
 
@@ -34,8 +33,10 @@ def test_a_session_ends_early_only_when_its_file_appears(
 ) -> None:
     (tmp_path / "workspace").mkdir()
 
+    stage = {"prompt": "the brief", **({"stop_when": stop_when} if stop_when else {})}
+
     result, stopped = sessions.run_session(
-        _spec(30 if stop_when else 0), "the brief", tmp_path / "session-0", 20, stop_when
+        _spec(30 if stop_when else 0), stage, tmp_path / "session-0", 20, {}
     )
 
     assert (tmp_path / "workspace" / "made").read_text(encoding="utf-8") == "the brief"
@@ -44,14 +45,18 @@ def test_a_session_ends_early_only_when_its_file_appears(
     assert result.duration_s is not None and result.duration_s < 20
 
 
-def test_an_agent_runs_commands_only_inside_the_sandbox(sessions, tmp_path: Path) -> None:
-    spec = dataclasses.replace(_spec(0), command=("claude", "--settings", '{"kept": 1}'))
+@pytest.mark.parametrize("mode", ["plain", "gates-only", "full-basicly"])
+def test_the_automatic_check_decides_each_command(sessions, mode: str) -> None:
+    command = ("claude", "--permission-mode", "acceptEdits", "--settings", "{}")
 
-    command = sessions.isolated(spec, tmp_path).command
+    spec, switches = sessions.isolated(dataclasses.replace(_spec(0), command=command), mode)
 
-    settings = json.loads(command[2])
-    assert settings["kept"] == 1
-    assert settings["sandbox"]["allowUnsandboxedCommands"] is False
-    assert settings["sandbox"]["failIfUnavailable"] is True
-    assert settings["sandbox"]["filesystem"]["allowWrite"] == [str(tmp_path)]
-    assert command[3:] == ("--setting-sources", "project,local", "--strict-mcp-config")
+    assert spec.command == (
+        "claude",
+        "--permission-mode",
+        "auto",
+        "--setting-sources",
+        "project,local",
+        "--strict-mcp-config",
+    )
+    assert ("CLAUDE_CODE_DISABLE_CLAUDE_MDS" in switches) is (mode != "full-basicly")

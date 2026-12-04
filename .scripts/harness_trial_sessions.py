@@ -1,7 +1,6 @@
 from __future__ import annotations
 
 import dataclasses
-import json
 import os
 import subprocess  # nosec B404 # Evaluator-owned argv in isolated trial workspaces.
 import time
@@ -14,34 +13,33 @@ from basicly import runner
 from basicly.redact import redact_secrets
 
 POLL_S = 0.1
-CREDENTIALS = ("~/.ssh", "~/.aws", "~/.gnupg", "~/.config/gh", "~/.netrc", "~/.git-credentials")
 
 
-def isolated(spec: runner.RunnerSpec, scratch: Path) -> runner.RunnerSpec:
+def isolated(spec: runner.RunnerSpec, mode: str) -> tuple[runner.RunnerSpec, dict[str, str]]:
     command = list(spec.command)
-    position = command.index("--settings") + 1
-    settings = json.loads(command[position])
-    settings["sandbox"] = {
-        "enabled": True,
-        "failIfUnavailable": True,
-        "autoAllowBashIfSandboxed": True,
-        "allowUnsandboxedCommands": False,
-        "filesystem": {"allowWrite": [str(scratch)], "denyRead": list(CREDENTIALS)},
-    }
-    settings["env"] = {
-        "UV_CACHE_DIR": str(scratch / "uv"),
-        "XDG_STATE_HOME": str(scratch / "state"),
-        "XDG_CACHE_HOME": str(scratch / "cache"),
-    }
-    command[position] = json.dumps(settings)
-    return dataclasses.replace(
-        spec, command=(*command, "--setting-sources", "project,local", "--strict-mcp-config")
+    position = command.index("--settings")
+    del command[position : position + 2]
+    command[command.index("--permission-mode") + 1] = "auto"
+    switches = {"CLAUDE_CODE_DISABLE_AUTO_MEMORY": "1"}
+    if mode != "full-basicly":
+        switches["CLAUDE_CODE_DISABLE_CLAUDE_MDS"] = "1"
+    return (
+        dataclasses.replace(
+            spec,
+            command=(*command, "--setting-sources", "project,local", "--strict-mcp-config"),
+        ),
+        switches,
     )
 
 
 def run_session(
-    spec: runner.RunnerSpec, prompt: str, directory: Path, timeout: float, stop_when: str | None
+    spec: runner.RunnerSpec,
+    stage: dict[str, str],
+    directory: Path,
+    timeout: float,
+    switches: dict[str, str],
 ) -> tuple[runner.RunResult, bool]:
+    prompt, stop_when = stage["prompt"], stage.get("stop_when")
     workspace = directory.parent / "workspace"
     directory.mkdir()
     command = runner.format_command(spec, prompt, capture_usage=True)
@@ -54,7 +52,7 @@ def run_session(
         subprocess.Popen(  # nosec B603 # Explicit runner argv in its own process group.
             command,
             cwd=workspace,
-            env=runner.dispatch_env(spec, os.environ, workspace),
+            env=runner.dispatch_env(spec, {**os.environ, **switches}, workspace),
             stdin=subprocess.PIPE if spec.prompt_via == "stdin" else subprocess.DEVNULL,
             stdout=stdout,
             stderr=stderr,
@@ -99,18 +97,16 @@ def run_sessions(
 ) -> runner.RunResult:
     if spec.name != "claude" or case.get("arm_mode", "guidance") == "guidance":
         raise ValueError("session trials require a Claude value arm")
-    scratch = directory / "scratch"
-    scratch.mkdir()
-    selected = isolated(spec, scratch)
+    selected, switches = isolated(spec, case["arm_mode"])
     report["stages"], sessions, tokens = [], [], 0
     results: list[runner.RunResult] = []
     for index, stage in enumerate(case["protocol"]["stages"]):
         result, stopped = run_session(
             selected,
-            stage["prompt"],
+            stage,
             directory / f"session-{index}",
             timeout,
-            stage.get("stop_when"),
+            switches,
         )
         usage = runner.extract_usage(selected, result)
         sessions.append(observed_session(selected, result))
