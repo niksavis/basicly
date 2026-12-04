@@ -1,1 +1,0 @@
-- `orch pace` prints the context size of the live Orchestrator session in tokens, and advises a handover to a new session above 150000 tokens.

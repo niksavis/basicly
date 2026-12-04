@@ -6,7 +6,17 @@ to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## v0.58.0 - 2026-12-04
+
+Delta: v0.57.11..v0.58.0
+
 This release adds `basicly cleanup`. A session removes its own merged worktrees, branches and scratch folders with one command, and each artifact that stays names the reason (basicly-7ekf8jf). `basicly cleanup --dry-run` lists the verdicts and deletes nothing. `orch pace` now prints how many tokens the live Orchestrator session reads per turn, and advises a handover above 150000 (basicly-f3o1ler).
+
+### Added
+
+- Add `basicly cleanup`. It removes a session's own worktrees and branches when the session made them, they are landed (patch-equivalent counts, a merge commit does not) and clean, and no live session or open record uses them. Each kept artifact names the failed condition. `--dry-run` changes nothing. `--end` also removes scratch folders. `--discard LANE` bundles an unmerged branch first. (basicly-7ekf8jf)
+
+- `orch pace` prints the context size of the live Orchestrator session in tokens, and advises a handover to a new session above 150000 tokens. (basicly-f3o1ler)
 
 ## v0.57.11 - 2026-12-04
 
