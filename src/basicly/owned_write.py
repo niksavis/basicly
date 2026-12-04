@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import inspect
 import json
 import os
 from collections.abc import Sequence
@@ -26,6 +27,13 @@ def _template(repo_root: Path) -> Any:
 
 def resolved_actor(repo_root: Path) -> str:
     return str(owned_store.kit(repo_root, "writers").writer_class(os.environ))
+
+
+def _origin(repo_root: Path, events: Any) -> dict[str, str]:
+    if "session" not in inspect.signature(events.append).parameters:
+        return {}
+    session = owned_store.kit(repo_root, "vault_session").session_of(os.environ)
+    return {"session": redact.redact_committed(session)}
 
 
 def _stamped(kit_module: Any, drafts: Sequence[Any]) -> list[Any]:
@@ -192,7 +200,13 @@ def land_drafts(repo_root: Path, drafts: Sequence[Any], what: str) -> None:
         if target is not None:
             adapter.land(adapter.Write(ledger, context, lock, os.environ), drafts)
             return
-        events.append(ledger, drafts, redact=redact.redact_committed, held_lock=lock)
+        events.append(
+            ledger,
+            drafts,
+            redact=redact.redact_committed,
+            held_lock=lock,
+            **_origin(repo_root, events),
+        )
 
 
 def append(repo_root: Path, args: Sequence[str]) -> tuple[list[Any], list[Any]]:
@@ -232,6 +246,7 @@ def append(repo_root: Path, args: Sequence[str]) -> tuple[list[Any], list[Any]]:
                     actor=resolved_actor(repo_root),
                     redact=redact.redact_committed,
                     held_lock=lock,
+                    **_origin(repo_root, events),
                 )
             return stamped, landed
     except (events.LedgerError, OSError, ValueError) as exc:
@@ -293,6 +308,7 @@ def create(repo_root: Path, args: Sequence[str]) -> str:
                 actor=resolved_actor(repo_root),
                 redact=redact.redact_committed,
                 held_lock=lock,
+                **_origin(repo_root, events),
             )
     except (events.LedgerError, OSError, ValueError) as exc:
         raise TrackerDivergenceError(

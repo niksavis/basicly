@@ -70,6 +70,7 @@ def test_a_standalone_write_records_the_writer_class(
     for name in (*writers.AGENT_MARKERS, writers.CLAUDE_CODE_MARKER):
         monkeypatch.delenv(name, raising=False)
     monkeypatch.setenv(variable, value)
+    monkeypatch.setenv("BASICLY_TRACKER_SESSION", "s-3")
     ledger = tmp_path / "ledger"
 
     assert cli.main(["create", str(ledger), "--prefix", "acme", "--title", "a"]) == cli.EXIT_OK
@@ -77,3 +78,4 @@ def test_a_standalone_write_records_the_writer_class(
 
     found, _ = cli.events.read_events(ledger)
     assert {event.actor for event in found} == {"agent:codex"}
+    assert {event.extra["session"] for event in found} == {"s-3"}

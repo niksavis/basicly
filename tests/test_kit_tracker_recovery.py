@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import ast
 import json
+import os
 import shutil
 import subprocess
 import sys
@@ -215,6 +216,7 @@ def test_a_copied_kit_acknowledges_loss_without_site_packages(tmp_path: Path) ->
             "git:abc123",
         ],
         cwd=tmp_path,
+        env={**os.environ, "BASICLY_TRACKER_SESSION": "s-4"},
         capture_output=True,
         text=True,
         encoding="utf-8",
@@ -222,6 +224,7 @@ def test_a_copied_kit_acknowledges_loss_without_site_packages(tmp_path: Path) ->
     )
     assert acknowledged.returncode == 0, acknowledged.stderr
     assert json.loads(acknowledged.stdout)["appended"]
+    assert events.read_events(ledger)[0][-1].extra == {"session": "s-4"}
     checked = subprocess.run(
         [*command, "fsck", str(ledger)],
         cwd=tmp_path,
