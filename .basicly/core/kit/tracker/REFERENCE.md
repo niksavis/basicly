@@ -241,6 +241,11 @@ values, and `show` lists them under `conflicts`. `resolve` keeps the current val
 appending one event. To keep the other value, use `update` instead. A fork that sets nothing
 in conflict, such as two comments, is only a warning.
 
+When two branches wrote the same comment or claim, the merge keeps two copies of one event that
+differ in writer or time. `compact` refuses them and `fsck` fails with `duplicate-id`; both
+print the `resolve` command. `resolve` gives the second copy its own id, keeps the current
+status and fields, and adds a comment that names both writers.
+
 ```sh
 python3 .basicly/kit/tracker/cli.py resolve .basicly/ledger acme-a1b2
 ```

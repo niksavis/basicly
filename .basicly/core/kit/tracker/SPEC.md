@@ -250,7 +250,8 @@ Compaction validates every stored copy before it changes a log or deletes a shar
 It removes a duplicate only when another stored line holds the same bytes.
 It also removes identical copies already present in trunk logs. A differing copy
 with the same event id refuses the whole operation. `fsck` reports identical copies
-as a warning and differing copies as broken history.
+as a warning and differing copies as broken history. When the copies hold the same payload,
+both name `resolve`, which keeps the first copy and gives each other copy its next free id.
 
 ### 4.1 Ordering — the per-item sequence
 
