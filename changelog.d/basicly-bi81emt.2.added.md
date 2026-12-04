@@ -1,0 +1,1 @@
+- `vault-init --vault ADDRESS --prefix NAME` now also attaches a second repository to an existing vault. Without `--yes` it shows the projects in that vault and changes nothing.

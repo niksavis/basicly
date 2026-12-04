@@ -1,8 +1,10 @@
 from __future__ import annotations
 
 import importlib.util
+import shlex
 import sys
 import tempfile
+from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
@@ -22,6 +24,7 @@ def _load(name: str) -> Any:
 
 vault_config = _load("vault_config")
 ledger_freeze = _load("ledger_freeze")
+git_runner = _load("git_runner")
 
 
 def wanted(ledger: Path) -> Any:
@@ -63,3 +66,97 @@ def join(ledger: Path, *, dry_run: bool) -> str:
         return f"would connect this project to its vault with the prefix {config.prefix}"
     ledger_freeze.freeze(ledger, config.vault, config.prefix, {})
     return f"connected this project to its vault with the prefix {config.prefix}"
+
+
+def source(root: Path | None, prefix: str, url: str) -> Path | None:
+    if not prefix:
+        return None
+    vault_config.text(url, prefix)
+    if root is None:
+        raise ValueError("vault-init --prefix needs a Git checkout; run it from the base project")
+    metadata = _load("git_layout").git_dir(root)
+    if metadata is None or not (metadata / "HEAD").is_file():
+        raise ValueError("vault-init --prefix needs a valid Git checkout")
+    if (metadata / "commondir").is_file():
+        raise ValueError("vault-init --prefix must run from the base checkout, not a worktree")
+    try:
+        actual = git_runner.run(["rev-parse", "--show-toplevel"], root).strip()
+    except git_runner.GitRunnerError:
+        raise ValueError("vault-init --prefix needs a valid Git checkout") from None
+    if Path(actual).resolve() != root.resolve():
+        raise ValueError("vault-init --prefix must run in its own base Git checkout")
+    ledger = root / ledger_freeze.LEDGER
+    ledger_freeze.source_path(ledger)
+    if vault_config.load(root) is not None:
+        raise ValueError(
+            "the project already names a vault; use status instead of vault-init --prefix"
+        )
+    if ledger.with_name(ledger_freeze.ARCHIVE).exists():
+        raise ValueError("a ledger archive already exists; finish its interrupted migration first")
+    if ledger_freeze.fingerprint(ledger):
+        raise ValueError(
+            "the local ledger holds history or a template; initialize the vault without "
+            "--prefix, then use migrate --to-vault and migrate --to-vault --freeze"
+        )
+    return ledger
+
+
+def _is_vault(clone: Any, vault_init: Any) -> bool:
+    shapes = vault_init.vault_clone.vault_shapes
+    chain = shapes.first_parent_chain(clone.bare, vault_init.vault_clone.HEAD_REF)
+    return bool(chain) and shapes.classify(clone.bare, chain[0]).valid
+
+
+def _refusal(clone: Any, prefix: str, held: list[str], vault_init: Any) -> str:
+    if not _is_vault(clone, vault_init):
+        return (
+            f"{clone.url} has commits and is not a tracker vault; "
+            "name an existing vault or an empty repository"
+        )
+    if prefix in held:
+        return (
+            f"the vault already holds the project {prefix}; for another repository choose a new "
+            f"prefix, and for a second clone of the {prefix} repository commit and push "
+            f"{vault_config.CONFIG_PATH} and .basicly in the first clone, then run `git pull` here"
+        )
+    return ""
+
+
+def attach(
+    ledger: Path | None,
+    clone: Any,
+    prefix: str,
+    *,
+    confirmed: bool,
+    clock: Callable[[], float],
+) -> dict[str, object]:
+    vault_init = _load("vault_init")
+    try:
+        vault_init.vault_clone.fetch(clone, clock=clock)
+    except vault_init.git_runner.GitRunnerError:
+        return {
+            "exit": vault_init.FIX,
+            "vault": clone.url,
+            "fix": f"git cannot read {clone.url}; check the address and your git login",
+        }
+    events = vault_init.vault_clone.valid_events(clone)
+    held = sorted({str(event["record"]).partition("-")[0] for event in events if "record" in event})
+    refused = _refusal(clone, prefix, held, vault_init)
+    if refused:
+        return {
+            "exit": vault_init.REFUSED,
+            "vault": clone.url,
+            "attached": False,
+            "refused": refused,
+        }
+    shown: dict[str, object] = {
+        "vault": clone.url,
+        "joins": "joins an existing vault",
+        "prefixes": held,
+        "prefix": prefix,
+    }
+    if not confirmed or ledger is None:
+        named = ["vault-init", "--vault", clone.url, "--prefix", prefix, "--yes"]
+        return {**shown, "attached": False, "next": shlex.join(named)}
+    ledger_freeze.freeze(ledger, clone.url, prefix, {})
+    return {**shown, "attached": True, "config": str(vault_config.CONFIG_PATH)}

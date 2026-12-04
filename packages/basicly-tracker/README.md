@@ -43,6 +43,13 @@ basicly-tracker vault-init --vault VAULT-ADDRESS --prefix PROJECT-PREFIX --yes
 The first command previews publication.
 The confirmed command publishes genesis and attaches only after its safeguards pass.
 In a checkout with no tracker, `--yes` without `--prefix` refuses before it pushes, because it would attach nothing.
+
+Run the same two commands to attach a second repository to an existing vault, with a new prefix for that repository.
+The first command then says `joins an existing vault` and names the prefixes in it, so you can see a wrong address.
+The second command writes only to the repository.
+It refuses a prefix that the vault already holds.
+For a second clone of an attached repository, run `git pull`.
+
 Existing history requires the migration procedure instead.
 A vault attachment uses `.basicly-tracker.toml` and a frozen `.basicly/ledger` guard.
 Keep that guard and `.basicly/ledger-archive/` intact.

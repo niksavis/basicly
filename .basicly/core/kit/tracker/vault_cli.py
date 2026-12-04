@@ -173,48 +173,11 @@ def _repository_root(start: Path) -> Path | None:
     return next((p for p in (start, *start.parents) if (p / ".git").exists()), None)
 
 
-def _attach_source(args: argparse.Namespace, url: str) -> Path | None:
-    if not args.prefix:
-        return None
-    root = _repository_root(Path.cwd())
-    if args.prefix:
-        vault_config.text(url, args.prefix)
-        if root is None:
-            raise ValueError(
-                "vault-init --prefix needs a Git checkout; run it from the base project"
-            )
-        layout = _load("git_layout.py", "basicly_tracker_kit_git_layout")
-        metadata = layout.git_dir(root)
-        if metadata is None or not (metadata / "HEAD").is_file():
-            raise ValueError("vault-init --prefix needs a valid Git checkout")
-        if (metadata / "commondir").is_file():
-            raise ValueError("vault-init --prefix must run from the base checkout, not a worktree")
-        try:
-            actual = vault_clone.git_runner.run(["rev-parse", "--show-toplevel"], root).strip()
-        except vault_clone.git_runner.GitRunnerError:
-            raise ValueError("vault-init --prefix needs a valid Git checkout") from None
-        if Path(actual).resolve() != root.resolve():
-            raise ValueError("vault-init --prefix must run in its own base Git checkout")
-    ledger = root / ledger_freeze.LEDGER if root is not None and args.prefix else None
-    if ledger is not None:
-        ledger_freeze.source_path(ledger)
-        if vault_config.load(root) is not None:
-            raise ValueError(
-                "the project already names a vault; use status instead of vault-init --prefix"
-            )
-        if ledger.with_name(ledger_freeze.ARCHIVE).exists():
-            raise ValueError(
-                "a ledger archive already exists; finish its interrupted migration first"
-            )
-    if ledger is not None and ledger_freeze.fingerprint(ledger):
-        raise ValueError(
-            "the local ledger holds history or a template; initialize the vault without "
-            "--prefix, then use migrate --to-vault and migrate --to-vault --freeze"
-        )
-    return ledger
+def _joiner() -> Any:
+    return _load("vault_join.py", "basicly_tracker_kit_vault_join")
 
 
-def _init_vault(args: argparse.Namespace, _clock: Clock) -> dict[str, object]:
+def _init_vault(args: argparse.Namespace, clock: Clock) -> dict[str, object]:
     url = _asked(args)
     if not url:
         return {
@@ -227,8 +190,11 @@ def _init_vault(args: argparse.Namespace, _clock: Clock) -> dict[str, object]:
     named, refused = vault_init.prefix_for(url, args.prefix, args.yes, root, guards)
     if refused:
         return refused
-    ledger = _attach_source(args, url)
+    ledger = _joiner().source(root, args.prefix or "", url)
     shown = vault_init.init(url, confirmed=args.yes, prefix=named)
+    if named and shown.get("exit") == vault_init.REFUSED:
+        clone = vault_clone.locate(_state(args), url)
+        return _joiner().attach(ledger, clone, named, confirmed=args.yes, clock=clock)
     if shown.get("pushed") and ledger is not None:
         try:
             ledger_freeze.freeze(ledger, url, args.prefix, {})
@@ -304,8 +270,7 @@ def harness_config(root: Path) -> Any:
     base = config.path.parent if config is not None else Path(root)
     archive = ledger_freeze.check_source(base / ledger_freeze.LEDGER)
     if config is not None and archive is None:
-        join = _load("vault_join.py", "basicly_tracker_kit_vault_join")
-        if join.wanted(base / ledger_freeze.LEDGER) is not None:
+        if _joiner().wanted(base / ledger_freeze.LEDGER) is not None:
             raise vault_config.ConfigError(
                 f"{vault_config.CONFIG_PATH} names a vault, and this project is not connected "
                 "to it yet; run basicly install, or the installer of the tracker kit"
