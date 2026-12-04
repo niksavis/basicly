@@ -627,8 +627,9 @@ an unrecorded rank.
 
 - **Records change.** Titles, descriptions and criteria are edited often, so an id derived
   from content would drift or lie. A record id is **opaque and stable**: a prefix, a short
-  random root, and a dotted child suffix that counts up (`<prefix>-<root>.<n>`). It sorts
-  naturally. An id is never reused, and a delete leaves a tombstone.
+  random root, and for a child a dotted random number of five digits (`<prefix>-<root>.<n>`).
+  Children from before this rule keep their short number. An id is never reused, and a delete
+  leaves a tombstone.
 - **The id length comes from a stated collision budget** (§9.4.1), and it grows with the
   ledger. Only new ids get longer, because an existing id never changes.
 - **Evidence does not change.** A decision, a found fact or a dispatch marker records one
@@ -665,9 +666,13 @@ asserts that the two agree. The exact birthday probability, `1 - Π(1 - i/N)`, i
 the approximation on each row, so the approximation is the conservative side. The test also
 asserts this.
 
+A child number is random for the same reason. Two writers that have not synced cannot see each
+other's children, so a number that counts up gave both children one id. With 90,000 numbers, two
+such children meet with a probability of `1.1e-5`.
+
 The target is `1e-4` and not tighter for two reasons. A collision loses no data: the local
-check tries again, and a collision across branches is a visible fork, not a silent
-overwrite. And people read and type ids, so each extra character has a cost.
+check tries again, and `fsck`, `fsck --vault` and `show` name a collision across writers with
+both titles. And people read and type ids, so each extra character has a cost.
 
 **Adaptive length is safe because an existing id never changes.** Only a new root gets
 longer, and each issued id keeps its length. `mint_root_id` treats every issued id as taken

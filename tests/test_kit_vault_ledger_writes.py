@@ -1,7 +1,9 @@
 from __future__ import annotations
 
+import json
 import shlex
 from pathlib import Path
+from typing import Any
 
 import pytest
 
@@ -84,3 +86,57 @@ def test_an_unsupported_vault_ledger_write_refuses_without_changing_any_local_fi
         else:
             assert args.command == "fsck-vault" and args.repair
     assert "nothing was written" in refused
+
+
+def _children_of_two_machines(
+    tmp_path: Path, vault: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> tuple[list[str], dict[str, Any], dict[str, Any]]:
+    monkeypatch.chdir(_repo(tmp_path, vault))
+
+    def run(machine: str, *argv: str) -> dict[str, Any]:
+        monkeypatch.setenv("BASICLY_TRACKER_STATE", str(tmp_path / machine))
+        code = cli.main(list(argv))
+        shown = capsys.readouterr()
+        assert code == 0, shown.out + shown.err
+        return json.loads(shown.out)
+
+    sync = ("sync", "--vault", str(vault))
+    fetch = ("fetch", "--vault", str(vault))
+    parent = run("m1", "create", LEDGER, "--title", "epic", "--field", "issue_type=epic")["record"]
+    run("m1", *sync)
+    run("m2", *fetch)
+    made = [
+        run(machine, "child", LEDGER, parent, "--title", f"child of {machine}")["record"]
+        for machine in ("m1", "m2")
+    ]
+    run("m1", *sync)
+    run("m2", *sync)
+    run("m1", *fetch)
+    listed = run("m1", "list", LEDGER)
+    return made, listed, run("m1", "fsck", "--vault", str(vault))
+
+
+def test_children_of_two_machines_that_did_not_sync_are_both_in_the_vault(
+    tmp_path: Path, bare: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    made, listed, checked = _children_of_two_machines(tmp_path, bare, monkeypatch, capsys)
+
+    assert len(set(made)) == 2
+    assert set(made) <= {row["record"] for row in listed["records"]}
+    assert checked["collisions"] == []
+
+
+def test_the_vault_check_names_two_children_that_got_one_id(
+    tmp_path: Path, bare: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    monkeypatch.setattr(cli.commands.ids, "next_child_id", lambda parent, _minted: f"{parent}.7")
+
+    made, _listed, checked = _children_of_two_machines(tmp_path, bare, monkeypatch, capsys)
+
+    assert checked["collisions"] == [{"record": made[0], "titles": ["child of m1", "child of m2"]}]
+    monkeypatch.chdir(tmp_path / "repo")
+    assert cli.main(["show", LEDGER, made[0]]) == 0
+    assert json.loads(capsys.readouterr().out)["conflicts"][0]["values"] == [
+        "child of m1",
+        "child of m2",
+    ]
