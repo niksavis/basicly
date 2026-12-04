@@ -14,6 +14,7 @@ from basicly import runner
 from basicly.redact import redact_secrets
 
 POLL_S = 0.1
+CREDENTIALS = ("~/.ssh", "~/.aws", "~/.gnupg", "~/.config/gh", "~/.netrc", "~/.git-credentials")
 
 
 def isolated(spec: runner.RunnerSpec, scratch: Path) -> runner.RunnerSpec:
@@ -25,7 +26,7 @@ def isolated(spec: runner.RunnerSpec, scratch: Path) -> runner.RunnerSpec:
         "failIfUnavailable": True,
         "autoAllowBashIfSandboxed": True,
         "allowUnsandboxedCommands": False,
-        "filesystem": {"allowWrite": [str(scratch)]},
+        "filesystem": {"allowWrite": [str(scratch)], "denyRead": list(CREDENTIALS)},
     }
     settings["env"] = {
         "UV_CACHE_DIR": str(scratch / "uv"),
