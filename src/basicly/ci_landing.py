@@ -231,25 +231,28 @@ def _wait(flow: str, run: dict, gh: Gh, clock: Clock) -> dict:
         clock.sleep(POLL_S)
 
 
-def verdict(
-    state: dict, candidate: Candidate, flow: str = WORKFLOWS[0], retry: str = f"--mode {MODE}"
-) -> str:
+def outcome(state: dict, flow: str) -> str:
     url = state.get("url")
     conclusion = state.get("conclusion")
     attempt = state.get("attempt")
-    if conclusion == "success" and attempt == 1:
-        return ""
     if conclusion == "success":
-        return (
-            f"{flow} run {url} succeeded only on attempt {attempt}; a landing accepts a "
-            "first-attempt pass; run the merge again for a new run"
-        )
+        return "" if attempt == 1 else f"{flow} run {url} succeeded only on attempt {attempt}"
     failed = [
         str(job.get("name")) for job in state.get("jobs", []) if job.get("conclusion") == "failure"
     ]
+    return f"{flow} run {url} ended {conclusion} in {', '.join(failed) or 'no named job'}"
+
+
+def verdict(
+    state: dict, candidate: Candidate, flow: str = WORKFLOWS[0], retry: str = f"--mode {MODE}"
+) -> str:
+    said = outcome(state, flow)
+    if not said:
+        return ""
+    if state.get("conclusion") == "success":
+        return f"{said}; a landing accepts a first-attempt pass; run the merge again for a new run"
     return (
-        f"{flow} run {url} ended {conclusion} in {', '.join(failed) or 'no named job'}; "
-        f"{candidate.lane} is not landed; fix the lane and run basicly worktree merge "
+        f"{said}; {candidate.lane} is not landed; fix the lane and run basicly worktree merge "
         f"{candidate.lane} --bead {candidate.record} {retry} again"
     )
 

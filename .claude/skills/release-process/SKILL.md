@@ -17,7 +17,7 @@ Cut a release with `basicly release`, which does every step up to the annotated 
 - **Never delete a changelog fragment to clear a refusal.** A release note must not disappear without notice.
 - **An agent may cut, tag and publish a release without a person's approval.** It does so only when every required workflow is green on the exact commit it tags. It never reruns a workflow until it passes. It never deletes, moves or retags an existing tag, because that is a delete. It reports each release. A release is not destructive: a user can install the previous version.
 - **With the lander, the command never pushes.** Push the release commit and its tag only under the rule above.
-- **With `[delivery] adapter = "pr"`, the command delivers the release commit through a pull request.** It tags the merge commit that GitHub made only after that commit is on `origin/main` and every workflow that its push starts there is green, and it pushes only the tag. The dry run names those workflows. When a run fails, it pushes no tag and the release commit stays on the local base, untagged.
+- **With `[delivery] adapter = "pr"`, the command delivers the release commit through a pull request.** It tags the merge commit that GitHub made only after that commit is on `origin/main` and every workflow that its push starts there is green, and it pushes only the tag. The dry run names those workflows. It accepts only a first-attempt pass. When the command stopped before the tag, run it again with the same version: it tags the merged release commit. When a workflow failed on that commit, revert the release commit in a lane, fix the cause, land the lane and cut the same version again.
 
 ## 1. Check that the repository uses it
 
