@@ -11,6 +11,7 @@ KEYS = ("vault", "prefix")
 SETTINGS_PATH = Path(".basicly-tracker-settings.json")
 LEDGER = ".basicly/ledger"
 CHECK = "overseer_check"
+BRIEF = "session_brief"
 SET_CHECK = f"config {LEDGER} set {CHECK} true"
 _LINE = re.compile(r'^\s*([a-z_]+)\s*=\s*"([^"\\]*)"\s*(?:#.*)?$')
 _PREFIX = re.compile(r"^[a-z][a-z0-9-]{0,30}$")
@@ -77,6 +78,14 @@ def settings(config: Config) -> dict[str, bool]:
     if not isinstance(held, dict) or not isinstance(held.get(CHECK, False), bool):
         raise ConfigError(f"{path} is damaged; delete it and run `{SET_CHECK}`")
     return {CHECK: held[CHECK]} if CHECK in held else {}
+
+
+def held(root: Path) -> dict[str, Any]:
+    try:
+        found = json.loads((root / SETTINGS_PATH).read_text(encoding="utf-8"))
+    except OSError, ValueError:
+        return {}
+    return found if isinstance(found, dict) else {}
 
 
 def applied(source: Path | None, template: Any) -> Any:

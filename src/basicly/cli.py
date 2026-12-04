@@ -157,6 +157,7 @@ from .hooks import (
     sync_copilot_hooks,
     sync_hooks,
 )
+from .lefthook_config import enabled_hook_specs
 from .loader import load_fragments_from_roots, load_targets
 from .output_styles import UNMANAGED_REASON_PREFIX as STYLES_UNMANAGED_REASON_PREFIX
 from .output_styles import (
@@ -666,7 +667,7 @@ def _status_report(repo_root: Path, paths: ProjectPaths) -> dict[str, Any]:
     selected = selected_hook_specs(all_specs, selection)
     hooks_relpath = _core_hooks_dir(paths).as_posix()
 
-    claude_selected = claude_hook_specs(selected)
+    claude_selected = enabled_hook_specs(repo_root, claude_hook_specs(selected))
     excluded_agent_specs = [
         spec for spec in claude_hook_specs(all_specs) if spec not in claude_selected
     ]
@@ -2219,7 +2220,7 @@ def cmd_hooks_build(_args: argparse.Namespace) -> int:
     _report_sync(result, repo_root, noun="hook files", label="Hooks", extra_note=rewrite_note)
 
     all_agent_specs = claude_hook_specs(load_hook_specs())
-    agent_specs = selected_hook_specs(all_agent_specs, selection)
+    agent_specs = enabled_hook_specs(repo_root, selected_hook_specs(all_agent_specs, selection))
     excluded_agent_specs = [spec for spec in all_agent_specs if spec not in agent_specs]
     if all_agent_specs:
         hooks_relpath = _core_hooks_dir(paths).as_posix()
@@ -2285,7 +2286,7 @@ def _hook_mismatches(repo_root: Path) -> list[tuple[Path, str]]:
     mismatches = check_hooks(repo_root, _core_hooks_dir(paths), selection)
 
     all_agent_specs = claude_hook_specs(load_hook_specs())
-    agent_specs = selected_hook_specs(all_agent_specs, selection)
+    agent_specs = enabled_hook_specs(repo_root, selected_hook_specs(all_agent_specs, selection))
     excluded_agent_specs = [spec for spec in all_agent_specs if spec not in agent_specs]
     settings_path = repo_root / claude_settings.CLAUDE_SETTINGS_PATH
     for reason in claude_settings.agent_hook_mismatches(

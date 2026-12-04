@@ -19,6 +19,7 @@ SETTINGS = [
     "pin",
     "prefix",
     "sections",
+    "session_brief",
     "stale_days",
     "types",
 ]

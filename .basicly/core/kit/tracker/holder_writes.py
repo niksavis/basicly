@@ -63,7 +63,21 @@ def claim(
 ) -> list:
 
     commands = _load("commands")
-    ledger = commands._ledger(directory)
+    environ = commands.environment()
+    landed = _claimed(commands._ledger(directory), record, holder, take, context)
+    noted(record, vault_write.writing_session(environ), environ)
+    return landed
+
+
+def noted(record: str, session: str, environ: Any) -> None:
+    try:
+        _load("briefs").claimed(Path.cwd(), session, record, environ)
+    except AttributeError, ImportError, LookupError, OSError, RuntimeError, TypeError, ValueError:
+        return
+
+
+def _claimed(ledger: Path, record: str, holder: str, take: bool, context: Any) -> list:
+    commands = _load("commands")
     environ = commands.environment()
     if (landed := vault_write.claim(ledger, record, environ, context, take=take)) is not None:
         return landed

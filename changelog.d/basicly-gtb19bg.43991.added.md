@@ -1,0 +1,1 @@
+- A new Claude Code session can start with the quoted prompts of the last unfinished session of the same clone. It is off by default; switch it on with `config .basicly/ledger set session_brief true`, then run `basicly hooks-build`. The prompts stay on your machine for 7 days, with secrets masked.

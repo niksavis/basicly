@@ -1037,7 +1037,7 @@ routes the hook to one of four native surfaces through shared Lefthook configura
 | Manager | Surface it writes | Stages in use |
 | --- | --- | --- |
 | git | Git launchers run the shared Lefthook configuration, chaining existing hooks | post-merge, pre-commit, commit-msg, pre-push |
-| claude | one launcher per event in `.claude/settings.json` | pre-tool-use, post-tool-use, session-start |
+| claude | one launcher per event in `.claude/settings.json` | pre-tool-use, post-tool-use, session-start, user-prompt-submit |
 | codex | one launcher per event in `.codex/hooks.json` | pre-tool-use, session-start |
 | copilot | one managed JSON file per hook under Copilot's hooks directory | post-tool-use, session-start |
 

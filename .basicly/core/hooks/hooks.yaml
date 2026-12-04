@@ -319,6 +319,13 @@ hooks:
     stage: sessionstart
     manager: claude
     matcher: "*"
+  - id: session-brief
+    description: Keep the prompts of a session on this machine, for the next session of the clone (basicly-gtb19bg.43991).
+    script: session-brief.py
+    stage: userpromptsubmit
+    manager: claude
+    matcher: "*"
+    setting: session_brief
   - id: session-start-copilot
     description: "Put the ledger's orientation in an agent's context at session open (basicly-yru8eu)."
     script: session-start.py

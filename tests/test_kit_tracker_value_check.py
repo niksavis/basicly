@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import importlib.util
+import json
 import sys
 from pathlib import Path
 from typing import Any
@@ -182,6 +183,21 @@ def test_a_repository_with_a_vault_switches_the_value_check_on(
     assert (rows["prefix"]["value"], rows["prefix"]["home"]) == ("acme", ".basicly-tracker.toml")
     assert _run(["config", LEDGER, "set", "overseer_check", "false"], capsys)[0] == 0
     assert _create_in_vault("## Context\nanything", capsys)[0] == 0
+
+
+def test_writing_the_switch_keeps_the_session_brief_setting(
+    vaulted: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    path = vaulted / ".basicly-tracker-settings.json"
+    assert _run(["config", LEDGER, "set", "session_brief", "true"], capsys)[0] == 0
+    rows = {row["name"]: row for row in _run(["config", LEDGER], capsys)[1]["settings"]}
+    assert rows["session_brief"]["value"] is True
+
+    code, shown = _run(["config", LEDGER, "set", "overseer_check", "true"], capsys)
+
+    assert code == 0, shown
+    held = json.loads(path.read_text(encoding="utf-8"))
+    assert held == {"overseer_check": True, "session_brief": True}
 
 
 @pytest.mark.parametrize(
