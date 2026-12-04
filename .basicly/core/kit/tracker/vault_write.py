@@ -147,9 +147,9 @@ def effective_redactor(given: WriteContext | Redactor | None) -> Redactor | None
     return redactor
 
 
-def _refused(ledger: Path, drafts: Sequence[Any], actor: str) -> Sequence[Any]:
+def _refused(ledger: Path, drafts: Sequence[Any], actor: str, source: Path | None) -> Sequence[Any]:
 
-    template = templates.load(ledger)
+    template = vault_config.applied(source, templates.load(ledger))
     found = events.read_events(ledger)[0]
     states = events.fold(found).records
     drafts, progress_parents = parent_progress.progress(found, drafts)
@@ -317,7 +317,8 @@ def land(write: Write, drafts: Sequence[Any], *, repeat: bool = False) -> list:
     target = given.target if isinstance(given, WriteContext) else None
     if target is not None:
         _vault_refused(target, ledger, drafts)
-    drafts = _refused(ledger, drafts, actor)
+    source = given.source if isinstance(given, WriteContext) else None
+    drafts = _refused(ledger, drafts, actor, source)
     _redactor_given, clock = parts(given)
     redactor = effective_redactor(given)
     if target is None:

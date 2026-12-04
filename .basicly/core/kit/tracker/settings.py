@@ -38,6 +38,7 @@ LEDGER_FILE = "ledger file"
 DEFAULT_SOURCE = "default"
 FOLD_SOURCE = f"git hook {install_hook.HOOK_NAME}"
 TEMPLATE_HOME = f"{templates.TEMPLATE_FILE} in the ledger"
+VAULT_HOME = "the template that the migration stored in the vault"
 UPDATE = "basicly-tracker init --scope project"
 
 
@@ -109,17 +110,32 @@ def _row(name: str, value: object, source: str, home: str) -> dict[str, object]:
     return {"name": name, "value": value, "source": source, "home": home}
 
 
+def _home(config: Any, name: str) -> str:
+    if config is None:
+        return TEMPLATE_HOME
+    named = {"prefix": vault_config.CONFIG_PATH, vault_config.CHECK: vault_config.SETTINGS_PATH}
+    return named[name].as_posix() if name in named else VAULT_HOME
+
+
 def report(
-    directory: Path | str, *, start: Path, environ: Mapping[str, str] | None = None
+    directory: Path | str,
+    *,
+    start: Path,
+    environ: Mapping[str, str] | None = None,
+    view: Path | None = None,
 ) -> dict[str, object]:
 
     ledger = Path(directory)
-    held = templates.read(ledger)
+    config = vault_config.load(ledger.resolve())
+    held = templates.read(view or ledger)
+    if config is not None:
+        held = {**held, **vault_config.settings(config)}
     template = templates.parse(held, ledger / templates.TEMPLATE_FILE)
-    rows = [
-        _row(name, value, LEDGER_FILE if name in held else DEFAULT_SOURCE, TEMPLATE_HOME)
-        for name, value in _template_values(template).items()
-    ]
+    rows = []
+    for name, value in _template_values(template).items():
+        home = _home(config, name)
+        source = LEDGER_FILE if config is None else home
+        rows.append(_row(name, value, source if name in held else DEFAULT_SOURCE, home))
     holder, source = holders.holder_and_source(start, os.environ if environ is None else environ)
     folds = _folds_on_merge(ledger)
     pinned = pin.pinned(ledger)
@@ -136,6 +152,26 @@ def report(
     return {"settings": sorted(rows, key=lambda row: str(row["name"]))}
 
 
+def _write_beside_vault(
+    config: Any, directory: Path | str, name: str, value: object
+) -> dict[str, object]:
+    home = _home(config, name)
+    if name != vault_config.CHECK:
+        raise SettingError(
+            f"{name} lives in {home}, which config does not write; "
+            f"run `config {directory}` to see each setting and its home"
+        )
+    path = config.path.parent / vault_config.SETTINGS_PATH
+    templates.parse({name: value}, path)
+    temporary = events.temporary_beside(path)
+    temporary.write_text(f"{json.dumps({name: value})}\n", encoding="utf-8")
+    events.replace_file(temporary, path)
+    return {
+        "set": {"name": name, "value": value, "source": home},
+        "share": f"commit {home}, so that each clone of this repository uses the setting",
+    }
+
+
 def write(directory: Path | str, name: str, raw: str) -> dict[str, object]:
 
     if name in _ELSEWHERE:
@@ -148,6 +184,9 @@ def write(directory: Path | str, name: str, raw: str) -> dict[str, object]:
         raise SettingError(f"no setting is named {name!r}; the settings are {', '.join(NAMES)}")
     value = decode(raw)
     ledger = Path(directory)
+    config = vault_config.load(ledger.resolve())
+    if config is not None and (name == vault_config.CHECK or not ledger.is_dir()):
+        return _write_beside_vault(config, directory, name, value)
     path = ledger / templates.TEMPLATE_FILE
     with events.LedgerLock(ledger):
         updated = {**templates.read(ledger), name: value}

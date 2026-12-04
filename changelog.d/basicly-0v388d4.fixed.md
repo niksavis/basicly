@@ -1,0 +1,1 @@
+- In a repository with a vault, `config set` now switches `overseer_check` on and refuses every other setting by name. It ended in a stack trace before.

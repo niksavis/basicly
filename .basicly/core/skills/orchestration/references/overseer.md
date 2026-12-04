@@ -20,7 +20,7 @@ The Overseer improves the orchestration and the basicly kit from measured eviden
 
 ## The improvement record
 
-Label it `overseer` and `orchestration-kit` or `harness`. Its description holds one section for each heading. The tracker refuses the record while one is missing, when `overseer_check` is true in the tracker config:
+Label it `overseer` and `orchestration-kit` or `harness`. Its description holds one section for each heading. The tracker refuses the record while one is missing, when `overseer_check` is true. Switch it on with `basicly-tracker config .basicly/ledger set overseer_check true`, also in a repository with a vault:
 
 | heading | what it holds |
 | --- | --- |

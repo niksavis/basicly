@@ -182,10 +182,10 @@ _VIEWS: dict[str, Callable[[argparse.Namespace, Any], dict[str, object]]] = {
     "migrate-fields": lambda a, c: {
         "appended": [event.record for event in commands.migrate_fields(a.directory, context=c)]
     },
-    "config": lambda a, _r: (
+    "config": lambda a, c: (
         settings.write(a.directory, a.name, a.value)
         if a.config_action == "set"
-        else settings.report(a.directory, start=Path.cwd())
+        else settings.report(a.directory, start=Path.cwd(), view=vault_cli.view_of(a, c.clock))
     ),
 }
 

@@ -7,6 +7,8 @@ from typing import Any
 
 import pytest
 
+from tests.test_kit_vault_init import _code_repo, _empty, _run
+
 REPO_ROOT = Path(__file__).parent.parent
 KIT_DIR = REPO_ROOT / ".basicly" / "core" / "kit" / "tracker"
 
@@ -139,3 +141,71 @@ def test_closing_needs_a_script_made_after_measurement_with_its_commit(tmp_path:
     view = {"description": body(after=f"9.8 s, commit {COMMIT}"), "moved": "closed"}
     shaping = commands.values.fields.shaping
     assert not value_check.problem(record, view, {}, shaping.section_text, shaping.states_something)
+
+
+LEDGER = ".basicly/ledger"
+
+
+@pytest.fixture
+def vaulted(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> Path:
+    monkeypatch.setenv("BASICLY_TRACKER_STATE", str(tmp_path / "state"))
+    repo = _code_repo(tmp_path)
+    monkeypatch.chdir(repo)
+    argv = ["vault-init", "--vault", str(_empty(tmp_path)), "--prefix", "acme", "--yes"]
+    assert _run(argv, capsys)[0] == 0
+    return repo
+
+
+def _create_in_vault(description: str, capsys: pytest.CaptureFixture[str]) -> tuple[int, dict]:
+    fields = ["--field", "labels=overseer", "--field", "issue_type=task"]
+    argv = ["create", LEDGER, "--title", "speed it up", "--description", description, *fields]
+    return _run(argv, capsys)
+
+
+def test_a_repository_with_a_vault_switches_the_value_check_on(
+    vaulted: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    assert _create_in_vault("## Context\nanything", capsys)[0] == 0
+
+    code, shown = _run(["config", LEDGER, "set", "overseer_check", "true"], capsys)
+
+    assert code == 0, shown
+    assert (vaulted / shown["set"]["source"]).is_file()
+    code, refused = _create_in_vault("## Context\nanything", capsys)
+    assert code != 0
+    assert "misses its value sections ## Failure" in refused["refused"]
+    assert _create_in_vault(body(), capsys)[0] == 0
+    rows = {row["name"]: row for row in _run(["config", LEDGER], capsys)[1]["settings"]}
+    assert rows["overseer_check"]["value"] is True
+    assert (rows["prefix"]["value"], rows["prefix"]["home"]) == ("acme", ".basicly-tracker.toml")
+    assert _run(["config", LEDGER, "set", "overseer_check", "false"], capsys)[0] == 0
+    assert _create_in_vault("## Context\nanything", capsys)[0] == 0
+
+
+@pytest.mark.parametrize(
+    ("name", "value", "home"),
+    [("prefix", "other", ".basicly-tracker.toml"), ("stale_days", "3", "stored in the vault")],
+)
+def test_a_setting_that_a_vault_project_cannot_write_names_its_home(
+    vaulted: Path, capsys: pytest.CaptureFixture[str], name: str, value: str, home: str
+) -> None:
+    before = sorted(vaulted.rglob("*"))
+
+    code, shown = _run(["config", LEDGER, "set", name, value], capsys)
+
+    assert code == 1
+    assert home in shown["refused"]
+    assert f"`config {LEDGER}`" in shown["refused"]
+    assert sorted(vaulted.rglob("*")) == before
+
+
+def test_the_switch_in_the_vault_file_is_refused_with_the_command_that_sets_it(
+    vaulted: Path,
+) -> None:
+    path = vaulted / ".basicly-tracker.toml"
+    path.write_text(path.read_text(encoding="utf-8") + "overseer_check = true\n", encoding="utf-8")
+
+    with pytest.raises(ValueError, match=r"run `config \.basicly/ledger set overseer_check true`"):
+        settings.vault_config.load(vaulted)
