@@ -6,7 +6,7 @@ to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
-This release lets a Codex session write to the tracker from its sandbox: the sandbox needs to open only the folder of one vault, and `status` prints that folder (basicly-bi81emt.10). `basicly-tracker mcp-config --client copilot` prints the entry that connects a Copilot session to the tracker (basicly-4zsx3bk.5). Each event in a local ledger now names the session that wrote it (basicly-4zsx3bk.13), and a refused claim prints commands that run as they are (basicly-mz1yxbd, basicly-bi81emt.3). `migrate --to-vault --retire` removes the frozen ledger archive after a check of every event; update every checkout first, because an older version refuses the new marker (basicly-taa6dud). The session start hook runs when the installed basicly is newer than the pinned version (basicly-l1thuf6).
+This release lets a Codex session write to the tracker from its sandbox: the sandbox needs to open only the folder of one vault (basicly-bi81emt.10), and `basicly tracker describe --json --vault-folder` prints that folder (basicly-bi81emt.11). `basicly-tracker mcp-config --client copilot` prints the entry that connects a Copilot session to the tracker (basicly-4zsx3bk.5). Each event in a local ledger now names the session that wrote it (basicly-4zsx3bk.13), and a refused claim prints commands that run as they are (basicly-mz1yxbd, basicly-bi81emt.3). `migrate --to-vault --retire` removes the frozen ledger archive after a check of every event; update every checkout first, because an older version refuses the new marker (basicly-taa6dud). The session start hook runs when the installed basicly is newer than the pinned version (basicly-l1thuf6).
 
 ## v0.59.0 - 2026-12-04
 
