@@ -6,6 +6,8 @@ to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+This release gives each Codex and Copilot session its own name in the tracker, and a Copilot session can write to the tracker vault with no setup (basicly-4zsx3bk.3, basicly-4zsx3bk.12). Breaking: in a local ledger, a second session with the same holder name can no longer claim a record that another session holds; pass `--take` for a handover. `basicly release` can finish a release that merged but got no tag (basicly-nlhdigk). The permission catalog denies the plain forms of the gate bypass and the overseer as a subagent (basicly-cjroixt, basicly-qs7smc0), and the orchestrated-session rule says when a session deletes what it made (basicly-f5ohahl).
+
 ## v0.58.1 - 2026-12-04
 
 Delta: v0.58.0..v0.58.1
