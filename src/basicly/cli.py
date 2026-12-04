@@ -53,6 +53,7 @@ from . import (
     landing_lock,
     landing_recovery,
     lane_log,
+    lane_owner,
     lane_split,
     lefthook_binary,
     lefthook_config,
@@ -60,6 +61,7 @@ from . import (
     loop_state,
     markdownlint,
     merge,
+    own_cleanup_run,
     owned_store,
     owned_write,
     permissions,
@@ -4887,6 +4889,8 @@ def _close_landed(root: Path, record: str, lane: str, pr: bool) -> int:
     )
     closed, said = process_confirmation.land_close(root, record, lane, recover)
     print(f"  {record}: {said}")
+    if closed:
+        print(f"  delete what this session leaves: {own_cleanup_run.command(record)}")
     return 0 if closed else 1
 
 
@@ -4974,6 +4978,7 @@ def _cmd_worktree_create(args: argparse.Namespace) -> int:
         print(f"Error: {refusal}", file=sys.stderr)
         return 1
     session = worktree.create(args.name, base=args.base or config.base_branch, repo_root=repo_root)
+    lane_owner.record(worktree.session_file(session.name, repo_root))
     if record is None:
         return 0
     return _bind_provisioned_worktree(repo_root, args.name, session)
@@ -6099,8 +6104,8 @@ def _build_parser() -> argparse.ArgumentParser:
     _add_decompose_parser(subparsers)
     _add_release_parser(subparsers)
     _add_loop_parser(subparsers)
-    _add_runner_parser(subparsers)
-    _add_rubric_parser(subparsers)
+    for add in (_add_runner_parser, _add_rubric_parser, own_cleanup_run.add_parser):
+        add(subparsers)
 
     return parser
 
@@ -6129,6 +6134,7 @@ def _handlers() -> dict[str, Callable[[argparse.Namespace], int]]:
         "permissions-check": cmd_permissions_check,
         "catalog": cmd_catalog,
         "worktree": cmd_worktree,
+        "cleanup": own_cleanup_run.cmd_cleanup,
         "verify": cmd_verify,
         "commit": cmd_commit,
         "policy": cmd_policy,

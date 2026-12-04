@@ -37,10 +37,10 @@ layers =
     release_preview | consumer_proof | release_checks
     board_snapshot
     board_usage | claude_user_settings
-    catalog_lint | contention | cost_rollup | curate | health | landing_gate | scaffold_write | tracker_import | tracker_query | tracker_write | user_skills
+    catalog_lint | contention | cost_rollup | curate | health | landing_gate | own_cleanup_run | scaffold_write | tracker_import | tracker_query | tracker_write | user_skills
     tracker_board_json
-    commit | landing_recovery | merge | release_delivery
-    delivery_pr | landing_candidate
+    commit | landing_recovery | merge | own_cleanup | release_delivery
+    delivery_pr | landing_candidate | own_backups
     ci_landing | pr_push | rebase | repair_brief | wip | working_set
     classify | context_meter | decompose | loop_state | plan_entry | retrospective | rubrics
     validate_gate
@@ -98,7 +98,7 @@ layers =
     verify_log | install_lane | installed_files
     lefthook_config | lefthook_binary
     lefthook_artifacts
-    automode_trust | base_lock | landing_lock | macos_gate | catalog_routing | catalog_source | catalog_profile | checkout | ci_records | copilot_tools | dropin | integrity | needs_input | plan_record | legacy_hooks | projection | read_cost | redact | review | roles | scaffolds | schema | session | tracker_usage | tree_schema | ui | usage | verify_artifact | verify_cache | write_preflight
+    automode_trust | base_lock | landing_lock | macos_gate | catalog_routing | catalog_source | catalog_profile | checkout | ci_records | copilot_tools | dropin | integrity | lane_owner | needs_input | plan_record | legacy_hooks | projection | read_cost | redact | review | roles | scaffolds | schema | session | tracker_usage | tree_schema | ui | usage | verify_artifact | verify_cache | write_preflight
     tracker_paths
     verify_receipt
     affected

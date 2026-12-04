@@ -7,6 +7,7 @@ import uuid
 from pathlib import Path
 from typing import TYPE_CHECKING
 
+from . import lane_owner
 from .checkout import git_common_dir
 
 ARCHIVE_LIMIT_BYTES = 500 * 1024 * 1024
@@ -40,6 +41,7 @@ def preserve(main: Path, worktree: Path, paths: tuple[Path, ...]) -> Path | None
     except BaseException:
         shutil.rmtree(destination, ignore_errors=True)
         raise
+    lane_owner.record(manifest)
     print(f"Preserved {len(paths)} generated artifact(s), with inventory: {manifest}")
     return manifest
 

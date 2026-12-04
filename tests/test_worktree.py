@@ -9,7 +9,17 @@ from types import SimpleNamespace
 
 import pytest
 
-from basicly import cli, lefthook_artifacts, loop_state, merge, rebase, tracker, verify, worktree
+from basicly import (
+    cli,
+    lane_owner,
+    lefthook_artifacts,
+    loop_state,
+    merge,
+    rebase,
+    tracker,
+    verify,
+    worktree,
+)
 from basicly.tracker_paths import LEDGER_DIR_NAME as LEDGER_DIR
 from tests import flipped_tracker
 
@@ -598,9 +608,11 @@ def test_cleanup_missing_ok_accepts_an_already_removed_worktree(
 
 def test_cli_worktree_create_list_cleanup(git_repo: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.chdir(git_repo)
+    monkeypatch.setenv("BASICLY_TRACKER_SESSION", "creator")
 
     assert cli.main(["worktree", "create", "cli-a"]) == 0
     assert (git_repo.parent / "repo.worktrees" / "cli-a").is_dir()
+    assert lane_owner.owner(worktree.session_file("cli-a", git_repo)) == "creator"
     assert cli.main(["worktree", "list"]) == 0
 
     assert cli.main(["worktree", "cleanup", "cli-a"]) == 0
