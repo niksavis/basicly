@@ -1,20 +1,26 @@
 from __future__ import annotations
 
-import glob
 import json
-import re
 from collections.abc import Iterable
 from dataclasses import dataclass
 from pathlib import Path
 
-import yaml
-
-from . import checkout, ci_landing, gh_cli, lefthook_binary, pr_push, remote_branches, tracker
+from . import (
+    checkout,
+    ci_landing,
+    gh_cli,
+    lefthook_binary,
+    pr_push,
+    remote_branches,
+    tracker,
+    workflow_triggers,
+)
 from .config import CONFIG_FILE, load_landing_workflows
 from .worktree import unlanded_paths
 
 ADAPTER = "pr"
 EVENT = "pull_request"
+PUSH = "push"
 BRANCH_PREFIX = remote_branches.PR_PREFIX
 REMOTE = "origin"
 RETRY = f"--delivery {ADAPTER}"
@@ -43,51 +49,23 @@ def merge_message(record: str, number: str, branch: str, base: str) -> tuple[str
     return subject, body
 
 
-def _pull_request_trigger(path: Path) -> dict | None:
-    try:
-        loaded = yaml.safe_load(path.read_text(encoding="utf-8"))
-    except OSError, yaml.YAMLError:
-        return None
-    triggers = loaded.get("on", loaded.get(True)) if isinstance(loaded, dict) else None
-    if triggers == EVENT or (isinstance(triggers, list) and EVENT in triggers):
-        return {}
-    if not isinstance(triggers, dict) or EVENT not in triggers:
-        return None
-    found = triggers[EVENT]
-    return found if isinstance(found, dict) else {}
-
-
 def _runs_on_pull_requests(path: Path) -> bool:
-    return _pull_request_trigger(path) is not None
+    return workflow_triggers.read(path, EVENT) is not None
 
 
-def _globs(value: object) -> re.Pattern[str] | None:
-    names = [value] if isinstance(value, str) else value if isinstance(value, list) else []
-    patterns = [glob.translate(str(n), recursive=True, include_hidden=True) for n in names]
-    return re.compile("|".join(f"(?:{p})" for p in patterns)) if patterns else None
+def changed(root: Path, base: str, head: str) -> list[str] | None:
+    code, listed = _git(root, "diff", "--name-only", base, head)
+    return [p for p in listed.splitlines() if p] if code == 0 else None
 
 
-def _applies(trigger: dict, base: str, changed: list[str]) -> bool:
-    branches = _globs(trigger.get("branches"))
-    if branches is not None and not branches.match(base):
-        return False
-    paths = _globs(trigger.get("paths"))
-    if paths is not None and not any(paths.match(p) for p in changed):
-        return False
-    ignored = _globs(trigger.get("paths-ignore"))
-    return ignored is None or not changed or not all(ignored.match(p) for p in changed)
-
-
-def required(root: Path, base: str, candidate: ci_landing.Candidate) -> tuple[str, ...]:
+def started(root: Path, base: str, paths: list[str] | None, event: str = EVENT) -> tuple[str, ...]:
     names = list(workflows(root))
-    code, listed = _git(root, "diff", "--name-only", candidate.base, candidate.head)
-    changed = [p for p in listed.splitlines() if p] if code == 0 else []
     folder = root / ci_landing.WORKFLOW_DIR
     for path in sorted([*folder.glob("*.yml"), *folder.glob("*.yaml")]):
-        trigger = _pull_request_trigger(path)
+        trigger = workflow_triggers.read(path, event)
         if path.name in names or trigger is None:
             continue
-        if code != 0 or _applies(trigger, base, changed):
+        if paths is None or workflow_triggers.applies(trigger, base, paths):
             names.append(path.name)
     return tuple(names)
 
@@ -186,11 +164,15 @@ def _run(
 
 
 def green_after_merge(
-    root: Path, candidate: ci_landing.Candidate, gh: ci_landing.Gh, clock: ci_landing.Clock
+    root: Path,
+    base: str,
+    candidate: ci_landing.Candidate,
+    gh: ci_landing.Gh,
+    clock: ci_landing.Clock,
 ) -> tuple[str, ...]:
     runs = []
-    for flow in workflows(root):
-        state = _finished(gh, flow, _run(gh, candidate, flow, clock, "push"), clock)
+    for flow in started(root, base, changed(root, candidate.base, candidate.head), PUSH):
+        state = _finished(gh, flow, _run(gh, candidate, flow, clock, PUSH), clock)
         if refused := ci_landing.verdict(state, candidate, flow, RETRY):
             raise PrDeliveryError(refused)
         runs.append(str(state.get("url")))
@@ -254,7 +236,7 @@ def prove(
     gh: ci_landing.Gh,
     clock: ci_landing.Clock,
 ) -> tuple[str, str, str, tuple[str, ...]]:
-    flows = required(root, base, candidate)
+    flows = started(root, base, changed(root, candidate.base, candidate.head))
     _require_current(root, base, candidate.head, "nothing is pushed")
     earlier = _earlier_heads(root, gh, candidate)
     for flow in flows:

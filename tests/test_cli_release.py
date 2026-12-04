@@ -134,6 +134,11 @@ def test_a_pr_delivery_leaves_the_tag_to_the_pull_request_merge(
     assert "install:  orch install --release 0.6.0" in capsys.readouterr().out
     assert delivered == [(tmp_path, release_delivery.Release("v0.6.0", "2026-07-26", "x-1"))]
 
+    monkeypatch.setattr(release_delivery, "awaited", lambda *_a: "waits for q.yml")
+    assert cli.main(["release", "0.6.0", "--issue", "x-1", "--dry-run"]) == 0
+    assert "tag:      waits for q.yml" in capsys.readouterr().out
+    assert len(delivered) == 1
+
 
 def test_the_lander_release_tags_locally_and_delivers_nothing(
     stub_release: dict, monkeypatch: pytest.MonkeyPatch
