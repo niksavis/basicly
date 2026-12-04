@@ -54,6 +54,13 @@ This command installs its Git claim gate and uses the user tool.
 basicly-tracker init --scope project
 ```
 
+This command writes only the tracker skill, to `.agents/skills/tracker/` in the repository.
+Codex and Copilot read that folder.
+
+```sh
+basicly-tracker init --repo-skills
+```
+
 ## Register agent tools
 
 MCP exposes discoverable tools with typed input fields.
@@ -68,6 +75,7 @@ The default scope is the user.
 ```sh
 basicly-tracker mcp-config --client codex --repository "$PWD"
 basicly-tracker mcp-config --client claude --repository "$PWD"
+basicly-tracker mcp-config --client copilot --repository "$PWD"
 ```
 
 Merge the returned `configuration` into its named `destination`.
@@ -78,7 +86,10 @@ Keep user configuration private because it contains the repository's local path.
 
 Codex requires `env_vars` to forward tracker identity and state selection into MCP.
 The generated configuration includes that field.
-Both client configurations forward the holder and optional state locations.
+Each client configuration forwards the holder and optional state locations.
+Copilot reads `~/.copilot/mcp-config.json` for the user and `.github/mcp.json` for a project.
+It also reads `.mcp.json`, which is shared with Claude, and an entry with the same name there wins.
+A Copilot session needs no tracker session of its own: the tracker uses the id that Copilot sets.
 The server and Git hooks must use the same state location to share the machine writer identity.
 The [Codex MCP guide](https://developers.openai.com/codex/mcp) describes the configuration.
 The [Claude MCP guide](https://code.claude.com/docs/en/mcp) describes its client configuration.

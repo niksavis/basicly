@@ -36,6 +36,14 @@ __all__ = ["_environment", "bare"]
         ({"BASICLY_TRACKER_SESSION": "", "CLAUDE_CODE_SESSION_ID": "c"}, None, "c"),
         ({"CODEX_THREAD_ID": "x", "CLAUDE_CODE_SESSION_ID": "c"}, None, "x"),
         ({"COPILOT_AGENT_SESSION_ID": "p", "CLAUDE_CODE_SESSION_ID": "c"}, None, "p"),
+        (
+            {
+                "BASICLY_TRACKER_SESSION": "${BASICLY_TRACKER_SESSION}",
+                "COPILOT_AGENT_SESSION_ID": "p",
+            },
+            None,
+            "p",
+        ),
         ({}, None, ""),
     ],
 )

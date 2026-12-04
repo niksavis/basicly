@@ -14,6 +14,8 @@ USER_SKILL_ROOT = Path(".claude") / "skills"
 USER_SKILL_ROOTS = (USER_SKILL_ROOT, Path(".agents") / "skills")
 USER_MARK = "<!-- written by {command} init --user; {command} uninstall --user removes it -->"
 SANDBOX_FLAG = "--sandbox"
+REPO_SKILLS_FLAG = "--repo-skills"
+REPO_SKILL_ROOTS = (Path(".agents") / "skills",)
 RENDERED = ("GUIDANCE.md", "INSTRUCTION.md")
 
 
@@ -150,21 +152,43 @@ def _render(package: Package, into: Path, typed: str) -> Path:
     return into
 
 
+def _refuse_outside(target: Path) -> None:
+    root = target.resolve()
+    shared = (
+        "AGENTS.md",
+        "CLAUDE.md",
+        ".github/copilot-instructions.md",
+        ".agents/skills/tracker/SKILL.md",
+        ".claude/skills/tracker/SKILL.md",
+    )
+    if any(not (root / relative).resolve().is_relative_to(root) for relative in shared):
+        raise SystemExit(
+            "Tracker guidance points outside this repository; preserve it before onboarding."
+        )
+
+
+def install_repo_skills(package: Package, target: Path, stream) -> int:
+    installer, name, command = package.installer, package.kit.name, package.user.command
+    if not (target / ".git").exists():
+        raise SystemExit(
+            f"{command}: {target} is not the root of a Git repository, so nothing was written; "
+            f"run `{command} init {REPO_SKILLS_FLAG}` in that root, or name it with --into"
+        )
+    installer.refuse_second_copy(target, name, command)
+    _refuse_outside(target)
+    typed = runner(package, (target / package.user.places[0]).is_file())
+    with tempfile.TemporaryDirectory() as scratch:
+        rendered = _render(package, Path(scratch), typed)
+        written = installer.write_skill(rendered, target, name, stream, REPO_SKILL_ROOTS)
+    if not written:
+        stream.write(f"{name}: the skill in .agents/skills is current; nothing changed\n")
+    return 0
+
+
 def _write_guidance(package: Package, request, typed: str, *, skill: bool) -> None:
     installer, name = package.installer, package.kit.name
     if name == "tracker":
-        root = request.target.resolve()
-        shared = (
-            "AGENTS.md",
-            "CLAUDE.md",
-            ".github/copilot-instructions.md",
-            ".agents/skills/tracker/SKILL.md",
-            ".claude/skills/tracker/SKILL.md",
-        )
-        if any(not (root / relative).resolve().is_relative_to(root) for relative in shared):
-            raise SystemExit(
-                "Tracker guidance points outside this repository; preserve it before onboarding."
-            )
+        _refuse_outside(request.target)
     with tempfile.TemporaryDirectory() as scratch:
         rendered = _render(package, Path(scratch), typed)
         if skill or name == "tracker":

@@ -1,0 +1,1 @@
+- `basicly-tracker mcp-config --client copilot` prints the MCP entry for Copilot, and `basicly-tracker init --repo-skills` writes the tracker skill to `.agents/skills`.

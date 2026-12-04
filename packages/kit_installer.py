@@ -89,14 +89,14 @@ def prune_retired_skill(target: Path, name: str, body: str, stream) -> int:
     return removed
 
 
-def write_skill(kit_dir: Path, target: Path, name: str, stream) -> int:
+def write_skill(kit_dir: Path, target: Path, name: str, stream, roots=SKILL_ROOTS) -> int:
     source = kit_dir / GUIDANCE_FILE
     if not source.is_file():
         return 0
     original = source.read_text(encoding="utf-8")
     mark = SKILL_MARK.format(name=name)
     body = original.replace("\n---\n", f"\n---\n{mark}\n", 1)
-    for path in skill_paths(target, name):
+    for path in skill_paths(target, name, roots):
         if path.is_file():
             current = path.read_text(encoding="utf-8")
             if mark not in current and current != original:
@@ -107,7 +107,7 @@ def write_skill(kit_dir: Path, target: Path, name: str, stream) -> int:
     prune_retired_skill(target, name, original, stream)
     prune_retired_skill(target, name, body, stream)
     written = 0
-    for path in skill_paths(target, name):
+    for path in skill_paths(target, name, roots):
         if path.exists() and path.read_text(encoding="utf-8") == body:
             continue
         path.parent.mkdir(parents=True, exist_ok=True)

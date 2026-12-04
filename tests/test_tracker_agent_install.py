@@ -131,7 +131,7 @@ def test_repository_sandbox_ships_the_same_agent_adapter_and_guidance(
     assert not (tmp_path / "home/.agents/skills/basicly-tracker").exists()
 
 
-@pytest.mark.parametrize("client", ["codex", "claude"])
+@pytest.mark.parametrize("client", ["codex", "claude", "copilot"])
 def test_registration_defaults_to_user_scope_and_forwards_a_dynamic_session(
     package: Path, tmp_path: Path, client: str
 ) -> None:
@@ -174,8 +174,10 @@ def test_registration_defaults_to_user_scope_and_forwards_a_dynamic_session(
         assert server["env"] == {"AI_AGENT": "codex"}
     else:
         server = json.loads(report["configuration"])["mcpServers"]["basicly-tracker"]
-        assert server["env"]["BASICLY_TRACKER_SESSION"] == "${BASICLY_TRACKER_SESSION}"
-        assert server["env"]["AI_AGENT"] == "claude"
+        unset = ":-" if client == "copilot" else ""
+        assert server["env"]["BASICLY_TRACKER_SESSION"] == "${BASICLY_TRACKER_SESSION" + unset + "}"
+        assert server["env"]["AI_AGENT"] == client
+        assert server.get("tools") == (["*"] if client == "copilot" else None)
         for name in ("BASICLY_HOLDER", "BASICLY_TRACKER_STATE", "XDG_STATE_HOME", "LOCALAPPDATA"):
             assert server["env"][name] == "${" + name + ":-}"
     assert server["command"] == "basicly-tracker"
@@ -220,6 +222,30 @@ def test_project_registration_has_no_machine_binding_and_kit_mode_needs_no_packa
         "--repository",
         ".",
     ]
+    copilot = subprocess.run(
+        [
+            sys.executable,
+            "-I",
+            "-S",
+            str(package / "kit/mcp_config.py"),
+            "--runner",
+            "package",
+            "--client",
+            "copilot",
+            "--scope",
+            "project",
+            "--repository",
+            str(root),
+        ],
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    assert copilot.returncode == 0, copilot.stderr
+    shared = json.loads(copilot.stdout)
+    assert shared["destination"] == ".github/mcp.json"
+    assert ".mcp.json, which is shared with Claude" in shared["instructions"]
+    assert str(root) not in shared["configuration"]
     direct = subprocess.run(
         [
             sys.executable,
@@ -276,3 +302,37 @@ def test_user_install_refuses_repository_options_before_writing_any_scope(
     assert not home.exists()
     assert list(repository.iterdir()) == [sentinel]
     assert sentinel.read_text() == "Existing project content."
+
+
+def test_repo_skills_writes_only_the_agents_skill_and_refuses_outside_a_repository_root(
+    package: Path, tmp_path: Path
+) -> None:
+    root, bare = tmp_path / "repo", tmp_path / "bare"
+    root.mkdir()
+    bare.mkdir()
+    home = tmp_path / "home"
+    clean = {key: value for key, value in os.environ.items() if not key.startswith("GIT_")}
+    env = {**clean, "HOME": str(home), "USERPROFILE": str(home)}
+    subprocess.run(["git", "init", "-q", str(root)], env=env, check=True)
+    boot = [sys.executable, "-I", "-S", "-c", BOOT, str(package / "__init__.py")]
+
+    def init(target: Path) -> subprocess.CompletedProcess:
+        return subprocess.run(
+            [*boot, "init", "--repo-skills", "--into", str(target)],
+            capture_output=True,
+            text=True,
+            env=env,
+            check=False,
+        )
+
+    first, again, refused = init(root), init(root), init(bare)
+
+    assert first.returncode == 0, first.stderr
+    written = [p.relative_to(root).as_posix() for p in root.rglob("*") if p.is_file()]
+    skill = ".agents/skills/tracker/SKILL.md"
+    assert [path for path in written if not path.startswith(".git/")] == [skill]
+    assert "basicly-tracker mcp --repository" in (root / skill).read_text(encoding="utf-8")
+    assert again.returncode == 0 and "nothing changed" in again.stdout
+    assert refused.returncode != 0 and "not the root of a Git repository" in refused.stderr
+    assert not home.exists()
+    assert list(bare.iterdir()) == []
