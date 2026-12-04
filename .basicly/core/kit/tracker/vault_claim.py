@@ -6,6 +6,7 @@ import shlex
 import sys
 import time
 import traceback
+import uuid
 from collections.abc import Callable
 from dataclasses import dataclass, replace
 from pathlib import Path
@@ -114,12 +115,21 @@ class _Budget:
         return remaining if cap is None else min(cap, remaining)
 
 
+def _unnamed(command: str) -> str:
+    typed = locate.typed_in(_HERE / "cli.py", Path.cwd())
+    return f"no agent session is set; run `{typed} {command}`"
+
+
 def name_session(verb: str, record: str) -> str:
     command = shlex.join([verb, record, "--session", "NAME"])
-    return (
-        f"no agent session is set; run `{locate.typed_in(_HERE / 'cli.py', Path.cwd())} "
-        f"{command}`, with a NAME that no other session uses"
-    )
+    return f"{_unnamed(command)}, with a NAME that no other session uses"
+
+
+def _new_session(record: str, vault: str) -> dict[str, object]:
+    session = uuid.uuid4().hex[:12]
+    command = shlex.join(["claim", record, "--vault", vault, "--session", session])
+    keep = f"then set BASICLY_TRACKER_SESSION={session} for the next commands"
+    return {"exit": FIX, "record": record, "fix": f"{_unnamed(command)}, {keep}", "next": command}
 
 
 def _state(clone: Any, record: str) -> Any:
@@ -415,7 +425,7 @@ def claim(
             "fix": "name the record id to claim, as in claim acme-a1b2 --vault ...",
         }
     if not session:
-        return {"exit": FIX, "fix": name_session("claim", record)}
+        return _new_session(record, str(clone.url))
     if refused := name_refusal(ask.name):
         return {"exit": FIX, "record": record, "fix": refused}
     try:
