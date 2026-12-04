@@ -1,1 +1,0 @@
-- The permission catalog denies `git push` and `git commit` with `--no-verify` or `--no-gpg-sign` in the plain form too.

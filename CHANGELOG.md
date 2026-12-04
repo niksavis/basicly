@@ -6,6 +6,28 @@ to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## v0.59.0 - 2026-12-04
+
+Delta: v0.58.1..v0.59.0
+
+This release gives each Codex and Copilot session its own name in the tracker, and a Copilot session can write to the tracker vault with no setup (basicly-4zsx3bk.3, basicly-4zsx3bk.12). Breaking: in a local ledger, a second session with the same holder name can no longer claim a record that another session holds; pass `--take` for a handover. `basicly release` can finish a release that merged but got no tag (basicly-nlhdigk). The permission catalog denies the plain forms of the gate bypass and the overseer as a subagent (basicly-cjroixt, basicly-qs7smc0), and the orchestrated-session rule says when a session deletes what it made (basicly-f5ohahl).
+
+### Changed
+
+- The tracker now reads the session id of Codex and Copilot, so each of their writes names its own session. A second session with the same holder name can no longer claim a record that another session holds in a local ledger: pass `--take` for a handover. (basicly-4zsx3bk.3)
+
+- The permission catalog denies `git push` and `git commit` with `--no-verify` or `--no-gpg-sign` in the plain form too. (basicly-cjroixt)
+
+- The orchestrated-session rule says that the session that completed a record deletes its worktrees, branches, backups and temporary files in the same session. (basicly-f5ohahl)
+
+- With orchestration enabled, the permission catalog denies `Agent(overseer)`, because the overseer runs only as a main session. (basicly-qs7smc0)
+
+### Fixed
+
+- A Copilot session can now write to the tracker vault with no setup. Copilot sets a Git option that refuses bare repositories, and the tracker now names its own clone to Git explicitly. (basicly-4zsx3bk.12)
+
+- `basicly release` with the pr delivery resumes a release whose commit merged but got no tag. When a workflow failed on that commit, the refusal names the way to repair it. (basicly-nlhdigk)
+
 ## v0.58.1 - 2026-12-04
 
 Delta: v0.58.0..v0.58.1
