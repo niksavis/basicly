@@ -140,6 +140,11 @@ deny:
     requires: [orchestration]
     claude:
       - "Agent(orchestrator)"
+  - id: overseer-not-a-subagent
+    description: the overseer runs only as a main session; refuse spawning it as a subagent
+    requires: [orchestration]
+    claude:
+      - "Agent(overseer)"
   - id: destructive-rm
     description: block recursive force-remove of files
     claude:
@@ -193,6 +198,10 @@ deny:
   - id: bypass-gates
     description: block skipping the commit/push gates (no-verify / no-gpg-sign / core.hooksPath)
     claude:
+      - "Bash(git push*--no-verify*)"
+      - "Bash(git push*--no-gpg-sign*)"
+      - "Bash(git commit*--no-verify*)"
+      - "Bash(git commit*--no-gpg-sign*)"
       - "Bash(git *push*--no-verify*)"
       - "Bash(git *push*--no-gpg-sign*)"
       - "Bash(git *commit*--no-verify*)"
