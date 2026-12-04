@@ -80,11 +80,12 @@ def test_a_failed_record_write_deletes_nothing(main, tmp_path, monkeypatch):
 
 
 @pytest.mark.usefixtures("ledger")
-def test_deletes_only_its_own_scratch_folders(main, tmp_path):
+def test_deletes_only_its_own_scratch_folders(main, tmp_path, monkeypatch):
+    monkeypatch.setattr(os, "getuid", lambda: 1000, raising=False)
     root = tmp_path / "home" / ".cache/basicly/scratch"
     (root / SESSION).mkdir(parents=True)
     (root / "other-session").mkdir()
-    claude = tmp_path / "temp" / f"claude-{os.getuid()}" / "project"
+    claude = tmp_path / "temp" / "claude-1000" / "project"
     (claude / "claude-own" / "scratchpad").mkdir(parents=True)
     (claude / "claude-own" / "tasks").mkdir()
     env = {**ENV, "CLAUDE_CODE_SESSION_ID": "claude-own"}
