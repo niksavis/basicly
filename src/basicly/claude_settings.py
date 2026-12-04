@@ -36,6 +36,7 @@ AGENT_HOOK_EVENTS = {
     "pretooluse": "PreToolUse",
     "posttooluse": "PostToolUse",
     "sessionstart": "SessionStart",
+    "userpromptsubmit": "UserPromptSubmit",
 }
 
 

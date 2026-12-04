@@ -56,6 +56,19 @@ class HookSpec:
     manager: str = "git"
     technologies: tuple[str, ...] = ()
     matcher: str = ""
+    setting: str = ""
+
+
+TRACKER_SETTINGS = Path(".basicly-tracker-settings.json")
+
+
+def enabled_hook_specs(repo_root: Path, specs: list[HookSpec]) -> list[HookSpec]:
+    try:
+        held = json.loads((repo_root / TRACKER_SETTINGS).read_text(encoding="utf-8"))
+    except OSError, ValueError:
+        held = None
+    settings = held if isinstance(held, dict) else {}
+    return [spec for spec in specs if not spec.setting or settings.get(spec.setting) is True]
 
 
 def managed_config(specs: list[HookSpec], hooks_relpath: str, secret_exclude: str = "") -> str:

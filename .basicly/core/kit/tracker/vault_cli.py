@@ -233,6 +233,9 @@ def _claim_vault(args: argparse.Namespace, context: Any) -> dict[str, object]:
     if shown.get("exit") == vault_claim.LANDED:
         timing = vault_orch.after_claim(args.record, _queued_comment(args, context), os.environ)
         shown.setdefault("timing", {}).update(timing)
+        _load("holder_writes.py", "basicly_tracker_kit_holder_writes").noted(
+            args.record, vault_write.writing_session(os.environ), os.environ
+        )
     if shown.get("exit") == vault_claim.UNREACHABLE and vault_init.no_genesis(args.vault):
         return {
             "exit": vault_init.NO_GENESIS,

@@ -82,6 +82,7 @@ def load_hook_specs(hooks_dir: Path | None = None) -> list[HookSpec]:
                 manager=manager,
                 technologies=tuple(technologies),
                 matcher=str(entry.get("matcher", "")),
+                setting=str(entry.get("setting", "")),
             )
         )
     return specs

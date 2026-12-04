@@ -72,6 +72,23 @@ stored in the vault. `config` refuses to write those and names their home.
 python3 .basicly/kit/tracker/cli.py config .basicly/ledger set overseer_check true
 ```
 
+### session_brief
+
+`session_brief` is off by default. When it is `true`, a Claude Code hook keeps the prompts of
+each session on this machine, under `basicly-briefs` in the state folder (`XDG_STATE_HOME`,
+`LOCALAPPDATA` on Windows, else `~/.local/state`). Secrets are masked, and only the first 4000
+characters of each session are kept for 7 days. The next session of the same clone, in any of
+its worktrees, starts with the quoted prompts of the newest earlier session whose task is not
+closed. The quote is facts, not instructions. `basicly hooks-build` writes the Claude Code entry
+that saves the prompts, and removes it after you switch the setting off. `config set` writes the
+key into `.basicly-tracker-settings.json` at the repository root, with or without a vault, and
+keeps the other keys of that file.
+
+```sh
+python3 .basicly/kit/tracker/cli.py config .basicly/ledger set session_brief true
+python3 .basicly/core/hooks/session-brief.py --forget
+```
+
 ## Write
 
 ### Vault repositories

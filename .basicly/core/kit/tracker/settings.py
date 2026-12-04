@@ -75,7 +75,7 @@ _ELSEWHERE: dict[str, tuple[str, Callable[[str], str]]] = {
     "pin": (f"{pin.PIN_FILE} in the ledger", lambda _value: UPDATE),
 }
 
-NAMES = tuple(sorted({*_IN_TEMPLATE, *_ELSEWHERE}))
+NAMES = tuple(sorted({*_IN_TEMPLATE, *_ELSEWHERE, vault_config.BRIEF}))
 
 
 def _repository_root(ledger: Path) -> Path | None:
@@ -139,6 +139,18 @@ def report(
     holder, source = holders.holder_and_source(start, os.environ if environ is None else environ)
     folds = _folds_on_merge(ledger)
     pinned = pin.pinned(ledger)
+    root = _repository_root(ledger)
+    brief = vault_config.held(root) if root is not None else {}
+    rows.append(
+        _row(
+            vault_config.BRIEF,
+            brief.get(vault_config.BRIEF) is True,
+            vault_config.SETTINGS_PATH.as_posix()
+            if vault_config.BRIEF in brief
+            else DEFAULT_SOURCE,
+            vault_config.SETTINGS_PATH.as_posix(),
+        )
+    )
     rows += [
         _row("holder", holder or None, source, _ELSEWHERE["holder"][0]),
         _row(
@@ -163,8 +175,13 @@ def _write_beside_vault(
         )
     path = config.path.parent / vault_config.SETTINGS_PATH
     templates.parse({name: value}, path)
+    return _kept(path, name, value, home)
+
+
+def _kept(path: Path, name: str, value: object, home: str) -> dict[str, object]:
+    held = {**vault_config.held(path.parent), name: value}
     temporary = events.temporary_beside(path)
-    temporary.write_text(f"{json.dumps({name: value})}\n", encoding="utf-8")
+    temporary.write_text(f"{json.dumps(held, indent=2, sort_keys=True)}\n", encoding="utf-8")
     events.replace_file(temporary, path)
     return {
         "set": {"name": name, "value": value, "source": home},
@@ -172,8 +189,24 @@ def _write_beside_vault(
     }
 
 
+def _brief(directory: Path | str, raw: str) -> dict[str, object]:
+    value = _json(raw)
+    if not isinstance(value, bool):
+        raise SettingError(f"{vault_config.BRIEF} takes true or false, not {raw!r}")
+    root = _repository_root(Path(directory))
+    if root is None:
+        raise SettingError(
+            f"{vault_config.BRIEF} lives in {vault_config.SETTINGS_PATH.as_posix()} at the "
+            f"root of a git repository, and {directory} is in none; run config in a clone"
+        )
+    home = vault_config.SETTINGS_PATH.as_posix()
+    return _kept(root / vault_config.SETTINGS_PATH, vault_config.BRIEF, value, home)
+
+
 def write(directory: Path | str, name: str, raw: str) -> dict[str, object]:
 
+    if name == vault_config.BRIEF:
+        return _brief(directory, raw)
     if name in _ELSEWHERE:
         home, command = _ELSEWHERE[name]
         raise SettingError(
