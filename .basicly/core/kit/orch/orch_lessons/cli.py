@@ -329,10 +329,10 @@ def run_relay(args: argparse.Namespace, cwd: Path, environ: dict[str, str]) -> i
         print(messages.send_step(args.record))
         commands.after_relay(args, cwd, environ)
         return 0
-    if args.group == "decide" and (
-        warned := landing.warning(found, args.item, args.repo, args.action)
-    ):
-        print(warned, file=sys.stderr)
+    if args.group == "decide":
+        landing.check(found, args.item, args.repo, args.action)
+        if warned := landing.warning(found, args.item, args.repo, args.action):
+            print(warned, file=sys.stderr)
     text = relay(args, writer)
     commands.after_relay(args, cwd, environ)
     named = args.project_record.strip() or args.record or args.item
