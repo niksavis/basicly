@@ -1,1 +1,0 @@
-- A vault claim with no agent session now prints a claim command that runs as it is, with the vault and a new session id, in place of a `NAME` to fill in.

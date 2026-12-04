@@ -1,1 +1,0 @@
-- A vault claim that loses to another holder now prints one takeover sequence, `unassign ID --take --vault URL, then claim ID --vault URL`, in both the refused text and the `next` field; before, `next` named only the release.
