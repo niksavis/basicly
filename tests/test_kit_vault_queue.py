@@ -144,15 +144,6 @@ def test_a_queued_write_prints_the_count_the_oldest_age_and_who_shares_it(
     assert len({json.loads(line)["writer"] for line in lines}) == 1
 
 
-def test_a_queued_write_names_a_share_command_the_kit_has(
-    tmp_path: Path, origin: Vault, capsys: pytest.CaptureFixture[str]
-) -> None:
-    _code, shown = _comment(tmp_path, origin, "first", capsys)
-
-    assert "`share --vault" not in shown["share"]
-    assert "`sync --vault " in shown["share"]
-
-
 @pytest.mark.parametrize("name", ["CI", "BASICLY_TRACKER_EPHEMERAL"])
 def test_ci_or_an_ephemeral_session_requests_an_immediate_share(
     tmp_path: Path,

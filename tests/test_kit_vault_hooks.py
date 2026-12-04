@@ -140,6 +140,13 @@ def test_an_end_hook_that_defers_to_a_running_share_names_what_it_leaves_queued(
     assert shown["next"] == f"sync --vault {clone.url}"
 
 
+def test_a_queued_write_names_a_share_command_the_kit_has(tmp_path: Path, bare: Path) -> None:
+    clone, state = _machine(tmp_path, bare, "m")
+    origin = vault_queue.Origin("s", False, time.time)
+    shown = vault_queue.write(clone, [], state=state, origin=origin)
+    assert f"`sync --vault {clone.url}`" in str(shown)
+
+
 def test_status_shows_the_data_age_without_a_network_call(tmp_path: Path, bare: Path) -> None:
     clone, state = _machine(tmp_path, bare, "m")
     _write(clone, state, 1, "a")
