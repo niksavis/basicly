@@ -306,7 +306,7 @@ def test_summary_search_uses_canonical_fields_and_fetches_detail_only_when_neede
     row = report["records"][0]
     assert row["fields"]["title"] == "parse it"
     assert "description" not in row["fields"] and "comments" not in row
-    for words, count in (("it parse", 1), ("works parse", 1), ("parse absent", 0)):
+    for words, count in (("it parse", 1), ("works parse", 1), ("parse absent", 0), ("it arse", 0)):
         assert cli.main(["tracker", "list", "--summary", "--query", words]) == 0
         assert _json_out(capsys)["count"] == count
     assert cli.main(["tracker", "show", row["record"]]) == 0

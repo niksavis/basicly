@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import importlib.util
 import json
+import re
 import sys
 from collections.abc import Mapping, Sequence
 from pathlib import Path
@@ -104,17 +105,19 @@ def ready_for_delivery(directory: Path | str, limit: int | None = None) -> list[
 
 
 def matches(state: Any, query: str) -> bool:
-    words = query.casefold().split()
-    if not words:
+    phrase = query.casefold().strip()
+    if not phrase:
         return True
     text = _search_text(state)
-    return all(word in text for word in words)
+    return phrase in text or all(
+        re.search(rf"(?<!\w){re.escape(word)}", text) for word in phrase.split()
+    )
 
 
 def _search_text(state: Any) -> str:
-    return json.dumps(
-        [state.record, state.status, *state.fields.values(), *state.comments],
-        ensure_ascii=False,
+    held = [state.record, state.status, *state.fields.values(), *state.comments]
+    return "\n".join(
+        each if isinstance(each, str) else json.dumps(each, ensure_ascii=False) for each in held
     ).casefold()
 
 
