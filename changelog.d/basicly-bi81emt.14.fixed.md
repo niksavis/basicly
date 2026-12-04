@@ -1,0 +1,1 @@
+- When two branches write the same comment or claim and merge, `basicly-tracker resolve` now repairs the ledger and keeps both writers. `compact` and `fsck` print that command. Before, no command repaired it.
