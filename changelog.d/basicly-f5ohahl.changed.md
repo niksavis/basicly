@@ -1,0 +1,1 @@
+- The orchestrated-session rule says that the session that completed a record deletes its worktrees, branches, backups and temporary files in the same session.
