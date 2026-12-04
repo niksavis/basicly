@@ -6,7 +6,25 @@ to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## v0.61.0 - 2026-12-04
+
+Delta: v0.60.0..v0.61.0
+
 This release makes one shared tracker work for more agents and more repositories. Two people or two machines that each add a child to one record no longer get the same id, which hid one of the two tasks (basicly-bi81emt.13). `vault-init --vault ADDRESS --prefix NAME` now also attaches a second repository to an existing vault, and shows the projects in it before it changes anything (basicly-bi81emt.2). The next commands that the tracker prints run as typed (basicly-bi81emt.8). `config .basicly/ledger set overseer_check true` switches on a check of `overseer` records (basicly-02fzp7n.4), also in a repository with a vault, where the new file `.basicly-tracker-settings.json` must be committed (basicly-0v388d4).
+
+### Added
+
+- `config .basicly/ledger set overseer_check true` makes the tracker refuse an `overseer` record without its value sections, with a classifier refusal as its failure, or closed with no after-measurement commit. At most two can have the status in progress; a vault claim does not set that status. `orch pace` shows the overseer share of the five_hour window. (basicly-02fzp7n.4)
+
+- `vault-init --vault ADDRESS --prefix NAME` now also attaches a second repository to an existing vault. Without `--yes` it shows the projects in that vault and changes nothing. (basicly-bi81emt.2)
+
+### Fixed
+
+- In a repository with a vault, `config set` now switches `overseer_check` on and refuses every other setting by name. It ended in a stack trace before. (basicly-0v388d4)
+
+- Two people or two machines that each add a child to one record no longer get the same id, which hid one of the two tasks. A new child gets a random number of five digits, such as `acme-a1b2.48213`. Existing ids stay the same. (basicly-bi81emt.13)
+
+- The next commands that the tracker prints now run as typed. The version refusal, an unsettled claim, a retracted vault, `blocked`, `refine-sheet` and the import report named commands with a missing argument or an unknown option. (basicly-bi81emt.8)
 
 ## v0.60.0 - 2026-12-04
 

@@ -1,1 +1,0 @@
-- `config .basicly/ledger set overseer_check true` makes the tracker refuse an `overseer` record without its value sections, with a classifier refusal as its failure, or closed with no after-measurement commit. At most two can have the status in progress; a vault claim does not set that status. `orch pace` shows the overseer share of the five_hour window.

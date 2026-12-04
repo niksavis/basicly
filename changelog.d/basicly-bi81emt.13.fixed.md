@@ -1,1 +1,0 @@
-- Two people or two machines that each add a child to one record no longer get the same id, which hid one of the two tasks. A new child gets a random number of five digits, such as `acme-a1b2.48213`. Existing ids stay the same.
