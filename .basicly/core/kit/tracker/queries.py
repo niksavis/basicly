@@ -110,7 +110,7 @@ def matches(state: Any, query: str) -> bool:
         return True
     text = _search_text(state)
     return phrase in text or all(
-        re.search(rf"(?<!\w){re.escape(word)}", text) for word in phrase.split()
+        re.search(rf"(?<![^\W_])v?{re.escape(word)}", text) for word in phrase.split()
     )
 
 
