@@ -36,6 +36,14 @@ def _again(cut: Release) -> str:
     return f"basicly release {cut.tag.removeprefix('v')} --issue {cut.record}"
 
 
+def repair(root: Path, cut: Release, commit: str) -> str:
+    source = _git(root, "rev-parse", f"{commit}^2")[1]
+    return (
+        f"that commit never gets the tag; in a new lane run git revert {source[:12]} and fix the "
+        f"cause, land the lane, then run {_again(cut)}"
+    )
+
+
 def _green(
     root: Path, cut: Release, commit: str, gh: ci_landing.Gh, clock: ci_landing.Clock
 ) -> tuple[str, ...]:
@@ -46,11 +54,9 @@ def _green(
     try:
         return delivery_pr.green_after_merge(root, base, merged, gh, clock)
     except delivery_pr.RedPushError as error:
-        source = _git(root, "rev-parse", f"{commit}^2")[1]
         raise delivery_pr.PrDeliveryError(
-            f"{state} is not green, so {cut.tag} is not created: {error}; that commit never gets "
-            f"the tag; in a new lane run git revert {source[:12]} and fix the cause, land the "
-            f"lane, then run {_again(cut)}"
+            f"{state} is not green, so {cut.tag} is not created: {error}; "
+            f"{repair(root, cut, commit)}"
         ) from error
     except delivery_pr.PrDeliveryError as error:
         raise delivery_pr.PrDeliveryError(
@@ -96,9 +102,7 @@ def deliver(
     try:
         landed = delivery_pr.deliver(root, candidate, base, gh, clock)
     except delivery_pr.PrDeliveryError as error:
-        raise delivery_pr.PrDeliveryError(
-            f"{error}; {cut.tag} is not created and the release commit stays on the local {base}"
-        ) from error
+        raise delivery_pr.PrDeliveryError(f"{error}; {cut.tag} is not created") from error
     if _git(root, "merge-base", "--is-ancestor", landed.commit, f"{REMOTE}/{base}")[0] != 0:
         raise delivery_pr.PrDeliveryError(
             f"{REMOTE}/{base} does not hold the merge commit {landed.commit[:12]}, so {cut.tag} "

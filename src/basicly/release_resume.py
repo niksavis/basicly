@@ -52,10 +52,17 @@ def _date(root: Path, commit: str, tag: str, fallback: str) -> str:
     return found.group(1) if found else fallback
 
 
-def refusals(root: Path, tag: str, args: argparse.Namespace) -> list[str]:
+def refusals(
+    root: Path, cut: release_delivery.Release, commit: str, args: argparse.Namespace
+) -> list[str]:
+    if cut.tag in release_history.advertised(root):
+        return [f"{cut.tag} is already published on {REMOTE}; nothing is changed"]
     found = []
-    if tag in release_history.advertised(root):
-        found.append(f"{tag} is already published on {REMOTE}; nothing is changed")
+    if _git(root, "diff", "--quiet", f"{commit}^2", commit)[0] != 0:
+        found.append(
+            f"the merge {commit[:12]} differs from the release commit that CI proved; "
+            f"{release_delivery.repair(root, cut, commit)}"
+        )
     if checkout.is_linked_checkout(root):
         found.append("refusing to release from a linked worktree; run this in the main checkout")
     if args.autonomous:
@@ -79,16 +86,16 @@ def attempt(
         commit = merged(root, plan.version)
         if commit is None:
             return None
-        print(f"release:  {tag} merged as {commit[:12]} and has no tag yet; the command resumes it")
-        if reasons := refusals(root, tag, args):
+        cut = release_delivery.Release(tag, _date(root, commit, tag, plan.date), args.issue)
+        if reasons := refusals(root, cut, commit, args):
             for reason in reasons:
                 print(f"refused:  {reason}", file=sys.stderr)
             return 1
+        print(f"release:  {tag} merged as {commit[:12]} and has no tag yet; the command resumes it")
         if args.dry_run:
             print(f"step:     tag {commit[:12]} and push {tag} when its push workflows are green")
             print("step:     (dry run: nothing was written)")
             return 0
-        cut = release_delivery.Release(tag, _date(root, commit, tag, plan.date), args.issue)
         lane = f"{landing_lock.RELEASE_LANE}{tag}"
         with landing_lock.hold(root, lane=lane, record=args.issue):
             runs = release_delivery.publish(root, cut, commit, gh, clock or ci_landing.Clock())

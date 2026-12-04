@@ -24,7 +24,7 @@ The command refuses before the first write, and names the file, when it finds:
 The dry run writes nothing and reports every refusal at once. It lists the fragments in the order they assemble. It refuses on:
 
 - a dirty tree;
-- a version that does not move forward;
+- a version that does not move forward, except a merged release with no tag, which the command resumes;
 - a tag that already exists;
 - a `--date` that is not `YYYY-MM-DD`;
 - an `--issue` id that the committed ledger does not hold;
