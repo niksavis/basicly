@@ -41,6 +41,7 @@ vault_write = _load("vault_write.py", "basicly_tracker_kit_vault_write")
 holder_writes = _load("holder_writes.py", "basicly_tracker_kit_holder_writes")
 closing = _load("closing.py", "basicly_tracker_kit_closing")
 process_write = _load("process_write.py", "basicly_tracker_kit_process_write")
+fork_repair = _load("fork_repair.py", "basicly_tracker_kit_fork_repair")
 differential = queries.differential
 events = differential.events
 migrate = differential.migrate
@@ -403,39 +404,9 @@ def migrate_fields(directory: Path | str, *, context: Any = None) -> list:
         return _append(ledger, drafts, context, lock) if drafts else []
 
 
-def _restated(record: str, state: Any, key: str) -> list:
-
-    if key == forks.STATUS_KEY:
-        drafts = [events.Draft(record, events.KIND_STATUS, {"status": state.status})]
-        if state.status == CLOSED_STATUS:
-            reason = {"name": CLOSE_REASON_FIELD, "value": state.fields.get(CLOSE_REASON_FIELD)}
-            drafts.insert(0, events.Draft(record, events.KIND_FIELD, reason))
-        return drafts
-    payload: dict[str, object] = {"name": key, "value": state.fields.get(key)}
-    if key == holders.HOLDER_FIELD:
-        payload[holders.TAKE_KEY] = True
-    return [events.Draft(record, events.KIND_FIELD, payload)]
-
-
-def resolve(directory: Path | str, record: str, *, context: Any = None) -> list:
-
-    admitted, context = vault_write.admission(directory, context, environment())
-    ledger = _ledger(admitted)
-    with events.LedgerLock(ledger) as lock:
-        state = _require(ledger, record)
-        ordered = events.canonical_order(events.read_events(ledger)[0])
-        keys = sorted({one["key"] for one in forks.of_record(ordered, record)})
-        if not keys:
-            raise TrackerCommandError(f"{record} has no unresolved conflict to resolve")
-        drafts = [draft for key in keys for draft in _restated(record, state, str(key))]
-        appended = _append(ledger, drafts, context, lock, repeat=True)
-        if not appended:
-            raise TrackerCommandError(f"resolve {record} appended nothing, so the fork stays")
-        return appended
-
-
 record_process = process_write.record_process
 assign = holder_writes.assign
 claim = holder_writes.claim
 unassign = holder_writes.unassign
 mark_ready = holder_writes.mark_ready
+resolve = fork_repair.resolve

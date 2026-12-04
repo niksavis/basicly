@@ -296,7 +296,7 @@ def _gap_findings(gaps: Mapping[str, tuple[int, ...]], ordered: Sequence[Any]) -
     ]
 
 
-def _duplicate_id_findings(collected: Sequence[Any]) -> list[Finding]:
+def _duplicate_id_findings(collected: Sequence[Any], ledger: Path) -> list[Finding]:
 
     lines: dict[str, list[Any]] = {}
     for event in collected:
@@ -321,6 +321,7 @@ def _duplicate_id_findings(collected: Sequence[Any]) -> list[Finding]:
                     f"{len(found)} lines share this id and {len(content)} of them disagree about "
                     f"the stored event content, so the fold keeps one of "
                     f"them by canonical order rather than by evidence"
+                    f"{snapshot.repair(ledger, found)}"
                 ),
                 event_ids=(event_id,),
             )
@@ -629,7 +630,7 @@ def check(directory: Path | str) -> Report:
     findings += _malformed_findings(malformed)
     findings += _fork_findings(ordered)
     findings += _gap_findings(gaps, ordered)
-    findings += _duplicate_id_findings(sound)
+    findings += _duplicate_id_findings(sound, ledger)
     findings += _reference_findings(ordered)
     findings += _unminted_id_findings(ordered)
     findings += _withdrawal_findings(ordered)
