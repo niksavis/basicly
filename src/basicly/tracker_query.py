@@ -311,7 +311,9 @@ def add_parsers(tracker_sub: Any) -> None:
         "--status", action="append", default=None, help="Only records at this status; repeat it"
     )
     listing.add_argument("--limit", type=int, default=None, help="At most this many records")
-    listing.add_argument("--query", default="", help="Search current fields and comment history")
+    listing.add_argument(
+        "--query", default="", help="Only records that hold every word, in any order"
+    )
     listing.add_argument(
         "--summary", action="store_true", help="Fetch prose and history only with show"
     )

@@ -221,7 +221,8 @@ def test_agent_cannot_override_repository_identity_or_inject_options(tmp_path: P
         ):
             assert client.tool("update", record="demo-a1", **args)["isError"]
         assert not client.tool("list", query="--vault=elsewhere")["isError"]
-        assert client.tool("list")["structuredContent"]["report"]["count"] == 1
+        listed = client.tool("list")["structuredContent"]["report"]
+        assert listed["count"] == 1 and "comments" not in listed["records"][0]
         (root / ".basicly-tracker.toml").write_text('vault = "elsewhere"\nprefix = "other"\n')
         changed = client.tool("list")
         assert changed["isError"] and "Reconnect" in changed["content"][0]["text"]
