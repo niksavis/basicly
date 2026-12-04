@@ -126,7 +126,15 @@ allow:
       - "Bash(basicly verify --mode fast)"
       - "Bash(basicly verify --mode full)"
       - "Bash(basicly verify --mode staged)"
+  - id: basicly-cleanup
+    description: remove the calling session's own merged worktrees, branches and scratch folders; an unmerged branch only after its bundle
+    claude:
+      - "Bash(basicly cleanup *)"
 deny:
+  - id: cleanup-force
+    description: block a force form of basicly cleanup; the command has no flag that skips the bundle or forces a delete
+    claude:
+      - "Bash(basicly cleanup *--force*)"
   - id: orchestrator-not-a-subagent
     description: the orchestrator runs only as a main session; refuse spawning it as a subagent
     requires: [orchestration]
