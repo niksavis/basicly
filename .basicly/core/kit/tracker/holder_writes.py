@@ -72,7 +72,7 @@ def claim(
 def noted(record: str, session: str, environ: Any) -> None:
     try:
         _load("briefs").claimed(Path.cwd(), session, record, environ)
-    except Exception:  # noqa: BLE001
+    except AttributeError, ImportError, LookupError, OSError, RuntimeError, TypeError, ValueError:
         return
 
 

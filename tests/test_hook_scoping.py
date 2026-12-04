@@ -94,6 +94,7 @@ def test_manifest_lists_every_catalog_hook() -> None:
         "tool-usage",
         "token-redaction",
         "tool-usage-copilot",
+        "session-brief",
         "session-start",
         "session-start-copilot",
         "tracker-fold",

@@ -289,3 +289,17 @@ def test_a_hook_with_a_setting_is_installed_only_where_the_setting_is_on(
     enabled = enabled_hook_specs(tmp_path, claude_hook_specs(load_hook_specs()))
 
     assert ("session-brief" in {spec.id for spec in enabled}) is on
+
+
+def test_a_brief_older_than_seven_days_is_not_shown(clone: tuple[Path, Path]) -> None:
+    main, other = clone
+    _switch_on(main, other)
+    briefs = _load(KIT / "briefs.py", "session_brief_kit_briefs")
+    briefs.save(main, "first", "build the login page", os.environ, lambda: 1_000_000.0)
+
+    def at(days: float) -> str:
+        now = 1_000_000.0 + days * 86_400.0
+        return briefs.show(other, "second", briefs.Host(os.environ, lambda: now, str, "forget"))
+
+    assert "> build the login page" in at(6)
+    assert at(8) == ""

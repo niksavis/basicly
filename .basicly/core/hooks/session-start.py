@@ -5,6 +5,7 @@ import json
 import os
 import subprocess  # nosec B404
 import sys
+import time
 from pathlib import Path
 from typing import Any
 
@@ -90,6 +91,16 @@ def within_cap(report: str) -> str:
 BRIEF_SOURCES = frozenset({"startup", "clear"})
 BRIEFS = Path(__file__).resolve().parents[1] / "kit" / "tracker" / "briefs.py"
 STATUS_TIMEOUT_S = 5.0
+FORGET = "python3 .basicly/core/hooks/session-brief.py --forget"
+BRIEF_ERRORS = (
+    AttributeError,
+    ImportError,
+    LookupError,
+    OSError,
+    RuntimeError,
+    TypeError,
+    ValueError,
+)
 
 
 def record_status(record: str) -> str:
@@ -130,9 +141,11 @@ def brief(payload: dict) -> str:
         spec.loader.exec_module(module)
         cwd = payload.get("cwd")
         root = Path(cwd) if isinstance(cwd, str) and cwd else Path.cwd()
-        shown = module.show(root, session, os.environ, record_status)
+        shown = module.show(
+            root, session, module.Host(os.environ, time.time, record_status, FORGET)
+        )
         return shown if isinstance(shown, str) else ""
-    except Exception:  # noqa: BLE001
+    except BRIEF_ERRORS:
         return ""
 
 

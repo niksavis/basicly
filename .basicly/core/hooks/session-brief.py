@@ -4,9 +4,19 @@ import importlib.util
 import json
 import os
 import sys
+import time
 from pathlib import Path
 from typing import Any
 
+BRIEF_ERRORS = (
+    AttributeError,
+    ImportError,
+    LookupError,
+    OSError,
+    RuntimeError,
+    TypeError,
+    ValueError,
+)
 BRIEFS = Path(__file__).resolve().parents[1] / "kit" / "tracker" / "briefs.py"
 
 
@@ -28,7 +38,7 @@ def _saved() -> None:
         return
     cwd = payload.get("cwd")
     root = Path(cwd) if isinstance(cwd, str) and cwd else Path.cwd()
-    briefs().save(root, session, prompt, os.environ)
+    briefs().save(root, session, prompt, os.environ, time.time)
 
 
 def main(argv: list[str]) -> int:
@@ -38,7 +48,7 @@ def main(argv: list[str]) -> int:
         return 0
     try:
         _saved()
-    except Exception:  # noqa: BLE001
+    except BRIEF_ERRORS:
         return 0
     return 0
 
