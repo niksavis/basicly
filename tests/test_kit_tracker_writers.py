@@ -30,6 +30,7 @@ writers = _load(KIT_DIR / "writers.py", "tracker_writers_under_test")
         ({"AI_AGENT": "claude-code_2-1-280_agent"}, "agent:claude-code_2-1-280_agent"),
         ({"CLAUDECODE": "1"}, "agent:claude-code"),
         ({"CODEX_THREAD_ID": "01a2-9ec9"}, "agent:codex"),
+        ({"CODEX_THREAD_ID": "01a2-9ec9", "AI_AGENT": "claude-code"}, "agent:codex"),
         ({"COPILOT_AGENT_SESSION_ID": "6832-a5c0"}, "agent:copilot"),
         ({"CLAUDECODE": "0"}, "operator"),
         ({"BR_AGENT_NAME": "codex", "AI_AGENT": "other", "CLAUDECODE": "1"}, "agent:codex"),

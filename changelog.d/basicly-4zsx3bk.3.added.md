@@ -1,1 +1,0 @@
-- Codex and Copilot sessions now write to the tracker under their own session id with no setup, as Claude Code sessions do. A second session with the same holder name can no longer claim a record that another session holds, in a local ledger too; pass `--take` for a handover.

@@ -6,7 +6,7 @@ from collections.abc import Mapping
 AGENT = "agent:"
 OPERATOR = "operator"
 CLIENTS = {"CODEX_THREAD_ID": "codex", "COPILOT_AGENT_SESSION_ID": "copilot"}
-AGENT_MARKERS = ("BR_AGENT_NAME", "AI_AGENT", *CLIENTS)
+AGENT_MARKERS = ("BR_AGENT_NAME", *CLIENTS, "AI_AGENT")
 CLAUDE_CODE_MARKER = "CLAUDECODE"
 CLAUDE_CODE = "claude-code"
 MAX_NAME_CHARS = 64

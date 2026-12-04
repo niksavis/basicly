@@ -351,8 +351,8 @@ A person writes or edits a story, often in the served page. The page adds the la
    before removing the label.
 
 Only an agent removes the label, and only when nothing is owed. The kit reads the writer
-class from `BR_AGENT_NAME` or `AI_AGENT` (set it to your agent's name), or from
-`CLAUDECODE=1`. A person's attempt is refused. While a record carries the label or fails
+class from `BR_AGENT_NAME` (set it to your agent's name), from the session id of Codex or
+Copilot, from `AI_AGENT`, or from `CLAUDECODE=1`. A person's attempt is refused. While a record carries the label or fails
 `dor`, `claim` and `update --status in_progress` are refused; `assign` still reserves it.
 
 Keep the intent of the person. When the intent is unclear, add a comment with the question
