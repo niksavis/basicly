@@ -3,6 +3,7 @@ from __future__ import annotations
 import argparse
 import json
 import os
+import shlex
 import time
 from typing import TYPE_CHECKING, Any
 
@@ -48,15 +49,24 @@ def test_the_cli_ledger_claim_takes_the_session_flag_its_refusal_names(
     tmp_path: Path, bare: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     repo = _seeded(tmp_path, bare)
-    monkeypatch.setenv("BASICLY_TRACKER_SESSION", "")
+    for name in ("BASICLY_TRACKER_SESSION", *vault_write.vault_session.FALLBACKS):
+        monkeypatch.delenv(name, raising=False)
 
     nameless = _cli(repo.root, "claim", ".basicly/ledger", repo.record)
+    refused = json.loads(nameless.stdout)
     named = _cli(repo.root, "claim", ".basicly/ledger", repo.record, "--session", "s9")
+    held = vault_claim.holder(repo.clone, repo.record)
+    _cli(repo.root, "unassign", ".basicly/ledger", repo.record, "--session", "s9")
+    printed = shlex.split(refused["next"])
+    ran = _cli(repo.root, *printed)
 
-    refused = json.loads(nameless.stdout)["refused"]
-    assert f"claim {repo.record} --session NAME`" in refused
+    assert nameless.returncode == vault_claim.FIX, nameless.stdout + nameless.stderr
+    assert f"{refused['next']}`" in refused["fix"]
     assert named.returncode == 0, named.stdout + named.stderr
-    assert vault_claim.holder(repo.clone, repo.record)[1] == "s9"
+    assert held[1] == "s9"
+    assert printed[:2] == ["claim", repo.record]
+    assert ran.returncode == 0, ran.stdout + ran.stderr
+    assert vault_claim.holder(repo.clone, repo.record)[1] == printed[-1]
 
 
 @pytest.mark.parametrize(
