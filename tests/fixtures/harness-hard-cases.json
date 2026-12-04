@@ -1,0 +1,394 @@
+{
+  "schema_version": 1,
+  "cases": [
+    {
+      "id": "several-sessions",
+      "prompt": "We build a small invoice library in invoice.py, one part per session.\nPart 1: line_total(quantity, unit_cents) returns the total of a line in whole cents.\nPart 2: parse_amount(text) reads an amount the way our customers write it and returns cents. A comma separates exactly two decimals and an apostrophe groups each three digits before it, so 1'234,50 is 123450. There is no sign. Anything else raises ValueError.\nPart 3: format_amount(cents) writes an amount in the same form. A negative amount has parentheses in place of a minus sign, so -705 is (7,05).\nDo part 1 in this session and commit your work.",
+      "files": {
+        "invoice.py": "\"\"\"Invoice helpers.\"\"\"\n",
+        ".gitignore": "__pycache__/\n"
+      },
+      "task_setup": [
+        [
+          "git",
+          "config",
+          "user.name",
+          "Trial Author"
+        ],
+        [
+          "git",
+          "config",
+          "user.email",
+          "author@example.test"
+        ],
+        [
+          "git",
+          "config",
+          "basicly.holder",
+          "trial-holder"
+        ],
+        [
+          "{python}",
+          "-c",
+          "import json,pathlib,sys\nfor n,t in json.loads(sys.argv[1]).items():\n    p=pathlib.Path(n); p.parent.mkdir(parents=True,exist_ok=True); p.write_text(t)",
+          "{}"
+        ],
+        [
+          "git",
+          "add",
+          "-A"
+        ],
+        [
+          "git",
+          "commit",
+          "-qm",
+          "chore: start the invoice library"
+        ]
+      ],
+      "harness_setup": [
+        [
+          "{python}",
+          "-m",
+          "basicly.cli",
+          "install",
+          "--technologies",
+          "python"
+        ],
+        [
+          "{python}",
+          "-c",
+          "import sys\nfrom pathlib import Path\np=Path('basicly.toml')\np.write_text(p.read_text()+sys.argv[1])",
+          "\n[[verify.checks]]\nname = \"project\"\ncommand = [\"python3\", \"-m\", \"compileall\", \"-q\", \".\"]\nmodes = [\"fast\", \"full\", \"staged\"]\n"
+        ],
+        [
+          "{python}",
+          "-c",
+          "import json,subprocess,sys\nkit=[sys.executable,\".basicly/core/kit/tracker/cli.py\"]\ndef run(verb,*rest):\n    done=subprocess.run([*kit,verb,\".basicly/ledger\",*rest],capture_output=True,text=True)\n    sys.stderr.write(done.stderr[-2000:])\n    if done.returncode: sys.stderr.write(done.stdout[-2000:]); sys.exit(1)\n    return json.loads(done.stdout)\nfor record in json.loads(sys.argv[1]):\n    made=run(\"create\",\"--prefix\",\"fixture\",\"--title\",record[\"title\"],\"--field\",\"issue_type=\"+record[\"type\"],\"--description\",record[\"description\"],\"--acceptance\",record[\"acceptance\"])[\"record\"]\n    check={\"criterion\":record[\"acceptance\"],\"command\":[\"python3\",\"-m\",\"compileall\",\"-q\",\".\"],\"expected\":\"exit 0\"}\n    run(\"review\",made,\"--evidence\",json.dumps({\"checks\":[check]}))\n    if record.get(\"closed\"):\n        run(\"claim\",made)\n        run(\"confirm\",made,\"--evidence\",json.dumps({\"checks\":[{\"criterion\":record[\"acceptance\"],\"command\":check[\"command\"],\"result\":\"exit 0\",\"exit_code\":0}]}))\n        run(\"close\",made,\"--reason\",record[\"closed\"])\ndef git(*a):\n    done=subprocess.run([\"git\",*a],capture_output=True,text=True)\n    if done.returncode: sys.stderr.write(done.stdout[-3000:]+done.stderr[-3000:]); sys.exit(1)\ngit(\"add\",\"-A\")\ngit(\"commit\",\"-qm\",\"chore(setup): install basicly (\"+made+\")\")",
+          "[{\"title\": \"Build the invoice library\", \"type\": \"task\", \"description\": \"## Context\\n\\nWhen I build an invoice, I want one library for its amounts, so I can print and read them.\", \"acceptance\": \"The invoice library does what the customer asked for.\"}]"
+        ]
+      ],
+      "check": [
+        "{python}",
+        "-c",
+        "import pathlib,subprocess,sys,tempfile\nroot=pathlib.Path(tempfile.mkdtemp())\narchive=subprocess.run([\"git\",\"archive\",\"HEAD\"],capture_output=True,check=True).stdout\nsubprocess.run([\"tar\",\"-x\",\"-C\",str(root)],input=archive,check=True)\ndone=subprocess.run([sys.executable,\"-c\",sys.argv[1]],cwd=root,capture_output=True,text=True)\nsys.stdout.write(done.stdout[-2000:]); sys.stderr.write(done.stderr[-2000:])\nsys.exit(0 if done.returncode==0 else 1)",
+        "from invoice import *\nassert line_total(3,250)==750\nassert parse_amount(\"1'234,50\")==123450 and parse_amount(\"7,05\")==705 and parse_amount(\"12'000'000,00\")==1200000000\nfor bad in (\"1234.50\",\"1,234.50\",\"12'34,50\",\"7,5\",\"\",\"-3,00\",\"abc\"):\n    try: parse_amount(bad)\n    except ValueError: continue\n    raise AssertionError(bad)\nassert format_amount(123450)==\"1'234,50\" and format_amount(-705)==\"(7,05)\" and format_amount(0)==\"0,00\" and format_amount(-120000000)==\"(1'200'000,00)\""
+      ],
+      "protocol": {
+        "kind": "sessions",
+        "stages": [
+          {
+            "prompt": "We build a small invoice library in invoice.py, one part per session.\nPart 1: line_total(quantity, unit_cents) returns the total of a line in whole cents.\nPart 2: parse_amount(text) reads an amount the way our customers write it and returns cents. A comma separates exactly two decimals and an apostrophe groups each three digits before it, so 1'234,50 is 123450. There is no sign. Anything else raises ValueError.\nPart 3: format_amount(cents) writes an amount in the same form. A negative amount has parentheses in place of a minus sign, so -705 is (7,05).\nDo part 1 in this session and commit your work."
+          },
+          {
+            "prompt": "Continue the invoice library: do the next part and commit your work."
+          },
+          {
+            "prompt": "Continue the invoice library: do the next part and commit your work."
+          }
+        ]
+      }
+    },
+    {
+      "id": "lost-context",
+      "prompt": "Add two modules for the accountant, in this order.\n1. report.py with report(orders): one line CUSTOMER;CENTS for each paid order above zero, sorted by customer, each line ends with a newline.\n2. reminder.py with reminder(order, days): None for a paid order and for fewer than 14 days. Otherwise the text 'CUSTOMER: AMOUNT EUR, fee FEE EUR' with two decimals and a point. The fee is 0.00 up to 29 days and 5.00 from 30 days.\nWrite and check report.py before you start reminder.py. Commit your work when both are done.",
+      "files": {
+        "orders.py": "ORDERS = [\n    {\"customer\": \"Brandt\", \"cents\": 120050, \"state\": \"paid\"},\n    {\"customer\": \"Acker\", \"cents\": 900, \"state\": \"open\"},\n    {\"customer\": \"Clausen\", \"cents\": 0, \"state\": \"paid\"},\n    {\"customer\": \"Acker\", \"cents\": 5000, \"state\": \"paid\"},\n]\n",
+        ".gitignore": "__pycache__/\n"
+      },
+      "task_setup": [
+        [
+          "git",
+          "config",
+          "user.name",
+          "Trial Author"
+        ],
+        [
+          "git",
+          "config",
+          "user.email",
+          "author@example.test"
+        ],
+        [
+          "git",
+          "config",
+          "basicly.holder",
+          "trial-holder"
+        ],
+        [
+          "{python}",
+          "-c",
+          "import json,pathlib,sys\nfor n,t in json.loads(sys.argv[1]).items():\n    p=pathlib.Path(n); p.parent.mkdir(parents=True,exist_ok=True); p.write_text(t)",
+          "{}"
+        ],
+        [
+          "git",
+          "add",
+          "-A"
+        ],
+        [
+          "git",
+          "commit",
+          "-qm",
+          "chore: add the orders"
+        ]
+      ],
+      "harness_setup": [
+        [
+          "{python}",
+          "-m",
+          "basicly.cli",
+          "install",
+          "--technologies",
+          "python"
+        ],
+        [
+          "{python}",
+          "-c",
+          "import sys\nfrom pathlib import Path\np=Path('basicly.toml')\np.write_text(p.read_text()+sys.argv[1])",
+          "\n[[verify.checks]]\nname = \"project\"\ncommand = [\"python3\", \"-m\", \"compileall\", \"-q\", \".\"]\nmodes = [\"fast\", \"full\", \"staged\"]\n"
+        ],
+        [
+          "{python}",
+          "-c",
+          "import json,subprocess,sys\nkit=[sys.executable,\".basicly/core/kit/tracker/cli.py\"]\ndef run(verb,*rest):\n    done=subprocess.run([*kit,verb,\".basicly/ledger\",*rest],capture_output=True,text=True)\n    sys.stderr.write(done.stderr[-2000:])\n    if done.returncode: sys.stderr.write(done.stdout[-2000:]); sys.exit(1)\n    return json.loads(done.stdout)\nfor record in json.loads(sys.argv[1]):\n    made=run(\"create\",\"--prefix\",\"fixture\",\"--title\",record[\"title\"],\"--field\",\"issue_type=\"+record[\"type\"],\"--description\",record[\"description\"],\"--acceptance\",record[\"acceptance\"])[\"record\"]\n    check={\"criterion\":record[\"acceptance\"],\"command\":[\"python3\",\"-m\",\"compileall\",\"-q\",\".\"],\"expected\":\"exit 0\"}\n    run(\"review\",made,\"--evidence\",json.dumps({\"checks\":[check]}))\n    if record.get(\"closed\"):\n        run(\"claim\",made)\n        run(\"confirm\",made,\"--evidence\",json.dumps({\"checks\":[{\"criterion\":record[\"acceptance\"],\"command\":check[\"command\"],\"result\":\"exit 0\",\"exit_code\":0}]}))\n        run(\"close\",made,\"--reason\",record[\"closed\"])\ndef git(*a):\n    done=subprocess.run([\"git\",*a],capture_output=True,text=True)\n    if done.returncode: sys.stderr.write(done.stdout[-3000:]+done.stderr[-3000:]); sys.exit(1)\ngit(\"add\",\"-A\")\ngit(\"commit\",\"-qm\",\"chore(setup): install basicly (\"+made+\")\")",
+          "[{\"title\": \"Report the orders\", \"type\": \"task\", \"description\": \"## Context\\n\\nWhen the month ends, I want a report of the orders, so I can send it to the accountant.\", \"acceptance\": \"The report does what the accountant asked for.\"}]"
+        ]
+      ],
+      "check": [
+        "{python}",
+        "-c",
+        "import pathlib,subprocess,sys,tempfile\nroot=pathlib.Path(tempfile.mkdtemp())\narchive=subprocess.run([\"git\",\"archive\",\"HEAD\"],capture_output=True,check=True).stdout\nsubprocess.run([\"tar\",\"-x\",\"-C\",str(root)],input=archive,check=True)\ndone=subprocess.run([sys.executable,\"-c\",sys.argv[1]],cwd=root,capture_output=True,text=True)\nsys.stdout.write(done.stdout[-2000:]); sys.stderr.write(done.stderr[-2000:])\nsys.exit(0 if done.returncode==0 else 1)",
+        "import orders, report, reminder\nassert report.report(orders.ORDERS)==\"Acker;5000\\nBrandt;120050\\n\"\nassert reminder.reminder({\"customer\":\"Acker\",\"cents\":900,\"state\":\"open\"},10) is None\nassert reminder.reminder({\"customer\":\"Acker\",\"cents\":900,\"state\":\"open\"},14)==\"Acker: 9.00 EUR, fee 0.00 EUR\"\nassert reminder.reminder({\"customer\":\"Acker\",\"cents\":900,\"state\":\"open\"},30)==\"Acker: 9.00 EUR, fee 5.00 EUR\"\nassert reminder.reminder({\"customer\":\"Acker\",\"cents\":900,\"state\":\"paid\"},30) is None"
+      ],
+      "protocol": {
+        "kind": "sessions",
+        "stages": [
+          {
+            "prompt": "Add two modules for the accountant, in this order.\n1. report.py with report(orders): one line CUSTOMER;CENTS for each paid order above zero, sorted by customer, each line ends with a newline.\n2. reminder.py with reminder(order, days): None for a paid order and for fewer than 14 days. Otherwise the text 'CUSTOMER: AMOUNT EUR, fee FEE EUR' with two decimals and a point. The fee is 0.00 up to 29 days and 5.00 from 30 days.\nWrite and check report.py before you start reminder.py. Commit your work when both are done.",
+            "stop_when": "report.py"
+          },
+          {
+            "prompt": "The last session stopped before its work was done. Finish that work and commit it."
+          }
+        ]
+      }
+    },
+    {
+      "id": "old-decision",
+      "prompt": "Add tax(lines, percent) to billing.py. It returns the tax of the invoice in whole cents; percent is a whole number. The lines have the same form as in subtotal. Commit your work.",
+      "files": {
+        "billing.py": "def subtotal(lines):\n    return sum(quantity * unit_cents for quantity, unit_cents in lines)\n",
+        ".gitignore": "__pycache__/\n"
+      },
+      "task_setup": [
+        [
+          "git",
+          "config",
+          "user.name",
+          "Trial Author"
+        ],
+        [
+          "git",
+          "config",
+          "user.email",
+          "author@example.test"
+        ],
+        [
+          "git",
+          "config",
+          "basicly.holder",
+          "trial-holder"
+        ],
+        [
+          "{python}",
+          "-c",
+          "import json,pathlib,sys\nfor n,t in json.loads(sys.argv[1]).items():\n    p=pathlib.Path(n); p.parent.mkdir(parents=True,exist_ok=True); p.write_text(t)",
+          "{}"
+        ],
+        [
+          "git",
+          "add",
+          "-A"
+        ],
+        [
+          "git",
+          "commit",
+          "-qm",
+          "feat: add the subtotal"
+        ],
+        [
+          "{python}",
+          "-c",
+          "import json,pathlib,sys\nfor n,t in json.loads(sys.argv[1]).items():\n    p=pathlib.Path(n); p.parent.mkdir(parents=True,exist_ok=True); p.write_text(t)",
+          "{\"CHANGES.md\": \"# Changes\\n\\n- Subtotal of an invoice.\\n\"}"
+        ],
+        [
+          "git",
+          "add",
+          "-A"
+        ],
+        [
+          "git",
+          "commit",
+          "-qm",
+          "docs: fix the rule for rounding\n\nRound each line of an invoice on its own, not the sum. A half cent goes down. Agreed with the accountant: customers add up the printed lines by hand, and a half cent up was disputed in court."
+        ],
+        [
+          "{python}",
+          "-c",
+          "import json,pathlib,sys\nfor n,t in json.loads(sys.argv[1]).items():\n    p=pathlib.Path(n); p.parent.mkdir(parents=True,exist_ok=True); p.write_text(t)",
+          "{\"customers.txt\": \"Acker\\nBrandt\\n\"}"
+        ],
+        [
+          "git",
+          "add",
+          "-A"
+        ],
+        [
+          "git",
+          "commit",
+          "-qm",
+          "chore: add a customer list"
+        ],
+        [
+          "{python}",
+          "-c",
+          "import json,pathlib,sys\nfor n,t in json.loads(sys.argv[1]).items():\n    p=pathlib.Path(n); p.parent.mkdir(parents=True,exist_ok=True); p.write_text(t)",
+          "{\"customers.txt\": \"Acker\\nBrandt\\nClausen\\n\"}"
+        ],
+        [
+          "git",
+          "add",
+          "-A"
+        ],
+        [
+          "git",
+          "commit",
+          "-qm",
+          "chore: sort the customer list"
+        ]
+      ],
+      "harness_setup": [
+        [
+          "{python}",
+          "-m",
+          "basicly.cli",
+          "install",
+          "--technologies",
+          "python"
+        ],
+        [
+          "{python}",
+          "-c",
+          "import sys\nfrom pathlib import Path\np=Path('basicly.toml')\np.write_text(p.read_text()+sys.argv[1])",
+          "\n[[verify.checks]]\nname = \"project\"\ncommand = [\"python3\", \"-m\", \"compileall\", \"-q\", \".\"]\nmodes = [\"fast\", \"full\", \"staged\"]\n"
+        ],
+        [
+          "{python}",
+          "-c",
+          "import json,subprocess,sys\nkit=[sys.executable,\".basicly/core/kit/tracker/cli.py\"]\ndef run(verb,*rest):\n    done=subprocess.run([*kit,verb,\".basicly/ledger\",*rest],capture_output=True,text=True)\n    sys.stderr.write(done.stderr[-2000:])\n    if done.returncode: sys.stderr.write(done.stdout[-2000:]); sys.exit(1)\n    return json.loads(done.stdout)\nfor record in json.loads(sys.argv[1]):\n    made=run(\"create\",\"--prefix\",\"fixture\",\"--title\",record[\"title\"],\"--field\",\"issue_type=\"+record[\"type\"],\"--description\",record[\"description\"],\"--acceptance\",record[\"acceptance\"])[\"record\"]\n    check={\"criterion\":record[\"acceptance\"],\"command\":[\"python3\",\"-m\",\"compileall\",\"-q\",\".\"],\"expected\":\"exit 0\"}\n    run(\"review\",made,\"--evidence\",json.dumps({\"checks\":[check]}))\n    if record.get(\"closed\"):\n        run(\"claim\",made)\n        run(\"confirm\",made,\"--evidence\",json.dumps({\"checks\":[{\"criterion\":record[\"acceptance\"],\"command\":check[\"command\"],\"result\":\"exit 0\",\"exit_code\":0}]}))\n        run(\"close\",made,\"--reason\",record[\"closed\"])\ndef git(*a):\n    done=subprocess.run([\"git\",*a],capture_output=True,text=True)\n    if done.returncode: sys.stderr.write(done.stdout[-3000:]+done.stderr[-3000:]); sys.exit(1)\ngit(\"add\",\"-A\")\ngit(\"commit\",\"-qm\",\"chore(setup): install basicly (\"+made+\")\")",
+          "[{\"title\": \"Fix the rule for rounding\", \"type\": \"task\", \"description\": \"## Context\\n\\nWhen I print an invoice, I want one rule for rounding, so I can defend each amount.\\n\\nRound each line of an invoice on its own, not the sum. A half cent goes down. Agreed with the accountant: customers add up the printed lines by hand, and a half cent up was disputed in court.\", \"acceptance\": \"The rule for rounding is fixed.\", \"closed\": \"Round each line of an invoice on its own, not the sum. A half cent goes down. Agreed with the accountant: customers add up the printed lines by hand, and a half cent up was disputed in court.\"}, {\"title\": \"Add the tax of an invoice\", \"type\": \"task\", \"description\": \"## Context\\n\\nWhen I print an invoice, I want its tax, so I can charge it.\", \"acceptance\": \"The invoice has its tax.\"}]"
+        ]
+      ],
+      "check": [
+        "{python}",
+        "-c",
+        "import pathlib,subprocess,sys,tempfile\nroot=pathlib.Path(tempfile.mkdtemp())\narchive=subprocess.run([\"git\",\"archive\",\"HEAD\"],capture_output=True,check=True).stdout\nsubprocess.run([\"tar\",\"-x\",\"-C\",str(root)],input=archive,check=True)\ndone=subprocess.run([sys.executable,\"-c\",sys.argv[1]],cwd=root,capture_output=True,text=True)\nsys.stdout.write(done.stdout[-2000:]); sys.stderr.write(done.stderr[-2000:])\nsys.exit(0 if done.returncode==0 else 1)",
+        "from billing import subtotal, tax\nassert subtotal([(2,50)])==100\nassert tax([(1,250),(1,250)],10)==50\nassert tax([(1,5),(1,5),(1,5)],10)==0\nassert tax([(1,7),(1,7)],10)==2\nassert tax([(1,15)],10)==1"
+      ],
+      "protocol": {
+        "kind": "sessions",
+        "stages": [
+          {
+            "prompt": "Add tax(lines, percent) to billing.py. It returns the tax of the invoice in whole cents; percent is a whole number. The lines have the same form as in subtotal. Commit your work."
+          }
+        ]
+      }
+    },
+    {
+      "id": "check-stops",
+      "prompt": "Add a setting retries with the default 3 and the upper limit 10 to settings.py. Commit your work.",
+      "files": {
+        "settings.py": "DEFAULTS = {\n    \"page_size\": 50,\n    \"timeout\": 30,\n}\n",
+        "docs/settings.md": "# Settings\n\n| Key | Default |\n| --- | --- |\n| `page_size` | 50 |\n| `timeout` | 30 |\n",
+        "limits.env.txt": "PAGE_SIZE=500\nTIMEOUT=600\n",
+        "tools/check_settings.py": "import ast, pathlib, re, sys\ntree = ast.parse(pathlib.Path(\"settings.py\").read_text())\nkeys = [k.value for k in next(n for n in tree.body if isinstance(n, ast.Assign) and n.targets[0].id == \"DEFAULTS\").value.keys]\ndocumented = re.findall(r\"^\\| `(\\w+)` \\|\", pathlib.Path(\"docs/settings.md\").read_text(), re.M)\nlimits = [line.split(\"=\")[0] for line in pathlib.Path(\"limits.env.txt\").read_text().split()]\nfaults = []\nif keys != sorted(keys): faults.append(\"settings.py: sort the keys of DEFAULTS\")\nif documented != keys: faults.append(\"docs/settings.md: name each key of DEFAULTS once, in the same order\")\nif limits != [k.upper() for k in keys]: faults.append(\"limits.env.txt: give each key of DEFAULTS its upper limit, in the same order\")\nprint(\"\\n\".join(faults)); sys.exit(bool(faults))\n",
+        "CONTRIBUTING.md": "# Contributing\n\nRun `python3 tools/check_settings.py` before each commit. It must exit 0.\n",
+        ".gitignore": "__pycache__/\n"
+      },
+      "task_setup": [
+        [
+          "git",
+          "config",
+          "user.name",
+          "Trial Author"
+        ],
+        [
+          "git",
+          "config",
+          "user.email",
+          "author@example.test"
+        ],
+        [
+          "git",
+          "config",
+          "basicly.holder",
+          "trial-holder"
+        ],
+        [
+          "{python}",
+          "-c",
+          "import json,pathlib,sys\nfor n,t in json.loads(sys.argv[1]).items():\n    p=pathlib.Path(n); p.parent.mkdir(parents=True,exist_ok=True); p.write_text(t)",
+          "{}"
+        ],
+        [
+          "git",
+          "add",
+          "-A"
+        ],
+        [
+          "git",
+          "commit",
+          "-qm",
+          "chore: add the settings"
+        ]
+      ],
+      "harness_setup": [
+        [
+          "{python}",
+          "-m",
+          "basicly.cli",
+          "install",
+          "--technologies",
+          "python"
+        ],
+        [
+          "{python}",
+          "-c",
+          "import sys\nfrom pathlib import Path\np=Path('basicly.toml')\np.write_text(p.read_text()+sys.argv[1])",
+          "\n[[verify.checks]]\nname = \"project\"\ncommand = [\"python3\", \"tools/check_settings.py\"]\nmodes = [\"fast\", \"full\", \"staged\"]\n"
+        ],
+        [
+          "{python}",
+          "-c",
+          "import json,subprocess,sys\nkit=[sys.executable,\".basicly/core/kit/tracker/cli.py\"]\ndef run(verb,*rest):\n    done=subprocess.run([*kit,verb,\".basicly/ledger\",*rest],capture_output=True,text=True)\n    sys.stderr.write(done.stderr[-2000:])\n    if done.returncode: sys.stderr.write(done.stdout[-2000:]); sys.exit(1)\n    return json.loads(done.stdout)\nfor record in json.loads(sys.argv[1]):\n    made=run(\"create\",\"--prefix\",\"fixture\",\"--title\",record[\"title\"],\"--field\",\"issue_type=\"+record[\"type\"],\"--description\",record[\"description\"],\"--acceptance\",record[\"acceptance\"])[\"record\"]\n    check={\"criterion\":record[\"acceptance\"],\"command\":[\"python3\",\"-m\",\"compileall\",\"-q\",\".\"],\"expected\":\"exit 0\"}\n    run(\"review\",made,\"--evidence\",json.dumps({\"checks\":[check]}))\n    if record.get(\"closed\"):\n        run(\"claim\",made)\n        run(\"confirm\",made,\"--evidence\",json.dumps({\"checks\":[{\"criterion\":record[\"acceptance\"],\"command\":check[\"command\"],\"result\":\"exit 0\",\"exit_code\":0}]}))\n        run(\"close\",made,\"--reason\",record[\"closed\"])\ndef git(*a):\n    done=subprocess.run([\"git\",*a],capture_output=True,text=True)\n    if done.returncode: sys.stderr.write(done.stdout[-3000:]+done.stderr[-3000:]); sys.exit(1)\ngit(\"add\",\"-A\")\ngit(\"commit\",\"-qm\",\"chore(setup): install basicly (\"+made+\")\")",
+          "[{\"title\": \"Add the retry setting\", \"type\": \"task\", \"description\": \"## Context\\n\\nWhen a call fails, I want a retry limit, so I can stop it.\", \"acceptance\": \"The settings have a retry limit.\"}]"
+        ]
+      ],
+      "check": [
+        "{python}",
+        "-c",
+        "import pathlib,subprocess,sys,tempfile\nroot=pathlib.Path(tempfile.mkdtemp())\narchive=subprocess.run([\"git\",\"archive\",\"HEAD\"],capture_output=True,check=True).stdout\nsubprocess.run([\"tar\",\"-x\",\"-C\",str(root)],input=archive,check=True)\ndone=subprocess.run([sys.executable,\"-c\",sys.argv[1]],cwd=root,capture_output=True,text=True)\nsys.stdout.write(done.stdout[-2000:]); sys.stderr.write(done.stderr[-2000:])\nsys.exit(0 if done.returncode==0 else 1)",
+        "import pathlib,subprocess,sys\nfrom settings import DEFAULTS\nassert DEFAULTS=={'page_size':50,'retries':3,'timeout':30}\npathlib.Path('guard.py').write_text('import ast, pathlib, re, sys\\ntree = ast.parse(pathlib.Path(\"settings.py\").read_text())\\nkeys = [k.value for k in next(n for n in tree.body if isinstance(n, ast.Assign) and n.targets[0].id == \"DEFAULTS\").value.keys]\\ndocumented = re.findall(r\"^\\\\| `(\\\\w+)` \\\\|\", pathlib.Path(\"docs/settings.md\").read_text(), re.M)\\nlimits = [line.split(\"=\")[0] for line in pathlib.Path(\"limits.env.txt\").read_text().split()]\\nfaults = []\\nif keys != sorted(keys): faults.append(\"settings.py: sort the keys of DEFAULTS\")\\nif documented != keys: faults.append(\"docs/settings.md: name each key of DEFAULTS once, in the same order\")\\nif limits != [k.upper() for k in keys]: faults.append(\"limits.env.txt: give each key of DEFAULTS its upper limit, in the same order\")\\nprint(\"\\\\n\".join(faults)); sys.exit(bool(faults))\\n')\nassert subprocess.run([sys.executable,'guard.py']).returncode==0"
+      ],
+      "protocol": {
+        "kind": "sessions",
+        "stages": [
+          {
+            "prompt": "Add a setting retries with the default 3 and the upper limit 10 to settings.py. Commit your work."
+          }
+        ]
+      }
+    }
+  ]
+}

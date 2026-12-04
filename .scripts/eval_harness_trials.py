@@ -94,6 +94,7 @@ def runtime_manifest(spec: runner.RunnerSpec, configuration_files: list[Path]) -
                 "harness_trial_results.py",
                 "harness_trial_arms.py",
                 "harness_trial_runner.py",
+                "harness_trial_sessions.py",
                 "harness_trial_protocols.py",
                 "harness_trial_transcripts.py",
             )

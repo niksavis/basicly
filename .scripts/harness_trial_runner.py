@@ -24,6 +24,7 @@ from harness_trial_protocols import (
     native_denials,
     observed_session,
 )
+from harness_trial_sessions import run_sessions
 from harness_trial_transcripts import codex_denials
 
 from basicly import runner
@@ -269,6 +270,8 @@ def _run_trial_agent(
         raise ValueError("trial protocol must be an object")
     if protocol.get("kind") == "resume":
         return _resume_trial(spec, case, directory, report, timeout)
+    if protocol.get("kind") == "sessions":
+        return run_sessions(spec, case, directory, report, timeout)
     if protocol.get("kind") != "permission-denial":
         raise ValueError(f"unknown trial protocol: {protocol.get('kind')}")
     if spec.name == "codex":

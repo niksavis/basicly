@@ -67,6 +67,10 @@ def save_execution(
     report["cost_source"] = "client-side CLI estimate" if report["cost"] is not None else "unknown"
     if report.get("protocol", {}).get("kind") == "resume":
         report.update(tokens=None, cost=None, cost_source="unreconciled multi-stage usage")
+    if report.get("protocol", {}).get("kind") == "sessions":
+        report.update(
+            tokens=report["protocol"]["tokens"], cost=None, cost_source="tokens of every session"
+        )
     verify_value_loading(spec, directory / "workspace", report, result)
     if report["model_mismatch"]:
         raise ValueError(report["model_mismatch"])
