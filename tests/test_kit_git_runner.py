@@ -171,6 +171,23 @@ def test_the_callers_repository_variables_do_not_reach_git(
     assert Path(found).resolve() == (repo / ".git").resolve()
 
 
+def test_git_opens_only_the_trackers_own_bare_repository_when_git_refuses_bare_ones(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    own, other = tmp_path / "own.git", tmp_path / "other.git"
+    for bare in (own, other):
+        runner.run(["init", "-q", "--bare", str(bare)], tmp_path)
+    monkeypatch.setenv("GIT_CONFIG_COUNT", "1")
+    monkeypatch.setenv("GIT_CONFIG_KEY_0", "safe.bareRepository")
+    monkeypatch.setenv("GIT_CONFIG_VALUE_0", "explicit")
+
+    runner.own_bare(own)
+
+    assert runner.run(["rev-parse", "--is-bare-repository"], own).strip() == "true"
+    with pytest.raises(runner.GitCommandError):
+        runner.run(["rev-parse", "--is-bare-repository"], other)
+
+
 def test_git_missing_from_path_raises_by_name(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:

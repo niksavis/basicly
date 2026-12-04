@@ -69,6 +69,9 @@ def test_the_fenced_cli_claim_takes_the_agent_session_when_no_tracker_session_is
     repo = _seeded(tmp_path, bare)
     monkeypatch.delenv("BASICLY_TRACKER_SESSION", raising=False)
     monkeypatch.setenv(variable, "agent-7")
+    monkeypatch.setenv("GIT_CONFIG_COUNT", "1")
+    monkeypatch.setenv("GIT_CONFIG_KEY_0", "safe.bareRepository")
+    monkeypatch.setenv("GIT_CONFIG_VALUE_0", "explicit")
 
     began = time.monotonic()
     done = _cli(repo.root, "claim", ".basicly/ledger", repo.record)
