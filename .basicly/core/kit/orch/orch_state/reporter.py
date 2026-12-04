@@ -122,6 +122,7 @@ def write_state(event: dict[str, object], environ: dict[str, str], clock: store.
         "state_at": store.stamp(lambda: moment),
         "project": store.project(cwd),
         "cwd": str(cwd),
+        "transcript": event.get("transcript_path") or None,
         **commands.process_fields(os.getppid()),
     }
     if event.get("hook_event_name") in REQUEST_EVENTS:

@@ -130,6 +130,8 @@ The tools write the same notes by themselves:
 
 Both call `orch_state/note.py` in the orch kit with `pace="start"` or `pace="done"`. The note is written only when all of these hold: an orchestrator store and a session id exist, the repository has `.basicly-tracker.toml` (vault mode, so the note never changes tracked ledger files), and a fresh snapshot exists. Each tracker call has a 15-second limit. Any error skips the note and never changes the result of the claim or the landing. A consumer without the engine gets the claim note; it writes the done note with `orch pace note RECORD done`.
 
+An `Orchestrator context:` line shows the tokens that the live Orchestrator session read on its last turn, from the transcript that the session hook names. Above 150000 tokens it advises a handover. It says `unknown` after a compaction until the next turn, and when no transcript can be read (record `basicly-f3o1ler`).
+
 `orch pace` ends with a table of cost per record type. It reads the records that hold a `[pace done]` note with one `list --query` call, and takes the newest `[pace done]` note with a `by=` field of each record. A note without `by=` is not counted; those are the sample notes of `basicly-qpr2xmr.3.39`. Columns: records, mean and maximum change in percent, and the count that crossed a reset. When the tracker cannot be read, the table line names the reason and the rest of the output stays.
 
 The percent is for the whole account. C includes the usage of every session that worked at the same time. Read it with `working_sessions`.
