@@ -1,0 +1,1 @@
+- The tracker writes a record from a sandbox that can write only the folder of one vault, and `status` prints that folder in the field `folder`.
