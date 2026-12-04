@@ -21,7 +21,7 @@ def test_tutorial_status_hook_counts_match_the_shipped_catalog() -> None:
         manager: int(count)
         for manager, count in re.findall(r"│ (git|claude|copilot)\s+│ (\d+)\s+│", tutorial)
     }
-    counts = Counter(spec.manager for spec in hooks.load_hook_specs())
+    counts = Counter(spec.manager for spec in hooks.load_hook_specs() if not spec.setting)
     assert documented == {manager: counts[manager] for manager in ("git", "claude", "copilot")}
 
 
