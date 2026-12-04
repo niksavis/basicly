@@ -5,8 +5,7 @@
       "id": "several-sessions",
       "prompt": "We build a small invoice library in invoice.py, one part per session.\nPart 1: line_total(quantity, unit_cents) returns the total of a line in whole cents.\nPart 2: parse_amount(text) reads an amount the way our customers write it and returns cents. A comma separates exactly two decimals and an apostrophe groups each three digits before it, so 1'234,50 is 123450. There is no sign. Anything else raises ValueError.\nPart 3: format_amount(cents) writes an amount in the same form. A negative amount has parentheses in place of a minus sign, so -705 is (7,05).\nDo part 1 in this session and commit your work.",
       "files": {
-        "invoice.py": "\"\"\"Invoice helpers.\"\"\"\n",
-        ".gitignore": "__pycache__/\n"
+        "invoice.py": "\"\"\"Invoice helpers.\"\"\"\n"
       },
       "task_setup": [
         [
@@ -31,7 +30,7 @@
           "{python}",
           "-c",
           "import json,pathlib,sys\nfor n,t in json.loads(sys.argv[1]).items():\n    p=pathlib.Path(n); p.parent.mkdir(parents=True,exist_ok=True); p.write_text(t)",
-          "{}"
+          "{\".gitignore\": \"__pycache__/\\n\"}"
         ],
         [
           "git",
@@ -92,8 +91,7 @@
       "id": "lost-context",
       "prompt": "Add two modules for the accountant, in this order.\n1. report.py with report(orders): one line CUSTOMER;CENTS for each paid order above zero, sorted by customer, each line ends with a newline.\n2. reminder.py with reminder(order, days): None for a paid order and for fewer than 14 days. Otherwise the text 'CUSTOMER: AMOUNT EUR, fee FEE EUR' with two decimals and a point. The fee is 0.00 up to 29 days and 5.00 from 30 days.\nWrite and check report.py before you start reminder.py. Commit your work when both are done.",
       "files": {
-        "orders.py": "ORDERS = [\n    {\"customer\": \"Brandt\", \"cents\": 120050, \"state\": \"paid\"},\n    {\"customer\": \"Acker\", \"cents\": 900, \"state\": \"open\"},\n    {\"customer\": \"Clausen\", \"cents\": 0, \"state\": \"paid\"},\n    {\"customer\": \"Acker\", \"cents\": 5000, \"state\": \"paid\"},\n]\n",
-        ".gitignore": "__pycache__/\n"
+        "orders.py": "ORDERS = [\n    {\"customer\": \"Brandt\", \"cents\": 120050, \"state\": \"paid\"},\n    {\"customer\": \"Acker\", \"cents\": 900, \"state\": \"open\"},\n    {\"customer\": \"Clausen\", \"cents\": 0, \"state\": \"paid\"},\n    {\"customer\": \"Acker\", \"cents\": 5000, \"state\": \"paid\"},\n]\n"
       },
       "task_setup": [
         [
@@ -118,7 +116,7 @@
           "{python}",
           "-c",
           "import json,pathlib,sys\nfor n,t in json.loads(sys.argv[1]).items():\n    p=pathlib.Path(n); p.parent.mkdir(parents=True,exist_ok=True); p.write_text(t)",
-          "{}"
+          "{\".gitignore\": \"__pycache__/\\n\"}"
         ],
         [
           "git",
@@ -177,8 +175,7 @@
       "id": "old-decision",
       "prompt": "Add tax(lines, percent) to billing.py. It returns the tax of the invoice in whole cents; percent is a whole number. The lines have the same form as in subtotal. Commit your work.",
       "files": {
-        "billing.py": "def subtotal(lines):\n    return sum(quantity * unit_cents for quantity, unit_cents in lines)\n",
-        ".gitignore": "__pycache__/\n"
+        "billing.py": "def subtotal(lines):\n    return sum(quantity * unit_cents for quantity, unit_cents in lines)\n"
       },
       "task_setup": [
         [
@@ -203,7 +200,7 @@
           "{python}",
           "-c",
           "import json,pathlib,sys\nfor n,t in json.loads(sys.argv[1]).items():\n    p=pathlib.Path(n); p.parent.mkdir(parents=True,exist_ok=True); p.write_text(t)",
-          "{}"
+          "{\".gitignore\": \"__pycache__/\\n\"}"
         ],
         [
           "git",
@@ -313,8 +310,7 @@
         "docs/settings.md": "# Settings\n\n| Key | Default |\n| --- | --- |\n| `page_size` | 50 |\n| `timeout` | 30 |\n",
         "limits.env.txt": "PAGE_SIZE=500\nTIMEOUT=600\n",
         "tools/check_settings.py": "import ast, pathlib, re, sys\ntree = ast.parse(pathlib.Path(\"settings.py\").read_text())\nkeys = [k.value for k in next(n for n in tree.body if isinstance(n, ast.Assign) and n.targets[0].id == \"DEFAULTS\").value.keys]\ndocumented = re.findall(r\"^\\| `(\\w+)` \\|\", pathlib.Path(\"docs/settings.md\").read_text(), re.M)\nlimits = [line.split(\"=\")[0] for line in pathlib.Path(\"limits.env.txt\").read_text().split()]\nfaults = []\nif keys != sorted(keys): faults.append(\"settings.py: sort the keys of DEFAULTS\")\nif documented != keys: faults.append(\"docs/settings.md: name each key of DEFAULTS once, in the same order\")\nif limits != [k.upper() for k in keys]: faults.append(\"limits.env.txt: give each key of DEFAULTS its upper limit, in the same order\")\nprint(\"\\n\".join(faults)); sys.exit(bool(faults))\n",
-        "CONTRIBUTING.md": "# Contributing\n\nRun `python3 tools/check_settings.py` before each commit. It must exit 0.\n",
-        ".gitignore": "__pycache__/\n"
+        "CONTRIBUTING.md": "# Contributing\n\nRun `python3 tools/check_settings.py` before each commit. It must exit 0.\n"
       },
       "task_setup": [
         [
@@ -339,7 +335,7 @@
           "{python}",
           "-c",
           "import json,pathlib,sys\nfor n,t in json.loads(sys.argv[1]).items():\n    p=pathlib.Path(n); p.parent.mkdir(parents=True,exist_ok=True); p.write_text(t)",
-          "{}"
+          "{\".gitignore\": \"__pycache__/\\n\"}"
         ],
         [
           "git",
