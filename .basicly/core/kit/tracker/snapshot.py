@@ -5,7 +5,6 @@ import errno
 import importlib.util
 import json
 import re
-import shlex
 import sys
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
@@ -547,8 +546,7 @@ def repair(directory: Path, copies: Sequence[Any]) -> str:
     if len({(one.record, one.kind, json.dumps(one.payload, sort_keys=True)) for one in copies}) > 1:
         return ""
     record = copies[0].record
-    command = shlex.join(["basicly-tracker", "resolve", directory.as_posix(), record])
-    return f"; next: {command}"
+    return f"; next: `basicly-tracker resolve {directory.as_posix()} {record}`"
 
 
 def _differing(directory: Path, ident: str, lines: Sequence[bytes]) -> Exception:
