@@ -1,1 +1,0 @@
-- `migrate LEDGER --to-vault --retire` removes the frozen `.basicly/ledger-archive` folder after it checks every event against the vault again. Update the tracker kit and `basicly` in every checkout first, because an older version refuses the new marker. (basicly-taa6dud)

@@ -6,7 +6,33 @@ to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## v0.60.0 - 2026-12-04
+
+Delta: v0.59.0..v0.60.0
+
 This release lets a Codex session write to the tracker from its sandbox: the sandbox needs to open only the folder of one vault (basicly-bi81emt.10), and `basicly tracker describe --json --vault-folder` prints that folder (basicly-bi81emt.11). `basicly-tracker mcp-config --client copilot` prints the entry that connects a Copilot session to the tracker (basicly-4zsx3bk.5). Each event in a local ledger now names the session that wrote it (basicly-4zsx3bk.13), and a refused claim prints commands that run as they are (basicly-mz1yxbd, basicly-bi81emt.3). `migrate --to-vault --retire` removes the frozen ledger archive after a check of every event; update every checkout first, because an older version refuses the new marker (basicly-taa6dud). The session start hook runs when the installed basicly is newer than the pinned version (basicly-l1thuf6).
+
+### Added
+
+- `basicly-tracker mcp-config --client copilot` prints the MCP entry for Copilot, and `basicly-tracker init --repo-skills` writes the tracker skill to `.agents/skills`. (basicly-4zsx3bk.5)
+
+- `basicly tracker describe --json --vault-folder` prints the folder of the repository's vault on this machine in the field `folder`. It runs only the installed basicly, so a sandbox launcher can trust the code that answers. (basicly-bi81emt.11)
+
+- `migrate LEDGER --to-vault --retire` removes the frozen `.basicly/ledger-archive` folder after it checks every event against the vault again. Update the tracker kit and `basicly` in every checkout first, because an older version refuses the new marker. (basicly-taa6dud)
+
+### Changed
+
+- Each event that a command writes to a local tracker ledger, except an import, now names the session that wrote it, so the work of Claude Code, Codex and Copilot can be told apart. Version 0.58.1 still reads and writes such a ledger. (basicly-4zsx3bk.13)
+
+### Fixed
+
+- The tracker writes a record from a sandbox that can write only the folder of one vault, and the `status` command of the tracker kit in a repository prints that folder in the field `folder`. (basicly-bi81emt.10)
+
+- A vault claim that loses to another holder now prints one takeover sequence, `unassign ID --take --vault URL, then claim ID --vault URL`, in both the refused text and the `next` field; before, `next` named only the release. (basicly-bi81emt.3)
+
+- The session start hook now runs when the installed basicly is newer than the version a repository pins, and no hook message tells you to install an older basicly. (basicly-l1thuf6)
+
+- A vault claim with no agent session now prints a claim command that runs as it is, with the vault and a new session id, in place of a `NAME` to fill in. (basicly-mz1yxbd)
 
 ## v0.59.0 - 2026-12-04
 

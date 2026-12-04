@@ -1,1 +1,0 @@
-- `basicly tracker describe --json --vault-folder` prints the folder of the repository's vault on this machine in the field `folder`. It runs only the installed basicly, so a sandbox launcher can trust the code that answers.
