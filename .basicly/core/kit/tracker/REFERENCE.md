@@ -44,7 +44,7 @@ Every tracker setting, with its value, its `source` and its `home`. The source i
 
 | Setting | Home |
 | --- | --- |
-| `prefix`, `stale_days`, `mode`, `sections`, `types` | `template.json` in the ledger, committed with it |
+| `prefix`, `stale_days`, `mode`, `sections`, `types`, `overseer_check` | `template.json` in the ledger, committed with it |
 | `holder` | `git config basicly.holder`; `BASICLY_HOLDER` overrides it for one shell |
 | `fold_on_merge` | the read-only post-merge reminder that `init --fold-on-merge` writes |
 | `pin` | `.kit-version` in the ledger, which `init` and `update` write |
@@ -61,6 +61,15 @@ setting with another home is refused with the command that sets it, for example
 
 ```sh
 python3 .basicly/kit/tracker/cli.py config .basicly/ledger set prefix acme
+```
+
+In a repository with a vault, `config set` writes only `overseer_check`. It keeps the value in
+`.basicly-tracker-settings.json`; commit that file, so that each clone uses it. The prefix lives
+in `.basicly-tracker.toml`, and the other settings come from the template that the migration
+stored in the vault. `config` refuses to write those and names their home.
+
+```sh
+python3 .basicly/kit/tracker/cli.py config .basicly/ledger set overseer_check true
 ```
 
 ## Write

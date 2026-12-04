@@ -47,8 +47,6 @@ KNOWN = {
     ("vault", "status"): "basicly-bi81emt.6",
     ("vault", "compact {ledger}"): "basicly-bi81emt.17",
     ("vault", "compact {within}"): "basicly-bi81emt.17",
-    ("vault", "{command} config {shown} set prefix NAME"): "basicly-bi81emt.17",
-    ("vault", "{holders.kit_cli()} config {directory} set prefix {name}"): "basicly-bi81emt.17",
     ("vault", "{runner} import {ledger} {path} --from {source}"): "basicly-bi81emt.17",
     ("ledger", "fsck --vault URL"): "basicly-bi81emt.18",
     ("ledger", "fsck --repair --vault {clone.url}"): "basicly-bi81emt.18",
