@@ -48,8 +48,10 @@ def tokens(path: object) -> int | None:
 
 
 def lines(root: Path | None) -> list[str]:
+    if root is None:
+        return []
     shown = []
-    for session in relay_guard.live_orchestrators(root) if root else []:
+    for session in relay_guard.live_orchestrators(root):
         size = tokens(store.read(store.session_path(root, session)).get("transcript"))
         if size is None:
             shown.append(UNKNOWN)
