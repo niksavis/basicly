@@ -6,7 +6,7 @@ from pathlib import Path
 
 import pytest
 
-from basicly import own_cleanup_run, tracker, worktree
+from basicly import lefthook_binary, own_cleanup_run, tracker, worktree
 from basicly.checkout import git
 from tests.own_cleanup_fixture import (
     ENV,
@@ -14,6 +14,7 @@ from tests.own_cleanup_fixture import (
     Ledger,
     branch_exists,
     cleanup,
+    commit,
     install_ledger,
     land,
     make_lane,
@@ -119,16 +120,39 @@ def test_the_command_has_no_flag_that_skips_the_bundle_or_forces():
 
 
 @pytest.mark.usefixtures("ledger")
-def test_keeps_a_branch_the_worktree_content_check_keeps(main, tmp_path):
-    path, _ = make_lane(main, "lane")
-    other = tmp_path / "other"
-    git(["clone", "-q", str(tmp_path / "origin.git"), str(other)], cwd=tmp_path)
-    for key, value in (("user.name", "Test"), ("user.email", "test@example.invalid")):
-        git(["config", key, value], cwd=other)
-    git(["fetch", "-q", str(main), "harness/lane"], cwd=other)
-    git(["cherry-pick", "-x", "FETCH_HEAD"], cwd=other)
-    git(["push", "-q", "origin", "main"], cwd=other)
+def test_deletes_a_landed_branch_when_main_has_a_newer_version_of_its_file(main, tmp_path):
+    path, head = make_lane(main, "lane")
+    land(main, head)
+    (main / "lane.txt").write_text("newer", encoding="utf-8")
+    git(["commit", "-q", "-a", "-m", "newer"], cwd=main)
+    git(["push", "-q", "origin", "main"], cwd=main)
+    assert "deleted worktree lane" in cleanup(main, tmp_path / "home")
+    assert not path.exists() and not branch_exists(main, "lane")
+
+
+def test_keeps_a_branch_that_moved_after_the_proof(main, ledger, tmp_path, monkeypatch):
+    path, head = make_lane(main, "lane")
+    land(main, head)
+
+    def record(_root, _id, body):
+        if not ledger.comments:
+            commit(path, "later.txt")
+        ledger.comments.append(body)
+
+    monkeypatch.setattr(tracker, "add_comment", record)
     lines = cleanup(main, tmp_path / "home")
-    assert verdict(lines, "lane").endswith(": delete")
-    assert any(line.startswith("kept branch harness/lane: ") for line in lines)
-    assert not path.exists() and branch_exists(main, "lane")
+    assert "kept worktree lane: its branch moved after the check" in lines
+    assert "kept worktree lane" in ledger.comments[1]
+    assert path.exists() and branch_exists(main, "lane")
+
+
+@pytest.mark.usefixtures("ledger")
+def test_keeps_a_branch_that_moves_while_its_worktree_is_removed(main, tmp_path, monkeypatch):
+    path, head = make_lane(main, "lane")
+    land(main, head)
+    monkeypatch.setattr(
+        lefthook_binary, "refuse_cleanup", lambda _main, _name: commit(path, "later.txt")
+    )
+    lines = cleanup(main, tmp_path / "home")
+    assert any(f"kept branch harness/lane: git did not delete it at {head}" in x for x in lines)
+    assert branch_exists(main, "lane")

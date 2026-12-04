@@ -117,18 +117,18 @@ def live_sessions(main: Path, environ: Mapping[str, str]) -> dict[Path, str]:
     return found
 
 
-def _head(main: Path, branch: str) -> str:
+def branch_head(main: Path, branch: str) -> str:
     code, sha = _out(["rev-parse", "--verify", "--quiet", f"refs/heads/{branch}"], main)
     return sha if code == 0 else ""
 
 
-def merged(ctx: Context, branch: str) -> str:
+def merged(ctx: Context, head: str) -> str:
     if not ctx.default:
         return (
             f"not merged: the fetch of {REMOTE} or its default branch failed, "
             "so it was not compared"
         )
-    span = f"{REMOTE}/{ctx.default}...{branch}"
+    span = f"{REMOTE}/{ctx.default}...{head}"
     code, out = _out(["rev-list", "--cherry-pick", "--right-only", span], ctx.main)
     if code != 0:
         return f"not merged: git rev-list --cherry-pick failed: {out}"
@@ -167,7 +167,7 @@ def live(ctx: Context, lane: worktree.Session) -> str:
 
 
 def lane_item(ctx: Context, lane: worktree.Session) -> Item:
-    head = _head(ctx.main, lane.branch)
+    head = branch_head(ctx.main, lane.branch)
     made = lane_owner.owner(worktree.session_file(lane.name, ctx.main))
     item = Item("worktree", lane.name, head, path=lane.worktree_path, branch=lane.branch)
     if not made:
@@ -180,7 +180,7 @@ def lane_item(ctx: Context, lane: worktree.Session) -> Item:
     for reason in (live(ctx, lane), clean(lane.path)):
         if reason:
             return _refused(item, reason)
-    unmerged = merged(ctx, lane.branch) if head else ""
+    unmerged = merged(ctx, head) if head else ""
     bundle = bool(unmerged) and lane.name in ctx.discard
     older = bool(unmerged) and not bundle and _older(ctx, lane)
     if unmerged and not bundle and not older:

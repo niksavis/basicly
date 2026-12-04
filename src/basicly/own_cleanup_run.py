@@ -129,9 +129,23 @@ def _entry(item: Item, bundles: Mapping[str, str]) -> str:
     return text
 
 
-def _branch(main: Path, branch: str) -> bool:
-    ref = ["show-ref", "--verify", "--quiet", f"refs/heads/{branch}"]
-    return git(ref, cwd=main, check=False).returncode == 0
+def _drop_branch(main: Path, item: Item) -> str:
+    ref = f"refs/heads/{item.branch}"
+    used = git(["for-each-ref", "--format=%(worktreepath)", ref], cwd=main, check=False)
+    if used.returncode != 0 or used.stdout.strip():
+        return "another worktree has it checked out, or git could not tell"
+    gone = git(["update-ref", "-d", ref, item.head], cwd=main, check=False)
+    if gone.returncode != 0:
+        return f"git did not delete it at {item.head}: {(gone.stderr or gone.stdout).strip()}"
+    git(["config", "--remove-section", f"branch.{item.branch}"], cwd=main, check=False)
+    return ""
+
+
+def _drop_remote(main: Path, item: Item, lane: worktree.Session | None) -> str:
+    pushed = remote_branches.remote_head(main, item.branch)
+    if pushed and pushed != item.head:
+        return f"it is at {pushed}, not at the proved commit"
+    return remote_branches.reclaim(main, item.branch, lane, worktree.unlanded_paths)
 
 
 def _remove(ctx: Context, item: Item) -> str:
@@ -164,6 +178,8 @@ def _delete(ctx: Context, item: Item) -> str:
             lane_owner.forget(path)
         return f"deleted backup {item.name}"
     lane = worktree.load_session(item.name, ctx.main)
+    if own_cleanup.branch_head(ctx.main, item.branch) != item.head:
+        return f"kept worktree {item.name}: its branch moved after the check"
     try:
         held = _remove(ctx, item)
     except SystemExit as exc:
@@ -171,19 +187,11 @@ def _delete(ctx: Context, item: Item) -> str:
     if held:
         return f"kept worktree {item.name}: {held}"
     note = f"deleted worktree {item.name}"
-    if item.head and _branch(ctx.main, item.branch):
-        base = lane.base if lane else None
-        kept = (
-            ""
-            if item.bundle or item.older
-            else worktree._reclaim_branch(ctx.main, item.branch, base, force=False)
-        )
-        if kept:
+    if item.head:
+        if kept := _drop_branch(ctx.main, item):
             return f"kept branch {item.branch}: {kept}"
-        if item.bundle or item.older:
-            git(["branch", "-D", item.branch], cwd=ctx.main)
-        else:
-            remote = remote_branches.reclaim(ctx.main, item.branch, lane, worktree.unlanded_paths)
+        if not item.bundle and not item.older:
+            remote = _drop_remote(ctx.main, item, lane)
             note += f"; remote branch kept: {remote}" if remote else ""
     lane_owner.forget(worktree.session_file(item.name, ctx.main))
     return note
@@ -239,7 +247,11 @@ def run(
     notes = [_delete(ctx, item) for item in chosen]
     for note in notes:
         out(note)
-    return 1 if any(note.startswith("kept ") for note in notes) else 0
+    kept = [note for note in notes if note.startswith("kept ")]
+    if kept:
+        lines = ["basicly cleanup did not delete these listed items:", *kept]
+        tracker.add_comment(main, record, "\n- ".join(lines))
+    return 1 if kept else 0
 
 
 def cmd_cleanup(args: argparse.Namespace) -> int:
