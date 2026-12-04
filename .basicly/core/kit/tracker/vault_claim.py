@@ -131,12 +131,17 @@ def holder(clone: Any, record: str) -> tuple | None:
     return None if state is None else state.holder
 
 
+def takeover(record: str, vault: str) -> str:
+    release = shlex.join(["unassign", record, "--take", "--vault", vault])
+    return f"{release}, then {shlex.join(['claim', record, '--vault', vault])}"
+
+
 def _held_elsewhere(record: str, vault: str, held: tuple, name: str = "") -> dict[str, object]:
     return {
         "exit": LOST,
         "record": record,
         "holder": {"writer": held[0], "session": held[1], "name": name},
-        "next": f"unassign {record} --take --vault {vault}",
+        "next": takeover(record, vault),
     }
 
 

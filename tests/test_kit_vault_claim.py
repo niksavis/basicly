@@ -4,6 +4,7 @@ import importlib.util
 import itertools
 import json
 import os
+import shlex
 import subprocess
 import sys
 import threading
@@ -176,8 +177,21 @@ def test_claim_vault_through_the_cli_exits_0_then_3_naming_take(
     second = cli.main([*base, "--session", "s2"])
     shown = json.loads(capsys.readouterr().out)
 
+    steps = [shlex.split(step) for step in shown["next"].split(", then ")]
+    ran = []
+    for argv in steps:
+        ran.append(cli.main([*argv, "--state", str(tmp_path / "s"), "--session", "s2"]))
+        capsys.readouterr()
+    clone = vault_claim.vault_clone.locate(tmp_path / "s", str(bare))
+
     assert (first, second) == (0, 3)
-    assert "--take" in shown["next"]
+    assert [argv[:3] for argv in steps] == [
+        ["unassign", "demo-a1b2", "--take"],
+        ["claim", "demo-a1b2", "--vault"],
+    ]
+    assert shown["next"] in shown["refused"]
+    assert ran == [0, 0]
+    assert vault_claim.holder(clone, "demo-a1b2")[1] == "s2"
 
 
 def test_proof_t_exclusive_ten_sessions_claim_one_record_and_exactly_one_wins(
