@@ -175,8 +175,8 @@ def _unsettled(record: str, vault: str, why: str) -> dict[str, object]:
         "record": record,
         "unsettled": why,
         "next": [
-            f"claim {record} --wait --vault {vault}",
-            f"claim {record} --cancel --vault {vault}",
+            vault_queue.share_command(vault),
+            f"claim {record} --vault {vault}",
         ],
     }
 
@@ -362,7 +362,8 @@ def _refresh_join(ask: Ask, budget: _Budget) -> bool:
     budget.refresh_failed = not shown.get("fetched", False)
     budget.add("fetch_lock_wait_s", shown.get("fetch_lock_wait_s"))
     if shown.get("retracted") or vault_clone.unrepaired(ask.clone, ask.runner, budget.left()):
-        raise vault_share.ShareError("the vault dropped seen commits; run fsck --repair --vault")
+        repair = f"run fsck --repair --vault {ask.clone.url}"
+        raise vault_share.ShareError(f"the vault dropped seen commits; {repair}")
     return vault_clone.ended(ask.clone) is not None
 
 

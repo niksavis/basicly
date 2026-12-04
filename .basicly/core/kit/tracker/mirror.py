@@ -116,7 +116,8 @@ def claim_wanted(ledger: Path, start: str, end: bool, stream: Any) -> bool:
         return True
     stream.write(
         f"tracker: this ledger mirrors {held['source']}, which stays the source of truth, so no "
-        f"claim gate is installed; run `sync` to re-import it, and `init --end-mirror` to end it\n"
+        f"claim gate is installed; run `sync {ledger}` to re-import it, and `init --end-mirror` "
+        "to end it\n"
     )
     return False
 

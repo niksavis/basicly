@@ -153,7 +153,7 @@ def install(  # noqa: PLR0913 — one keyword per seam the host injects; a setti
     if directory is None:
         stream.write(
             f"tracker: {root} is not a git checkout, so there is no {HOOK_NAME} to wire; "
-            f"run `compact` yourself after a merge\n"
+            f"run `compact {within}` yourself after a merge\n"
         )
         return 0
     hook = directory / HOOK_NAME
@@ -215,7 +215,7 @@ def pin_ledger(ledger: Path, **options: Any) -> None:
 
 
 NO_FOLD = (
-    "tracker: no post-merge reminder is wired; run `compact` explicitly outside Git hooks, "
+    "tracker: no post-merge reminder is wired; run `compact {ledger}` outside Git hooks, "
     "or pass --fold-on-merge for a read-only reminder\n"
 )
 
@@ -295,8 +295,7 @@ def _fold_script(root: Path, args: argparse.Namespace) -> str:
     if not found:
         raise SystemExit(
             "tracker: the compaction reminder names a tracker file in the repository, and "
-            f"none of {', '.join(args.tracker_at)} exists; install with --sandbox, or run "
-            "`compact` yourself after a merge"
+            f"none of {', '.join(args.tracker_at)} exists; install with --sandbox"
         )
     return found
 
@@ -436,7 +435,7 @@ def main(argv: Any = None) -> int:
             layout=(args.tracker_at, args.managed, hooks),
         )
     if not args.fold_on_merge:
-        sys.stdout.write(NO_FOLD)
+        sys.stdout.write("" if frozen else NO_FOLD.format(ledger=within))
         wired = uninstall_fold(root, dry_run=args.dry_run, stream=sys.stdout, hooks=hooks)
     else:
         wired = install(

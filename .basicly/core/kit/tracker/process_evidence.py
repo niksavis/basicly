@@ -57,7 +57,7 @@ SEMANTIC_FIELDS = frozenset({
     "issue_type",
 })
 MANAGED_FIELDS = frozenset({REVIEW_FIELD, CONFIRMATION_FIELD, landing.FIELD})
-NO_REVIEW = "no review is recorded; run review --evidence"
+NO_REVIEW = "no review is recorded; run `review <ledger> <record> --evidence <json>`"
 
 
 class ProcessEvidenceError(evidence_checks.NextStepsError, events.LedgerError):

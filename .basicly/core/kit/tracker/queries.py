@@ -209,12 +209,12 @@ def blocked(directory: Path | str) -> dict[str, object]:
             "status": view.status,
             "blocked_by": _open_blockers(view, views, vocabulary),
             "children": differential.open_children(record, views, children, vocabulary),
-            **(_elsewhere(record, found) if adrift else {}),
+            **(_elsewhere(directory, record, found) if adrift else {}),
         })
     return vault_pending.annotate(directory, {"count": len(rows), "records": rows})
 
 
-def _elsewhere(record: str, found: Any) -> dict[str, object]:
+def _elsewhere(directory: Path | str, record: str, found: Any) -> dict[str, object]:
     since = ""
     for event in found:
         if event.record == record and event.kind == "status":
@@ -223,7 +223,7 @@ def _elsewhere(record: str, found: Any) -> dict[str, object]:
     return {
         "in_progress_elsewhere": {
             "since": since,
-            "adopt": f"claim {record}",
+            "adopt": f"claim {vault_pending.typed_ledger(directory)} {record}",
         }
     }
 

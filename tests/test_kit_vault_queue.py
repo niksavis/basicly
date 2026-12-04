@@ -139,6 +139,7 @@ def test_a_queued_write_prints_the_count_the_oldest_age_and_who_shares_it(
     assert shown["pending"] == 2
     assert shown["oldest_age_s"] >= 0
     assert "Stop" in shown["share"]
+    assert "`sync --vault " in shown["share"]
     assert [json.loads(line)["kind"] for line in lines] == ["ledger", "ledger"]
     assert [json.loads(line)["ledger"]["kind"] for line in lines] == [cli.events.KIND_NOTE] * 2
     assert len({json.loads(line)["writer"] for line in lines}) == 1

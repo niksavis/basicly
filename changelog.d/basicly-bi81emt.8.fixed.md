@@ -1,0 +1,1 @@
+- The next commands that the tracker prints now run as typed. The version refusal, an unsettled claim, a retracted vault, `blocked`, `refine-sheet` and the import report named commands with a missing argument or an unknown option.

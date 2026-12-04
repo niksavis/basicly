@@ -140,7 +140,7 @@ def test_every_git_call_gets_only_the_time_that_remains(tmp_path: Path, bare: Pa
 
 
 @pytest.mark.parametrize("fetch_s", [0.0, 1.2], ids=["fast-runner", "slow-runner"])
-def test_a_claim_past_its_deadline_exits_4_and_names_wait_and_cancel(
+def test_a_claim_past_its_deadline_exits_4_and_names_the_share_and_the_claim(
     tmp_path: Path, bare: Path, fetch_s: float
 ) -> None:
     clone, state = _machine(tmp_path, bare, "m")
@@ -162,8 +162,10 @@ def test_a_claim_past_its_deadline_exits_4_and_names_wait_and_cancel(
     )
 
     assert shown["exit"] == vault_claim.UNSETTLED
-    assert any("--wait" in step for step in shown["next"])
-    assert any("--cancel" in step for step in shown["next"])
+    assert shown["next"] == [
+        f"sync --vault {clone.url}",
+        f"claim acme-a1b2 --vault {clone.url}",
+    ]
     assert len(_queued(clone)) == 1
 
 
