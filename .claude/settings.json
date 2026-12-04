@@ -47,7 +47,8 @@
       "Bash(basicly tracker write -- review *)",
       "Bash(basicly tracker write -- confirm *)",
       "Bash(basicly tracker write -- close *)",
-      "Bash(basicly tracker write -- comments add *)"
+      "Bash(basicly tracker write -- comments add *)",
+      "Bash(basicly cleanup *)"
     ],
     "deny": [
       "Bash(rm -rf*)",
@@ -99,7 +100,8 @@
       "Read(~/.copilot/config.json)",
       "Read(~/.config/gh/hosts.yml)",
       "Read(~/.claude/.credentials.json)",
-      "Read(~/.codex/auth.json)"
+      "Read(~/.codex/auth.json)",
+      "Bash(basicly cleanup *--force*)"
     ]
   },
   "worktree": {

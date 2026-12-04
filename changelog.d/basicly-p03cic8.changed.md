@@ -1,0 +1,1 @@
+- The permission catalog allows `basicly cleanup` without a prompt and denies its force form.
