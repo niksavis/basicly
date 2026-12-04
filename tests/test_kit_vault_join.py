@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import io
+import shlex
 import shutil
 from pathlib import Path
 from typing import Any
@@ -10,7 +11,7 @@ import pytest
 from basicly import cli as engine
 from tests.kit_deployment_helpers import KIT_RELATIVE, REPO_ROOT, _load
 from tests.test_kit_vault_cli_wiring import LEDGER, _environment
-from tests.test_kit_vault_init import _code_repo, _empty, _run
+from tests.test_kit_vault_init import _code_repo, _empty, _git, _run
 from tests.test_kit_vault_init import cli as kit
 
 __all__ = ["_environment"]
@@ -87,3 +88,63 @@ def test_local_history_is_never_connected_without_a_migration(project: Path) -> 
         engine._setup_tracker(project)
 
     assert (project / LEDGER).is_dir()
+
+
+def _ok(capsys: pytest.CaptureFixture[str], *argv: str) -> dict[str, Any]:
+    code, shown = _run(list(argv), capsys)
+    assert code == 0, shown
+    return shown
+
+
+@pytest.fixture
+def first(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> tuple[Path, str]:
+    vault = _empty(tmp_path)
+    (tmp_path / "web").mkdir()
+    monkeypatch.chdir(_code_repo(tmp_path / "web"))
+    _ok(capsys, "vault-init", "--vault", str(vault), "--prefix", "web", "--yes")
+    made = _ok(capsys, "create", str(LEDGER), "--title", "Save")
+    _ok(capsys, "sync", "--vault", str(vault))
+    (tmp_path / "api").mkdir()
+    monkeypatch.chdir(_code_repo(tmp_path / "api"))
+    return vault, made["record"]
+
+
+def test_a_second_repository_attaches_and_claims_a_record_of_the_first(
+    first: tuple[Path, str], monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    vault, record = first
+    before = _git("rev-parse", "main", cwd=vault)
+    monkeypatch.setenv("BASICLY_TRACKER_SESSION", "second")
+
+    shown = _ok(capsys, "vault-init", "--vault", str(vault), "--prefix", "api")
+
+    assert shown["joins"] == "joins an existing vault"
+    assert (shown["prefixes"], shown["attached"]) == (["web"], False)
+    assert [path.name for path in Path.cwd().iterdir()] == [".git"]
+
+    attached = _ok(capsys, *shlex.split(shown["next"]))
+
+    assert attached["attached"] is True
+    assert _git("rev-parse", "main", cwd=vault) == before
+    assert join.ledger_freeze.check(Path.cwd() / LEDGER) is not None
+    assert _ok(capsys, "claim", str(LEDGER), record)["record"] == record
+
+
+def test_attaching_refuses_a_prefix_of_the_vault_and_a_repository_that_is_no_vault(
+    first: tuple[Path, str], tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    other = _empty(tmp_path, "other.git")
+    work = _code_repo(tmp_path)
+    who = ("-c", "user.name=fixture", "-c", "user.email=fixture@example.invalid")
+    _git(*who, "commit", "-q", "--allow-empty", "-m", "code", cwd=work)
+    _git("push", "-q", str(other), "HEAD:refs/heads/main", cwd=work)
+
+    for vault, reason in ((first[0], "git pull"), (other, "not a tracker vault")):
+        code, shown = _run(
+            ["vault-init", "--vault", str(vault), "--prefix", "web", "--yes"], capsys
+        )
+        assert code == 2
+        assert reason in shown["refused"]
+    assert [path.name for path in Path.cwd().iterdir()] == [".git"]

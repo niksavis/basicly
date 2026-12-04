@@ -106,13 +106,16 @@ def protect() -> argparse.ArgumentParser:
 
 def init() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
-        prog="cli.py vault-init", description="push the genesis into an empty vault repository"
+        prog="cli.py vault-init",
+        description="make a vault in an empty repository, or attach this project to a vault",
     )
     parser.add_argument("verb", choices=["vault-init"], help=argparse.SUPPRESS)
-    parser.add_argument("--vault", help="the git address of an empty repository; asked if absent")
+    parser.add_argument(
+        "--vault", help="the address of an empty repository or a vault; asked if absent"
+    )
     parser.add_argument("--prefix", help="the project prefix to write into .basicly-tracker.toml")
     parser.add_argument(
-        "--yes", action="store_true", help="push after printing what will be pushed"
+        "--yes", action="store_true", help="do what the command prints without this flag"
     )
     parser.set_defaults(command="init-vault", state=None)
     return parser

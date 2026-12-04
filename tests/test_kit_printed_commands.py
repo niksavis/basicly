@@ -205,7 +205,8 @@ def _values(world: World) -> dict[str, str]:
         "{directory.as_posix()} {within} "
         "{vault_pending.typed_ledger(directory)} "
         "{Path(directory).as_posix()} {ledger_freeze.LEDGER.as_posix()}",
-        "demo": "NAME PREFIX PROJECT-PREFIX EXISTING-SESSION {name} {config.prefix} {session}",
+        "demo": "NAME PREFIX PROJECT-PREFIX EXISTING-SESSION {name} {prefix} "
+        "{config.prefix} {session}",
         "claim": "{verb} {args.command}",
         "beads": "{source}",
         ".beads/issues.jsonl": "{path}",
@@ -330,8 +331,8 @@ def test_every_command_built_at_run_time_has_a_case() -> None:
     assert built == COVERED_BY_BUILT | RUNS_NO_TRACKER_COMMAND
 
 
-def test_a_next_step_in_a_vault_names_the_project_ledger(worlds: dict[str, World]) -> None:
-    world = worlds["vault"]
+def test_a_next_step_in_a_vault_names_the_project_ledger(package: Path, tmp_path: Path) -> None:
+    world = _world(tmp_path, package, vault=True)
 
     shown = json.loads(_tracker(world, "refine-sheet", LEDGER))
 
