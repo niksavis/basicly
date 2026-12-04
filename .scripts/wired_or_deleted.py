@@ -76,7 +76,6 @@ BASELINE: frozenset[str] = frozenset({
     "record-field:basicly.policy.WaitEvent.answered_at",
     "record-field:basicly.release.PinSite.occurrences",
     "record-field:basicly.release.ReleasePlan.current_version",
-    "record-field:basicly.release.ReleasePlan.pins",
     "record-field:basicly.release.ReleaseResult.tagged",
     "record-field:basicly.run_record.CostRollup.dispatches",
     "record-field:basicly.run_record.LandedCost.packages",

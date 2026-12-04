@@ -29,8 +29,8 @@ def _globs(value: object) -> re.Pattern[str] | None:
 
 def applies(trigger: dict, base: str, changed: list[str]) -> bool:
     branches = _globs(trigger.get("branches"))
-    tagged = not trigger.keys().isdisjoint({"tags", "tags-ignore"})
-    if branches is None and "branches-ignore" not in trigger and tagged:
+    names_tags = not trigger.keys().isdisjoint({"tags", "tags-ignore"})
+    if branches is None and "branches-ignore" not in trigger and names_tags:
         return False
     if branches is not None and not branches.match(base):
         return False
