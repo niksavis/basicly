@@ -1,1 +1,0 @@
-- `basicly release` pushes the tag only after every workflow that the merge commit starts on the base branch is green. The dry run names those workflows.

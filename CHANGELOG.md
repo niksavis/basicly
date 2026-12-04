@@ -6,7 +6,17 @@ to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## v0.57.11 - 2026-12-04
+
+Delta: v0.57.10..v0.57.11
+
 This patch release makes the tracker search find words in any order. `tracker list --query "conflict merge"` now finds each record that holds both words, so agents and people find a record without its exact words in order. A query can return more records than before, and the `tracker_list` MCP tool returns summaries (basicly-l56ye1i). `basicly release` pushes the tag only after every workflow that the merge commit starts is green, and its dry run names those workflows (basicly-jvcu50i).
+
+### Fixed
+
+- `basicly release` pushes the tag only after every workflow that the merge commit starts on the base branch is green. The dry run names those workflows. (basicly-jvcu50i)
+
+- Tracker search finds words in any order. `tracker list --query "conflict merge"` returns each record that holds both words, or longer words that start with them, in any field or comment. The `tracker_list` MCP tool now returns summaries; use `tracker_show` for detail. (basicly-l56ye1i)
 
 ## v0.57.10 - 2026-12-04
 
