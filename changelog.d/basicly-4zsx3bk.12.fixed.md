@@ -1,0 +1,1 @@
+- A Copilot session can now write to the tracker vault with no setup. Copilot sets a Git option that refuses bare repositories, and the tracker now names its own clone to Git explicitly.

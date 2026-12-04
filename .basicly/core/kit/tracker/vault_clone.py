@@ -44,6 +44,7 @@ SEEN_REF = "refs/basicly/seen"
 RETRACTED_PREFIX = "refs/basicly/retracted/"
 REPAIRED_NAME = "repaired"
 FETCHED_NAME = "fetched"
+PARTIAL_NAME = "clone.partial"
 FETCH_GENERATION_NAME = "fetch.generation"
 VALID_NAME = "valid.ids"
 EVENTS_NAME = "valid.jsonl"
@@ -122,7 +123,10 @@ def locate(state: Path, vault: str) -> Clone:
     _refuse_guarded_vault(vault)
     url, allow_file = vault_source(vault)
     name = hashlib.sha256(url.encode("utf-8")).hexdigest()[:24]
-    return Clone(url, Path(state) / "vaults" / name, allow_file)
+    clone = Clone(url, Path(state) / "vaults" / name, allow_file)
+    git_runner.own_bare(clone.bare)
+    git_runner.own_bare(clone.folder / PARTIAL_NAME)
+    return clone
 
 
 def private(path: Path) -> None:
@@ -159,7 +163,7 @@ def _ensure(clone: Clone, runner: Runner, timeout: float) -> None:
     if (clone.bare / "HEAD").is_file():
         protect(clone)
         return
-    partial = clone.folder / "clone.partial"
+    partial = clone.folder / PARTIAL_NAME
     if partial.exists():
         shutil.rmtree(partial)
     runner(["init", "--bare", "-q", str(partial)], clone.folder, timeout=timeout)
