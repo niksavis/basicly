@@ -72,6 +72,7 @@ from . import (
     release_checks,
     release_delivery,
     release_report,
+    release_resume,
     retention,
     review,
     routing_evals,
@@ -3097,12 +3098,19 @@ def cmd_release(args: argparse.Namespace) -> int:
     except ValueError as error:
         ui.fail(str(error))
         return 1
-    pr = delivery == delivery_pr.ADAPTER and not args.dry_run
     plan = release.plan_release(repo_root, args.version, date=args.date)
     print(f"release:  {plan.current_tag} -> {plan.tag} on {plan.date}")
     sys.stdout.flush()
+    pr = delivery == delivery_pr.ADAPTER
+    resumed = release_resume.attempt(args, repo_root, plan) if pr else None
+    return _release_cut(args, repo_root, plan, pr=pr) if resumed is None else resumed
+
+
+def _release_cut(
+    args: argparse.Namespace, repo_root: Path, plan: release.ReleasePlan, *, pr: bool
+) -> int:
     if args.dry_run:
-        if delivery == delivery_pr.ADAPTER:
+        if pr:
             try:
                 written = [release.VERSION_FILE, release.CHANGELOG_FILE]
                 written += [site.path for site in plan.pins]
@@ -3149,10 +3157,7 @@ def _release_run(
                 repo_root, release_delivery.Release(plan.tag, plan.date, args.issue)
             )
         except delivery_pr.PrDeliveryError as error:
-            print(
-                f"refused:  {error}; the release commit stays on the local base, untagged",
-                file=sys.stderr,
-            )
+            print(f"refused:  {error}", file=sys.stderr)
             return 1
         for step in delivered:
             print(f"step:     {step}")

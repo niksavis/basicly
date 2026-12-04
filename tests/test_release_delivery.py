@@ -97,8 +97,14 @@ def test_a_red_push_run_on_the_merge_commit_creates_no_tag(tmp_path: Path, red: 
 
     gh._merge = merge_then_fail_main
 
-    with pytest.raises(delivery_pr.PrDeliveryError, match="push run on main is not green"):
+    with pytest.raises(delivery_pr.PrDeliveryError, match="push run on main is not green") as said:
         release_delivery.deliver(repo, CUT, gh=gh, clock=CLOCK)
+
+    source = _git(repo, "rev-parse", f"{gh.merged}^2")
+    assert f"{red} run main-run ended failure" in str(said.value)
+    assert f"run git revert {source[:12]}" in str(said.value)
+    assert str(said.value).endswith(f"then run basicly release 9.9.9 --issue {RECORD}")
+    assert "worktree merge" not in str(said.value)
 
     assert _git(repo, "tag", "--list", TAG) == ""
     assert not _git(repo, "ls-remote", "origin", f"refs/tags/{TAG}")

@@ -4,7 +4,7 @@ from pathlib import Path
 
 import pytest
 
-from basicly import cli, release, release_delivery
+from basicly import cli, release, release_delivery, release_resume
 
 
 @pytest.fixture
@@ -140,10 +140,21 @@ def test_a_pr_delivery_leaves_the_tag_to_the_pull_request_merge(
     assert len(delivered) == 1
 
 
+def test_a_resumed_pr_release_returns_its_code_and_cuts_nothing(
+    stub_release: dict, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    (tmp_path / "basicly.toml").write_text('[delivery]\nadapter = "pr"\n', encoding="utf-8")
+    monkeypatch.setattr(release_resume, "attempt", lambda *_a: 7)
+
+    assert cli.main(["release", "0.6.0", "--issue", "x-1"]) == 7
+    assert stub_release == {}
+
+
 def test_the_lander_release_tags_locally_and_delivers_nothing(
     stub_release: dict, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     monkeypatch.setattr(release_delivery, "deliver", lambda *_a: pytest.fail("delivered"))
+    monkeypatch.setattr(release_resume, "attempt", lambda *_a: pytest.fail("resumed"))
 
     assert cli.main(["release", "0.6.0", "--issue", "x-1"]) == 0
 

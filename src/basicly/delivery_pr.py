@@ -31,6 +31,10 @@ class PrDeliveryError(RuntimeError):
     pass
 
 
+class RedPushError(PrDeliveryError):
+    pass
+
+
 @dataclass(frozen=True)
 class Landed:
     commit: str
@@ -173,8 +177,8 @@ def green_after_merge(
     runs = []
     for flow in started(root, base, changed(root, candidate.base, candidate.head), PUSH):
         state = _finished(gh, flow, _run(gh, candidate, flow, clock, PUSH), clock)
-        if refused := ci_landing.verdict(state, candidate, flow, RETRY):
-            raise PrDeliveryError(refused)
+        if refused := ci_landing.outcome(state, flow):
+            raise RedPushError(refused)
         runs.append(str(state.get("url")))
     return tuple(runs)
 

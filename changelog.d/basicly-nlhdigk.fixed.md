@@ -1,0 +1,1 @@
+- `basicly release` with the pr delivery resumes a release whose commit merged but got no tag. When a workflow failed on that commit, the refusal names the way to repair it.
