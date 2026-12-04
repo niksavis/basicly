@@ -1,1 +1,0 @@
-- In a repository with no tracker record, you can commit a basicly upgrade without a claim. A commit that also holds a hand edit or any other file still needs a record.

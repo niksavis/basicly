@@ -6,7 +6,19 @@ to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## v0.57.10 - 2026-12-04
+
+Delta: v0.57.9..v0.57.10
+
 This patch release makes the first steps with basicly easier. A create with no id prefix and a claim with no holder name now print the exact command to run, install says how to add the `basicly` command, and an old Python is told which version it needs. The commit command that install prints leaves out files that you had staged (basicly-o82kmi2). In a repository with no tracker record, you can commit a basicly upgrade without a claim. A commit that also holds a hand edit or any other file still needs a record (basicly-t90rkrp).
+
+### Changed
+
+- New users get commands they can paste: a create with no id prefix and a claim with no holder name the exact command, install says how to add the `basicly` command, and an old Python is told which version it needs. The commit command that install prints leaves out files that you had staged. (basicly-o82kmi2)
+
+### Fixed
+
+- In a repository with no tracker record, you can commit a basicly upgrade without a claim. A commit that also holds a hand edit or any other file still needs a record. (basicly-t90rkrp)
 
 ## v0.57.9 - 2026-12-03
 
