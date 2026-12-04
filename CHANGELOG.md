@@ -6,6 +6,8 @@ to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+This patch release lets agents run `basicly cleanup` without a permission prompt and denies its force form (basicly-p03cic8). `orch decide` now refuses a landing decision that the landing command would refuse: `--close` without `--delivery pr` or `--mode ci`, a lane with merge commits above its base, or a base branch that does not exist (basicly-2dmgp7b).
+
 ## v0.58.0 - 2026-12-04
 
 Delta: v0.57.11..v0.58.0
