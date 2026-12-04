@@ -690,9 +690,9 @@ Measured from the projected files, and regenerated and gated on every commit:
 
 | Surface | size | cap | headroom | lines | line cap |
 | --- | --- | --- | --- | --- | --- |
-| `.claude/CLAUDE.md` (claude) | 10660 characters | 12000 | 1340 | 176 | 200 |
-| `AGENTS.md` (codex) | 10660 bytes | 24576 | 13916 | 176 | 320 |
-| `.github/copilot-instructions.md` (copilot) | 10660 characters | 12000 | 1340 | 176 | 200 |
+| `.claude/CLAUDE.md` (claude) | 10661 characters | 12000 | 1339 | 176 | 200 |
+| `AGENTS.md` (codex) | 10661 bytes | 24576 | 13915 | 176 | 320 |
+| `.github/copilot-instructions.md` (copilot) | 10661 characters | 12000 | 1339 | 176 | 200 |
 
 <!-- docs-claims:end always-on-sizes -->
 
@@ -1477,7 +1477,7 @@ styles. The always-on size of each profile, measured from this repository's proj
 
 | Profile | families | `.claude/CLAUDE.md` | `AGENTS.md` | `.github/copilot-instructions.md` |
 | --- | --- | --- | --- | --- |
-| `full` | instructions, skills, output-styles, agents, hooks, tier, tracker, permissions | 10660 characters | 10660 bytes | 10660 characters |
+| `full` | instructions, skills, output-styles, agents, hooks, tier, tracker, permissions | 10661 characters | 10661 bytes | 10661 characters |
 | `gates-only` | hooks, tier, tracker, permissions | 0 characters | 0 bytes | 0 characters |
 
 <!-- docs-claims:end profile-sizes -->

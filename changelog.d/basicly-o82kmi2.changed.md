@@ -1,1 +1,0 @@
-- New users get commands they can paste: a create with no id prefix and a claim with no holder name the exact command, install says how to add the `basicly` command, and an old Python is told which version it needs. The commit command that install prints leaves out files that you had staged.
