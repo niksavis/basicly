@@ -1,0 +1,1 @@
+- With `overseer_check` set to true in the tracker config, the tracker refuses an `overseer` record without its value sections, a third one in progress, a classifier refusal as its failure, or a close with no after-measurement commit. `orch pace` shows the overseer share of the five_hour window.

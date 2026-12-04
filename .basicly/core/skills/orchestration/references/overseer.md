@@ -20,20 +20,20 @@ The Overseer improves the orchestration and the basicly kit from measured eviden
 
 ## The improvement record
 
-Label it `overseer` and `orchestration-kit` or `harness`. It holds each field:
+Label it `overseer` and `orchestration-kit` or `harness`. Its description holds one section for each heading. The tracker refuses the record while one is missing, when `overseer_check` is true in the tracker config:
 
-| field | what it holds |
+| heading | what it holds |
 | --- | --- |
-| failure | the failure or the cost, in one sentence |
-| evidence | the command and its output; never a Console answer alone; falsify-first passed |
-| metric | the measure, with its unit |
-| baseline | the value now, with its window |
-| target | the value to reach |
-| build cost | five_hour points and USD |
-| revert plan | the revert commit and who orders it |
-| check date | the date of the after-measurement |
+| `## Failure` | the failure or the cost, in one sentence |
+| `## Evidence` | the command and its output; never a Console answer alone; falsify-first passed |
+| `## Metric` | the measure, with its unit |
+| `## Baseline` | the value now, with its window |
+| `## Target` | the value to reach |
+| `## Build cost` | five_hour points and USD |
+| `## Revert plan` | the revert commit and who orders it |
+| `## Check date` | the date of the after-measurement |
 
-Close it only with an after-measurement made by a script, recorded with its commit.
+Close it only with an `## After measurement` section: the script output and the full 40-character commit that recorded it. The tracker refuses the close without that commit. It also refuses a third record in progress and a record whose failure is a classifier refusal or a permission prompt.
 
 ## The limits
 

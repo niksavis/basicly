@@ -20,6 +20,7 @@ from tests.test_orch_pace import (
 )
 
 costs = importlib.import_module("orch_pace.costs")
+share = importlib.import_module("orch_pace.share")
 kit_note = importlib.import_module("orch_state.note")
 
 
@@ -160,3 +161,72 @@ def test_a_landed_vault_claim_asks_for_the_start_pace_note(monkeypatch: pytest.M
         "moment": "start",
     }
     assert callable(seen[1][1]["comment"])
+
+
+def overseer_rules(tmp_path: Path, cap: str) -> Path:
+    root = tmp_path / ".orchestrator"
+    root.mkdir()
+    rules = tmp_path / ".basicly-local" / "overseer" / "rules.md"
+    rules.parent.mkdir(parents=True)
+    rules.write_text(f"---\nfive_hour_share: {cap}\ncadence: 2h\n---\n", encoding="utf-8")
+    return root
+
+
+def test_orch_pace_shows_the_overseer_share_of_this_window(tmp_path: Path) -> None:
+    old = FIVE_RESET - 5 * 3600
+    records = [
+        {
+            "record": "o-1",
+            "fields": {"labels": "overseer,harness"},
+            "comments": [done_note("4.0", "task")],
+        },
+        {
+            "record": "o-2",
+            "fields": {"labels": ["overseer"]},
+            "comments": [done_note("3.5", "bug")],
+        },
+        {
+            "record": "o-3",
+            "fields": {"labels": "overseer"},
+            "comments": [done_note("9.0", "task").replace(str(FIVE_RESET), str(old))],
+        },
+        {"record": "a-1", "fields": {"labels": "harness"}, "comments": [done_note("8.0", "task")]},
+    ]
+    root = overseer_rules(tmp_path, "10")
+    ledger = tracker(tmp_path, FakeList(records))
+
+    shown = share.line(tmp_path, FIVE_RESET, root, ledger)
+
+    assert shown == "overseer share: 7.5 of 10 five_hour points this window, within (o-1, o-2)"
+    records[3]["fields"] = {"labels": "overseer"}
+    over = share.line(tmp_path, FIVE_RESET, root, tracker(tmp_path, FakeList(records)))
+    assert "15.5 of 10" in over
+    assert "the Overseer starts no new record" in over
+
+
+def test_orch_pace_lists_the_ledger_once_for_the_share_and_the_costs(tmp_path: Path) -> None:
+    calls: list[list[str]] = []
+    listing = FakeList([])
+
+    def counted(argv: list[str]) -> str:
+        calls.append(argv)
+        return listing(argv)
+
+    fetch = costs.once(tmp_path, tracker(tmp_path, counted))
+    root = overseer_rules(tmp_path, "10")
+
+    share.line(tmp_path, FIVE_RESET, root, None, fetch)
+    costs.lines(tmp_path, None, fetch)
+
+    assert len(calls) == 1
+
+
+def test_orch_pace_names_a_missing_overseer_share(tmp_path: Path) -> None:
+    root = overseer_rules(tmp_path, "none")
+
+    shown = share.line(tmp_path, FIVE_RESET, root, tracker(tmp_path, FakeList([])))
+
+    assert (
+        shown
+        == "overseer share: no five_hour_share in .basicly-local/overseer/rules.md front matter"
+    )
