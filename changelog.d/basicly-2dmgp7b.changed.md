@@ -1,1 +1,0 @@
-- `orch decide` refuses a `basicly worktree merge` action before the decision is written when `--close` has neither `--delivery pr` nor `--mode ci`, when the lane holds merge commits above its base, or when its base branch does not exist.
