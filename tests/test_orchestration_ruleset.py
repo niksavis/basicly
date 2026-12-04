@@ -74,6 +74,8 @@ def test_each_workspace_rule_of_2026_11_19_has_a_kit_rule(rule_id: str) -> None:
         "overseer-start-and-end-steps",
         "overseer-start-line",
         "overseer-no-identity-source",
+        "overseer-value-check",
+        "overseer-pace-share",
     ],
 )
 def test_each_overseer_rule_of_spec_v3_has_a_kit_rule(rule_id: str) -> None:

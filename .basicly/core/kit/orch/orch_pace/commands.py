@@ -13,7 +13,7 @@ from orch_lessons.log import RefusedError
 from orch_relay import record
 from orch_state import relay_guard, store
 
-from orch_pace import budget, context, costs, plan, snapshot
+from orch_pace import budget, context, costs, plan, share, snapshot
 
 Clock = Callable[[], int]
 MOMENTS = ("start", "done")
@@ -129,7 +129,10 @@ def show(
             ranks = priorities(cwd, tracker)
             lines.append(plan.stop_line(found.projected, members(cwd, environ, ranks), keep))
     lines += context.lines(root)
-    lines += costs.lines(cwd, tracker)
+    fetch = costs.once(cwd, tracker)
+    if five is not None:
+        lines.append(share.line(cwd, int(plan.number(five, "resets_at")), root, tracker, fetch))
+    lines += costs.lines(cwd, tracker, fetch)
     return "\n".join(lines)
 
 

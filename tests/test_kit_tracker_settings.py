@@ -11,7 +11,17 @@ from tests.kit_deployment_helpers import KIT_RELATIVE, REPO_ROOT, _load
 cli = _load(REPO_ROOT / KIT_RELATIVE / "cli.py", "kit_settings_test_cli")
 install_hook = _load(REPO_ROOT / KIT_RELATIVE / "install_hook.py", "kit_settings_test_hook")
 
-SETTINGS = ["fold_on_merge", "holder", "mode", "pin", "prefix", "sections", "stale_days", "types"]
+SETTINGS = [
+    "fold_on_merge",
+    "holder",
+    "mode",
+    "overseer_check",
+    "pin",
+    "prefix",
+    "sections",
+    "stale_days",
+    "types",
+]
 SHAPE = ("--acceptance", "- [ ] it exists", "--requirements", "It exists.")
 
 

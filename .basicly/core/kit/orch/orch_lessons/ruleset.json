@@ -1149,6 +1149,22 @@
       "place": "orch",
       "file": ".basicly/core/kit/orch/orch_relay/start.py",
       "anchor": "no-identity-source"
+    },
+    {
+      "id": "overseer-value-check",
+      "rule": "The tracker refuses a record labelled overseer without its value sections, a third one in progress, a classifier refusal or permission prompt as its failure, and a close without an after-measurement commit.",
+      "source": "overseer-spec-v3, Orchestrator 2026-12-02 (basicly-02fzp7n)",
+      "place": "orch",
+      "file": ".basicly/core/kit/tracker/value_check.py",
+      "anchor": "is labelled {LABEL} and misses its value sections"
+    },
+    {
+      "id": "overseer-pace-share",
+      "rule": "orch pace shows the five_hour points that overseer records spent in this window against five_hour_share.",
+      "source": "overseer-spec-v3, Orchestrator 2026-12-02 (basicly-02fzp7n)",
+      "place": "orch",
+      "file": ".basicly/core/kit/orch/orch_pace/share.py",
+      "anchor": "five_hour points this window"
     }
   ]
 }

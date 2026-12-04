@@ -58,6 +58,7 @@ _IN_TEMPLATE: dict[str, Callable[[str], object]] = {
     "prefix": ids.validate_prefix,
     "sections": _json,
     "stale_days": _json,
+    "overseer_check": _json,
     "types": _json,
 }
 
@@ -99,6 +100,7 @@ def _template_values(template: Any) -> dict[str, object]:
         "prefix": template.prefix or None,
         "sections": list(template.sections),
         "stale_days": template.stale_days,
+        "overseer_check": template.overseer_check,
         "types": {kind: list(headings) for kind, headings in template.types},
     }
 
