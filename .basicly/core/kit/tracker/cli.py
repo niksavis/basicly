@@ -146,6 +146,7 @@ _WRITES: dict[str, Callable[[argparse.Namespace, Any], Sequence[Any]]] = {
         a.record,
         fsck.recovery.Request(tuple(a.sequence), a.reason, tuple(a.evidence)),
         redact=c.redactor,
+        session=commands.vault_write.writing_session(os.environ),
     ),
 }
 

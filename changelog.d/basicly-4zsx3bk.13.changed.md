@@ -1,0 +1,1 @@
+- Each event that a command writes to a local tracker ledger, except an import, now names the session that wrote it, so the work of Claude Code, Codex and Copilot can be told apart. Version 0.58.1 still reads and writes such a ledger.

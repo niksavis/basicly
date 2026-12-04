@@ -1179,6 +1179,7 @@ def append(  # noqa: PLR0913 — every keyword is an injected dependency the kit
     lock_timeout_s: float = DEFAULT_LOCK_TIMEOUT_S,
     writer: str | None = None,
     historical_prose: bool = False,
+    session: str = "",
 ) -> list[Event]:
 
     frozen = _load_sibling("ledger_freeze.py", "basicly_tracker_kit_ledger_freeze")
@@ -1238,6 +1239,7 @@ def append(  # noqa: PLR0913 — every keyword is an injected dependency the kit
                     ts=_stamp(now()),
                     payload=payload,
                     totals=item.totals,
+                    extra={"session": session} if session else {},
                 )
             )
             seen.add(event_id)

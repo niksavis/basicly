@@ -67,7 +67,7 @@ def claim(
     environ = commands.environment()
     if (landed := vault_write.claim(ledger, record, environ, context, take=take)) is not None:
         return landed
-    session = vault_write.redact.text(vault_write.session_of(environ))
+    session = vault_write.writing_session(environ)
     held = _holder_draft(record, holder, take)
     if session:
         held.payload[holders.SESSION_KEY] = session

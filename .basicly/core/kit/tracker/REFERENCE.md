@@ -25,6 +25,7 @@ Reconnect after changing `.basicly-tracker.toml`.
 Set `BASICLY_TRACKER_SESSION` separately for each coding agent session. When it is unset, the kit uses `ORCH_SESSION_ID`, `CODEX_THREAD_ID`, `COPILOT_AGENT_SESSION_ID` or `CLAUDE_CODE_SESSION_ID`, in that order, so a claim and the commit-msg hook of one Codex, Copilot or Claude Code session name the same session.
 Known limit: a Claude Code session that a Codex or Copilot session starts writes under the id of the session that started it. Set `BASICLY_TRACKER_SESSION` for that session.
 Its tools and Git hooks must inherit that same value.
+In a local ledger, each event that a command writes carries this id in its `session` field. An import writes no session.
 Choose the human-readable holder through `BASICLY_HOLDER` or `git config basicly.holder`.
 Never persist one shared session identity for concurrent agents.
 Only a settled successful claim authorizes work.

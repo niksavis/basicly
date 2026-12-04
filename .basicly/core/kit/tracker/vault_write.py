@@ -304,6 +304,10 @@ class Write:
     environ: Mapping[str, str]
 
 
+def writing_session(environ: Mapping[str, str]) -> str:
+    return redact.text(session_of(environ))
+
+
 def land(write: Write, drafts: Sequence[Any], *, repeat: bool = False) -> list:
 
     ledger, given = write.ledger, write.given
@@ -321,7 +325,13 @@ def land(write: Write, drafts: Sequence[Any], *, repeat: bool = False) -> list:
             events, ledger, drafts, repeat=repeat, redact=redactor
         )
         return events.append(
-            ledger, resolved, actor=actor, redact=redactor, held_lock=write.lock, clock=clock
+            ledger,
+            resolved,
+            actor=actor,
+            redact=redactor,
+            held_lock=write.lock,
+            clock=clock,
+            session=writing_session(write.environ),
         )
     clock = target.clock
     minted = _minted(

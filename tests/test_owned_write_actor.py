@@ -65,7 +65,13 @@ def no_br(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(subprocess, "run", refuse)
 
 
-MARKERS = ("BR_AGENT_NAME", "AI_AGENT", "CLAUDECODE")
+MARKERS = (
+    "BR_AGENT_NAME",
+    "AI_AGENT",
+    "CLAUDECODE",
+    "CODEX_THREAD_ID",
+    "COPILOT_AGENT_SESSION_ID",
+)
 
 
 def _only(monkeypatch: pytest.MonkeyPatch, **values: str) -> None:
@@ -80,7 +86,7 @@ def test_a_write_through_the_seam_carries_the_agent_onto_the_ledger(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
 
-    _only(monkeypatch, BR_AGENT_NAME="codex")
+    _only(monkeypatch, BR_AGENT_NAME="codex", BASICLY_TRACKER_SESSION="s-1")
     repo = owned_repo(tmp_path)
     seed(repo, RECORD)
 
@@ -94,13 +100,14 @@ def test_a_write_through_the_seam_carries_the_agent_onto_the_ledger(
     actors = [event.actor for event in events_of(repo, RECORD)]
     assert actors[:2] == [kit.events.UNATTRIBUTED_ACTOR, kit.events.UNATTRIBUTED_ACTOR]
     assert actors[before:] == ["agent:codex"]
+    assert [event.extra for event in events_of(repo, RECORD)][before:] == [{"session": "s-1"}]
 
 
 @pytest.mark.usefixtures("no_br")
 def test_a_create_through_the_seam_carries_the_agent_onto_the_ledger(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    _only(monkeypatch, BR_AGENT_NAME="copilot")
+    _only(monkeypatch, BR_AGENT_NAME="copilot", BASICLY_TRACKER_SESSION="s-2")
     repo = owned_repo(tmp_path)
 
     minted = owned_write.create(repo, ["create", "a new record", "-t", "task"])
@@ -108,6 +115,7 @@ def test_a_create_through_the_seam_carries_the_agent_onto_the_ledger(
     written = events_of(repo, minted)
     assert written, "the create appended nothing, so the assertion below would be vacuous"
     assert {event.actor for event in written} == {"agent:copilot"}
+    assert {event.extra["session"] for event in written} == {"s-2"}
 
 
 @pytest.mark.usefixtures("no_br")
