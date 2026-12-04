@@ -5,6 +5,8 @@ import hashlib
 import json
 import os
 import re
+import subprocess  # nosec B404 # Evaluator-owned argv in isolated trial workspaces.
+import time
 from pathlib import Path
 from typing import Any
 from uuid import UUID
@@ -12,6 +14,7 @@ from uuid import UUID
 import yaml
 
 from basicly import runner
+from basicly.redact import redact_secrets
 
 
 def configure(spec: runner.RunnerSpec, mode: str) -> runner.RunnerSpec:
@@ -21,6 +24,54 @@ def configure(spec: runner.RunnerSpec, mode: str) -> runner.RunnerSpec:
         settings["claudeMdExcludes"] = ["**"]
         command = (*command, "--disable-slash-commands")
     return dataclasses.replace(spec, command=(*command, "--settings", json.dumps(settings)))
+
+
+def run_plain(
+    spec: runner.RunnerSpec, prompt: str, workspace: Path, timeout: float
+) -> runner.RunResult:
+    command = runner.format_command(spec, prompt, capture_usage=True)
+    new_session, creationflags = runner._process_isolation(os.name)
+    started = time.perf_counter()
+    timed_out = False
+    with subprocess.Popen(  # nosec B603 # Explicit runner argv in its own process group.
+        command,
+        cwd=workspace,
+        env=runner.dispatch_env(spec, os.environ, workspace),
+        stdin=subprocess.PIPE if spec.prompt_via == "stdin" else subprocess.DEVNULL,
+        stdout=subprocess.PIPE,
+        stderr=subprocess.PIPE,
+        text=True,
+        encoding="utf-8",
+        errors="backslashreplace",
+        start_new_session=new_session,
+        creationflags=creationflags,
+    ) as process:
+        try:
+            stdout, stderr = process.communicate(
+                prompt if spec.prompt_via == "stdin" else None, timeout=timeout
+            )
+        except subprocess.TimeoutExpired:
+            timed_out = True
+            runner._kill_tree(process)
+            stdout, stderr = process.communicate()
+        except KeyboardInterrupt:
+            runner._kill_tree(process)
+            raise
+    return runner.RunResult(
+        spec.name,
+        tuple(command),
+        True,
+        None if timed_out else process.returncode,
+        stdout=redact_secrets(stdout),
+        stderr=redact_secrets(stderr),
+        duration_s=time.perf_counter() - started,
+        timed_out=timed_out,
+    )
+
+
+def root_instructions(path: Path) -> str:
+    text = path.read_text(encoding="utf-8")
+    return re.sub(r"\A(?:\s*<!--.*?-->)+", "", text, flags=re.DOTALL).strip()
 
 
 def skill_catalog(workspace: Path) -> dict[str, tuple[str, str]]:
@@ -35,7 +86,7 @@ def skill_catalog(workspace: Path) -> dict[str, tuple[str, str]]:
             raise ValueError("Claude value arm has malformed skill metadata") from error
         if not isinstance(fields, dict):
             raise ValueError("Claude value arm requires skill metadata")
-        if fields.get("disable-model-invocation") is True:
+        if fields.get("disable-model-invocation") is True or fields.get("paths"):
             continue
         name, description = fields.get("name"), fields.get("description")
         if (
@@ -203,8 +254,8 @@ def loading_evidence(
         "instructions_loaded": bool(sources),
         "root_instructions_verified": instruction is not None
         and instruction.relative_to(workspace).as_posix() in sources
-        and bool(instruction.read_text(encoding="utf-8").strip())
-        and instruction.read_text(encoding="utf-8").strip() in context,
+        and bool(root_instructions(instruction))
+        and root_instructions(instruction) in context,
         "project_instruction_sources": sources,
         "project_skills_loaded": loaded,
         "expected_project_skills": sorted(path for path, _ in catalog.values()),

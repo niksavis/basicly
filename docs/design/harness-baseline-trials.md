@@ -63,8 +63,7 @@ The mode names come from `.scripts/harness_trial_arms.py`.
 | `full-basicly` | Yes | Yes |
 
 Supply all modes in the same batch.
-A value comparison currently requires Codex.
-Claude needs separate controls for instruction loading before this mode can support it.
+A value comparison requires Codex or Claude.
 Existing snapshots without a mode retain the guidance comparison behavior.
 
 A snapshot contains the mode and an empty `files` object.
@@ -86,6 +85,9 @@ Keep the task brief, model, effort, acceptance command and stopping limits ident
 The installed arms require projected instructions, skills and Git hooks.
 They also require configured verification checks.
 The gates-only arm preserves those files and hooks.
+Harness setup must also commit the installed files and claim a prepared task.
+The installed hooks refuse the final commit without them.
+The cases in `tests/fixtures/harness-value-cases.json` do both.
 Codex uses settings to suppress automatic instruction and skill loading.
 The [official configuration reference](https://learn.chatgpt.com/docs/config-file/config-reference)
 describes `project_doc_max_bytes` and `skills.config`.
@@ -112,6 +114,9 @@ Claude verification reads the native transcript referenced by its session identi
 It checks the initial SDK request against its recorded shape and message references.
 It requires source markers for project instructions.
 It checks model-invoked skill names and descriptions against the installed files.
+It leaves out path-scoped skills because Claude lists them only after a matching file is read.
+It also leaves out the comment at the top of the instruction file.
+The plain Claude arm starts the command directly because the basicly dispatcher needs a tracker.
 Skill discovery does not prove that Claude used a skill correctly.
 It checks requested models and efforts across the recorded SDK requests.
 The initial stream event supplies the workspace and permission mode.

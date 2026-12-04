@@ -14,6 +14,7 @@ from typing import Any
 from uuid import uuid4
 
 from harness_trial_arms import configure_value_arm
+from harness_trial_claude import run_plain
 from harness_trial_evidence import save_execution
 from harness_trial_protocols import (
     Checkpoint,
@@ -258,6 +259,8 @@ def _run_trial_agent(
     timeout: float,
 ) -> runner.RunResult:
     protocol = case.get("protocol")
+    if protocol is None and spec.name == "claude" and case.get("arm_mode") == "plain":
+        return run_plain(spec, case["prompt"], directory / "workspace", timeout)
     if protocol is None:
         return runner.run(
             spec, case["prompt"], directory / "workspace", capture_usage=True, timeout=timeout
