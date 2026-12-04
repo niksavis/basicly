@@ -273,5 +273,5 @@ def _ready_summary(snapshot: Any, imported: list, directory: Path | str) -> dict
         "small": sorted(small),
         "needs_criteria": sorted(owing),
         "in_progress_elsewhere": sorted(elsewhere),
-        "next": f"refine-sheet {directory}" if owing else "ready",
+        "next": f"refine-sheet {directory}" if owing else f"ready {directory}",
     }

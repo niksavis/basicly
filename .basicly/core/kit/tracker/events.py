@@ -1291,8 +1291,8 @@ def _find_line(ledger: Path, event_id: str) -> tuple[Path, str, int, Event]:
                 continue
             if found is not None:
                 raise InvalidEventError(
-                    f"{event_id} has duplicate stored copies; run the tracker kit's `compact` "
-                    "command before withdrawing it so no disclosed copy can remain"
+                    f"{event_id} has duplicate stored copies; run `compact {ledger}` "
+                    "before withdrawing it so no disclosed copy can remain"
                 )
             found = path, text, index, from_json(line)
     if found is not None:

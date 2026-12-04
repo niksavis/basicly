@@ -112,6 +112,11 @@ def present(clone: Any, want: Any, *, clock: Callable[[], float]) -> Path:
     return folder
 
 
+def typed_ledger(directory: Path | str) -> str:
+    viewed = (Path(directory) / PENDING_NAME).is_file()
+    return ".basicly/ledger" if viewed else Path(directory).as_posix()
+
+
 def records(directory: Path | str) -> set[str]:
     marker = Path(directory) / PENDING_NAME
     if not marker.is_file():

@@ -145,8 +145,8 @@ def test_set_holder_refuses_and_names_the_git_config_command(
 @pytest.mark.parametrize(
     ("name", "command"),
     [
-        ("fold_on_merge", "`basicly-tracker update --fold-on-merge`"),
-        ("pin", "`basicly-tracker update`"),
+        ("fold_on_merge", "`basicly-tracker init --scope project --fold-on-merge`"),
+        ("pin", "`basicly-tracker init --scope project`"),
     ],
 )
 def test_set_of_a_setting_the_installer_owns_names_the_installer_command(

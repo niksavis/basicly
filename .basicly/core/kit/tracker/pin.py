@@ -38,5 +38,5 @@ def require(directory: Path | str) -> None:
         f"this ledger pins tracker {held} and this tracker is {KIT_VERSION}; a tracker of "
         f"another version can drop event kinds it does not know, so nothing ran. Install the "
         f"pinned one with `uv tool install --force '{source}'`, or move the repository to "
-        f"{KIT_VERSION} with `basicly-tracker update`"
+        f"{KIT_VERSION} with `basicly-tracker init --scope project`"
     )

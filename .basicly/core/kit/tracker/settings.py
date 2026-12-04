@@ -38,7 +38,7 @@ LEDGER_FILE = "ledger file"
 DEFAULT_SOURCE = "default"
 FOLD_SOURCE = f"git hook {install_hook.HOOK_NAME}"
 TEMPLATE_HOME = f"{templates.TEMPLATE_FILE} in the ledger"
-UPDATE = "basicly-tracker update"
+UPDATE = "basicly-tracker init --scope project"
 
 
 class SettingError(ValueError):

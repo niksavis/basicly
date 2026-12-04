@@ -206,7 +206,7 @@ def test_an_in_progress_record_with_no_holder_is_held_out_of_ready_until_claimed
     _, blocked = _run(capsys, "blocked", str(ledger))
     assert blocked["records"][0]["in_progress_elsewhere"] == {
         "since": "2026-11-10T10:00:00Z",
-        "adopt": "claim smp-4",
+        "adopt": f"claim {ledger.as_posix()} smp-4",
     }
     code, _ = _run(capsys, "claim", str(ledger), "smp-4", "--to", "ada")
     assert code == cli.EXIT_OK
@@ -226,7 +226,10 @@ def test_a_native_in_progress_record_with_no_holder_is_held_out_of_ready_too(
 
     assert _run(capsys, "ready", str(ledger))[1]["count"] == 0
     _, blocked = _run(capsys, "blocked", str(ledger))
-    assert blocked["records"][0]["in_progress_elsewhere"]["adopt"] == "claim smp-4"
+    assert (
+        blocked["records"][0]["in_progress_elsewhere"]["adopt"]
+        == f"claim {ledger.as_posix()} smp-4"
+    )
 
 
 def test_an_imported_assignee_holds_the_record(
@@ -306,5 +309,5 @@ def test_refine_sheet_writes_no_file_when_nothing_owes(
 
     assert code == cli.EXIT_OK
     assert written["records"] == []
-    assert written["next"] == "ready"
+    assert written["next"] == f"ready {(tmp_path / 'ledger').as_posix()}"
     assert not sheet.exists()

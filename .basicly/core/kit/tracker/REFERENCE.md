@@ -216,8 +216,8 @@ With `--vault`, `claim` reserves the record in the vault for this session (`--se
 `BASICLY_TRACKER_SESSION`) within one 30 s deadline that every git call shares. The first valid
 claim in the vault wins. Exit codes: 0 the claim landed; 1 a session, a record id or a repair is
 missing, and the fix is printed; 3 another session holds the record or won it, and the take
-command is printed; 4 the deadline passed and the claim is unsettled, with `--wait` and
-`--cancel` named; 5 the fetch gave no answer within 5 s, nothing is queued and the fetch command
+command is printed; 4 the deadline passed and the claim is unsettled, with the `sync`
+and `claim` commands printed; 5 the fetch gave no answer within 5 s, nothing is queued and the fetch command
 is printed; 6 an internal error, with the log path and `sync`; 7 this session already holds it.
 
 ```sh

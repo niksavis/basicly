@@ -55,7 +55,10 @@ def test_claim_says_no_review_is_recorded(
     record, _ = _card(ledger, capsys)
     code, report = _run(capsys, "claim", str(ledger), record, "--to", "agent")
     assert code == cli.EXIT_REFUSED
-    assert "(no review is recorded; run review --evidence)" in report["refused"]
+    assert (
+        "(no review is recorded; run `review <ledger> <record> --evidence <json>`)"
+        in report["refused"]
+    )
 
 
 def test_claim_says_the_review_is_void_after_a_change(
