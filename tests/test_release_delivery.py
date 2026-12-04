@@ -19,12 +19,28 @@ def _release_commit(repo: Path) -> str:
     return _git(repo, "rev-parse", "HEAD")
 
 
+def _push_workflows(repo: Path) -> None:
+    for name, trigger in (
+        ("compatibility", "branches: [main]"),
+        ("pages", "branches: [main], paths: ['site/**']"),
+        ("release", "tags: ['v*']"),
+    ):
+        flow = repo / ".github" / "workflows" / f"{name}.yml"
+        flow.write_text(f"name: {name}\non:\n  push: {{{trigger}}}\n", encoding="utf-8")
+    _git(repo, "add", "-A")
+    _git(repo, "commit", "-q", "-m", "chore: workflows")
+    _git(repo, "push", "-q", "origin", "main")
+
+
 def test_a_release_merges_through_a_pull_request_and_tags_the_merge_commit(
     tmp_path: Path,
 ) -> None:
     repo = _repo(tmp_path)
+    _push_workflows(repo)
     head = _release_commit(repo)
     gh = Gh(repo)
+    assert release_delivery.awaited(repo, []).endswith(": quality-gates.yml, compatibility.yml")
+    assert release_delivery.awaited(repo, ["site/a"]).endswith(", compatibility.yml, pages.yml")
 
     steps = release_delivery.deliver(repo, CUT, gh=gh, clock=CLOCK)
 
@@ -35,7 +51,7 @@ def test_a_release_merges_through_a_pull_request_and_tags_the_merge_commit(
     assert _git(repo, "ls-remote", "origin", f"refs/tags/{TAG}")
     assert steps[0].endswith(f"tagged {TAG} on it and pushed the tag")
     pushes = [call for call in gh.calls if call[:2] == ["run", "list"] and "push" in call]
-    assert [call[call.index("--commit") + 1] for call in pushes] == [merged]
+    assert [call[call.index("--commit") + 1] for call in pushes] == [merged, merged]
 
 
 def test_a_red_release_run_creates_no_tag(tmp_path: Path) -> None:
@@ -66,17 +82,17 @@ def test_a_release_for_a_pr_delivery_commits_and_leaves_the_tag_to_the_delivery(
     assert "the pr delivery tags the merge commit with v0.6.0" in result.steps[-1]
 
 
-def test_a_red_push_run_on_the_merge_commit_creates_no_tag(tmp_path: Path) -> None:
+@pytest.mark.parametrize("red", ["quality-gates.yml", "compatibility.yml"])
+def test_a_red_push_run_on_the_merge_commit_creates_no_tag(tmp_path: Path, red: str) -> None:
     repo = _repo(tmp_path)
+    _push_workflows(repo)
     _release_commit(repo)
     gh = Gh(repo)
     merge = gh._merge
 
     def merge_then_fail_main(argv: list[str]) -> str | None:
         done = merge(argv)
-        gh.history[gh.merged] = [
-            {**gh.run, "databaseId": 9, "conclusion": "failure", "url": "main-run"}
-        ]
+        gh.flows[red] = {**gh.run, "databaseId": 9, "conclusion": "failure", "url": "main-run"}
         return done
 
     gh._merge = merge_then_fail_main

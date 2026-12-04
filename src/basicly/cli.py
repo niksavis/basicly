@@ -3100,6 +3100,13 @@ def cmd_release(args: argparse.Namespace) -> int:
     print(f"release:  {plan.current_tag} -> {plan.tag} on {plan.date}")
     sys.stdout.flush()
     if args.dry_run:
+        if delivery == delivery_pr.ADAPTER:
+            try:
+                pins = [site.path.as_posix() for site in plan.pins]
+                print(f"tag:      {release_delivery.awaited(repo_root, pins)}")
+            except delivery_pr.PrDeliveryError as error:
+                print(f"refused:  {error}", file=sys.stderr)
+                return 1
         return _release_run(args, repo_root, plan, pr=False)
     try:
         with landing_lock.hold(
