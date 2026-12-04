@@ -156,7 +156,7 @@ def attach(
         "prefix": prefix,
     }
     if not confirmed or ledger is None:
-        named = ["vault-init", "--vault", clone.url, "--prefix", prefix, "--yes"]
-        return {**shown, "attached": False, "next": shlex.join(named)}
+        again = shlex.join(["vault-init", "--vault", clone.url, "--prefix", prefix, "--yes"])
+        return {**shown, "attached": False, "next": again}
     ledger_freeze.freeze(ledger, clone.url, prefix, {})
     return {**shown, "attached": True, "config": str(vault_config.CONFIG_PATH)}
