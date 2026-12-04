@@ -1,1 +1,0 @@
-- The tracker now reads the session id of Codex and Copilot, so each of their writes names its own session. A second session with the same holder name can no longer claim a record that another session holds in a local ledger: pass `--take` for a handover.
