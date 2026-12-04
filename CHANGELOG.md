@@ -6,7 +6,17 @@ to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## v0.58.1 - 2026-12-04
+
+Delta: v0.58.0..v0.58.1
+
 This patch release lets agents run `basicly cleanup` without a permission prompt and denies its force form (basicly-p03cic8). `orch decide` now refuses a landing decision that the landing command would refuse: `--close` without `--delivery pr` or `--mode ci`, a lane with merge commits above its base, or a base branch that does not exist (basicly-2dmgp7b).
+
+### Changed
+
+- `orch decide` refuses a `basicly worktree merge` action before the decision is written when `--close` has neither `--delivery pr` nor `--mode ci`, when the lane holds merge commits above its base, or when its base branch does not exist. (basicly-2dmgp7b)
+
+- The permission catalog allows `basicly cleanup` without a prompt and denies its force form. (basicly-p03cic8)
 
 ## v0.58.0 - 2026-12-04
 
