@@ -154,6 +154,7 @@ def test_status_shows_the_data_age_without_a_network_call(tmp_path: Path, bare: 
 
     shown = _status(clone)
 
+    assert shown["folder"] == str(clone.folder)
     assert shown["fetch_age_s"] is not None
     assert shown["queued"] == 1
     assert shown["oldest_age_s"] is not None

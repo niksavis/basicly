@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import errno
 import importlib.util
 import json
 import os
@@ -108,6 +109,25 @@ def test_the_first_fetch_clones_bare_with_mode_0700_and_the_main_refspec(
     if os.name != "nt":
         assert clone.folder.stat().st_mode & 0o777 == 0o700
         assert (tmp_path / "state").stat().st_mode & 0o777 == 0o700
+
+
+@pytest.mark.skipif(os.name == "nt", reason="Windows state uses access lists, not a mode")
+def test_a_private_folder_changes_its_mode_only_when_it_differs(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    state = tmp_path / "state"
+    vault_clone.private(state)
+    state.chmod(0o755)
+    vault_clone.private(state)
+    repaired = state.stat().st_mode & 0o777
+
+    def read_only(_path: Path, _mode: int) -> None:
+        raise OSError(errno.EROFS, "Read-only file system")
+
+    monkeypatch.setattr(Path, "chmod", read_only)
+    vault_clone.private(state)
+
+    assert repaired == 0o700
 
 
 def test_proof_t_refspec_a_pushed_batch_moves_the_head_and_seen(

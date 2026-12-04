@@ -7,6 +7,7 @@ import json
 import os
 import re
 import shutil
+import stat
 import sys
 import time
 from collections.abc import Callable, Mapping
@@ -129,6 +130,9 @@ def locate(state: Path, vault: str) -> Clone:
     return clone
 
 
+PRIVATE_MODE = 0o700
+
+
 def private(path: Path) -> None:
     if os.name == "nt":
         permissions = _load("windows_permissions.py", "basicly_tracker_kit_windows_permissions")
@@ -150,7 +154,8 @@ def private(path: Path) -> None:
             ) from error
         return
     path.mkdir(parents=True, exist_ok=True)
-    path.chmod(0o700)
+    if stat.S_IMODE(path.stat().st_mode) != PRIVATE_MODE:
+        path.chmod(PRIVATE_MODE)
 
 
 def protect(clone: Clone) -> None:
