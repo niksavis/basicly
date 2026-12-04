@@ -66,7 +66,6 @@ def query_records(
         values.require_status(each)
     records = folded(directory)
     views, _ = views_and_children(directory)
-    needle = query.casefold()
     matched = [
         {
             **(_summary(records[key]) if summary else snapshot.record_to_dict(records[key])),
@@ -75,7 +74,7 @@ def query_records(
         for key in sorted(records)
         if not records[key].tombstoned
         and (wanted is None or records[key].status in wanted)
-        and (not needle or needle in _search_text(records[key]))
+        and matches(records[key], query)
     ]
     return vault_pending.annotate(directory, matched if limit is None else matched[:limit])
 
@@ -102,6 +101,14 @@ def ready_for_delivery(directory: Path | str, limit: int | None = None) -> list[
     ]
     ordered = sorted(rows, key=lambda row: str(row[holders.READY_FIELD]))
     return ordered if limit is None else ordered[:limit]
+
+
+def matches(state: Any, query: str) -> bool:
+    words = query.casefold().split()
+    if not words:
+        return True
+    text = _search_text(state)
+    return all(word in text for word in words)
 
 
 def _search_text(state: Any) -> str:

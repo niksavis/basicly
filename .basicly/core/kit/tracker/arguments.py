@@ -60,7 +60,9 @@ def _listing_filters(parser: Any) -> None:
         "--status", action="append", default=None, help="only records at this status; repeat it"
     )
     parser.add_argument("--limit", type=int, default=None, help="at most this many records")
-    parser.add_argument("--query", default="", help="search current fields and comment history")
+    parser.add_argument(
+        "--query", default="", help="find records that hold every word, in any order"
+    )
     parser.add_argument(
         "--summary", action="store_true", help="omit prose and history; fetch detail with show"
     )

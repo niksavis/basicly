@@ -1,0 +1,1 @@
+- Tracker search finds words in any order. `tracker list --query "conflict merge"` returns each record that holds both words, in any field or comment. A query no longer matches as one phrase, so it can return more records.

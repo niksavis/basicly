@@ -18,7 +18,12 @@ SHAPE = {
 }
 TOOLS = {
     "ready": ("Read the ranked ready set and holders.", {}, (), True),
-    "list": ("Find records in the bound project.", {"query": _string("Search text.")}, (), True),
+    "list": (
+        "Find records in the bound project.",
+        {"query": _string("Words in any order.")},
+        (),
+        True,
+    ),
     "show": (
         "Read a record, its process evidence and history.",
         {

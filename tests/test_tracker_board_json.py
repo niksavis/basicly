@@ -186,7 +186,7 @@ def test_board_filters_search_carried_comment_history_and_allow_an_empty_limit(
     monkeypatch.chdir(repo)
     command = ["tracker", "list", "--json", "--all-projects"]
 
-    assert cli.main([*command, "--query", "carried through the vault", "--status", "open"]) == 0
+    assert cli.main([*command, "--query", "vault carried first", "--status", "open"]) == 0
 
     found = json.loads(capsys.readouterr().out)
     assert [row["id"] for row in found["records"]] == [FIRST]

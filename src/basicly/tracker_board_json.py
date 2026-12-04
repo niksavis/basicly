@@ -1,6 +1,5 @@
 from __future__ import annotations
 
-import json
 import time
 from datetime import UTC, datetime
 from pathlib import Path
@@ -70,12 +69,11 @@ def report(
     ready = _ready(view, found, published, ledger, config.prefix)
     canonical = view.vault_fold.fold(published).records
     records = []
-    needle = query.casefold()
+    matches = owned_store.packaged_kit("queries").matches
     for record, state in sorted(states.items()):
         if state.tombstoned or (status is not None and state.status not in status):
             continue
-        searchable = [record, state.status, *state.fields.values(), *state.comments]
-        if needle and needle not in json.dumps(searchable, ensure_ascii=False).casefold():
+        if not matches(state, query):
             continue
         owner = canonical.get(record)
         holder = owner.holder if owner is not None else None

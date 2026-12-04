@@ -160,7 +160,8 @@ python3 .basicly/kit/tracker/cli.py close .basicly/ledger <id> --reason "<what s
 ## Read only what you need
 
 Use `list <ledger> --summary --query "<words>"` to search all current fields and
-comment history without downloading that prose for every match. `--status` and
+comment history without downloading that prose for every match. A match holds every word,
+in any order. `--status` and
 `--limit` still apply. Use `show <ledger> <id>` for the complete canonical record.
 The board uses the same summaries and retrieves full detail when a card opens.
 Its Show more action makes every result reachable; closed records remain searchable.
