@@ -15,6 +15,7 @@ from basicly import workflow_triggers
         ("{branches-ignore: [main]}", False),
         ("{branches-ignore: [next]}", True),
         ("{tags: ['v*']}", False),
+        ("{tags-ignore: ['v*']}", False),
         ("{branches: [main], tags: ['v*']}", True),
         ("{paths: ['site/**']}", False),
         ("{paths-ignore: ['src/**']}", False),

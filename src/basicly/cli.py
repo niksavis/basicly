@@ -3102,8 +3102,10 @@ def cmd_release(args: argparse.Namespace) -> int:
     if args.dry_run:
         if delivery == delivery_pr.ADAPTER:
             try:
-                pins = [site.path.as_posix() for site in plan.pins]
-                print(f"tag:      {release_delivery.awaited(repo_root, pins)}")
+                written = [release.VERSION_FILE, release.CHANGELOG_FILE]
+                written += [site.path for site in plan.pins]
+                paths = [path.as_posix() for path in written]
+                print(f"tag:      {release_delivery.awaited(repo_root, paths)}")
             except delivery_pr.PrDeliveryError as error:
                 print(f"refused:  {error}", file=sys.stderr)
                 return 1
