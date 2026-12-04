@@ -435,7 +435,7 @@ def main(argv: Any = None) -> int:
             layout=(args.tracker_at, args.managed, hooks),
         )
     if not args.fold_on_merge:
-        sys.stdout.write("" if frozen else NO_FOLD.format(ledger=within))
+        sys.stdout.write(NO_FOLD.format(ledger=within))
         wired = uninstall_fold(root, dry_run=args.dry_run, stream=sys.stdout, hooks=hooks)
     else:
         wired = install(

@@ -68,7 +68,8 @@ def in_text(text: str, verbs: frozenset[str]) -> Iterator[str]:
         if re.fullmatch(r"(?:\{[^{}]*\} ?)+", command) or first in OTHER_TOOLS:
             continue
         known = re.match(rf"(?:{verb}) ", command) or re.match(rf"{TOOL} ", command)
-        if known or (span.group(1) and re.fullmatch(r"[a-z][a-z-]+(?: .*)?", command)):
+        told = span.group(1) or " --" in command
+        if known or (told and re.fullmatch(r"[a-z][a-z-]+(?: .*)?", command)):
             yield command
     if re.fullmatch(rf"(?:{TOOL} )?(?:{verb})(?: {ARGUMENT})+", text) or re.match(
         rf"{TOOL} (?:{verb}) ", text

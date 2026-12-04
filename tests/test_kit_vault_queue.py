@@ -139,10 +139,18 @@ def test_a_queued_write_prints_the_count_the_oldest_age_and_who_shares_it(
     assert shown["pending"] == 2
     assert shown["oldest_age_s"] >= 0
     assert "Stop" in shown["share"]
-    assert "`sync --vault " in shown["share"]
     assert [json.loads(line)["kind"] for line in lines] == ["ledger", "ledger"]
     assert [json.loads(line)["ledger"]["kind"] for line in lines] == [cli.events.KIND_NOTE] * 2
     assert len({json.loads(line)["writer"] for line in lines}) == 1
+
+
+def test_a_queued_write_names_a_share_command_the_kit_has(
+    tmp_path: Path, origin: Vault, capsys: pytest.CaptureFixture[str]
+) -> None:
+    _code, shown = _comment(tmp_path, origin, "first", capsys)
+
+    assert "`share --vault" not in shown["share"]
+    assert "`sync --vault " in shown["share"]
 
 
 @pytest.mark.parametrize("name", ["CI", "BASICLY_TRACKER_EPHEMERAL"])

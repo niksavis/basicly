@@ -140,6 +140,16 @@ def package(tmp_path_factory: pytest.TempPathFactory) -> Path:
     return site
 
 
+def _installed_for_the_user(folder: Path) -> None:
+    folder.mkdir()
+    run = f'"{sys.executable}" -c "{MAIN}"'
+    launchers = {"": f'#!/bin/sh\nexec {run} "$@"\n', ".cmd": f"@{run} %*\n"}
+    for suffix, text in launchers.items():
+        launcher = folder / f"basicly-tracker{suffix}"
+        launcher.write_text(text, encoding="utf-8")
+        launcher.chmod(0o755)
+
+
 def _world(root: Path, package: Path, *, vault: bool) -> World:
     code, home, bare = root / "code", root / "home", root / "vault.git"
     home.mkdir()
@@ -157,6 +167,8 @@ def _world(root: Path, package: Path, *, vault: bool) -> World:
         BASICLY_TRACKER_EPHEMERAL="1",
         BASICLY_HOLDER="consumer",
     )
+    _installed_for_the_user(root / "bin")
+    env["PATH"] = os.pathsep.join((str(root / "bin"), env["PATH"]))
     world = World(code, str(bare), "", env)
     made = ["git", "init", "--bare", "-q", "-b", "main", str(bare)]
     for argv in (["git", "init", "-q", str(code)], made):
@@ -297,12 +309,15 @@ def test_a_command_that_breaks_is_a_fault(
     assert fault(done).startswith(told)
 
 
-def test_a_new_printed_command_is_collected_with_its_place() -> None:
-    source = 'def refuse(record):\n    return f"held; run `claim {record} --wait`"\n'
+@pytest.mark.parametrize(
+    "command", ["claim {record} --wait", "share --vault", "basicly-tracker no-such-verb"]
+)
+def test_a_new_printed_command_is_collected_with_its_place(command: str) -> None:
+    source = f'def refuse(record):\n    return f"held by another, or `{command}` in the vault"\n'
 
     found = list(printed_commands.in_source(source, "new.py", frozenset(VERBS)))
 
-    assert found == [Printed("claim {record} --wait", "new.py:2", False)]
+    assert found == [Printed(command, "new.py:2", False)]
 
 
 def test_every_command_built_at_run_time_has_a_case() -> None:
