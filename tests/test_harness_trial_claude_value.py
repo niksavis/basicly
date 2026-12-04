@@ -59,7 +59,7 @@ def test_claude_value_trials_accept_only_verified_loading_and_retain_usage(
     ) -> runner.RunResult:
         assert "--permission-prompts" in spec.command
         assert prompt == selected["prompt"]
-        assert kwargs["capture_usage"] is True
+        assert kwargs["capture_usage"] is (mode != "plain")
         path, _, result = native_trace(
             cwd, tmp_path / "config/projects", loaded=mode == "full-basicly"
         )
@@ -85,7 +85,15 @@ def test_claude_value_trials_accept_only_verified_loading_and_retain_usage(
             stdout="\n".join(json.dumps(event) for event in events),
         )
 
+    def run_direct(
+        spec: runner.RunnerSpec, prompt: str, cwd: Path, timeout: float
+    ) -> runner.RunResult:
+        assert mode == "plain"
+        assert timeout > 0
+        return run_fixture(spec, prompt, cwd, capture_usage=False)
+
     monkeypatch.setattr(runner, "run", run_fixture)
+    monkeypatch.setattr(module, "run_plain", run_direct)
     spec = runner.RunnerSpec(
         "claude",
         command=("claude", "-p", "{prompt}"),

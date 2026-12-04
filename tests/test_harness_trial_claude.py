@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import importlib
 import json
+import sys
 from pathlib import Path
 from typing import Any
 
@@ -248,3 +249,38 @@ def test_claude_loading_does_not_treat_quoted_instruction_text_as_loaded_memory(
     path.write_text("\n".join(json.dumps(row) for row in rows))
     evidence = module().loading_evidence(workspace, SESSION, result, sessions=tmp_path / "sessions")
     assert evidence["instructions_loaded"] is False
+
+
+@pytest.mark.parametrize("changed", [False, True])
+def test_claude_loading_ignores_only_what_the_host_leaves_out(
+    tmp_path: Path, changed: bool
+) -> None:
+    workspace = tmp_path / "workspace"
+    installation(workspace)
+    text = "Other instructions" if changed else "Unique repository instructions"
+    (workspace / ".claude/CLAUDE.md").write_text(f"<!-- generated -->\n\n{text}\n")
+    for name, extra in [("scoped", "paths: '**/*.py'\n"), *([("unscoped", "")] if changed else [])]:
+        skill = workspace / f".claude/skills/{name}/SKILL.md"
+        skill.parent.mkdir()
+        skill.write_text(f"---\nname: {name}\ndescription: A {name} skill\n{extra}---\nBody.\n")
+    _, _, result = native_trace(workspace, tmp_path / "sessions", loaded=True)
+
+    evidence = module().loading_evidence(workspace, SESSION, result, sessions=tmp_path / "sessions")
+
+    assert evidence["root_instructions_verified"] is not changed
+    same = evidence["project_skills_loaded"] == evidence["expected_project_skills"]
+    assert same is not changed
+
+
+@pytest.mark.parametrize("seconds", [0, 30])
+def test_claude_plain_run_needs_no_tracker_and_reports_a_timeout(
+    tmp_path: Path, seconds: int
+) -> None:
+    script = f"import sys,time; print(sys.argv[-1], flush=True); time.sleep({seconds})"
+    spec = runner.RunnerSpec("claude", command=(sys.executable, "-c", script, "{prompt}"))
+
+    result = module().run_plain(spec, "the brief", tmp_path, 3)
+
+    assert result.stdout.strip() == "the brief"
+    assert result.timed_out is bool(seconds)
+    assert result.returncode == (None if seconds else 0)

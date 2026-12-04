@@ -237,7 +237,7 @@ def test_committed_value_cases_separate_task_and_harness_setup() -> None:
     select_setup = importlib.import_module("harness_trial_arms").select_setup
     path = Path(__file__).resolve().parent / "fixtures/harness-value-cases.json"
     cases = json.loads(path.read_text(encoding="utf-8"))["cases"]
-    assert [item["id"] for item in cases] == ["docs-only", "repair"]
+    assert [item["id"] for item in cases] == ["docs-only", "repair", "cross-file"]
     for item in cases:
         plain = select_setup(item, "plain")["setup"]
         assert plain == item["task_setup"]
