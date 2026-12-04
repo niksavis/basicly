@@ -6,6 +6,8 @@ to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+This release makes one shared tracker work for more agents and more repositories. Two people or two machines that each add a child to one record no longer get the same id, which hid one of the two tasks (basicly-bi81emt.13). `vault-init --vault ADDRESS --prefix NAME` now also attaches a second repository to an existing vault, and shows the projects in it before it changes anything (basicly-bi81emt.2). The next commands that the tracker prints run as typed (basicly-bi81emt.8). `config .basicly/ledger set overseer_check true` switches on a check of `overseer` records (basicly-02fzp7n.4), also in a repository with a vault, where the new file `.basicly-tracker-settings.json` must be committed (basicly-0v388d4).
+
 ## v0.60.0 - 2026-12-04
 
 Delta: v0.59.0..v0.60.0
