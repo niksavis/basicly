@@ -45,7 +45,11 @@ def _load_shaping():
 ledger_keys = _load_kit("ledger_keys.py", "basicly_tracker_kit_ledger_keys")
 events = _load_kit("events.py", "basicly_tracker_kit_events")
 migrate = SimpleNamespace(
-    **{name: getattr(ledger_keys, name) for name in dir(ledger_keys) if name.isupper()},
+    PROVENANCE_KEY=ledger_keys.PROVENANCE_KEY,
+    RESERVED_KEYS=ledger_keys.RESERVED_KEYS,
+    EDGE_FROM=ledger_keys.EDGE_FROM,
+    EDGE_TO=ledger_keys.EDGE_TO,
+    EDGE_TYPE=ledger_keys.EDGE_TYPE,
     KIND_EDGE=events.KIND_EDGE,
 )
 shaping = _load_shaping()
