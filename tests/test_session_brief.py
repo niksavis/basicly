@@ -303,3 +303,29 @@ def test_a_brief_older_than_seven_days_is_not_shown(clone: tuple[Path, Path]) ->
 
     assert "> build the login page" in at(6)
     assert at(8) == ""
+
+
+@pytest.mark.parametrize("reverse", [False, True], ids=["name-order", "reverse-order"])
+def test_two_briefs_saved_in_one_second_show_in_order_whatever_the_directory_order(
+    clone: tuple[Path, Path], monkeypatch: pytest.MonkeyPatch, reverse: bool
+) -> None:
+    main, other = clone
+    _switch_on(main, other)
+    briefs = _load(KIT / "briefs.py", "session_brief_tie_briefs")
+    listed = Path.glob
+
+    def ordered(self: Path, pattern: str) -> Any:
+        return iter(sorted(listed(self, pattern), reverse=reverse))
+
+    monkeypatch.setattr(Path, "glob", ordered)
+    environ = dict(os.environ)
+    second = 1796490000.0
+    host = briefs.Host(environ, lambda: second, lambda _record: "open", "forget")
+
+    briefs.save(main, "first", "build the login page", environ, lambda: second)
+    briefs.show(other, "second", host)
+    briefs.save(other, "second", "continue with the form", environ, lambda: second)
+    shown = briefs.show(main, "third", host)
+
+    assert "> continue with the form" in shown
+    assert shown.index("> build the login page") < shown.index("> continue with the form")
