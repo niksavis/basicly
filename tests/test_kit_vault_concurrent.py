@@ -5,6 +5,7 @@ import os
 import subprocess
 import sys
 import threading
+import time
 from pathlib import Path
 from typing import Any
 
@@ -185,3 +186,58 @@ def test_two_holders_race_for_one_record_and_the_second_is_refused_by_name(
     assert refused["record"] == record
     assert refused["holder"]["name"] == f"holder {winner}", refused
     assert refused["next"], refused
+
+
+def _cut_off(vault: Path, aside: Path) -> None:
+    aside.mkdir()
+    for part in ("objects", "refs", "HEAD"):
+        (vault / part).rename(aside / part)
+
+
+def _offline_sync(tmp_path: Path, bare: Path, *, queued: bool) -> subprocess.CompletedProcess:
+    root = _clone_repo(tmp_path, "alpha", bare)
+    env = _machine_env(tmp_path, "alpha", "holder alpha")
+    made = _as(
+        root,
+        env,
+        "create",
+        LEDGER,
+        "--title",
+        "An offline task",
+        "--field",
+        "issue_type=task",
+        "--description",
+        TRIGGER,
+        "--acceptance",
+        CRITERION,
+    )
+    record = json.loads(made.stdout)["record"]
+    _cut_off(bare, tmp_path / "aside")
+    if queued:
+        noted = _as(root, env, "comment", LEDGER, record, "an offline note")
+        assert noted.returncode == 0, noted.stdout + noted.stderr
+    return _as(root, env, "sync", "--vault", str(bare), "--urgent", "--deadline", "5")
+
+
+def test_an_offline_sync_with_an_empty_queue_names_the_failed_fetch_and_exits_1(
+    tmp_path: Path, bare: Path
+) -> None:
+    started = time.monotonic()
+    done = _offline_sync(tmp_path, bare, queued=False)
+
+    assert time.monotonic() - started < 15
+    assert done.returncode == 1, done.stdout + done.stderr
+    refused = json.loads(done.stdout)["refused"]
+    assert "could not fetch the vault head" in refused
+    assert "0 events stay queued" in refused
+
+
+def test_an_offline_sync_with_queued_writes_names_the_queue_and_exits_1(
+    tmp_path: Path, bare: Path
+) -> None:
+    started = time.monotonic()
+    done = _offline_sync(tmp_path, bare, queued=True)
+
+    assert time.monotonic() - started < 15
+    assert done.returncode == 1, done.stdout + done.stderr
+    assert "1 events stay queued" in json.loads(done.stdout)["refused"]
