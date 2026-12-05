@@ -312,7 +312,6 @@ def cmd_sync(_args: argparse.Namespace) -> int:
 
 HANDLERS: dict[str, Callable[[argparse.Namespace], int]] = {
     "ready": cmd_ready,
-    "sync": cmd_sync,
     "blocked": cmd_blocked,
     "stats": cmd_stats,
     "show": cmd_show,

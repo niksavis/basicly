@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import argparse
 import json
 import time
 from pathlib import Path
@@ -124,7 +125,7 @@ def test_tracker_sync_fetches_now_and_reports_the_head(
     _push(tmp_path, bare, "m1", _carry(_record("acme-a1")))
     _repository(tmp_path, bare, monkeypatch)
 
-    assert tracker_query.HANDLERS["sync"](None) == 0
+    assert tracker_query.cmd_sync(argparse.Namespace()) == 0
 
     report = json.loads(capsys.readouterr().out)
     assert report["fetched"] is True
@@ -139,7 +140,7 @@ def test_tracker_ready_prints_the_view_age_to_stderr_and_keeps_stdout_json(
 ) -> None:
     _push(tmp_path, bare, "m1", _carry(_record("acme-a1")))
     _repository(tmp_path, bare, monkeypatch)
-    args = type("Args", (), {"json": True, "limit": None, "all_projects": False})()
+    args = argparse.Namespace(json=True, limit=None, all_projects=False)
     assert tracker_query.HANDLERS["ready"](args) == 0
     capsys.readouterr()
     real = time.time
@@ -158,5 +159,5 @@ def test_tracker_sync_names_the_missing_vault_and_fails(
     (tmp_path / ".git").mkdir()
     monkeypatch.chdir(tmp_path)
 
-    assert tracker_query.HANDLERS["sync"](None) == 1
+    assert tracker_query.cmd_sync(argparse.Namespace()) == 1
     assert "names no vault" in capsys.readouterr().err
