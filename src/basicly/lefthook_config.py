@@ -44,11 +44,13 @@ INSTALLED = (
 )
 INTERPRETER = hook_python.COMMAND
 GUARD_DISPATCH = "guard"
+GUARD_PROJECT_DISPATCH = "guard-project"
 GIT_MANAGER = "git"
 CLAUDE_MANAGER = "claude"
 COPILOT_MANAGER = "copilot"
 CODEX_MANAGER = "codex"
 HOOK_MANAGERS = (GIT_MANAGER, CLAUDE_MANAGER, CODEX_MANAGER, COPILOT_MANAGER)
+GUARD_STAGES = ("pretooluse", "posttooluse", "sessionstart", "userpromptsubmit")
 
 
 @dataclass(frozen=True)
@@ -69,12 +71,13 @@ class HookSpec:
 def hook_dispatch(entry: dict, manager: str, manifest: Path) -> str:
     dispatch = str(entry.get("dispatch", ""))
     if dispatch and (dispatch, manager, entry["stage"]) not in {
-        (GUARD_DISPATCH, CLAUDE_MANAGER, "pretooluse"),
-        (GUARD_DISPATCH, CLAUDE_MANAGER, "sessionstart"),
+        *((GUARD_DISPATCH, CLAUDE_MANAGER, stage) for stage in GUARD_STAGES),
+        (GUARD_PROJECT_DISPATCH, CLAUDE_MANAGER, "pretooluse"),
     }:
         raise ValueError(
             f"{manifest}: hook '{entry['id']}' has dispatch {dispatch!r}; "
-            f"allowed: {GUARD_DISPATCH!r} on a {CLAUDE_MANAGER} pretooluse or sessionstart hook"
+            f"allowed: {GUARD_DISPATCH!r} on a {CLAUDE_MANAGER} hook, "
+            f"or {GUARD_PROJECT_DISPATCH!r} on a {CLAUDE_MANAGER} pretooluse hook"
         )
     return dispatch
 

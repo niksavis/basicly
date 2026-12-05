@@ -27,6 +27,7 @@ is needed:
 uv sync --group dev        # create or sync the dev environment
 uv run python src/basicly/lefthook_artifacts.py --download
 uv run basicly hooks-build # activate the git gates
+npm ci                     # install markdownlint-cli2 for the pre-commit markdown check
 ```
 
 Repeat `uv sync --group dev` after source updates. The project cache key includes

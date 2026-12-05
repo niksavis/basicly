@@ -63,11 +63,7 @@ def matches(spec: dict, payload: dict) -> bool:
 
 
 def guard_runs(spec: dict) -> bool:
-    return (
-        spec["manager"] == "claude"
-        and spec["stage"] in {"pretooluse", "sessionstart"}
-        and spec.get("dispatch") == "guard"
-    )
+    return spec["manager"] == "claude" and spec.get("dispatch") in {"guard", "guard-project"}
 
 
 def staged_paths(root: Path) -> list[str]:

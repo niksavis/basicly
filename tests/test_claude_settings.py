@@ -294,7 +294,7 @@ def test_projected_agent_hook_fires_and_its_refusal_reaches_the_agent(
     settings = _read_settings(tmp_path)
     guard, runtime = _as_the_host_would_run(settings, "PreToolUse", "Edit")
     assert '"$g" claude pre' in guard
-    assert runtime.endswith("claude pretooluse")
+    assert '"$g" claude project' in runtime
     assert _as_the_host_would_run(settings, "PreToolUse", "Bash") == [guard]
     blocked = _fire_agent_hook(guard, tmp_path, generated)
     assert blocked.returncode == 2, blocked.stderr

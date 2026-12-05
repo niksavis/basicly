@@ -21,6 +21,7 @@ from guard_commands import (
 from guard_git import discard_guard, discard_guard_could_fire
 from guard_paths import credential_read_guard, protect_generated, protect_generated_could_fire
 from guard_redaction import token_redaction
+from guard_scripts import script_check
 from guard_shell import Outcome
 from guard_start import start
 from guard_tests import local_test_guard, local_test_guard_could_fire
@@ -43,7 +44,7 @@ CRASHES = (
     re.error,
 )
 USAGE = (
-    "use: guard.py claude pre|post|start, or guard.py --bench [--limit-ms N] "
+    "use: guard.py claude pre|post|start|project|prompt, or guard.py --bench [--limit-ms N] "
     "[--firing-limit-ms N] [--runs N]"
 )
 
@@ -56,6 +57,7 @@ class Check(NamedTuple):
 
 
 PRE_CHECKS: tuple[Check, ...] = (
+    Check("tier-injection", ("Agent",), script_check("../kit/tier/claude_tier_hook.py")),
     Check(
         "protect-generated", DEFAULT_WRITE_TOOLS, protect_generated, protect_generated_could_fire
     ),
@@ -69,7 +71,14 @@ PRE_CHECKS: tuple[Check, ...] = (
     Check("credential-read-guard", ("Bash", "Read", "Grep"), credential_read_guard),
     Check("local-test-guard", ("Bash",), local_test_guard, local_test_guard_could_fire),
 )
-POST_CHECKS: tuple[Check, ...] = (Check("token-redaction", ("Bash",), token_redaction),)
+POST_CHECKS: tuple[Check, ...] = (
+    Check("tool-usage", ("Bash", "Skill"), script_check("tool-usage.py")),
+    Check("token-redaction", ("Bash",), token_redaction),
+)
+PROJECT_CHECKS: tuple[Check, ...] = (
+    Check("headroom-guard", DEFAULT_WRITE_TOOLS, script_check("headroom-guard.py")),
+)
+BRIEF = script_check("session-brief.py", [])
 
 
 def failure_log(payload: dict) -> Path:
@@ -163,6 +172,22 @@ def dispatch(checks: tuple[Check, ...]) -> int:
     sys.stdout.write(out)
     sys.stderr.write(err)
     return code
+
+
+def prompt() -> int:
+    payload = read_payload()
+    if payload is None:
+        return 0
+    try:
+        outcome = BRIEF(payload)
+    except CRASHES as error:
+        record_failure(payload, "session-brief", error)
+        return 0
+    if outcome is None:
+        return 0
+    sys.stdout.write(outcome.out)
+    sys.stderr.write(outcome.err)
+    return outcome.code
 
 
 BENCH_BUDGET_SECONDS = 2.0
@@ -288,12 +313,15 @@ def bench(argv: list[str]) -> int:
 def main(argv: list[str]) -> int:
     if argv[:1] == ["--bench"]:
         return bench(argv[1:])
-    if argv == ["claude", "pre"]:
-        return dispatch(PRE_CHECKS)
-    if argv == ["claude", "post"]:
-        return dispatch(POST_CHECKS)
-    if argv == ["claude", "start"]:
-        return start(read_payload() or {})
+    events: dict[str, Callable[[], int]] = {
+        "pre": lambda: dispatch(PRE_CHECKS),
+        "post": lambda: dispatch(POST_CHECKS),
+        "project": lambda: dispatch(PROJECT_CHECKS),
+        "start": lambda: start(read_payload() or {}),
+        "prompt": prompt,
+    }
+    if len(argv) == 2 and argv[0] == "claude" and argv[1] in events:
+        return events[argv[1]]()
     print(USAGE, file=sys.stderr)
     return 2
 

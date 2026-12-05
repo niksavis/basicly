@@ -6,7 +6,7 @@ from pathlib import Path, PurePosixPath
 from typing import TYPE_CHECKING
 
 from . import hook_python
-from .lefthook_config import GUARD_DISPATCH
+from .lefthook_config import GUARD_DISPATCH, GUARD_PROJECT_DISPATCH
 from .projection import atomic_write_text
 
 if TYPE_CHECKING:
@@ -35,13 +35,19 @@ PROJECT_DIR_PLACEHOLDER = "${CLAUDE_PROJECT_DIR}"
 HOOK_INTERPRETER = hook_python.COMMAND
 RUNTIME_SCRIPT = "lefthook-runtime.py"
 GUARD_SCRIPT = "guard.py"
-GUARD_MATCHER = "Bash|Edit|Write|MultiEdit|NotebookEdit|Read|Grep"
+GUARD_MATCHER = "Bash|Edit|Write|MultiEdit|NotebookEdit|Read|Grep|Agent"
 DEFAULT_WRITE_MATCHER = "Edit|Write|NotebookEdit"
 AGENT_HOOK_EVENTS = {
     "pretooluse": "PreToolUse",
     "posttooluse": "PostToolUse",
     "sessionstart": "SessionStart",
     "userpromptsubmit": "UserPromptSubmit",
+}
+GUARD_EVENTS = {
+    "pretooluse": "pre",
+    "posttooluse": "post",
+    "sessionstart": "start",
+    "userpromptsubmit": "prompt",
 }
 
 
@@ -262,18 +268,13 @@ def guard_command(hooks_relpath: str, event: str = "pre") -> str:
     )
 
 
-def _guard_hook(hooks_relpath: str, stage: str) -> dict:
-    if stage == "sessionstart":
-        return {
-            "type": "command",
-            "shell": "bash",
-            "command": guard_command(hooks_relpath, "start"),
-        }
+def _guard_hook(hooks_relpath: str, event: str) -> dict:
+    block = {"onFailure": "block"} if event == "pre" else {}
     return {
         "type": "command",
         "shell": "bash",
-        "onFailure": "block",
-        "command": guard_command(hooks_relpath),
+        **block,
+        "command": guard_command(hooks_relpath, event),
     }
 
 
@@ -282,7 +283,11 @@ def _runtime_hook(stage: str, hooks_relpath: str) -> dict:
 
 
 def guard_dispatched(spec: HookSpec) -> bool:
-    return spec.dispatch == GUARD_DISPATCH
+    return spec.dispatch in {GUARD_DISPATCH, GUARD_PROJECT_DISPATCH}
+
+
+def guard_event(spec: HookSpec) -> str:
+    return "project" if spec.dispatch == GUARD_PROJECT_DISPATCH else GUARD_EVENTS[spec.stage]
 
 
 def tool_matcher(specs: list[HookSpec]) -> str:
@@ -297,11 +302,14 @@ def tool_matcher(specs: list[HookSpec]) -> str:
 
 def _event_groups(specs: list[HookSpec], hooks_relpath: str) -> dict[str, list[dict]]:
     groups: dict[str, list[dict]] = {}
-    for stage in dict.fromkeys(spec.stage for spec in specs if guard_dispatched(spec)):
-        matcher = GUARD_MATCHER if stage == "pretooluse" else "*"
-        groups[AGENT_HOOK_EVENTS[stage]] = [
-            {"matcher": matcher, "hooks": [_guard_hook(hooks_relpath, stage)]}
-        ]
+    guarded = [spec for spec in specs if guard_dispatched(spec)]
+    for event in dict.fromkeys(guard_event(spec) for spec in guarded):
+        staged = [spec for spec in guarded if guard_event(spec) == event]
+        matcher = {"pre": GUARD_MATCHER, "project": tool_matcher(staged)}.get(event, "*")
+        groups.setdefault(AGENT_HOOK_EVENTS[staged[0].stage], []).append({
+            "matcher": matcher,
+            "hooks": [_guard_hook(hooks_relpath, event)],
+        })
     runtime = [spec for spec in specs if not guard_dispatched(spec)]
     for stage in dict.fromkeys(spec.stage for spec in runtime):
         staged = [spec for spec in runtime if spec.stage == stage]
