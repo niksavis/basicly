@@ -50,16 +50,16 @@ def test_only_guard_dispatched_claude_entries_carry_the_dispatch_key() -> None:
         if "dispatch" in entry
     }
 
-    assert len(marked) == 11
+    assert len(marked) == 16
     assert carried == {(f"basicly-claude-{spec.stage}", spec.id) for spec in specs if spec.dispatch}
-    assert ("basicly-claude-sessionstart", "session-start") in carried
+    assert all(spec.manager == "claude" for spec in specs if spec.dispatch)
 
 
 @pytest.mark.parametrize(
     ("manager", "stage", "dispatch"),
     [
         ("codex", "pretooluse", "guard"),
-        ("claude", "posttooluse", "guard"),
+        ("claude", "posttooluse", "guard-project"),
         ("claude", "pretooluse", "x"),
     ],
 )
@@ -103,7 +103,7 @@ def _runtime_dispatch(tmp_path: Path, manager: str, stage: str) -> dict:
 
 @pytest.mark.parametrize(
     ("manager", "stage", "code"),
-    [("claude", "pretooluse", 0), ("codex", "pretooluse", 2), ("claude", "posttooluse", 2)],
+    [("claude", "pretooluse", 0), ("codex", "pretooluse", 2), ("copilot", "posttooluse", 2)],
 )
 def test_runtime_skips_only_the_claude_pretooluse_specs_guard_runs(
     tmp_path: Path, manager: str, stage: str, code: int

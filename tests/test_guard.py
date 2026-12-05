@@ -19,8 +19,8 @@ import yaml
 ROOT = Path(__file__).resolve().parent.parent
 HOOKS = ROOT / ".basicly" / "core" / "hooks"
 GUARD = HOOKS / "guard.py"
-NOT_IN_GUARD = frozenset({"tier-injection", "tool-usage", "headroom-guard"})
-CANNOT_BLOCK = frozenset({"token-redaction"})
+NOT_IN_GUARD = frozenset({"headroom-guard"})
+CANNOT_BLOCK = frozenset({"token-redaction", "tier-injection", "tool-usage"})
 QUOTED_REFUSALS = ('py"te"st', "p\\ytest -q", "left'hook' run", 'g"it" reset --hard')
 
 
@@ -402,7 +402,8 @@ def test_crash_of_an_unnamed_type_ends_guard() -> None:
     def divide(_payload: dict) -> None:
         raise ZeroDivisionError
 
-    checks = (guard.PRE_CHECKS[1]._replace(run=divide),)
+    loop = next(check for check in guard.PRE_CHECKS if check.check_id == "unsplit-loop-guard")
+    checks = (loop._replace(run=divide),)
 
     with pytest.raises(ZeroDivisionError):
         guard.evaluate(checks, _bash("true"))

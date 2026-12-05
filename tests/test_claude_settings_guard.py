@@ -16,7 +16,7 @@ from basicly.hooks import HookSpec, claude_hook_specs, load_hook_specs
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 HOOKS = ".basicly/core/hooks"
-GUARD_MATCHER = "Bash|Edit|Write|MultiEdit|NotebookEdit|Read|Grep"
+GUARD_MATCHER = "Bash|Edit|Write|MultiEdit|NotebookEdit|Read|Grep|Agent"
 DEFAULT_WRITE = "Edit|Write|NotebookEdit"
 RUNTIME_PRE = (
     "uv run --no-project --no-python-downloads --python '>=3.14' python -X utf8 "
@@ -53,9 +53,8 @@ def _covers(group_matcher: str, spec_matcher: str) -> bool:
 
 def _group_running(hooks: dict, spec: HookSpec) -> dict:
     event = claude_settings.AGENT_HOOK_EVENTS[spec.stage]
-    event_name = "start" if spec.stage == "sessionstart" else "pre"
     marker = (
-        f'"$g" claude {event_name}'
+        f'"$g" claude {claude_settings.guard_event(spec)}'
         if claude_settings.guard_dispatched(spec)
         else f'/lefthook-runtime.py" claude {spec.stage}'
     )
@@ -103,14 +102,25 @@ def test_guard_runtime_group_matches_only_the_tools_of_the_remaining_pretooluse_
     pre = _projected(_catalog())["PreToolUse"]
 
     assert pre[1:] == [
-        {"matcher": "Agent|Edit|Write|NotebookEdit", "hooks": [OLD_CATCH_ALL["hooks"][0]]}
+        {
+            "matcher": "Edit|Write|NotebookEdit",
+            "hooks": [
+                {
+                    "type": "command",
+                    "shell": "bash",
+                    "command": claude_settings.guard_command(HOOKS, "project"),
+                }
+            ],
+        }
     ]
 
 
 def test_guard_group_is_absent_when_no_selected_spec_is_guard_dispatched() -> None:
     runtime_only = [spec for spec in _catalog() if not claude_settings.guard_dispatched(spec)]
 
-    commands = json.dumps(_projected(runtime_only))
+    commands = json.dumps(
+        claude_settings.merge_agent_hooks({}, runtime_only, HOOKS).get("hooks", {})
+    )
 
     assert "guard.py" not in commands
 
@@ -128,7 +138,7 @@ def test_guard_merge_replaces_the_old_catch_all_group_and_keeps_a_foreign_one() 
     assert [group["matcher"] for group in pre] == [
         "Bash",
         GUARD_MATCHER,
-        "Agent|Edit|Write|NotebookEdit",
+        "Edit|Write|NotebookEdit",
     ]
     assert pre[0] == foreign
     assert _projected(_catalog(), {"hooks": {"PreToolUse": pre}})["PreToolUse"] == pre
@@ -165,8 +175,7 @@ def test_guard_mismatches_name_the_old_catch_all_settings(tmp_path: Path) -> Non
 
     assert found == [
         f"managed agent event 'PreToolUse' group {GUARD_MATCHER!r} missing or out of sync",
-        "managed agent event 'PreToolUse' group 'Agent|Edit|Write|NotebookEdit' "
-        "missing or out of sync",
+        "managed agent event 'PreToolUse' group 'Edit|Write|NotebookEdit' missing or out of sync",
     ]
 
 
@@ -198,10 +207,24 @@ def test_guard_dispatch_marks_exactly_the_checks_guard_runs() -> None:
     guard = _load("basicly_guard_marks", "guard.py")
 
     marked = [spec.id for spec in _catalog() if claude_settings.guard_dispatched(spec)]
-    pre = [spec.id for spec in _catalog() if spec.id in marked and spec.stage == "pretooluse"]
+    by_event = {
+        event: [
+            spec.id
+            for spec in _catalog()
+            if spec.id in marked and claude_settings.guard_event(spec) == event
+        ]
+        for event in ("pre", "post", "project")
+    }
 
-    assert pre == [check.check_id for check in guard.PRE_CHECKS]
-    assert [spec_id for spec_id in marked if spec_id not in pre] == ["session-start"]
+    assert by_event["pre"] == [check.check_id for check in guard.PRE_CHECKS]
+    assert by_event["post"] == [check.check_id for check in guard.POST_CHECKS]
+    assert by_event["project"] == [check.check_id for check in guard.PROJECT_CHECKS]
+    assert [
+        spec_id for spec_id in marked if not any(spec_id in ids for ids in by_event.values())
+    ] == [
+        "session-start",
+        "session-brief",
+    ]
 
 
 def test_guard_empty_matcher_default_is_the_runtime_default() -> None:
