@@ -3,6 +3,7 @@ from __future__ import annotations
 import base64
 import json
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -36,7 +37,8 @@ def test_managed_launchers_share_the_supported_runtime_request() -> None:
     launcher = lefthook_config.render_git_launcher(
         "pre-commit", Path(".basicly/core/hooks"), b""
     ).decode("utf-8")
-    assert hook_python.COMMAND in launcher
+    assert not re.search(r"\buvx?\b", launcher)
+    assert f'/{lefthook_config.RUN_PYTHON}" ' in launcher
     assert claude_settings.HOOK_INTERPRETER == hook_python.COMMAND
     script = codex_hooks.windows_command(".basicly/core/hooks/lefthook-runtime.py", "pretooluse")
     decoded = base64.b64decode(script.rsplit(" ", 1)[1]).decode("utf-16-le")

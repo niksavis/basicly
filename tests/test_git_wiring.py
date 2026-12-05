@@ -13,10 +13,8 @@ import yaml
 from basicly import claude_settings, hook_python, lefthook_binary, lefthook_config
 from basicly.hooks import HookSpec, load_hook_specs
 from tests.git_wiring_harness import (
-    GIT_CHECKS,
     HOOKS,
     ROOT,
-    SPEC,
     STUB,
     TIMEOUT,
     head_of,
@@ -255,32 +253,6 @@ def test_wiring_keeps_an_unstaged_edit_when_a_check_restages_a_fix(tmp_path: Pat
     assert run_git(repo, "show", "HEAD:file.txt").stdout == "fixed"
     assert target.read_text(encoding="utf-8") == "working-only"
     assert run_git(repo, "stash", "list").stdout == ""
-
-
-@pytest.mark.parametrize("without_git_checks", [False, True])
-def test_wiring_hands_an_older_kit_to_its_own_runtime(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, without_git_checks: bool
-) -> None:
-    monkeypatch.setenv("UV_PYTHON", sys.executable)
-    monkeypatch.setenv("UV_PYTHON_DOWNLOADS", "never")
-    repo = wired(tmp_path, [stub("pre-commit", "older")])
-    for name in GIT_CHECKS if without_git_checks else ():
-        (repo / HOOKS / name).unlink()
-    runtime = (repo / HOOKS / "lefthook-runtime.py").read_text(encoding="utf-8")
-    (repo / lefthook_config.MANAGED_CONFIG).write_text(
-        "pre-commit:\n  commands:\n    basicly-dispatch:\n"
-        + f"      run: {sys.executable} {HOOKS}/lefthook-runtime.py dispatch\n"
-        + "      env:\n        BASICLY_HOOK_SPECS: '"
-        + json.dumps([{**SPEC, "id": "older", "script": f"{HOOKS}/older.py"}])
-        + "'\n"
-    )
-    assert "def dispatch" in runtime
-    run_git(repo, "add", "-A")
-
-    done = run_git(repo, "commit", "-m", "chore: older kit", env=hook_env(tmp_path))
-
-    assert done.returncode == 0, done.stdout + done.stderr
-    assert marks(tmp_path) == ["older "]
 
 
 @pytest.mark.skipif(sys.platform == "win32", reason="the pty module needs a POSIX terminal")
