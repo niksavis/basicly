@@ -194,8 +194,16 @@ def test_parity_of_a_payload_two_checks_refuse() -> None:
             marks=pytest.mark.live_ledger,
             id="an unchanged file asks the ledger for planned files",
         ),
-        "uv run pytest tests/test_guard.py -q",
-        "cd tests && uv run pytest test_guard.py -q",
+        pytest.param(
+            "uv run pytest tests/test_guard.py -q",
+            marks=pytest.mark.live_ledger,
+            id="this test file asks the ledger once it is unchanged",
+        ),
+        pytest.param(
+            "cd tests && uv run pytest test_guard.py -q",
+            marks=pytest.mark.live_ledger,
+            id="a relative name from a subfolder asks the ledger once it is unchanged",
+        ),
     ],
 )
 def test_parity_of_local_test_over_one_named_file(command: str) -> None:
