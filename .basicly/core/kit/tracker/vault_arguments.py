@@ -42,7 +42,7 @@ def comment() -> argparse.ArgumentParser:
 
 
 def sync() -> argparse.ArgumentParser:
-    parser = _form("sync", "share a vault's queue", "sync-vault")
+    parser = _form("sync", "share a vault's queue and fetch its head", "sync-vault")
     parser.add_argument("--urgent", action="store_true", help="retry until --deadline passes")
     parser.add_argument("--deadline", type=float, default=10.0, help="seconds for an urgent share")
     return parser

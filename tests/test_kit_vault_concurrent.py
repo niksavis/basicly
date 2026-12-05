@@ -119,8 +119,8 @@ def test_two_clones_write_concurrent_lifecycles_and_every_write_lands_after_both
     reader_root = _clone_repo(tmp_path, "reader", bare)
     reader = _machine_env(tmp_path, "reader", "reader")
     for root, env in [*machines.values(), (reader_root, reader)]:
-        fetched = _as(root, env, "fetch", "--vault", str(bare))
-        assert fetched.returncode == 0, fetched.stdout + fetched.stderr
+        synced = _as(root, env, "sync", "--vault", str(bare))
+        assert synced.returncode == 0, synced.stdout + synced.stderr
         listed = _as(root, env, "list", LEDGER, "--status", "closed")
         assert listed.returncode == 0, listed.stdout + listed.stderr
         titles = {
