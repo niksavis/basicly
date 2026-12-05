@@ -127,11 +127,21 @@ def _fetch_vault(args: argparse.Namespace, clock: Clock) -> dict[str, object]:
 def _sync_vault(args: argparse.Namespace, clock: Clock) -> dict[str, object]:
     clone = _clone(args)
     plan = vault_share.Plan(clock, urgent=args.urgent, deadline_s=args.deadline)
-    shared = vault_share.share(clone, _state(args), plan=plan)
+    try:
+        shared = vault_share.share(clone, _state(args), plan=plan)
+    except vault_share.DeadlineError as exc:
+        left = len(vault_share.prune(clone))
+        raise vault_share.DeadlineError(f"{exc}; {left} events stay queued") from None
     if "head" in shared:
         return shared
-    fetched = vault_clone.fetch(clone, clock=clock)
-    return {**shared, "head": fetched["head"], "fetched": fetched.get("fetched")}
+    timeout = args.deadline if args.urgent else vault_clone.git_runner.DEFAULT_TIMEOUT
+    fetched = vault_clone.fetch(clone, clock=clock, timeout=timeout)
+    if not fetched.get("fetched"):
+        raise vault_share.ShareError(
+            f"sync could not fetch the vault head; {shared.get('pending', 0)} events stay queued; "
+            f"this view is {fetched.get('age_s')} s old; run sync again"
+        )
+    return {**shared, "head": fetched["head"], "fetched": True}
 
 
 def _queue_comment(args: argparse.Namespace, context: Any) -> dict[str, object]:
