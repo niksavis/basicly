@@ -245,7 +245,7 @@ def _agent_hook_command(stage: str, hooks_relpath: str) -> str:
     return f'{HOOK_INTERPRETER} "{script}" claude {stage}'
 
 
-def guard_command(hooks_relpath: str) -> str:
+def guard_command(hooks_relpath: str, event: str = "pre") -> str:
     script = f"{PROJECT_DIR_PLACEHOLDER}/{hooks_relpath}/{GUARD_SCRIPT}"
     return (
         f'g="{script}"; '
@@ -255,14 +255,20 @@ def guard_command(hooks_relpath: str) -> str:
         "elif command -v python >/dev/null 2>&1; then set -- python; "
         'else echo "guard: no Python found (tried py -3.14, python3, python); '
         'install Python 3.14 or later" >&2; exit 1; fi; '
-        '"$@" "$g" claude pre; c=$?; '
+        f'"$@" "$g" claude {event}; c=$?; '
         'if [ "$c" -ne 0 ] && [ "$c" -ne 2 ]; then '
         'echo "guard: $* exited $c; guard.py needs Python 3.14 or later" >&2; fi; '
         'exit "$c"'
     )
 
 
-def _guard_hook(hooks_relpath: str) -> dict:
+def _guard_hook(hooks_relpath: str, stage: str) -> dict:
+    if stage == "sessionstart":
+        return {
+            "type": "command",
+            "shell": "bash",
+            "command": guard_command(hooks_relpath, "start"),
+        }
     return {
         "type": "command",
         "shell": "bash",
@@ -291,9 +297,10 @@ def tool_matcher(specs: list[HookSpec]) -> str:
 
 def _event_groups(specs: list[HookSpec], hooks_relpath: str) -> dict[str, list[dict]]:
     groups: dict[str, list[dict]] = {}
-    if any(guard_dispatched(spec) for spec in specs):
-        groups[AGENT_HOOK_EVENTS["pretooluse"]] = [
-            {"matcher": GUARD_MATCHER, "hooks": [_guard_hook(hooks_relpath)]}
+    for stage in dict.fromkeys(spec.stage for spec in specs if guard_dispatched(spec)):
+        matcher = GUARD_MATCHER if stage == "pretooluse" else "*"
+        groups[AGENT_HOOK_EVENTS[stage]] = [
+            {"matcher": matcher, "hooks": [_guard_hook(hooks_relpath, stage)]}
         ]
     runtime = [spec for spec in specs if not guard_dispatched(spec)]
     for stage in dict.fromkeys(spec.stage for spec in runtime):

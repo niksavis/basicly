@@ -22,6 +22,7 @@ from guard_git import discard_guard, discard_guard_could_fire
 from guard_paths import credential_read_guard, protect_generated, protect_generated_could_fire
 from guard_redaction import token_redaction
 from guard_shell import Outcome
+from guard_start import start
 from guard_tests import local_test_guard, local_test_guard_could_fire
 from guard_traps import bare_var_guard, pipe_status_guard, unsplit_loop_guard
 
@@ -42,7 +43,7 @@ CRASHES = (
     re.error,
 )
 USAGE = (
-    "use: guard.py claude pre|post, or guard.py --bench [--limit-ms N] "
+    "use: guard.py claude pre|post|start, or guard.py --bench [--limit-ms N] "
     "[--firing-limit-ms N] [--runs N]"
 )
 
@@ -291,6 +292,8 @@ def main(argv: list[str]) -> int:
         return dispatch(PRE_CHECKS)
     if argv == ["claude", "post"]:
         return dispatch(POST_CHECKS)
+    if argv == ["claude", "start"]:
+        return start(read_payload() or {})
     print(USAGE, file=sys.stderr)
     return 2
 

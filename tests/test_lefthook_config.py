@@ -50,8 +50,9 @@ def test_only_guard_dispatched_claude_entries_carry_the_dispatch_key() -> None:
         if "dispatch" in entry
     }
 
-    assert len(marked) == 10
-    assert carried == {("basicly-claude-pretooluse", spec_id) for spec_id in marked}
+    assert len(marked) == 11
+    assert carried == {(f"basicly-claude-{spec.stage}", spec.id) for spec in specs if spec.dispatch}
+    assert ("basicly-claude-sessionstart", "session-start") in carried
 
 
 @pytest.mark.parametrize(
