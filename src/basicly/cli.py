@@ -2603,6 +2603,7 @@ def cmd_tracker(args: argparse.Namespace) -> int:
         "fold": cmd_tracker_fold,
         "agent": cmd_tracker_agent,
         "bootstrap": cmd_tracker_bootstrap,
+        "sync": tracker_query.cmd_sync,
         **tracker_query.HANDLERS,
     }
     return _dispatch(args, "tracker_command", handlers, group="tracker")

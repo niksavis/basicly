@@ -134,7 +134,7 @@ def present_ledger(repo_root: Path, *, all_projects: bool = False) -> Path:
         template = ledger_dir(repo_root)
         want = view.Want(config.prefix, all_projects, template if template.is_dir() else None)
         try:
-            return packaged_kit("vault_pending").present(clone, want, clock=time.time)
+            return packaged_kit("vault_pending").present(clone, want, clock=time.time, wait=False)
         except view.ViewError as exc:
             raise VaultViewError(str(exc)) from None
     ledger = ledger_dir(repo_root)
@@ -148,6 +148,14 @@ def present_ledger(repo_root: Path, *, all_projects: bool = False) -> Path:
 
 def vault_context(repo_root: Path) -> tuple[Any, Any, Any] | None:
     return _vault_reach(repo_root)
+
+
+def view_age_note(repo_root: Path) -> str:
+    reach = _vault_reach(repo_root)
+    if reach is None:
+        return ""
+    view, clone, _config = reach
+    return str(view.age_note(clone, time.time))
 
 
 def readable_ledger(repo_root: Path) -> Path:
