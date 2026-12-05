@@ -48,6 +48,7 @@ from . import (
     health,
     install_lane,
     installed_files,
+    instruction_limits,
     integration_record,
     kit_load,
     landing_lock,
@@ -497,6 +498,20 @@ def _stale_projections(repo_root: Path) -> list[tuple[str, str]]:
     return [(name, command) for name, command, mismatches in checks if mismatches()]
 
 
+def _instruction_limit_breaches(
+    repo_root: Path, paths: ProjectPaths, planned: list[PlannedOutput]
+) -> list[str]:
+    found = instruction_limits.breaches(
+        planned,
+        lambda item: _render_planned(repo_root, paths, item),
+        __version__,
+        lambda item: item.output_path.relative_to(repo_root).as_posix(),
+    )
+    for line in found:
+        print(line, file=sys.stderr)
+    return found
+
+
 def cmd_check(_args: argparse.Namespace) -> int:
     repo_root = _repo_root()
     for line in docstring_contradictions(repo_root):
@@ -535,6 +550,8 @@ def cmd_check(_args: argparse.Namespace) -> int:
         if actual_hash != expected_hash:
             mismatches.append((item.output_path, expected_hash, actual_hash))
 
+    limit_breaches = _instruction_limit_breaches(repo_root, paths, planned)
+
     manifest_path = repo_root / paths.manifest_path
     if manifest_path.exists():
         try:
@@ -555,7 +572,7 @@ def cmd_check(_args: argparse.Namespace) -> int:
     if mismatches:
         _report_stale(repo_root, mismatches)
         return 1
-    if workflow_problems:
+    if workflow_problems or limit_breaches:
         return 1
 
     ui.say("All generated files and manifest are up to date.", style="ok")
