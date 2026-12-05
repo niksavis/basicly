@@ -53,7 +53,11 @@ def ready_report(
     repo_root: Path, limit: int | None = None, *, all_projects: bool = False
 ) -> dict[str, Any]:
 
-    return _queries().ready(_vault_ledger(repo_root, all_projects), limit=limit)
+    ledger = _vault_ledger(repo_root, all_projects)
+    marker = owned_store.packaged_kit("vault_pending").KEY_NAME
+    return owned_store.packaged_kit("ready_store").stored(
+        ledger, marker, [limit, ""], lambda: _queries().ready(ledger, limit=limit)
+    )
 
 
 def blocked_report(repo_root: Path) -> dict[str, Any]:
