@@ -23,6 +23,7 @@ from check_tracker_ledger_compat import (
     ROOT,
     baseline,
     checked,
+    copy_kit,
     environment,
     fixed_ids,
     run,
@@ -275,6 +276,27 @@ def compare(tag: str, output: Path, *, candidate_source: Path | None = None) -> 
         "comparison": "reports and events match exactly except checked engine version diagnostics",
         "baseline": tag,
     }
+
+
+def released_engine_on_current_kit(tag: str, output: Path) -> dict[str, object]:
+    output.mkdir(parents=True, exist_ok=False)
+    _engine(tag, output / "released-engine")
+    env = environment(output)
+    repository = output / "repository"
+    repository.mkdir()
+    checked(["git", "init", "-q", "-b", "main"], repository, env)
+    copy_kit(ROOT / KIT, repository / KIT)
+    done = run(
+        [sys.executable, str(Path(__file__).resolve()), "--worker", str(repository)],
+        repository,
+        dict(env, PYTHONPATH=str(output / "released-engine/src")),
+    )
+    if done.returncode:
+        raise ValueError(
+            f"the released engine failed on the current kit: {done.stdout}{done.stderr}"
+        )
+    report = json.loads(done.stdout)
+    return {"engine_version": report["engine_version"], "calls": len(report["calls"])}
 
 
 def main() -> int:
