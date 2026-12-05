@@ -78,11 +78,11 @@ def seed_records(repo: Path, records: Iterable[Mapping[str, Any]]) -> None:
         drafts += [
             kit.events.Draft(
                 issue,
-                kit.migrate.KIND_EDGE,
+                kit.events.KIND_EDGE,
                 {
-                    kit.migrate.EDGE_FROM: issue,
-                    kit.migrate.EDGE_TO: str(edge.get("depends_on_id") or edge["id"]),
-                    kit.migrate.EDGE_TYPE: str(edge.get("type") or edge["dependency_type"]),
+                    kit.ledger_keys.EDGE_FROM: issue,
+                    kit.ledger_keys.EDGE_TO: str(edge.get("depends_on_id") or edge["id"]),
+                    kit.ledger_keys.EDGE_TYPE: str(edge.get("type") or edge["dependency_type"]),
                 },
             )
             for edge in record.get("dependencies", ())

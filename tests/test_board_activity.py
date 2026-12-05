@@ -38,11 +38,11 @@ def activity_repo(work_repo: Path) -> Path:
             kit.events.Draft("acme-root.1", kit.events.KIND_STATUS, {"status": "in_progress"}),
             kit.events.Draft(
                 "acme-root.1",
-                kit.migrate.KIND_EDGE,
+                kit.events.KIND_EDGE,
                 {
-                    kit.migrate.EDGE_FROM: "acme-root.1",
-                    kit.migrate.EDGE_TO: "acme-root",
-                    kit.migrate.EDGE_TYPE: "parent-child",
+                    kit.ledger_keys.EDGE_FROM: "acme-root.1",
+                    kit.ledger_keys.EDGE_TO: "acme-root",
+                    kit.ledger_keys.EDGE_TYPE: "parent-child",
                 },
             ),
             kit.events.Draft(

@@ -37,7 +37,7 @@ provenance = _load(PROVENANCE_SOURCE, "tracker_provenance")
 events = provenance.events
 
 differential = _load(DIFFERENTIAL_SOURCE, "tracker_differential")
-migrate = differential.migrate
+ledger_keys = differential.ledger_keys
 
 RECORD_A = "basicly-aa11"
 RECORD_B = "basicly-bb22"
@@ -494,9 +494,9 @@ def _engine_dialect_draft(key: Any, label: str = provenance.EXTRACTED) -> Any:
         key.source,
         provenance.KIND_EDGE,
         {
-            migrate.EDGE_FROM: key.source,
-            migrate.EDGE_TO: key.target,
-            migrate.EDGE_TYPE: key.edge_type,
+            ledger_keys.EDGE_FROM: key.source,
+            ledger_keys.EDGE_TO: key.target,
+            ledger_keys.EDGE_TYPE: key.edge_type,
             provenance.KEY_LABEL: label,
         },
         actor="engine:owned-write",
@@ -547,10 +547,10 @@ def test_a_ledger_in_both_dialects_folds_both_and_says_which_it_read(
 
 def test_the_second_dialect_is_the_engine_writers_own_spelling_and_not_a_third() -> None:
 
-    assert provenance.ALT_KEY_TARGET == migrate.EDGE_TO
-    assert provenance.ALT_KEY_TYPE == migrate.EDGE_TYPE
-    assert provenance.KEY_TARGET != migrate.EDGE_TO
-    assert provenance.KEY_TYPE != migrate.EDGE_TYPE
+    assert provenance.ALT_KEY_TARGET == ledger_keys.EDGE_TO
+    assert provenance.ALT_KEY_TYPE == ledger_keys.EDGE_TYPE
+    assert provenance.KEY_TARGET != ledger_keys.EDGE_TO
+    assert provenance.KEY_TYPE != ledger_keys.EDGE_TYPE
     assert provenance.DIALECT_DECLARED != provenance.DIALECT_ENGINE
 
     minted = provenance.edge_draft(HUMAN_EDGE, provenance.EXTRACTED)
@@ -572,7 +572,7 @@ def test_a_dialect_neither_writer_uses_is_refused_by_name(tmp_path: Path) -> Non
             events.Draft(
                 RECORD_A,
                 provenance.KIND_EDGE,
-                {migrate.EDGE_TO: RECORD_C, provenance.KEY_LABEL: provenance.EXTRACTED},
+                {ledger_keys.EDGE_TO: RECORD_C, provenance.KEY_LABEL: provenance.EXTRACTED},
                 actor="lane:third",
             )
         ],

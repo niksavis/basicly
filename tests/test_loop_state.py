@@ -269,7 +269,7 @@ _SHAPED = {
 def _seed_ledger(repo: Path) -> None:
 
     kit = tracker.kit(repo)
-    events, edge = kit.events, kit.migrate
+    events, edge = kit.events, kit.ledger_keys
     kit.events.append(
         tracker.ledger_dir(repo),
         [
@@ -287,7 +287,7 @@ def _seed_ledger(repo: Path) -> None:
             events.Draft("rank-bb02", events.KIND_STATUS, {"status": "open"}),
             events.Draft(
                 "rank-bb02",
-                edge.KIND_EDGE,
+                events.KIND_EDGE,
                 {edge.EDGE_TO: "rank-aa01", edge.EDGE_TYPE: "blocks"},
             ),
             events.Draft(
