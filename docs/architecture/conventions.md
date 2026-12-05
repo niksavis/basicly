@@ -215,7 +215,10 @@ source of current instructions. The
 states the admission rule for an always-on instruction, the workflow order and the
 accounting for each instruction that moved into a skill. The
 [core-map.md](../design/core-map.md) copy of the light design states where each section of
-the earlier always-on files went; the instruction accounting JSON cites its rows.
+the earlier always-on files went; the instruction accounting JSON cites its rows. The
+[agent hook and instruction interfaces](../interfaces/agent-hooks.md) record states, from
+vendor sources read on 2026-12-05, how Claude Code, Codex and Copilot run hooks and load
+instruction and skill files.
 
 The ongoing harness redesign keeps its bounded evidence in
 [harness-activity-board.md](../design/harness-activity-board.md),
