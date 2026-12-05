@@ -2,7 +2,7 @@
   "version": "1",
   "outputs": {
     ".claude/CLAUDE.md": {
-      "hash": "sha256:e8a30aa0b51bb12d4b22e66f4f03c011e8baff0fd61f03937b66b4aee454aa2d",
+      "hash": "sha256:6d03e56b2a03deea17ff76d7c4e9cbcca6c54272771cbe47f76deb472a4d5e60",
       "source_fragments": [
         "working-rules",
         "never",
@@ -14,7 +14,7 @@
       ]
     },
     "AGENTS.md": {
-      "hash": "sha256:e8a30aa0b51bb12d4b22e66f4f03c011e8baff0fd61f03937b66b4aee454aa2d",
+      "hash": "sha256:6d03e56b2a03deea17ff76d7c4e9cbcca6c54272771cbe47f76deb472a4d5e60",
       "source_fragments": [
         "working-rules",
         "never",
@@ -26,7 +26,7 @@
       ]
     },
     ".github/copilot-instructions.md": {
-      "hash": "sha256:e8a30aa0b51bb12d4b22e66f4f03c011e8baff0fd61f03937b66b4aee454aa2d",
+      "hash": "sha256:6d03e56b2a03deea17ff76d7c4e9cbcca6c54272771cbe47f76deb472a4d5e60",
       "source_fragments": [
         "working-rules",
         "never",

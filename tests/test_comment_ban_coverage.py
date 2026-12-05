@@ -9,9 +9,8 @@ from pathlib import Path
 import yaml
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
-FRAGMENT = (
-    REPO_ROOT / ".basicly" / "core" / "fragments" / "design" / "code-is-authoritative.fragment.yaml"
-)
+FRAGMENT = REPO_ROOT / ".basicly" / "core" / "fragments" / "hooks" / "checks-that-run.fragment.yaml"
+SKILL = REPO_ROOT / ".basicly" / "core" / "skills" / "no-comments" / "skill.yaml"
 KIT = REPO_ROOT / ".basicly" / "core" / "kit" / "comments"
 
 
@@ -84,6 +83,8 @@ def test_the_sweep_reports_a_directory_no_scope_covers() -> None:
 def test_the_rule_states_the_ban_and_names_the_gate_that_enforces_it() -> None:
     body = yaml.safe_load(FRAGMENT.read_text(encoding="utf-8"))["body"]
 
-    assert "no comment and no docstring" in body.lower()
-    assert "no-comments" in body
-    assert "noqa" in body, "the rule must say a directive survives, or it reads as a total ban"
+    skill = SKILL.read_text(encoding="utf-8")
+
+    assert "no prose comments or docstrings in code" in body.lower()
+    assert "name: no-comments" in skill
+    assert "noqa" in skill, "the rule must say a directive survives, or it reads as a total ban"

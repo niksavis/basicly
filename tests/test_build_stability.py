@@ -53,7 +53,7 @@ def test_repeated_builds_leave_all_tracked_files_clean(
         status = _run(work_repo, "git", "status", "--porcelain").stdout
         assert not status, f"build changed tracked state:\n{status}"
 
-    fragment = work_repo / ".basicly/core/fragments/design/knowledge-priming.fragment.yaml"
+    fragment = work_repo / ".basicly/core/fragments/project/work.fragment.yaml"
     fragment.write_text(
         fragment.read_text(encoding="utf-8") + "  - Show the fixture control sentence.\n",
         encoding="utf-8",

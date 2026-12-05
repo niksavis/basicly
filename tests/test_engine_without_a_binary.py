@@ -64,6 +64,7 @@ def _children() -> tuple[decompose.ChildSpec, ...]:
             "port the blocked set",
             "src/basicly/dependency_graph.py",
             "src/basicly/gate_source.py",
+            "src/basicly/tracker_paths.py",
         ),
         planned(
             "port the label query", "src/basicly/label_source.py", "src/basicly/owned_write.py"

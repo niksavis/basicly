@@ -144,10 +144,12 @@ def test_always_on_table_measures_each_surface_against_its_target_cap() -> None:
         assert int(lines) == len(text.splitlines())
         assert int(line_cap) == target["max_lines_warning"]
 
-    assert units == {"characters", "bytes"}, (
+    declared = {target.get("max_size_unit", "characters") for target in targets.values()}
+    assert units == declared, (
         "the table must state each target's own unit; codex enforces project_doc_max_bytes "
         "in bytes and a character count under-reports it"
     )
+    assert targets["codex"].get("max_size_unit", "characters") == "bytes"
 
 
 def test_profile_table_records_the_always_on_size_of_each_profile() -> None:

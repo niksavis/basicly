@@ -20,42 +20,45 @@ CUSTOMER_LINES = 50
 CORE = ROOT / ".basicly/core"
 RENDERERS = {"claude": claude, "codex": codex, "copilot": copilot}
 ROUTES = {
-    "External Review": ("third-party project", "falsify-first"),
-    "Model Tier Routing": ("specialist dispatch", "tier-injection"),
-    "Rendered Surfaces": ("rendered page", "validate-as-consumer"),
+    "falsify-first": "third-party project",
+    "validate-as-consumer": "rendered page",
+    "tier-injection": "specialist dispatch",
 }
+SECTIONS = ["Never", "Ask first", "Done", "Work", "Checks that run", "This repository: basicly"]
+NEVER_GATE = "Never skip, weaken or bypass a test, lint, type check or hook to make it pass"
+DELETED = "deleted: core-map row "
+DISPOSITIONS = {"retained", "deduplicated", "routed", "corrected", "deleted"}
+
+
+def _core_map_rows() -> set[str]:
+    text = (ROOT / "docs/design/core-map.md").read_text(encoding="utf-8")
+    return {
+        line.split("|")[1].strip()
+        for line in text.splitlines()
+        if line.startswith("| ") and not line.startswith("|---")
+    }
 
 
 @pytest.mark.parametrize("target", TARGETS)
 def test_constraint_groups_precede_commands_and_the_workflow(target: str) -> None:
     text = (ROOT / target).read_text()
-    assert re.findall(r"(?m)^## (.+)$", text) == ["Never do", "Ask first", "Commands", "Always do"]
-    workflow = [
-        "Knowledge Priming",
-        "Decision Protocol",
-        "Core Rules",
-        "Quality Gate",
-        "Git Discipline",
-        "Session Completion",
-    ]
-    positions = [text.index(f"### {title}\n") for title in workflow]
-    assert positions == sorted(positions)
-    assert text.index("### Require Explicit Confirmation") > text.index("## Ask first")
-    assert text.index("### Secure Coding") > text.index("## Never do")
-    assert text.count("never defeat a gate") == 1
+    assert re.findall(r"(?m)^# (.+)$", text) == ["Working rules"]
+    assert re.findall(r"(?m)^## (.+)$", text) == SECTIONS
+    assert text.index(NEVER_GATE) < text.index("## Ask first")
+    assert text.index("Commands:\n") > text.index("## This repository: basicly")
+    assert text.count(NEVER_GATE) == 1
 
 
 @pytest.mark.parametrize("target", TARGETS)
 def test_specialist_triggers_reach_real_skills_without_host_scope_discovery(target: str) -> None:
     text = (ROOT / target).read_text()
-    for heading, (trigger, skill) in ROUTES.items():
-        section = text.split(f"### {heading}\n", 1)[1].split("\n### ", 1)[0]
-        path = f".agents/skills/{skill}/SKILL.md"
-        assert trigger in section and skill in section
-        assert (ROOT / path).is_file()
-        assert (ROOT / f".claude/skills/{skill}/SKILL.md").is_file()
-    assert "no-comments" in text
-    assert "test-discipline" in text
+    for skill, trigger in ROUTES.items():
+        for root in (".agents/skills", ".claude/skills"):
+            path = ROOT / root / skill / "SKILL.md"
+            assert trigger in path.read_text(encoding="utf-8").lower(), path
+    assert "no prose comments or docstrings in code" in text
+    assert (ROOT / ".agents/skills/no-comments/SKILL.md").is_file()
+    assert (ROOT / ".agents/skills/test-discipline/SKILL.md").is_file()
 
 
 @pytest.mark.parametrize("target", TARGETS)
@@ -63,11 +66,12 @@ def test_absence_controls_stay_always_on_and_risk_controls_route_to_falsify_firs
     target: str,
 ) -> None:
     text = (ROOT / target).read_text()
-    assert "known-match control through the same search" in text
-    assert "match must increase the examined count" in text
-    facts = text.split("### External Facts\n", 1)[1].split("\n### ", 1)[0]
-    assert "high-risk number" in facts and "falsify-first" in facts
+    assert (
+        "Before you claim that something is absent, run the same search on a case known to match."
+        in text
+    )
     skill = (ROOT / ".agents/skills/falsify-first/SKILL.md").read_text()
+    assert "high-risk number" in skill
     assert "two paths that share no calculation step" in skill
     assert "name the list that the code reads" in skill
     assert "account for every original file" in skill
@@ -78,6 +82,8 @@ def test_prior_instruction_inventory_has_a_destination_for_every_unit() -> None:
         (ROOT / "docs/design/basicly-a3ab.4-instruction-accounting.json").read_text()
     )
     sources = audit["sources"]
+    rows = _core_map_rows()
+    assert {"16", "Ownership"} <= rows
     assert len(sources) == 24
     assert len({source["id"] for source in sources}) == len(sources)
     for source in sources:
@@ -87,9 +93,14 @@ def test_prior_instruction_inventory_has_a_destination_for_every_unit() -> None:
             range(1, source["before_unit_count"] + 1)
         )
         for unit in source["units"]:
-            assert unit["disposition"] in {"retained", "deduplicated", "routed", "corrected"}
+            assert unit["disposition"] in DISPOSITIONS
             assert len(unit["sha256"]) == 64 and unit["reason"]
-            assert (ROOT / unit["destination"].split("#", 1)[0]).is_file()
+            destination = unit["destination"]
+            if unit["disposition"] == "deleted":
+                assert destination.startswith(DELETED), destination
+                assert destination.removeprefix(DELETED) in rows, destination
+            else:
+                assert (ROOT / destination.split("#", 1)[0]).is_file(), destination
 
 
 def test_custom_untagged_catalog_keeps_flat_layout() -> None:

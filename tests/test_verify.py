@@ -618,7 +618,12 @@ _LOCK_TIMEOUT = (
 
 _REPO_ROOT = Path(__file__).parent.parent
 _COMMANDS_FRAGMENT = (
-    _REPO_ROOT / ".basicly-local" / "fragments" / "user" / "commands" / "commands.fragment.yaml"
+    _REPO_ROOT
+    / ".basicly-local"
+    / "fragments"
+    / "user"
+    / "project"
+    / "this-repository.fragment.yaml"
 )
 
 
@@ -651,7 +656,7 @@ def test_this_repos_full_mode_runs_every_projection_gate() -> None:
 def test_the_always_on_commands_fragment_lists_every_projection_gate() -> None:
 
     body = yaml.safe_load(_COMMANDS_FRAGMENT.read_text(encoding="utf-8"))["body"]
-    listed = set(re.findall(r"^uv run basicly ([a-z-]+)", body, flags=re.MULTILINE))
+    listed = set(re.findall(r"(?:^|&& )uv run basicly ([a-z-]+)", body, flags=re.MULTILINE))
 
     missing = _projection_check_subcommands() - listed
     assert not missing, f"projection gates absent from the commands fragment: {sorted(missing)}"
