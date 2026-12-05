@@ -202,17 +202,17 @@ def test_a_row_that_promises_work_and_names_no_record_is_refused(
     work_repo: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
     status_records.hold(work_repo)
-    _edit_source(work_repo, "    record: basicly-imnu.13\n", "")
+    _edit_source(work_repo, "    record: basicly-vkh0.44\n", "")
 
     assert _run(work_repo, "--check") == 1
-    assert "Behavioural efficacy evals" in capsys.readouterr().err
+    assert "No committed artifact carries a host path" in capsys.readouterr().err
 
 
 def test_a_row_naming_a_closed_record_is_refused_as_already_held(
     work_repo: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
     status_records.hold(work_repo, closed=["basicly-askx4j"])
-    _edit_source(work_repo, "    record: basicly-imnu.13\n", "    record: basicly-askx4j\n")
+    _edit_source(work_repo, "    record: basicly-vkh0.44\n", "    record: basicly-askx4j\n")
 
     assert _run(work_repo, "--check") == 1
     assert "basicly-askx4j, which is closed" in capsys.readouterr().err
@@ -234,7 +234,7 @@ def test_the_fixture_holds_every_open_record_the_status_source_names(work_repo: 
 
 def test_a_status_record_the_fixture_does_not_hold_is_refused(work_repo: Path) -> None:
     status_records.hold(work_repo)
-    _edit_source(work_repo, "    record: basicly-imnu.13\n", "    record: basicly-zz9none\n")
+    _edit_source(work_repo, "    record: basicly-vkh0.44\n", "    record: basicly-zz9none\n")
 
     with pytest.raises(claims.ClaimError, match="does not hold"):
         status.render_status_view(work_repo)
