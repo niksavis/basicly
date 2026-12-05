@@ -3,6 +3,7 @@ from __future__ import annotations
 import base64
 import json
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -18,6 +19,7 @@ from basicly import (
     lefthook_binary,
     lefthook_config,
 )
+from tests.native_hooks import GIT_CHECKS
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -35,7 +37,8 @@ def test_managed_launchers_share_the_supported_runtime_request() -> None:
     launcher = lefthook_config.render_git_launcher(
         "pre-commit", Path(".basicly/core/hooks"), b""
     ).decode("utf-8")
-    assert hook_python.COMMAND in launcher
+    assert not re.search(r"\buvx?\b", launcher)
+    assert f'/{lefthook_config.RUN_PYTHON}" ' in launcher
     assert claude_settings.HOOK_INTERPRETER == hook_python.COMMAND
     script = codex_hooks.windows_command(".basicly/core/hooks/lefthook-runtime.py", "pretooluse")
     decoded = base64.b64decode(script.rsplit(" ", 1)[1]).decode("utf-16-le")
@@ -47,7 +50,7 @@ def test_installed_git_hook_ignores_an_unsupported_consumer_version_pin(tmp_path
     subprocess.run(["git", "init", "-q", str(tmp_path)], check=True)
     source = tmp_path / ".basicly/core/hooks"
     source.mkdir(parents=True)
-    for name in ("lefthook-runtime.py",):
+    for name in ("lefthook-runtime.py", "staged-snapshot.py", *GIT_CHECKS):
         shutil.copyfile(ROOT / ".basicly/core/hooks" / name, source / name)
     (source / "runtime.py").write_text(
         "import json,sys\nfrom pathlib import Path\n"

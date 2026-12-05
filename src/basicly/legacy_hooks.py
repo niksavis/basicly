@@ -29,6 +29,33 @@ def foreign_git_hook(stage: str, content: bytes) -> bytes:
     return b"".join(kept)
 
 
+BACKUP = "basicly-backup"
+UNREAD_LEFTOVERS = ("*.old",)
+
+
+def _free_name(backup: Path, name: str) -> Path:
+    target = backup / name
+    number = 1
+    while target.exists():
+        target = backup / f"{name}.{number}"
+        number += 1
+    return target
+
+
+def back_up_leftovers(directory: Path) -> list[Path]:
+    leftovers = sorted(
+        path for pattern in UNREAD_LEFTOVERS for path in directory.glob(pattern) if path.is_file()
+    )
+    moved: list[Path] = []
+    for leftover in leftovers:
+        (directory / BACKUP).mkdir(exist_ok=True)
+        target = _free_name(directory / BACKUP, leftover.name)
+        leftover.rename(target)
+        print(f"Moved {leftover.name} to {BACKUP}/{target.name}")
+        moved.append(target)
+    return moved
+
+
 def parse_config(path: Path, text: str) -> dict:
     value = yaml.safe_load(text)
     if not isinstance(value, dict):

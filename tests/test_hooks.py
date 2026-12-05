@@ -32,6 +32,7 @@ from basicly.hooks import (
     uninstall_hooks,
 )
 from basicly.schema import ValidationError
+from tests.native_hooks import git_hook
 
 CORE_HOOKS_DIR = Path(".basicly/core/hooks")
 REPO_ROOT = Path(__file__).parent.parent
@@ -539,19 +540,7 @@ def test_staged_checks_reuse_prepared_uv_environment_without_building(
     target.write_text("staged-ok" if valid else "invalid")
     subprocess.run(["git", "add", "."], cwd=tmp_path, check=True)
     target.write_text("staged-ok")
-    result = subprocess.run(
-        [
-            sys.executable,
-            str(tmp_path / CORE_HOOKS_DIR / "lefthook-runtime.py"),
-            "git",
-            "pre-commit",
-        ],
-        cwd=tmp_path,
-        text=True,
-        encoding="utf-8",
-        capture_output=True,
-        check=False,
-    )
+    result = git_hook(tmp_path, "pre-commit")
     assert (result.returncode == 0) == (valid and not stale_lock), result.stdout + result.stderr
     assert target.read_text() == "staged-ok"
     assert "missing-snapshot-build-backend" not in result.stdout + result.stderr

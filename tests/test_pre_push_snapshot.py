@@ -7,7 +7,7 @@ from pathlib import Path
 import pytest
 
 from basicly import hooks, lefthook_config
-from tests.native_hooks import repository
+from tests.native_hooks import git_hook, repository
 
 
 @pytest.fixture(autouse=True)
@@ -33,15 +33,7 @@ def _push_check(repo: Path, committed: str, working: str) -> subprocess.Complete
         ["git", "rev-parse", "HEAD"], cwd=repo, text=True, capture_output=True, check=True
     ).stdout.strip()
     target.write_text(working)
-    return subprocess.run(
-        [sys.executable, str(repo / ".basicly/core/hooks/lefthook-runtime.py"), "git", "pre-push"],
-        cwd=repo,
-        input=f"refs/heads/main {head} refs/heads/main {'0' * 40}\n",
-        text=True,
-        encoding="utf-8",
-        capture_output=True,
-        check=False,
-    )
+    return git_hook(repo, "pre-push", f"refs/heads/main {head} refs/heads/main {'0' * 40}\n")
 
 
 def test_pre_push_refuses_a_pushed_commit_the_working_file_would_pass(tmp_path: Path) -> None:
@@ -78,15 +70,7 @@ def test_pre_push_leaves_out_an_untracked_draft(tmp_path: Path) -> None:
         ["git", "rev-parse", "HEAD"], cwd=repo, text=True, capture_output=True, check=True
     ).stdout.strip()
 
-    result = subprocess.run(
-        [sys.executable, str(repo / ".basicly/core/hooks/lefthook-runtime.py"), "git", "pre-push"],
-        cwd=repo,
-        input=f"refs/heads/main {head} refs/heads/main {'0' * 40}\n",
-        text=True,
-        encoding="utf-8",
-        capture_output=True,
-        check=False,
-    )
+    result = git_hook(repo, "pre-push", f"refs/heads/main {head} refs/heads/main {'0' * 40}\n")
 
     assert result.returncode == 0, result.stdout + result.stderr
     assert (repo / "draft.txt").read_text() == "unfinished"
