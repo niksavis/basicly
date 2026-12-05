@@ -129,6 +129,7 @@ from .config import (
     load_sizing_config,
     load_technology_selection,
     load_tracker_fold_on_merge,
+    load_tracker_prefix,
     load_verify_config,
     load_worktree_config,
     record_technology_selection,
@@ -1371,9 +1372,15 @@ def _report_catalog_sync(
             print(f"  {rel_path}", file=sys.stderr)
 
 
+def _origin_name(repo_root: Path) -> str:
+    found = checkout.git(["remote", "get-url", "origin"], cwd=repo_root, check=False)
+    url = found.stdout.strip().rstrip("/") if found.returncode == 0 else ""
+    return re.split(r"[/:\\]", url)[-1].removesuffix(".git") if url else ""
+
+
 def _tracker_prefix(repo_root: Path) -> str:
 
-    prefix = re.sub(r"[^a-z0-9]", "", repo_root.name.lower())
+    prefix = re.sub(r"[^a-z0-9]", "", (_origin_name(repo_root) or repo_root.name).lower())
     if not prefix or not prefix[0].isalpha():
         prefix = f"repo{prefix}"
     return prefix
@@ -1419,10 +1426,22 @@ def _setup_tracker(repo_root: Path, *, dry_run: bool = False) -> None:
             ledger.mkdir(parents=True, exist_ok=True)
         print(
             f"{'Would initialize' if dry_run else 'Initialized'} the tracker ledger at "
-            f"{owned_store.LEDGER_DIR.as_posix()}. To mint root record ids, run "
-            f"`{owned_store.set_prefix_command(_tracker_prefix(repo_root))}`."
+            f"{owned_store.LEDGER_DIR.as_posix()}."
         )
     _move_legacy_prefix(repo_root, dry_run=dry_run)
+    _name_ledger_prefix(repo_root, dry_run=dry_run)
+
+
+def _name_ledger_prefix(repo_root: Path, *, dry_run: bool) -> None:
+    if load_tracker_prefix(repo_root):
+        return
+    prefix = _tracker_prefix(repo_root)
+    if not dry_run:
+        tracker.set_ledger_prefix(repo_root, prefix)
+    print(
+        f"{'Would set' if dry_run else 'Set'} the tracker id prefix to {prefix}; change it "
+        f"with `{owned_store.set_prefix_command(prefix)}`."
+    )
 
 
 def _move_legacy_prefix(repo_root: Path, *, dry_run: bool) -> None:
