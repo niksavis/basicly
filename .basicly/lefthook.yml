@@ -47,35 +47,37 @@ basicly-claude-pretooluse:
           "", "manager": "claude", "technologies": [], "matcher": "Agent"}, {"id":
           "protect-generated", "script": ".basicly/core/hooks/protect-generated.py",
           "stage": "pretooluse", "pass_filenames": false, "always_run": false, "files":
-          "", "manager": "claude", "technologies": [], "matcher": ""}, {"id": "unsplit-loop-guard",
-          "script": ".basicly/core/hooks/unsplit-loop-guard.py", "stage": "pretooluse",
-          "pass_filenames": false, "always_run": false, "files": "", "manager": "claude",
-          "technologies": [], "matcher": "Bash"}, {"id": "pipe-status-guard", "script":
-          ".basicly/core/hooks/pipe-status-guard.py", "stage": "pretooluse", "pass_filenames":
-          false, "always_run": false, "files": "", "manager": "claude", "technologies":
-          [], "matcher": "Bash"}, {"id": "pkill-self-match", "script": ".basicly/core/hooks/pkill-self-match.py",
+          "", "manager": "claude", "technologies": [], "matcher": "", "dispatch":
+          "guard"}, {"id": "unsplit-loop-guard", "script": ".basicly/core/hooks/unsplit-loop-guard.py",
           "stage": "pretooluse", "pass_filenames": false, "always_run": false, "files":
-          "", "manager": "claude", "technologies": [], "matcher": "Bash"}, {"id":
-          "lefthook-guard", "script": ".basicly/core/hooks/lefthook-guard.py", "stage":
-          "pretooluse", "pass_filenames": false, "always_run": false, "files": "",
-          "manager": "claude", "technologies": [], "matcher": "Bash"}, {"id": "bare-var-guard",
-          "script": ".basicly/core/hooks/bare-var-guard.py", "stage": "pretooluse",
-          "pass_filenames": false, "always_run": false, "files": "", "manager": "claude",
-          "technologies": [], "matcher": "Bash"}, {"id": "rg-replace-guard", "script":
-          ".basicly/core/hooks/rg-replace-guard.py", "stage": "pretooluse", "pass_filenames":
-          false, "always_run": false, "files": "", "manager": "claude", "technologies":
-          [], "matcher": "Bash"}, {"id": "discard-guard", "script": ".basicly/core/hooks/discard-guard.py",
+          "", "manager": "claude", "technologies": [], "matcher": "Bash", "dispatch":
+          "guard"}, {"id": "pipe-status-guard", "script": ".basicly/core/hooks/pipe-status-guard.py",
           "stage": "pretooluse", "pass_filenames": false, "always_run": false, "files":
-          "", "manager": "claude", "technologies": [], "matcher": "Bash"}, {"id":
-          "credential-read-guard", "script": ".basicly/core/hooks/credential-read-guard.py",
+          "", "manager": "claude", "technologies": [], "matcher": "Bash", "dispatch":
+          "guard"}, {"id": "pkill-self-match", "script": ".basicly/core/hooks/pkill-self-match.py",
           "stage": "pretooluse", "pass_filenames": false, "always_run": false, "files":
-          "", "manager": "claude", "technologies": [], "matcher": "Bash|Read|Grep"},
-          {"id": "local-test-guard", "script": ".basicly/core/hooks/local-test-guard.py",
+          "", "manager": "claude", "technologies": [], "matcher": "Bash", "dispatch":
+          "guard"}, {"id": "lefthook-guard", "script": ".basicly/core/hooks/lefthook-guard.py",
           "stage": "pretooluse", "pass_filenames": false, "always_run": false, "files":
-          "", "manager": "claude", "technologies": [], "matcher": "Bash"}, {"id":
-          "headroom-guard", "script": ".basicly/core/hooks/headroom-guard.py", "stage":
-          "pretooluse", "pass_filenames": false, "always_run": false, "files": "",
-          "manager": "claude", "technologies": [], "matcher": ""}]'
+          "", "manager": "claude", "technologies": [], "matcher": "Bash", "dispatch":
+          "guard"}, {"id": "bare-var-guard", "script": ".basicly/core/hooks/bare-var-guard.py",
+          "stage": "pretooluse", "pass_filenames": false, "always_run": false, "files":
+          "", "manager": "claude", "technologies": [], "matcher": "Bash", "dispatch":
+          "guard"}, {"id": "rg-replace-guard", "script": ".basicly/core/hooks/rg-replace-guard.py",
+          "stage": "pretooluse", "pass_filenames": false, "always_run": false, "files":
+          "", "manager": "claude", "technologies": [], "matcher": "Bash", "dispatch":
+          "guard"}, {"id": "discard-guard", "script": ".basicly/core/hooks/discard-guard.py",
+          "stage": "pretooluse", "pass_filenames": false, "always_run": false, "files":
+          "", "manager": "claude", "technologies": [], "matcher": "Bash", "dispatch":
+          "guard"}, {"id": "credential-read-guard", "script": ".basicly/core/hooks/credential-read-guard.py",
+          "stage": "pretooluse", "pass_filenames": false, "always_run": false, "files":
+          "", "manager": "claude", "technologies": [], "matcher": "Bash|Read|Grep",
+          "dispatch": "guard"}, {"id": "local-test-guard", "script": ".basicly/core/hooks/local-test-guard.py",
+          "stage": "pretooluse", "pass_filenames": false, "always_run": false, "files":
+          "", "manager": "claude", "technologies": [], "matcher": "Bash", "dispatch":
+          "guard"}, {"id": "headroom-guard", "script": ".basicly/core/hooks/headroom-guard.py",
+          "stage": "pretooluse", "pass_filenames": false, "always_run": false, "files":
+          "", "manager": "claude", "technologies": [], "matcher": ""}]'
         BASICLY_FOLD_COMMAND: '["uvx", "--from", "https://github.com/niksavis/basicly/releases/download/v0.61.0/basicly-0.61.0-py3-none-any.whl",
           "basicly", "tracker", "fold"]'
 basicly-codex-pretooluse:

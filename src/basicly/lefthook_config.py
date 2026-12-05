@@ -43,6 +43,12 @@ INSTALLED = (
     CONFIG,
 )
 INTERPRETER = hook_python.COMMAND
+GUARD_DISPATCH = "guard"
+GIT_MANAGER = "git"
+CLAUDE_MANAGER = "claude"
+COPILOT_MANAGER = "copilot"
+CODEX_MANAGER = "codex"
+HOOK_MANAGERS = (GIT_MANAGER, CLAUDE_MANAGER, CODEX_MANAGER, COPILOT_MANAGER)
 
 
 @dataclass(frozen=True)
@@ -57,6 +63,21 @@ class HookSpec:
     technologies: tuple[str, ...] = ()
     matcher: str = ""
     setting: str = ""
+    dispatch: str = ""
+
+
+def hook_dispatch(entry: dict, manager: str, manifest: Path) -> str:
+    dispatch = str(entry.get("dispatch", ""))
+    if dispatch and (dispatch, manager, entry["stage"]) != (
+        GUARD_DISPATCH,
+        CLAUDE_MANAGER,
+        "pretooluse",
+    ):
+        raise ValueError(
+            f"{manifest}: hook '{entry['id']}' has dispatch {dispatch!r}; "
+            f"allowed: {GUARD_DISPATCH!r} on a {CLAUDE_MANAGER} pretooluse hook"
+        )
+    return dispatch
 
 
 TRACKER_SETTINGS = Path(".basicly-tracker-settings.json")
@@ -85,6 +106,7 @@ def managed_config(specs: list[HookSpec], hooks_relpath: str, secret_exclude: st
             "manager": spec.manager,
             "technologies": spec.technologies,
             "matcher": spec.matcher,
+            **({"dispatch": spec.dispatch} if spec.dispatch else {}),
         }
         groups[name].append(entry)
     data: dict = {"min_version": lefthook_artifacts.VERSION}

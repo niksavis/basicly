@@ -12,20 +12,22 @@ import yaml
 
 from . import lefthook_binary, lefthook_config
 from .catalog import bundled_catalog_root, iter_catalog_files
+from .lefthook_config import (
+    CLAUDE_MANAGER,
+    CODEX_MANAGER,
+    COPILOT_MANAGER,
+    GIT_MANAGER,
+    HOOK_MANAGERS,
+    HookSpec,
+    hook_dispatch,
+)
 from .lefthook_config import INTERPRETER as HOOK_PYTHON
-from .lefthook_config import HookSpec
 from .legacy_hooks import foreign_git_hook, parse_config
 from .projection import SyncResult, atomic_write_text, sync_file, write_if_changed
 from .schema import ValidationError, technology_selected
 
 HOOKS_MANIFEST = "hooks.yaml"
 PRECOMMIT_CONFIG = ".pre-commit-config.yaml"
-
-GIT_MANAGER = "git"
-CLAUDE_MANAGER = "claude"
-COPILOT_MANAGER = "copilot"
-CODEX_MANAGER = "codex"
-HOOK_MANAGERS = (GIT_MANAGER, CLAUDE_MANAGER, CODEX_MANAGER, COPILOT_MANAGER)
 
 AGENT_HOOK_HOSTS = {CLAUDE_MANAGER: "claude", CODEX_MANAGER: "codex", COPILOT_MANAGER: "copilot"}
 
@@ -83,6 +85,7 @@ def load_hook_specs(hooks_dir: Path | None = None) -> list[HookSpec]:
                 technologies=tuple(technologies),
                 matcher=str(entry.get("matcher", "")),
                 setting=str(entry.get("setting", "")),
+                dispatch=hook_dispatch(entry, manager, manifest),
             )
         )
     return specs
