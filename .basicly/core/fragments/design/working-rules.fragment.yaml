@@ -1,9 +1,9 @@
 # yaml-language-server: $schema=../../schemas/fragment.schema.json
 schema_version: 1
 token_cost:
-  claude: 59
+  claude: 0
   codex: 59
-  copilot: 59
+  copilot: 0
 id: working-rules
 description: The title and purpose of the always-on working rules.
 category: design

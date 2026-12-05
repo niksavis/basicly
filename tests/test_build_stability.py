@@ -26,7 +26,7 @@ def _build(repo: Path, *args: str) -> None:
     _run(repo, sys.executable, "-m", "basicly.cli", "build", *args)
 
 
-@pytest.mark.parametrize("target", [(), ("--target", "claude")])
+@pytest.mark.parametrize("target", [(), ("--target", "codex")])
 def test_repeated_builds_leave_all_tracked_files_clean(
     work_repo: Path, target: tuple[str, ...]
 ) -> None:
@@ -61,8 +61,8 @@ def test_repeated_builds_leave_all_tracked_files_clean(
     _build(work_repo, *target)
     status = _run(work_repo, "git", "status", "--porcelain").stdout
     assert " M .basicly/generated-manifest.json" in status
-    assert " M .claude/CLAUDE.md" in status
-    assert "Show the fixture control sentence." in (work_repo / ".claude/CLAUDE.md").read_text(
+    assert " M AGENTS.md" in status
+    assert "Show the fixture control sentence." in (work_repo / "AGENTS.md").read_text(
         encoding="utf-8"
     )
 

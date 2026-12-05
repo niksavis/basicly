@@ -165,15 +165,17 @@ def test_guidance_install_and_upgrade_preserve_local_and_scoped_rules(tmp_path: 
     for _ in range(2):
         result = _install(tmp_path)
         assert result.returncode == 0, result.stdout + result.stderr
-        for relative in ("AGENTS.md", ".claude/CLAUDE.md", ".github/copilot-instructions.md"):
-            text = (tmp_path / relative).read_text(encoding="utf-8")
-            assert "Preserve the consumer-specific invariant." in text
-            assert "One record, one branch, one pull request" in text
-            assert "If you think a gate is wrong, say so and stop." in text
-            assert "Decide small, reversible things yourself." in text
-            assert "read or write a `.env*` file" in text
-            assert "Never skip, weaken or bypass a test, lint, type check or hook" in text
-            assert ("Preserve the path-specific invariant." in text) is (relative == "AGENTS.md")
+        text = (tmp_path / "AGENTS.md").read_text(encoding="utf-8")
+        assert "Preserve the consumer-specific invariant." in text
+        assert "One record, one branch, one pull request" in text
+        assert "If you think a gate is wrong, say so and stop." in text
+        assert "Decide small, reversible things yourself." in text
+        assert "read or write a `.env*` file" in text
+        assert "Never skip, weaken or bypass a test, lint, type check or hook" in text
+        assert "Preserve the path-specific invariant." in text
+        claude = (tmp_path / ".claude/CLAUDE.md").read_text(encoding="utf-8")
+        assert claude == "@../AGENTS.md\n"
+        assert not (tmp_path / ".github/copilot-instructions.md").exists()
         rule = (tmp_path / ".claude/rules/consumer-scoped.md").read_text(encoding="utf-8")
         assert "app/**/*.py" in rule
         assert "Preserve the path-specific invariant." in rule

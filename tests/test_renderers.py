@@ -7,7 +7,6 @@ from basicly.loader import load_fragments_from_roots, load_targets
 from basicly.planner import plan_outputs
 from basicly.renderers.claude import render as render_claude
 from basicly.renderers.common import sha256_of_text
-from basicly.renderers.copilot import render as render_copilot
 from basicly.schema import Fragment
 
 REPO_ROOT = Path(__file__).parent.parent
@@ -46,23 +45,38 @@ def test_copilot_plans_no_scoped_instruction_twins() -> None:
     planned = plan_outputs([*fragments, scoped], targets, REPO_ROOT)
 
     paths = {p.output_path for p in planned}
-    assert REPO_ROOT / ".github" / "copilot-instructions.md" in paths
+    assert REPO_ROOT / ".github" / "copilot-instructions.md" not in paths
     assert not [p for p in paths if p.name.endswith(".instructions.md")]
     assert [p for p in paths if p.parent == REPO_ROOT / ".claude" / "rules"]
 
 
-def test_copilot_baseline_names_no_claude_only_config() -> None:
-
+def test_the_claude_file_only_imports_agents_md() -> None:
     targets = load_targets(REPO_ROOT / ".basicly" / "core" / "targets")
     target_names = {t.name for t in targets}
     fragments = load_fragments_from_roots(FRAGMENT_ROOTS, target_names)
     planned = plan_outputs(fragments, targets, REPO_ROOT)
-    copilot = next(
-        p for p in planned if p.output_path == REPO_ROOT / ".github" / "copilot-instructions.md"
-    )
-    content = render_copilot(copilot, REPO_ROOT / ".basicly" / "core" / "templates", __version__)
+    wrapper = next(p for p in planned if p.output_path == REPO_ROOT / ".claude" / "CLAUDE.md")
+    content = render_claude(wrapper, REPO_ROOT / ".basicly" / "core" / "templates", __version__)
 
-    assert ".claude/settings.json" not in content
+    assert content == "@../AGENTS.md\n"
+
+
+def test_the_claude_file_keeps_a_fragment_for_claude_alone_below_the_import() -> None:
+    targets = load_targets(REPO_ROOT / ".basicly" / "core" / "targets")
+    only_claude = Fragment(
+        id="claude-only",
+        title="Claude Only",
+        description="A rule for Claude alone.",
+        category="project",
+        applies_to=["claude"],
+        body="- Keep this for Claude.",
+    )
+    planned = plan_outputs([only_claude], targets, REPO_ROOT)
+    wrapper = next(p for p in planned if p.output_path == REPO_ROOT / ".claude" / "CLAUDE.md")
+    content = render_claude(wrapper, REPO_ROOT / ".basicly" / "core" / "templates", __version__)
+
+    assert content.startswith("@../AGENTS.md\n")
+    assert "- Keep this for Claude." in content
 
 
 def test_sha256_of_text() -> None:
