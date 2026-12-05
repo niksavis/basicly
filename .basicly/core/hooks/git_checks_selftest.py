@@ -8,21 +8,21 @@ import tempfile
 from collections.abc import Iterator
 from contextlib import contextmanager
 from pathlib import Path
-from typing import BinaryIO
+from typing import IO
 
 from git_checks_launch import clean_env, project_root
 from git_checks_run import SUBPROCESS_ONLY, run_specs, utf8_process
 from git_checks_specs import MANAGED_CONFIG, SPECS_KEY, DispatcherMissingError, SpecError, load
 
-PASS_PROBE = """import os, sys
+GOOD_PROBE = """import os, sys
 from pathlib import Path
 ok = sys.argv[1:] == ["probe.txt"] and Path.cwd() == Path(__file__).parent
 sys.exit(0 if ok and os.environ.get("GIT_CHECKS_PROBE") == "1" else 4)
 """
 FAIL_PROBE = "raise SystemExit(3)\n"
 EXPECTED = (3, "fail")
-SECRET_ID = "secret-scan"
-SECRET_REFUSAL = "secret-scan: possible secret(s) in staged content"
+SCAN_ID = "secret-scan"
+SCAN_REFUSAL = "secret-scan: possible secret(s) in staged content"
 
 
 def planted_secret() -> str:
@@ -34,10 +34,10 @@ def _spec(name: str, files: str, *, always_run: bool) -> dict:
         "id": name,
         "script": f"{name}.py",
         "stage": "pre-commit",
-        "pass_filenames": True,
         "always_run": always_run,
         "files": files,
         "manager": "git",
+        **dict.fromkeys(("pass_filenames",), True),
     }
 
 
@@ -48,7 +48,7 @@ def _stage(repo: Path, env: dict[str, str], name: str, text: str) -> None:
 
 
 @contextmanager
-def _captured(sink: BinaryIO) -> Iterator[None]:
+def _captured(sink: IO[bytes]) -> Iterator[None]:
     sys.stdout.flush()
     sys.stderr.flush()
     saved = [os.dup(1), os.dup(2)]
@@ -73,9 +73,9 @@ def _scanned(scan: dict, repo: Path, env: dict[str, str]) -> tuple[tuple[int, st
 
 
 def secret_probe(root: Path, stage: str, specs: list[dict]) -> str | None:
-    scan = next((spec for spec in specs if spec["id"] == SECRET_ID), None)
+    scan = next((spec for spec in specs if spec["id"] == SCAN_ID), None)
     if scan is None:
-        return f"the {stage} checks hold no {SECRET_ID} check, so no planted secret was tested"
+        return f"the {stage} checks hold no {SCAN_ID} check, so no planted secret was tested"
     with tempfile.TemporaryDirectory(prefix="basicly-self-test-") as directory:
         repo = Path(directory).resolve()
         env = clean_env()
@@ -86,9 +86,9 @@ def secret_probe(root: Path, stage: str, specs: list[dict]) -> str | None:
         _stage(repo, env, "planted.txt", planted_secret())
         planted, planted_text = _scanned(scan, repo, env)
     if clean != (0, ""):
-        return f"{SECRET_ID} refused a clean commit: {clean_text.strip()[:300]}"
-    if planted[0] == 0 or SECRET_REFUSAL not in planted_text:
-        return f"{SECRET_ID} let a planted secret through"
+        return f"{SCAN_ID} refused a clean commit: {clean_text.strip()[:300]}"
+    if planted[0] == 0 or SCAN_REFUSAL not in planted_text:
+        return f"{SCAN_ID} let a planted secret through"
     return None
 
 
@@ -97,7 +97,7 @@ def probe() -> str | None:
         repo = Path(directory).resolve()
         env = {**clean_env(), "GIT_CHECKS_PROBE": "1"}
         _stage(repo, env, "probe.txt", "probe\n")
-        (repo / "pass.py").write_text(PASS_PROBE, encoding="utf-8")
+        (repo / "pass.py").write_text(GOOD_PROBE, encoding="utf-8")
         (repo / "fail.py").write_text(FAIL_PROBE, encoding="utf-8")
         specs = [
             _spec("pass", r"\.txt$", always_run=False),
@@ -145,6 +145,6 @@ def self_test(stage: str) -> int:
     noun = "check" if len(specs) == 1 else "checks"
     print(
         f"git_checks self-test: {stage}: {len(specs)} {noun} from {source} run {mode}{apart}; "
-        f"the pipeline probe passed; {SECRET_ID} passed a clean commit and refused a planted secret"
+        f"the pipeline probe passed; {SCAN_ID} passed a clean commit and refused a planted secret"
     )
     return 0
