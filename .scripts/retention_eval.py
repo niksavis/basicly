@@ -66,7 +66,7 @@ def build_cell(cell_dir: Path, family: str, arm: str, baseline_source: Path) -> 
     if arm == ARM_BASELINE:
         target = cell_dir / FAMILY_BASELINE[family]
         target.parent.mkdir(parents=True, exist_ok=True)
-        target.write_text(baseline_source.read_text(encoding="utf-8"), encoding="utf-8")
+        target.write_text(retention.expanded_text(baseline_source), encoding="utf-8")
 
 
 def assert_isolation(cell_dir: Path, family: str, arm: str) -> None:

@@ -690,9 +690,8 @@ Measured from the projected files, and regenerated and gated on every commit:
 
 | Surface | size | cap | headroom | lines | line cap |
 | --- | --- | --- | --- | --- | --- |
-| `.claude/CLAUDE.md` (claude) | 4223 bytes | 6144 | 1921 | 65 | 200 |
+| `.claude/CLAUDE.md` (claude) | 75 bytes | 6144 | 6069 | 2 | 200 |
 | `AGENTS.md` (codex) | 4223 bytes | 6144 | 1921 | 65 | 320 |
-| `.github/copilot-instructions.md` (copilot) | 4223 bytes | 6144 | 1921 | 65 | 200 |
 
 <!-- docs-claims:end always-on-sizes -->
 
@@ -1475,10 +1474,10 @@ styles. The always-on size of each profile, measured from this repository's proj
 
 <!-- docs-claims:begin profile-sizes -->
 
-| Profile | families | `.claude/CLAUDE.md` | `AGENTS.md` | `.github/copilot-instructions.md` |
-| --- | --- | --- | --- | --- |
-| `full` | instructions, skills, output-styles, agents, hooks, tier, tracker, permissions | 4223 bytes | 4223 bytes | 4223 bytes |
-| `gates-only` | hooks, tier, tracker, permissions | 0 bytes | 0 bytes | 0 bytes |
+| Profile | families | `.claude/CLAUDE.md` | `AGENTS.md` |
+| --- | --- | --- | --- |
+| `full` | instructions, skills, output-styles, agents, hooks, tier, tracker, permissions | 75 bytes | 4223 bytes |
+| `gates-only` | hooks, tier, tracker, permissions | 0 bytes | 0 bytes |
 
 <!-- docs-claims:end profile-sizes -->
 

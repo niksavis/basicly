@@ -34,6 +34,10 @@ outputs:
     filter:
       applies_to: [all, claude]
       exclude_scoped: true
+# E1-S3 (basicly-44twugc): the wrapper imports AGENTS.md, which Claude resolves relative to
+# this file and loads once. The template renders only fragments that apply to claude alone,
+# so a shared fragment is never in context twice. The filter keeps [all, claude] because the
+# planner skips an output that selects no fragment.
   scoped_rules:
     path_template: .claude/rules/{fragment_id}.md
     template: claude/rule_md.j2

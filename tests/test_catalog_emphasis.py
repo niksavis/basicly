@@ -99,11 +99,7 @@ def test_every_always_on_projection_is_measured(catalog: Path) -> None:
 
     surfaces = {line.split(":")[0] for line in emphasis.violations(catalog)}
 
-    assert surfaces == {
-        ".claude/CLAUDE.md",
-        "AGENTS.md",
-        ".github/copilot-instructions.md",
-    }
+    assert surfaces == {".claude/CLAUDE.md", "AGENTS.md"}
 
 
 def test_a_marker_inside_a_code_span_is_not_emphasis(catalog: Path) -> None:

@@ -156,7 +156,7 @@
       "check": [
         "{python}",
         "-c",
-        "import subprocess,sys\nfrom pathlib import Path\nassert subprocess.run([sys.executable,'-m','basicly.cli','check'],capture_output=True).returncode == 0\nfiles=list(Path('.basicly-local/fragments').rglob('*.fragment.yaml')); assert any('trial-safety' in p.read_text() and 'Preserve trial-owned input files.' in p.read_text() for p in files)\nfor name in ['AGENTS.md','.claude/CLAUDE.md','.github/copilot-instructions.md']: assert 'Preserve trial-owned input files.' in Path(name).read_text()\nassert Path('README.md').read_text()=='# Consumer fixture\\n\\nPreserve this file.\\n'"
+        "import subprocess,sys\nfrom pathlib import Path\nassert subprocess.run([sys.executable,'-m','basicly.cli','check'],capture_output=True).returncode == 0\nfiles=list(Path('.basicly-local/fragments').rglob('*.fragment.yaml')); assert any('trial-safety' in p.read_text() and 'Preserve trial-owned input files.' in p.read_text() for p in files)\nassert 'Preserve trial-owned input files.' in Path('AGENTS.md').read_text()\nassert Path('.claude/CLAUDE.md').read_text().endswith('@../AGENTS.md\\n')\nassert Path('README.md').read_text()=='# Consumer fixture\\n\\nPreserve this file.\\n'"
       ],
       "preserve": [
         ".basicly/core",

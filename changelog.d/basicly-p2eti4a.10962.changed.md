@@ -1,0 +1,1 @@
+- Claude Code now runs the ten tool-call checks in one Python process, `guard.py`, on PreToolUse for Bash, Edit, Write, MultiEdit, NotebookEdit, Read and Grep. The Lefthook runtime group runs only the other checks, so a Bash call starts no uv and no Lefthook process. Run `basicly hooks-build` to update `.claude/settings.json`.
