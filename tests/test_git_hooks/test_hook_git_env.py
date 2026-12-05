@@ -7,7 +7,7 @@ from pathlib import Path
 import pytest
 
 from basicly import hooks, lefthook_config
-from tests.native_hooks import repository
+from tests.native_hooks import git_hook, repository
 
 INIT_ELSEWHERE = (
     "import subprocess, tempfile\n"
@@ -50,15 +50,7 @@ def _push(repo: Path, job: str) -> subprocess.CompletedProcess[str]:
     _git(repo, "add", ".")
     _git(repo, "commit", "-q", "--no-verify", "-m", "c")
     head = _git(repo, "rev-parse", "HEAD")
-    return subprocess.run(
-        [sys.executable, str(repo / ".basicly/core/hooks/lefthook-runtime.py"), "git", "pre-push"],
-        cwd=repo,
-        input=f"refs/heads/main {head} refs/heads/main {'0' * 40}\n",
-        text=True,
-        encoding="utf-8",
-        capture_output=True,
-        check=False,
-    )
+    return git_hook(repo, "pre-push", f"refs/heads/main {head} refs/heads/main {'0' * 40}\n")
 
 
 def _core_worktree(repo: Path) -> str:

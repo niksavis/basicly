@@ -1,0 +1,1 @@
+- Git hooks now start `git_checks.py` with plain Python through `.basicly/core/hooks/run-python.sh`, and Lefthook runs the checks the same way, so the hook runner starts no uv process on a commit or a push. Run `basicly hooks-build` after the upgrade.
