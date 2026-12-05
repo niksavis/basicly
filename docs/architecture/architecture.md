@@ -690,9 +690,9 @@ Measured from the projected files, and regenerated and gated on every commit:
 
 | Surface | size | cap | headroom | lines | line cap |
 | --- | --- | --- | --- | --- | --- |
-| `.claude/CLAUDE.md` (claude) | 10660 characters | 12000 | 1340 | 176 | 200 |
-| `AGENTS.md` (codex) | 10660 bytes | 24576 | 13916 | 176 | 320 |
-| `.github/copilot-instructions.md` (copilot) | 10660 characters | 12000 | 1340 | 176 | 200 |
+| `.claude/CLAUDE.md` (claude) | 4223 bytes | 6144 | 1921 | 65 | 200 |
+| `AGENTS.md` (codex) | 4223 bytes | 6144 | 1921 | 65 | 320 |
+| `.github/copilot-instructions.md` (copilot) | 4223 bytes | 6144 | 1921 | 65 | 200 |
 
 <!-- docs-claims:end always-on-sizes -->
 
@@ -1477,8 +1477,8 @@ styles. The always-on size of each profile, measured from this repository's proj
 
 | Profile | families | `.claude/CLAUDE.md` | `AGENTS.md` | `.github/copilot-instructions.md` |
 | --- | --- | --- | --- | --- |
-| `full` | instructions, skills, output-styles, agents, hooks, tier, tracker, permissions | 10660 characters | 10660 bytes | 10660 characters |
-| `gates-only` | hooks, tier, tracker, permissions | 0 characters | 0 bytes | 0 characters |
+| `full` | instructions, skills, output-styles, agents, hooks, tier, tracker, permissions | 4223 bytes | 4223 bytes | 4223 bytes |
+| `gates-only` | hooks, tier, tracker, permissions | 0 bytes | 0 bytes | 0 bytes |
 
 <!-- docs-claims:end profile-sizes -->
 
@@ -3760,7 +3760,7 @@ it in a tier.
 
 <!-- docs-claims:begin layering-contract -->
 
-The 84 tiers hold 208 modules and group into 9 bands. Every band may import every band below
+The 85 tiers hold 209 modules and group into 9 bands. Every band may import every band below
 it, and nothing above it. Every count here is derived from `.importlinter`. The band
 *boundaries* are not: 9 bands over the tier stack is an editorial reading the contract does not
 carry, so they are declared in `.scripts/docs_claim_layers.py` and the counts are derived
@@ -3773,7 +3773,7 @@ flowchart TB
   b3["3 · loop mechanics — 61<br/>merge · decompose · policy · verify · board_snapshot · decisions · plan_gate"]
   b4["4 · configuration and isolation — 3<br/>config · worktree"]
   b5["5 · agent runtime — 11<br/>runner · lane_log · lane_split · context_window · claude_settings"]
-  b6["6 · projection — 16<br/>loader · planner · renderers · skills · agents · hooks · permissions"]
+  b6["6 · projection — 17<br/>loader · planner · renderers · skills · agents · hooks · permissions"]
   b7["7 · records and telemetry — 19<br/>run_record · artifact_record · lens_review · spend_calibration"]
   b8["8 · tracker seam — 27<br/>owned_store · mirror · dispatch_phase · board_schema · board_fields"]
   b9["9 · leaf data and pure helpers — 53<br/>integrity · schema · redact · roles · read_cost · ui · stemmer"]

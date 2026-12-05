@@ -1055,8 +1055,8 @@ def test_cli_catalog_dump_names_every_selected_item_with_its_origin_and_axes(
         in result.stdout
     )
     assert (
-        "core-rules applies_to=all scope=** technologies=any "
-        "<- .basicly/core/fragments/design/core-rules.fragment.yaml [core]"
+        "work applies_to=all scope=** technologies=any "
+        "<- .basicly/core/fragments/project/work.fragment.yaml [core]"
     ) in result.stdout
     assert (
         "overlay-only applies_to=all scope=** technologies=any "
@@ -1069,18 +1069,18 @@ def test_cli_catalog_dump_names_both_the_override_and_the_source_it_shadows(
 ) -> None:
 
     control = run_basicly(work_repo, "catalog", "dump")
-    assert "git-discipline applies_to=" in control.stdout, control.stderr
+    assert "never applies_to=" in control.stdout, control.stderr
 
-    _write_overlay_fragment(work_repo, "mine", extra="override: true\nreplaces: [git-discipline]\n")
+    _write_overlay_fragment(work_repo, "mine", extra="override: true\nreplaces: [never]\n")
     result = run_basicly(work_repo, "catalog", "dump")
 
     assert result.returncode == 0, result.stderr
     assert (
         "overridden by the overlay: 1\n"
-        "  git-discipline (.basicly/core/fragments/commands/git-discipline.fragment.yaml) "
+        "  never (.basicly/core/fragments/security/never.fragment.yaml) "
         "shadowed by mine (.basicly-local/fragments/user/mine.fragment.yaml)"
     ) in result.stdout
-    assert "git-discipline applies_to=" not in result.stdout
+    assert "never applies_to=" not in result.stdout
 
 
 def test_cli_build_verify_blocks_and_writes_nothing(work_repo: Path) -> None:

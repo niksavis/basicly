@@ -1,0 +1,27 @@
+# yaml-language-server: $schema=../../../../.basicly/core/schemas/fragment.schema.json
+schema_version: 1
+id: this-repository
+description: What this repository is, its generated files and its commands.
+category: project
+priority: critical
+applies_to: [all]
+tags:
+- project
+status: active
+title: 'This repository: basicly'
+body: |
+  - Python 3.14 or later, managed with `uv`. The version lives only in `src/basicly/__init__.py`. The CLI is `src/basicly/cli.py`; the catalog sources are in `.basicly/core/`.
+  - Generated files (`AGENTS.md`, `.claude/CLAUDE.md`, projected skills and hooks) come from the catalog. Edit the source, then run `uv run basicly build` and `uv run basicly check`.
+  - A change under `.basicly/core/kit/` must work in a consumer repository with no engine installed.
+  - A consumer-visible change adds `changelog.d/<record-id>.<category>.md`: one bullet under 400 characters.
+
+  Commands:
+
+  ```sh
+  uv sync --group dev
+  uv run pytest tests/test_cli.py -q
+  uv run basicly verify --mode staged --affected
+  uv run basicly build && uv run basicly check
+  uv run basicly skills-check && uv run basicly styles-check && uv run basicly agents-check && uv run basicly hooks-check && uv run basicly permissions-check
+  basicly tracker ready
+  ```

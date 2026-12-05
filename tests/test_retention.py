@@ -1,8 +1,10 @@
 from __future__ import annotations
 
+import json
 from pathlib import Path
 
 import pytest
+import yaml
 
 from basicly import retention
 
@@ -157,8 +159,22 @@ def test_by_position_of_an_empty_report_is_empty() -> None:
 
 def test_the_committed_baseline_derives_rules() -> None:
     rules = retention.derive_rules_from(REPO / ".claude/CLAUDE.md")
+    manifest = json.loads((REPO / ".basicly/generated-manifest.json").read_text(encoding="utf-8"))
+    rendered = set(manifest["outputs"][".claude/CLAUDE.md"]["source_fragments"])
+    sources = [
+        yaml.safe_load(path.read_text(encoding="utf-8"))
+        for root in (REPO / ".basicly/core/fragments", REPO / ".basicly-local/fragments")
+        for path in sorted(root.rglob("*.fragment.yaml"))
+    ]
+    bullets = sum(
+        line.startswith("- ")
+        for source in sources
+        if source["id"] in rendered
+        for line in source["body"].splitlines()
+    )
 
-    assert len(rules) > 30, "the scorer would report a free zero against an empty rule set"
+    assert bullets > 0, "the scorer would report a free zero against an empty rule set"
+    assert len(rules) == bullets
 
 
 def test_the_scorer_controls_hold_on_the_committed_baseline() -> None:

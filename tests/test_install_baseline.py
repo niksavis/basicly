@@ -20,7 +20,7 @@ CORE = Path(".basicly") / "core"
 STATE = Path(".basicly") / "state" / "install.json"
 KIT_EVENTS = "kit/tracker/events.py"
 DROPPED_SKILL = "skills/tool-git/skill.yaml"
-EDITED_FRAGMENT = "fragments/decisions/decision-protocol.fragment.yaml"
+EDITED_FRAGMENT = "targets/claude.yaml"
 
 
 def _old_core(consumer: Path) -> Path:
@@ -168,11 +168,11 @@ def test_guidance_install_and_upgrade_preserve_local_and_scoped_rules(tmp_path: 
         for relative in ("AGENTS.md", ".claude/CLAUDE.md", ".github/copilot-instructions.md"):
             text = (tmp_path / relative).read_text(encoding="utf-8")
             assert "Preserve the consumer-specific invariant." in text
-            assert "one responsible owner" in text
-            assert "unless the user explicitly requests observer repair" in text
-            assert "user task request authorizes its scope" in text
+            assert "One record, one branch, one pull request" in text
+            assert "If you think a gate is wrong, say so and stop." in text
+            assert "Decide small, reversible things yourself." in text
             assert "read or write a `.env*` file" in text
-            assert "Do not skip or weaken a test, a lint or a type check" in text
+            assert "Never skip, weaken or bypass a test, lint, type check or hook" in text
             assert ("Preserve the path-specific invariant." in text) is (relative == "AGENTS.md")
         rule = (tmp_path / ".claude/rules/consumer-scoped.md").read_text(encoding="utf-8")
         assert "app/**/*.py" in rule

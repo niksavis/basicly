@@ -153,14 +153,12 @@ def test_the_committed_catalog_is_within_budget() -> None:
 
 
 def test_the_scan_sees_a_marker_added_to_the_committed_gate_rule() -> None:
-    body = (REPO / ".basicly/core/fragments/design/code-is-authoritative.fragment.yaml").read_text(
+    body = (REPO / ".basicly/core/fragments/security/never.fragment.yaml").read_text(
         encoding="utf-8"
     )
 
     assert emphasis.markers_in(body) == []
-    assert emphasis.markers_in(body.replace("never defeat", "IMPORTANT: never defeat")) == [
-        "IMPORTANT"
-    ]
+    assert emphasis.markers_in(body.replace("Never skip", "IMPORTANT: Never skip")) == ["IMPORTANT"]
 
 
 def _style(catalog: Path, body: str) -> None:

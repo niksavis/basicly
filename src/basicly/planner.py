@@ -139,6 +139,7 @@ def _sort_fragments(fragments: list[Fragment]) -> list[Fragment]:
         fragments,
         key=lambda f: (
             f.is_scoped,
+            f.source != "core",
             f.phase_rank,
             CATEGORY_ORDER.index(f.category),
             -f.priority_value,

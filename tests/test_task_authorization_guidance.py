@@ -1,11 +1,24 @@
 from __future__ import annotations
 
-import re
 from pathlib import Path
 
 import pytest
 
 ROOT = Path(__file__).parent.parent
+NEVER_GATE = (
+    "- Never skip, weaken or bypass a test, lint, type check or hook to make it pass "
+    "(`--no-verify`, `core.hooksPath`, deleting the check). Fix the cause. "
+    "If you think a gate is wrong, say so and stop."
+)
+DECIDE = (
+    "- Decide small, reversible things yourself. "
+    "Ask when a missing fact would change the result, and name the fact."
+)
+LOCAL_SCOPE = "- Locally, run only the tests of the files you changed. CI runs the full suite."
+
+
+def _section(text: str, heading: str) -> str:
+    return text.split(f"\n## {heading}\n", 1)[1].split("\n## ", 1)[0]
 
 
 @pytest.mark.parametrize(
@@ -13,12 +26,9 @@ ROOT = Path(__file__).parent.parent
 )
 def test_baselines_authorize_the_task_and_preserve_real_protections(path: str) -> None:
     text = (ROOT / path).read_text(encoding="utf-8")
-    section = re.split(r"\n#{2,3} ", text.split("### Harness Loop\n", 1)[1], maxsplit=1)[0]
-    assert "user task request authorizes its scope" in section
-    assert "Do not request a grant or a mandatory token budget" in section
-    assert "verification gates and destructive-action protections" in section
-    assert "Honor limits the user explicitly sets" in section
-    assert "never defeat a gate" in text
+    assert NEVER_GATE in _section(text, "Never")
+    assert "Get explicit approval from the person before you:" in _section(text, "Ask first")
+    assert DECIDE in _section(text, "Work")
 
 
 @pytest.mark.parametrize("root", [".agents/skills", ".claude/skills"])
@@ -72,15 +82,9 @@ def test_optional_budget_command_is_documented_without_grants() -> None:
 )
 def test_baselines_keep_one_owner_and_make_orchestration_explicit(path: str) -> None:
     text = (ROOT / path).read_text(encoding="utf-8")
-    section = re.split(r"\n#{2,3} ", text.split("### Harness Loop\n", 1)[1], maxsplit=1)[0]
-    assert "one responsible owner" in section
-    assert (
-        "independent work, context pressure, independent review or specialist capabilities"
-        in section
-    )
-    assert "`--execution worker`" in section
-    assert "when useful" in section
-    assert "Use `basicly loop` for non-trivial work" not in section
+    work = _section(text, "Work")
+    assert "- Track work in the tracker. One record, one branch, one pull request" in work
+    assert "Use `basicly loop` for non-trivial work" not in text
 
 
 @pytest.mark.parametrize(
@@ -88,7 +92,8 @@ def test_baselines_keep_one_owner_and_make_orchestration_explicit(path: str) -> 
 )
 def test_observer_repair_does_not_depend_on_a_working_controller(path: str) -> None:
     text = (ROOT / path).read_text(encoding="utf-8")
-    assert "unless the user explicitly requests observer repair" in text
-    assert "work outside the harness controller" in text
-    assert "run affected checks directly" in text
-    assert "report bypasses and unfinished verification" in text
+    assert "If you think a gate is wrong, say so and stop." in _section(text, "Never")
+    assert "When you report, say what ran, what failed and what did not run." in _section(
+        text, "Done"
+    )
+    assert LOCAL_SCOPE in _section(text, "Work")

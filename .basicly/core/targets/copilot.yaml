@@ -8,7 +8,9 @@ tone: concise_checklist
 # and it is set from the same retention measurement as claude - see targets/claude.yaml for
 # the four data points.
 max_lines_warning: 200
-max_size_warning: 12000
+# The light core (E1-S1) caps the rendered file at 6144 bytes; see targets/claude.yaml.
+max_size_warning: 6144
+max_size_unit: bytes
 outputs:
   copilot_baseline:
     path: .github/copilot-instructions.md
