@@ -1,0 +1,1 @@
+- The session brief no longer drops the newest earlier session when two sessions saved their prompts in the same second. A session that follows another now counts as the newer one, whatever the folder order.
