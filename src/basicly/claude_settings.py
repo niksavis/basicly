@@ -6,6 +6,7 @@ from pathlib import Path, PurePosixPath
 from typing import TYPE_CHECKING
 
 from . import hook_python
+from .lefthook_config import GUARD_DISPATCH
 from .projection import atomic_write_text
 
 if TYPE_CHECKING:
@@ -32,6 +33,10 @@ SKILL_LISTING_BUDGET_KEY = "skillListingBudgetFraction"
 SKILL_LISTING_BUDGET = 0.02
 PROJECT_DIR_PLACEHOLDER = "${CLAUDE_PROJECT_DIR}"
 HOOK_INTERPRETER = hook_python.COMMAND
+RUNTIME_SCRIPT = "lefthook-runtime.py"
+GUARD_SCRIPT = "guard.py"
+GUARD_MATCHER = "Bash|Edit|Write|MultiEdit|NotebookEdit|Read|Grep"
+DEFAULT_WRITE_MATCHER = "Edit|Write|NotebookEdit"
 AGENT_HOOK_EVENTS = {
     "pretooluse": "PreToolUse",
     "posttooluse": "PostToolUse",
@@ -235,19 +240,70 @@ def sync_permissions(
     return changed
 
 
-def _agent_hook_command(spec: HookSpec, hooks_relpath: str) -> str:
-    script = f"{PROJECT_DIR_PLACEHOLDER}/{hooks_relpath}/lefthook-runtime.py"
-    return f'{HOOK_INTERPRETER} "{script}" claude {spec.stage}'
+def _agent_hook_command(stage: str, hooks_relpath: str) -> str:
+    script = f"{PROJECT_DIR_PLACEHOLDER}/{hooks_relpath}/{RUNTIME_SCRIPT}"
+    return f'{HOOK_INTERPRETER} "{script}" claude {stage}'
 
 
-def _event_groups(specs: list[HookSpec], hooks_relpath: str) -> dict[str, dict]:
+def guard_command(hooks_relpath: str) -> str:
+    script = f"{PROJECT_DIR_PLACEHOLDER}/{hooks_relpath}/{GUARD_SCRIPT}"
+    return (
+        f'g="{script}"; '
+        'if [ ! -f "$g" ]; then echo "guard: $g is missing; run basicly install" >&2; exit 1; fi; '
+        'if [ "$OS" = Windows_NT ] && command -v py >/dev/null 2>&1; then set -- py -3.14; '
+        "elif command -v python3 >/dev/null 2>&1; then set -- python3; "
+        "elif command -v python >/dev/null 2>&1; then set -- python; "
+        'else echo "guard: no Python found (tried py -3.14, python3, python); '
+        'install Python 3.14 or later" >&2; exit 1; fi; '
+        '"$@" "$g" claude pre; c=$?; '
+        'if [ "$c" -ne 0 ] && [ "$c" -ne 2 ]; then '
+        'echo "guard: $* exited $c; guard.py needs Python 3.14 or later" >&2; fi; '
+        'exit "$c"'
+    )
+
+
+def _guard_hook(hooks_relpath: str) -> dict:
     return {
-        AGENT_HOOK_EVENTS[spec.stage]: {
-            "matcher": "*",
-            "hooks": [{"type": "command", "command": _agent_hook_command(spec, hooks_relpath)}],
-        }
-        for spec in specs
+        "type": "command",
+        "shell": "bash",
+        "onFailure": "block",
+        "command": guard_command(hooks_relpath),
     }
+
+
+def _runtime_hook(stage: str, hooks_relpath: str) -> dict:
+    return {"type": "command", "command": _agent_hook_command(stage, hooks_relpath)}
+
+
+def guard_dispatched(spec: HookSpec) -> bool:
+    return spec.dispatch == GUARD_DISPATCH
+
+
+def tool_matcher(specs: list[HookSpec]) -> str:
+    tools: list[str] = []
+    for spec in specs:
+        matcher = spec.matcher or DEFAULT_WRITE_MATCHER
+        if matcher == "*":
+            return "*"
+        tools.extend(matcher.split("|"))
+    return "|".join(dict.fromkeys(tools))
+
+
+def _event_groups(specs: list[HookSpec], hooks_relpath: str) -> dict[str, list[dict]]:
+    groups: dict[str, list[dict]] = {}
+    if any(guard_dispatched(spec) for spec in specs):
+        groups[AGENT_HOOK_EVENTS["pretooluse"]] = [
+            {"matcher": GUARD_MATCHER, "hooks": [_guard_hook(hooks_relpath)]}
+        ]
+    runtime = [spec for spec in specs if not guard_dispatched(spec)]
+    for stage in dict.fromkeys(spec.stage for spec in runtime):
+        staged = [spec for spec in runtime if spec.stage == stage]
+        matcher = tool_matcher(staged) if stage == "pretooluse" else "*"
+        groups.setdefault(AGENT_HOOK_EVENTS[stage], []).append({
+            "matcher": matcher,
+            "hooks": [_runtime_hook(stage, hooks_relpath)],
+        })
+    return groups
 
 
 def _references_managed_script(group: object, script_paths: set[str]) -> bool:
@@ -289,7 +345,8 @@ def merge_agent_hooks(
     merged = dict(settings)
     section = dict(merged.get(HOOKS_KEY) or {})
     paths = (strip_scripts or {f"{hooks_relpath}/{spec.script}" for spec in specs}) | {
-        f"{hooks_relpath}/lefthook-runtime.py",
+        f"{hooks_relpath}/{RUNTIME_SCRIPT}",
+        f"{hooks_relpath}/{GUARD_SCRIPT}",
         ".basicly/core/kit/tier/claude_tier_hook.py",
         (PurePosixPath(hooks_relpath).parent / "kit/tier/claude_tier_hook.py").as_posix(),
     }
@@ -310,8 +367,8 @@ def merge_agent_hooks(
             section[event] = kept
         else:
             section.pop(event, None)
-    for event, group in _event_groups(specs, hooks_relpath).items():
-        section.setdefault(event, []).append(group)
+    for event, groups in _event_groups(specs, hooks_relpath).items():
+        section.setdefault(event, []).extend(groups)
     if section:
         merged[HOOKS_KEY] = section
     else:
@@ -323,13 +380,15 @@ def agent_hook_mismatches(repo_root: Path, specs: list[HookSpec], hooks_relpath:
     settings = _load_settings(repo_root / CLAUDE_SETTINGS_PATH)
     section = settings.get(HOOKS_KEY, {})
     current = {
-        f"{hooks_relpath}/lefthook-runtime.py",
+        f"{hooks_relpath}/{RUNTIME_SCRIPT}",
+        f"{hooks_relpath}/{GUARD_SCRIPT}",
         *(f"{hooks_relpath}/{s.script}" for s in specs),
     }
     return [
         *(
-            f"managed agent event {event!r} missing or out of sync"
-            for event, group in _event_groups(specs, hooks_relpath).items()
+            f"managed agent event {event!r} group {group['matcher']!r} missing or out of sync"
+            for event, groups in _event_groups(specs, hooks_relpath).items()
+            for group in groups
             if group not in section.get(event, [])
         ),
         *(
