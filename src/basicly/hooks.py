@@ -22,7 +22,7 @@ from .lefthook_config import (
     hook_dispatch,
 )
 from .lefthook_config import INTERPRETER as HOOK_PYTHON
-from .legacy_hooks import foreign_git_hook, parse_config
+from .legacy_hooks import back_up_leftovers, foreign_git_hook, parse_config
 from .projection import SyncResult, atomic_write_text, sync_file, write_if_changed
 from .schema import ValidationError, technology_selected
 
@@ -343,6 +343,7 @@ def install_hooks(
     for path, content, mode in writes:
         write_if_changed(path, content)
         path.chmod(mode & 0o777)
+    back_up_leftovers(_git_hooks_dir(repo_root))
     return True, "repository-local Lefthook hooks installed"
 
 

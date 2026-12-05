@@ -242,6 +242,10 @@ def config_mismatches(
 
 
 GIT_HOOK_MARKER = "basicly Lefthook launcher"
+STALE_KIT = (
+    "basicly hook: .basicly/lefthook.yml or run-python.sh is out of date; "
+    "run `basicly hooks-build`, or `basicly install` when run-python.sh is missing"
+)
 
 
 def render_git_launcher(stage: str, core_hooks_dir: Path, saved_body: bytes) -> bytes:
@@ -277,7 +281,8 @@ def render_git_launcher(stage: str, core_hooks_dir: Path, saved_body: bytes) -> 
     wired = f'grep -q -F \'{GIT_CHECKS}"\' "{MANAGED_CONFIG}" 2>/dev/null'
     lines.extend([
         f'if [ ! -f "{run_python}" ] || ! {wired}; then',
-        f'  exec {INTERPRETER} "{runtime}" git {stage} "$@"',
+        f"  echo '{STALE_KIT}' >&2",
+        "  exit 1",
         "fi",
         f'exec sh "{run_python}" "{checks}" launch {stage} "$@"',
     ])
