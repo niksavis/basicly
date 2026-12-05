@@ -38,9 +38,9 @@ sections:
     note: 'A bare `skills-build` or `skills-check` covers every default root, and the check
       names them. `--root` still narrows to one; `--all-default-roots` is a deprecated no-op'
   - name: An eval case file per catalog entry, enforced as a structural failure
-    status: building
+    status: deferred
     record: basicly-m4zv.3
-    note: Model-invoked skills carry one by convention; fragments carry none
+    note: Out of the light goal, the 2026-12-05 triage closed basicly-m4zv.3 (was building). Model-invoked skills carry one by convention; fragments carry none
   - name: Relieve the always-on baseline by scoping what is conditional
     status: deferred
     note: Dropped in the owner's backlog triage of 2026-11-17 (basicly-a3ab closed as cancelled)
@@ -49,13 +49,13 @@ sections:
     note: The tutorial was executed end to end on a fresh repository before it was written
   - name: Whether an individual entry changes behaviour, and which baseline rules bind while
       an agent works
-    status: researching
+    status: deferred
     record: basicly-kjc5.46
-    note: Recall is measured; adherence is open. **The largest gap in the system**
+    note: Out of the light goal, the 2026-12-05 triage closed basicly-kjc5.46 (was researching). Recall is measured; adherence is open. **The largest gap in the system**
   - name: Behavioural efficacy evals with control arms, hidden checks and a safety tier
-    status: designed
+    status: deferred
     record: basicly-imnu.13
-    note: No arms, no hidden checks, no safety tier exist in code
+    note: Out of the light goal, the 2026-12-05 triage closed basicly-imnu.13 (was designed). No arms, no hidden checks, no safety tier exist in code
   - name: Cursor as a target; a native Codex scoped-rules renderer
     status: deferred
     note: For Codex there is currently no mechanism to project *to*
@@ -97,18 +97,18 @@ sections:
       over every tracker record: 12 open matches, none of them proposing it, against a positive
       control of 11 closed matches]'
   - name: Every gate classified by type
-    status: building
+    status: deferred
     record: basicly-dho6cc
-    note: The gates the engine names by constant are typed; the rest are classified in prose
+    note: Out of the light goal, the 2026-12-05 triage closed basicly-dho6cc (was building). The gates the engine names by constant are typed; the rest are classified in prose
       because they have nothing to key on
   - name: Enforcement at the tool-call boundary, not only at the commit boundary
-    status: designed
+    status: deferred
     record: basicly-imnu.3
-    note: 'Engine work before it is catalog work: the host event vocabulary is barely mapped'
+    note: 'Out of the light goal, the 2026-12-05 triage closed basicly-imnu.3 (was designed). Engine work before it is catalog work: the host event vocabulary is barely mapped'
   - name: '`basicly install` reporting the capability tier it actually delivered'
-    status: building
+    status: deferred
     record: basicly-imnu.3
-    note: On a host with no plugin tier the projection degrades to advice, and we say so nowhere
+    note: Out of the light goal, the 2026-12-05 triage closed basicly-imnu.3 (was building). On a host with no plugin tier the projection degrades to advice, and we say so nowhere
   - name: A check that code citations of `architecture §N` resolve
     status: shipped
     note: '`.scripts/check_code_citations.py`, `code-citations` in `basicly verify`: 377 citations in 101 modules, 161 resolve to a heading, 216 unresolved and frozen so the count may only fall'
@@ -206,9 +206,9 @@ sections:
       removes it while leaving an unrelated `Agent` hook alone. Architecture section 17 carries
       the mechanism and D-09 the refusal that shapes it'
   - name: Tier injection on copilot
-    status: building
+    status: deferred
     record: basicly-a3yi
-    note: 'Inert by construction rather than by defect - `install_hook.CANNOT_INTERCEPT` names
+    note: 'Out of the light goal, the 2026-12-05 triage closed basicly-a3yi (was building). Inert by construction rather than by defect - `install_hook.CANNOT_INTERCEPT` names
       that host, so nothing there reads the `tier:` the projector now writes into
       `.github/agents/<slug>.agent.md`. basicly-a3yi was re-scoped by the owner on 2026-07-31
       to require claude **and** copilot, so it stays open on this half. The route is per-subagent
@@ -278,9 +278,9 @@ sections:
       ledger delta; heading-only is now 0 and the open records owing acceptance criteria fell
       from 222 to 52, which carry none in either store'
   - name: The two acceptance stores reconciled where they disagree
-    status: partial
+    status: deferred
     record: basicly-fjvdie6
-    note: 'The migratable set is done and 36 open records carrying both stores are listed on
+    note: 'Out of the light goal, the 2026-12-05 triage closed basicly-fjvdie6 (was partial). The migratable set is done and 36 open records carrying both stores are listed on
       basicly-zrkyizs, untouched. Why a script cannot finish it is now measured rather than
       asserted: two normalisations written the same day disagree on how many of the 36 differ
       in content - joining the heading entries with a space says 22, rendering them as bullets
@@ -408,9 +408,9 @@ sections:
       and runs on every `verify --mode full`, reporting 6,271 events over 1,022 records].
       `rebuild` is still reached by tests only, which is the honest remainder'
   - name: 'Provenance on every edge: extracted, inferred, ambiguous'
-    status: partial
+    status: deferred
     record: basicly-1ep0cp
-    note: 'The vocabulary collision is closed [measured 2026-08-20: 1,065 edges fold and
+    note: 'Out of the light goal, the 2026-12-05 triage closed basicly-1ep0cp (was partial). The vocabulary collision is closed [measured 2026-08-20: 1,065 edges fold and
       `gating_edges` now returns all 1,065, up from 932]. The engine writes `engine` and
       `dual-write` into the same key this module reads as evidence strength — two axes, one
       name — and both are now recognised as declared provenance and counted apart in
