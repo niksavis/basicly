@@ -213,7 +213,9 @@ measurements and decision probes. They are evidence for that bounded change, not
 source of current instructions. The
 [basicly-tgenbu5-always-on-flow.md](../design/basicly-tgenbu5-always-on-flow.md) record
 states the admission rule for an always-on instruction, the workflow order and the
-accounting for each instruction that moved into a skill.
+accounting for each instruction that moved into a skill. The
+[core-map.md](../design/core-map.md) copy of the light design states where each section of
+the earlier always-on files went; the instruction accounting JSON cites its rows.
 
 The ongoing harness redesign keeps its bounded evidence in
 [harness-activity-board.md](../design/harness-activity-board.md),
