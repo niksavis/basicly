@@ -114,6 +114,8 @@ def head_of(repo: Path) -> str:
 
 
 def pushed_from_terminal(repo: Path, env: dict[str, str]) -> tuple[int, str]:
+    if sys.platform == "win32":
+        pytest.skip("a pseudo-terminal needs the POSIX pty module")
     leader, follower = pty.openpty()
     said: list[bytes] = []
 
