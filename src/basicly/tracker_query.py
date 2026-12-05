@@ -70,6 +70,8 @@ def cmd_ready(args: argparse.Namespace) -> int:
     except ValueError as error:
         ui.fail(str(error))
         return 1
+    if note := owned_store.view_age_note(Path.cwd()):
+        print(note, file=sys.stderr)
     if getattr(args, "json", False):
         _report(report)
         return 0
@@ -290,8 +292,27 @@ def cmd_serve(args: argparse.Namespace) -> int:
     return int(server.run(args, redact.redact_committed))
 
 
+def cmd_sync(_args: argparse.Namespace) -> int:
+    reach = owned_store.vault_context(Path.cwd())
+    if reach is None:
+        ui.fail(
+            "basicly tracker sync refreshes a vault view, and .basicly-tracker.toml names no "
+            "vault here; a ledger in the repository needs no sync"
+        )
+        return 1
+    view, clone, _config = reach
+    try:
+        fetched = view.sync(clone, clock=time.time)
+    except (ValueError, view.git_runner.GitRunnerError, view.events.LedgerError) as error:
+        ui.fail(f"basicly tracker sync could not fetch the vault: {error}")
+        return 1
+    _report(fetched)
+    return 0
+
+
 HANDLERS: dict[str, Callable[[argparse.Namespace], int]] = {
     "ready": cmd_ready,
+    "sync": cmd_sync,
     "blocked": cmd_blocked,
     "stats": cmd_stats,
     "show": cmd_show,
@@ -313,6 +334,8 @@ def add_parsers(tracker_sub: Any) -> None:
         if name == "ready":
             view.add_argument("--limit", type=int, default=None, help="At most this many")
             owned_store.packaged_kit("arguments").all_projects_argument(view)
+
+    tracker_sub.add_parser("sync", help="Fetch the vault now and refresh the local tracker view")
 
     show = tracker_sub.add_parser("show", help="Print one record's folded state")
     show.add_argument("record", help="The record id")

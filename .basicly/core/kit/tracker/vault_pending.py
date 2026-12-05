@@ -86,8 +86,8 @@ def _digest(paths: tuple[Path, ...], template: Any) -> str:
     return digest.hexdigest()
 
 
-def present(clone: Any, want: Any, *, clock: Callable[[], float]) -> Path:
-    base = vault_view.present(clone, want, clock=clock)
+def present(clone: Any, want: Any, *, clock: Callable[[], float], wait: bool = True) -> Path:
+    base = vault_view.present(clone, want, clock=clock, wait=wait)
     template = vault_view.templates.read(base)
     queue = clone.folder / vault_queue.QUEUE_NAME
     key = _digest((clone.folder / vault_view.vault_clone.EVENTS_NAME, queue), template)

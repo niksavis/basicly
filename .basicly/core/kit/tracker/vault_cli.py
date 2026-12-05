@@ -316,7 +316,7 @@ def presented(ledger: Path, clock: Clock, *, all_projects: bool, asked: str) -> 
     clone = vault_clone.locate(_state_root(), config.vault)
     template = Path(ledger) if Path(ledger).is_dir() else None
     want = vault_view.Want(config.prefix, all_projects, template)
-    return vault_write.vault_pending.present(clone, want, clock=clock), clone
+    return vault_write.vault_pending.present(clone, want, clock=clock, wait=False), clone
 
 
 def view_of(args: argparse.Namespace, clock: Clock) -> Path:
