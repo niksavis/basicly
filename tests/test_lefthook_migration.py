@@ -42,8 +42,9 @@ def test_native_runner_changes_exit_two_and_frames_stdout(tmp_path: Path) -> Non
 def test_new_shared_stage_allows_an_unmigrated_checkout_without_an_old_hook(tmp_path: Path) -> None:
     repo = repository(tmp_path)
     assert hooks.install_hooks(repo, ["post-merge"])[0]
-    runtime = repo / ".basicly/core/hooks/lefthook-runtime.py"
-    runtime.rename(runtime.with_suffix(".disabled"))
+    for name in ("git_checks.py", "lefthook-runtime.py"):
+        kit = repo / ".basicly/core/hooks" / name
+        kit.rename(kit.with_suffix(".disabled"))
     result = subprocess.run(
         ["sh", str(repo / ".git/hooks/post-merge")], cwd=repo, capture_output=True, check=False
     )
@@ -79,8 +80,9 @@ def test_tracker_migration_retires_only_its_managed_git_block(
     assert (repo / "managed-output").read_text() == "folded"
     assert not (repo / "obsolete-output").exists()
     assert (original.parent / f"{stage}.basicly-original").read_bytes() == content
-    runtime = repo / ".basicly/core/hooks/lefthook-runtime.py"
-    runtime.rename(runtime.with_suffix(".disabled"))
+    for name in ("git_checks.py", "lefthook-runtime.py"):
+        kit = repo / ".basicly/core/hooks" / name
+        kit.rename(kit.with_suffix(".disabled"))
     fallback = subprocess.run(["sh", str(original)], cwd=repo, capture_output=True, check=False)
     assert fallback.returncode == 0, fallback.stderr
     assert (repo / "obsolete-output").read_text() == "obsolete"

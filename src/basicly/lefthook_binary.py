@@ -10,7 +10,7 @@ from .projection import SyncResult, sync_file
 
 VERSION = lefthook_artifacts.VERSION
 PIN_CONFIG = Path(".basicly/lefthook.yml")
-MIN_VERSION = re.compile(r"^min_version:\s*['\"]?([0-9][0-9.]*)", re.MULTILINE)
+MIN_VERSION = re.compile(r"^(?:min_version:|# lefthook_pin:)\s*['\"]?([0-9][0-9.]*)", re.MULTILINE)
 RELEASE_WHEEL = re.compile(r"https://[^\s'\"]+\.whl")
 
 

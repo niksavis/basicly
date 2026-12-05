@@ -16,10 +16,15 @@ from pathlib import Path
 METADATA = Path(__file__).with_name("lefthook_assets")
 MANIFEST = json.loads((METADATA / "manifest.json").read_text(encoding="utf-8"))
 VERSION: str = MANIFEST["version"]
+PIN_PREFIX = "# lefthook_pin: "
 PREPARE = "python src/basicly/lefthook_artifacts.py --from-dir <artifacts> (or --download)"
 READ_TIMEOUT_S = 60
 RETRY_WAITS_S = (5, 15)
 DEADLINE_S = 240
+
+
+def pin_line() -> str:
+    return f"{PIN_PREFIX}{VERSION}\n"
 
 
 def prepared_directory(root: Path) -> Path:

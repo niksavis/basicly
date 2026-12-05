@@ -15,6 +15,7 @@ import pytest
 
 from basicly import hooks, lefthook_config
 from tests import kit_modules
+from tests.native_hooks import GIT_CHECKS
 from tests.test_kit_vault_share import bare
 from tests.test_vault_harness_hooks import _frozen
 
@@ -204,7 +205,7 @@ def _pushable_repo(tmp_path: Path) -> Path:
     (repo / LEDGER_FILE).write_bytes(b'{"seq": 1}\n')
     scripts = repo / ".basicly/core/hooks"
     scripts.mkdir(parents=True)
-    for name in ("lefthook-runtime.py", "staged-snapshot.py"):
+    for name in ("lefthook-runtime.py", "staged-snapshot.py", *GIT_CHECKS):
         shutil.copyfile(REPO_ROOT / ".basicly/core/hooks" / name, scripts / name)
     (scripts / "slow.py").write_text(
         f"import pathlib, time\npathlib.Path({str(tmp_path / 'started')!r}).write_text('go')\n"

@@ -8,6 +8,7 @@ from collections.abc import Mapping
 from pathlib import Path
 
 MANAGED_CONFIG = Path(".basicly") / "lefthook.yml"
+EXCLUDE_KEY = "BASICLY_SECRET_EXCLUDE"
 COMMAND = "basicly-dispatch"
 SPECS_KEY = "BASICLY_HOOK_SPECS"
 FIELDS = {
@@ -137,14 +138,15 @@ def checked(raw: str, source: str) -> list[dict]:
 
 
 def load(run_root: Path, stage: str, environ: Mapping[str, str]) -> tuple[list[dict], dict]:
+    config = run_root / MANAGED_CONFIG
+    env = command_env(config.read_text(encoding="utf-8") if config.is_file() else "", stage)
+    if env is not None and SPECS_KEY in env:
+        if EXCLUDE_KEY in environ:
+            env[EXCLUDE_KEY] = environ[EXCLUDE_KEY]
+        return checked(env[SPECS_KEY], MANAGED_CONFIG.as_posix()), env
     if environ.get(SPECS_KEY):
         return checked(environ[SPECS_KEY], SPECS_KEY), {}
-    config = run_root / MANAGED_CONFIG
-    text = config.read_text(encoding="utf-8") if config.is_file() else ""
-    env = command_env(text, stage)
-    if env is None or SPECS_KEY not in env:
-        raise DispatcherMissingError(stage)
-    return checked(env[SPECS_KEY], MANAGED_CONFIG.as_posix()), env
+    raise DispatcherMissingError(stage)
 
 
 def staged_paths(root: Path, env: Mapping[str, str]) -> list[str]:

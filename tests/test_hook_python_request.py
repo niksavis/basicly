@@ -18,6 +18,7 @@ from basicly import (
     lefthook_binary,
     lefthook_config,
 )
+from tests.native_hooks import GIT_CHECKS
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -47,7 +48,7 @@ def test_installed_git_hook_ignores_an_unsupported_consumer_version_pin(tmp_path
     subprocess.run(["git", "init", "-q", str(tmp_path)], check=True)
     source = tmp_path / ".basicly/core/hooks"
     source.mkdir(parents=True)
-    for name in ("lefthook-runtime.py",):
+    for name in ("lefthook-runtime.py", "staged-snapshot.py", *GIT_CHECKS):
         shutil.copyfile(ROOT / ".basicly/core/hooks" / name, source / name)
     (source / "runtime.py").write_text(
         "import json,sys\nfrom pathlib import Path\n"

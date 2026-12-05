@@ -115,7 +115,7 @@ def test_hook_entry_quotes_paths_with_spaces() -> None:
     spec = HookSpec("check", "check.py", "pre-commit")
     config = yaml.safe_load(managed_config([spec], "agent config/hooks"))
     command = config["pre-commit"]["commands"]["basicly-dispatch"]
-    assert '"agent config/hooks/lefthook-runtime.py"' in command["run"]
+    assert '"agent config/hooks/git_checks.py"' in command["run"]
     assert (
         json.loads(command["env"]["BASICLY_HOOK_SPECS"])[0]["script"]
         == "agent config/hooks/check.py"
@@ -221,7 +221,7 @@ def test_configuration_minimum_follows_the_pinned_artifact_version(
 ) -> None:
     monkeypatch.setattr(lefthook_artifacts, "VERSION", "9.8.7")
 
-    assert yaml.safe_load(managed_config([], ".basicly/core/hooks"))["min_version"] == "9.8.7"
+    assert lefthook_binary.pinned(managed_config([], ".basicly/core/hooks")) == (9, 8, 7)
 
 
 def test_runtime_only_bootstrap_preserves_and_detects_configuration_drift(

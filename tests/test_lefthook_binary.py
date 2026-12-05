@@ -7,7 +7,7 @@ from pathlib import Path
 
 import pytest
 
-from basicly import lefthook_binary
+from basicly import hooks, lefthook_artifacts, lefthook_binary
 from tests.markdownlint_runtime_fixture import provision_markdownlint_double
 from tests.test_install_baseline import _basicly
 
@@ -104,7 +104,7 @@ def test_hooks_build_refuses_before_writing_when_the_pin_is_newer_than_the_bundl
     config = tmp_path / lefthook_binary.PIN_CONFIG
     config.write_text(
         config.read_text(encoding="utf-8").replace(
-            f"min_version: {lefthook_binary.VERSION}", "min_version: 99.0.0"
+            lefthook_artifacts.pin_line(), "# lefthook_pin: 99.0.0\n"
         ),
         encoding="utf-8",
     )
@@ -117,6 +117,35 @@ def test_hooks_build_refuses_before_writing_when_the_pin_is_newer_than_the_bundl
     assert f"bundles Lefthook {lefthook_binary.VERSION}" in result.stdout + result.stderr
     assert "min_version 99.0.0" in result.stdout + result.stderr
     assert [path.read_bytes() for path in written] == before
+
+
+@pytest.mark.skipif(sys.platform == "win32", reason="a POSIX shell stands in for Lefthook")
+@pytest.mark.parametrize("form", ["# lefthook_pin:", "min_version:"])
+def test_install_refuses_a_pin_newer_than_the_bundled_and_the_installed_lefthook(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, form: str
+) -> None:
+    monkeypatch.setattr(lefthook_binary, "VERSION", "2.2.2")
+    config = tmp_path / lefthook_binary.PIN_CONFIG
+    config.parent.mkdir(parents=True)
+    config.write_text(f"{form} 2.2.3\n", encoding="utf-8")
+    binary = _reporting(tmp_path, "2.2.2")
+    before = binary.read_bytes()
+    remedy = (
+        "nothing was written; run `basicly hooks-build` with a basicly that bundles Lefthook 2.2.3"
+    )
+
+    older = lefthook_binary.older_than_pin(tmp_path)
+    with pytest.raises(lefthook_binary.OlderLefthookError) as built:
+        hooks.sync_hooks(tmp_path, Path(".basicly/core/hooks"))
+    with pytest.raises(lefthook_binary.OlderLefthookError) as synced:
+        lefthook_binary.sync_binary(tmp_path)
+
+    assert older is not None
+    assert "bundles Lefthook 2.2.2" in older
+    assert remedy in older
+    assert str(built.value) == older
+    assert str(synced.value) == older
+    assert binary.read_bytes() == before
 
 
 def _committed_pin(repo: Path, text: str) -> None:

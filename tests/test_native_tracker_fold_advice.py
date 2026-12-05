@@ -10,6 +10,7 @@ import pytest
 from basicly import hooks, lefthook_binary, lefthook_config, merge, owned_store
 from basicly.catalog import bundled_catalog_root
 from tests.kit_deployment_helpers import _load
+from tests.native_hooks import GIT_CHECKS
 from tests.test_merge_shard_compaction import LEDGER_DIR, WRITER, _append, _git, repo
 
 __all__ = ["repo"]
@@ -56,6 +57,7 @@ def test_native_post_merge_upgrade_preserves_state_until_explicit_folding(
             "staged-snapshot.py",
             "tracker-fold.py",
             "engine_pin.py",
+            *GIT_CHECKS,
         ):
             shutil.copy2(bundled_catalog_root() / "hooks" / name, destination / name)
         lefthook_binary.sync_binary(repo)
