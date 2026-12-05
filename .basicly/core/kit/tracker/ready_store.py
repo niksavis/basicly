@@ -45,7 +45,7 @@ def code_key() -> str:
     return _CODE[0]
 
 
-def _base(marker: Path) -> str:
+def base(marker: Path) -> str:
     try:
         view = marker.read_text(encoding="utf-8").strip()
     except OSError:
@@ -69,20 +69,20 @@ def stored(ledger: Path, marker_name: str, asked: object, compute: Callable[[], 
     if not marker.is_file():
         return compute()
     with events.LedgerLock(ledger):
-        base = _base(marker)
-    if not base:
+        held_base = base(marker)
+    if not held_base:
         return compute()
     wanted = json.dumps(asked, sort_keys=True)
     store = ledger / STORE_NAME
-    hit = _held(store, base).get(wanted)
+    hit = _held(store, held_base).get(wanted)
     if isinstance(hit, dict):
         return hit
     result = compute()
     try:
         with events.LedgerLock(ledger):
-            if _base(marker) == base:
-                entries = {**_held(store, base), wanted: result}
-                vault_clone.durable(store, json.dumps({"base": base, "entries": entries}))
+            if base(marker) == held_base:
+                entries = {**_held(store, held_base), wanted: result}
+                vault_clone.durable(store, json.dumps({"base": held_base, "entries": entries}))
     except OSError, events.LedgerError:
         return result
     return result

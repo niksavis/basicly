@@ -68,14 +68,13 @@ class HookSpec:
 
 def hook_dispatch(entry: dict, manager: str, manifest: Path) -> str:
     dispatch = str(entry.get("dispatch", ""))
-    if dispatch and (dispatch, manager, entry["stage"]) != (
-        GUARD_DISPATCH,
-        CLAUDE_MANAGER,
-        "pretooluse",
-    ):
+    if dispatch and (dispatch, manager, entry["stage"]) not in {
+        (GUARD_DISPATCH, CLAUDE_MANAGER, "pretooluse"),
+        (GUARD_DISPATCH, CLAUDE_MANAGER, "sessionstart"),
+    }:
         raise ValueError(
             f"{manifest}: hook '{entry['id']}' has dispatch {dispatch!r}; "
-            f"allowed: {GUARD_DISPATCH!r} on a {CLAUDE_MANAGER} pretooluse hook"
+            f"allowed: {GUARD_DISPATCH!r} on a {CLAUDE_MANAGER} pretooluse or sessionstart hook"
         )
     return dispatch
 

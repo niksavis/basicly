@@ -1,0 +1,1 @@
+- Claude session start now runs `guard.py claude start`: it prints the ready count, the top 3 ready records and a pointer to `basicly session start` in under 300 ms from the stored ready answer, and refreshes the vault in the background. The handover, blocked records, grants and decisions stay in `basicly session start`.

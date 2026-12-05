@@ -65,7 +65,7 @@ def matches(spec: dict, payload: dict) -> bool:
 def guard_runs(spec: dict) -> bool:
     return (
         spec["manager"] == "claude"
-        and spec["stage"] == "pretooluse"
+        and spec["stage"] in {"pretooluse", "sessionstart"}
         and spec.get("dispatch") == "guard"
     )
 

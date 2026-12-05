@@ -76,7 +76,7 @@ module docstring, and gated by `.scripts/docs_claims.py`.
 | `tool-usage` | `posttooluse` | `claude` | [`tool-usage.py`](tool-usage.py) | Count which terminal tools and skills the agent actually invokes (PostToolUse hook). |
 | `token-redaction` | `posttooluse` | `claude` | [`token-redaction.py`](token-redaction.py) | Replace each GitHub token in Bash output with [redacted:github-token] before the agent reads it (basicly-i0yyjj1). |
 | `tool-usage-copilot` | `posttooluse` | `copilot` | [`tool-usage.py`](tool-usage.py) | Count which terminal tools and skills the agent actually invokes (PostToolUse hook). |
-| `session-start` | `sessionstart` | `claude` | [`session-start.py`](session-start.py) | Put the ledger's orientation in an agent's context at session open (basicly-yru8eu). |
+| `session-start` | `sessionstart` | `claude` | [`session-start.py`](session-start.py) | Put the ready count and the top 3 ready records in Claude's context at session open, from the stored answer (basicly-6sr35wk). |
 | `session-brief` | `userpromptsubmit` | `claude` | [`session-brief.py`](session-brief.py) | Keep the prompts of a session on this machine, for the next session of the clone (basicly-gtb19bg.43991). |
 | `session-start-copilot` | `sessionstart` | `copilot` | [`session-start.py`](session-start.py) | Put the ledger's orientation in an agent's context at session open (basicly-yru8eu). |
 

@@ -265,7 +265,8 @@ basicly-claude-sessionstart:
         PYTHONIOENCODING: utf-8
         BASICLY_HOOK_SPECS: '[{"id": "session-start", "script": ".basicly/core/hooks/session-start.py",
           "stage": "sessionstart", "pass_filenames": false, "always_run": false, "files":
-          "", "manager": "claude", "technologies": [], "matcher": "*"}]'
+          "", "manager": "claude", "technologies": [], "matcher": "*", "dispatch":
+          "guard"}]'
         BASICLY_FOLD_COMMAND: '["uvx", "--from", "https://github.com/niksavis/basicly/releases/download/v0.61.0/basicly-0.61.0-py3-none-any.whl",
           "basicly", "tracker", "fold"]'
 basicly-claude-userpromptsubmit:

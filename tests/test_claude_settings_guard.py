@@ -53,8 +53,9 @@ def _covers(group_matcher: str, spec_matcher: str) -> bool:
 
 def _group_running(hooks: dict, spec: HookSpec) -> dict:
     event = claude_settings.AGENT_HOOK_EVENTS[spec.stage]
+    event_name = "start" if spec.stage == "sessionstart" else "pre"
     marker = (
-        '"$g" claude pre'
+        f'"$g" claude {event_name}'
         if claude_settings.guard_dispatched(spec)
         else f'/lefthook-runtime.py" claude {spec.stage}'
     )
@@ -197,8 +198,10 @@ def test_guard_dispatch_marks_exactly_the_checks_guard_runs() -> None:
     guard = _load("basicly_guard_marks", "guard.py")
 
     marked = [spec.id for spec in _catalog() if claude_settings.guard_dispatched(spec)]
+    pre = [spec.id for spec in _catalog() if spec.id in marked and spec.stage == "pretooluse"]
 
-    assert marked == [check.check_id for check in guard.PRE_CHECKS]
+    assert pre == [check.check_id for check in guard.PRE_CHECKS]
+    assert [spec_id for spec_id in marked if spec_id not in pre] == ["session-start"]
 
 
 def test_guard_empty_matcher_default_is_the_runtime_default() -> None:
@@ -290,3 +293,16 @@ def test_guard_command_names_a_missing_guard_script(tmp_path: Path) -> None:
 
     assert done.returncode == 1
     assert "guard.py is missing; run basicly install" in done.stderr
+
+
+def test_session_start_runs_guard_start_without_a_block_on_failure() -> None:
+    hooks = _projected(_catalog())
+
+    (group,) = hooks["SessionStart"]
+    (hook,) = group["hooks"]
+
+    assert group["matcher"] == "*"
+    assert hook["command"] == claude_settings.guard_command(HOOKS, "start")
+    assert '"$g" claude start' in hook["command"]
+    assert "onFailure" not in hook
+    assert "lefthook-runtime.py" not in json.dumps(hooks["SessionStart"])
