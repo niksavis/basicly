@@ -255,7 +255,11 @@ def show(root: Path, session: str, host: Host) -> str:
     held_by = {path.name: _read(path) for path in folder.glob("*.json") if path.name != own}
     others = [(name, held) for name, held in held_by.items() if held and held["prompts"]]
     others = [(name, held) for name, held in others if _fresh(held, now)]
-    others.sort(key=lambda pair: str(pair[1].get("at", "")), reverse=True)
+    followed = {name for _name_of, held in others for name in held.get("follows", [])}
+    others.sort(
+        key=lambda pair: (str(pair[1].get("at", "")), pair[0] not in followed, pair[0]),
+        reverse=True,
+    )
     chosen = next(((n, h) for n, h in others if _open(h, status, known)), None)
     if chosen is None:
         return ""
