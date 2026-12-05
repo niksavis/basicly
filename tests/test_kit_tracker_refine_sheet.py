@@ -55,36 +55,37 @@ def _issue(number: int, **extra: object) -> dict[str, object]:
 
 
 def _imported(tmp_path: Path, capsys: pytest.CaptureFixture[str], issues: list[dict]) -> Path:
-    export = tmp_path / "issues.jsonl"
-    export.write_text("".join(json.dumps(issue) + "\n" for issue in issues), encoding="utf-8")
-    ledger = tmp_path / "ledger"
-    code, report = _run(capsys, "import", str(ledger), str(export), "--from", "beads")
-    assert code == cli.EXIT_OK, report
-    return ledger
-
-
-def test_import_puts_the_description_under_context_and_marks_one_criterion_tasks_small(
-    tmp_path: Path, capsys: pytest.CaptureFixture[str]
-) -> None:
     capsys.readouterr()
-    export = tmp_path / "issues.jsonl"
-    issues = [
-        _issue(1, acceptance_criteria="It passes."),
-        _issue(2),
-        _issue(3, issue_type="feature"),
-    ]
-    export.write_text("".join(json.dumps(issue) + "\n" for issue in issues), encoding="utf-8")
-
-    code, report = _run(capsys, "import", str(tmp_path / "ledger"), str(export), "--from", "beads")
-
-    assert code == cli.EXIT_OK
-    assert report["small"] == ["smp-1"]
-    assert report["needs_criteria"] == ["smp-2", "smp-3"]
-    assert report["next"] == f"refine-sheet {tmp_path / 'ledger'}"
-    _, shown = _run(capsys, "show", str(tmp_path / "ledger"), "smp-1")
-    assert shown["fields"]["description"] == "## Context\nSample description 1"
-    _, ready = _run(capsys, "ready", str(tmp_path / "ledger"))
-    assert [row["record"] for row in ready["records"]] == ["smp-1"]
+    events = cli.events
+    ledger = tmp_path / "ledger"
+    ledger.mkdir()
+    drafts = []
+    for issue in issues:
+        record = str(issue["id"])
+        fields = {k: v for k, v in issue.items() if k not in {"id", "status", "dependencies"}}
+        text = str(fields.get("description", "")).strip()
+        if text and "## Context" not in text.splitlines():
+            fields["description"] = f"## Context\n{text}"
+        criteria = str(fields.get("acceptance_criteria", "")).splitlines()
+        if (
+            fields["issue_type"] in {"task", "bug", "chore"}
+            and len([one for one in criteria if one.strip()]) == 1
+        ):
+            fields["size"] = "small"
+        drafts += [
+            events.Draft(record, events.KIND_CREATED, fields),
+            events.Draft(record, events.KIND_STATUS, {"status": issue["status"]}),
+        ]
+        drafts += [
+            events.Draft(
+                record,
+                events.KIND_EDGE,
+                {"from": record, "to": edge["depends_on_id"], "type": edge["type"]},
+            )
+            for edge in issue.get("dependencies", [])
+        ]
+    events.append(ledger, drafts, clock=lambda: 0.0)
+    return ledger
 
 
 def test_one_filled_sheet_and_one_apply_make_a_whole_backlog_ready(
@@ -190,30 +191,6 @@ def test_apply_reports_shaped_records_apart_from_the_ready_ones(
     assert applied["ready"] == ["smp-1"]
 
 
-def test_an_in_progress_record_with_no_holder_is_held_out_of_ready_until_claimed(
-    tmp_path: Path, capsys: pytest.CaptureFixture[str]
-) -> None:
-    capsys.readouterr()
-    export = tmp_path / "issues.jsonl"
-    issues = [_issue(4, status="in_progress", acceptance_criteria="It works.", issue_type="task")]
-    export.write_text("".join(json.dumps(issue) + "\n" for issue in issues), encoding="utf-8")
-    ledger = tmp_path / "ledger"
-
-    _, report = _run(capsys, "import", str(ledger), str(export), "--from", "beads")
-
-    assert report["in_progress_elsewhere"] == ["smp-4"]
-    assert _run(capsys, "ready", str(ledger))[1]["count"] == 0
-    _, blocked = _run(capsys, "blocked", str(ledger))
-    assert blocked["records"][0]["in_progress_elsewhere"] == {
-        "since": "2026-11-10T10:00:00Z",
-        "adopt": f"claim {ledger.as_posix()} smp-4",
-    }
-    code, _ = _run(capsys, "claim", str(ledger), "smp-4", "--to", "ada")
-    assert code == cli.EXIT_OK
-    _, mine = _run(capsys, "ready", str(ledger))
-    assert [(row["record"], row["holder"]["name"]) for row in mine["records"]] == [("smp-4", "ada")]
-
-
 def test_a_native_in_progress_record_with_no_holder_is_held_out_of_ready_too(
     tmp_path: Path, capsys: pytest.CaptureFixture[str], monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -230,19 +207,6 @@ def test_a_native_in_progress_record_with_no_holder_is_held_out_of_ready_too(
         blocked["records"][0]["in_progress_elsewhere"]["adopt"]
         == f"claim {ledger.as_posix()} smp-4"
     )
-
-
-def test_an_imported_assignee_holds_the_record(
-    tmp_path: Path, capsys: pytest.CaptureFixture[str]
-) -> None:
-    issue = _issue(4, status="in_progress", assignee="ada", acceptance_criteria="It works.")
-    ledger = _imported(tmp_path, capsys, [issue])
-
-    _, ready = _run(capsys, "ready", str(ledger))
-
-    assert [(row["record"], row["holder"]["name"]) for row in ready["records"]] == [
-        ("smp-4", "ada")
-    ]
 
 
 @pytest.mark.parametrize(

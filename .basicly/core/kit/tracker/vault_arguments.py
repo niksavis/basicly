@@ -135,7 +135,7 @@ FORMS: dict[str, Callable[[], argparse.ArgumentParser]] = {
     "vault-protect": protect,
 }
 VAULT_ONLY = frozenset({"vault-init", "vault-protect"})
-LEDGER_FORMS = frozenset({"comment", "claim", "unassign", "sync", "fsck"})
+LEDGER_FORMS = frozenset({"comment", "claim", "unassign", "fsck"})
 
 
 def names_a_ledger(argv: Sequence[str]) -> bool:

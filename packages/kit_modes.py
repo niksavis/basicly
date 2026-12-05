@@ -250,8 +250,7 @@ def install_mode(package: Package, request, sandbox: bool) -> int:
     if sandbox:
         package.bundle(target / package.user.places[0])
         stream.write(f"{command}: wrote {package.user.places[0]}; run it as {typed} <verb>\n")
-    again = f"{typed} init{' ' + SANDBOX_FLAG if sandbox else ''} --import {{source}}"
-    passed = ("--runner", typed, "--import-command", again)
+    passed = ("--runner", typed)
     configured = request._replace(kit=kit._replace(configure_args=(*kit.configure_args, *passed)))
     if kit.configure_file:
         installer.configure_host(configured, kit.directory)

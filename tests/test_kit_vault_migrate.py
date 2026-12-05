@@ -15,7 +15,6 @@ from tests.test_kit_vault_share import _machine, bare
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 KIT = REPO_ROOT / ".basicly" / "core" / "kit" / "tracker"
-FIXTURES = Path(__file__).resolve().parent / "fixtures" / "vault-migrate"
 HOME = "/home" + "/ada/work/acme"
 __all__ = ["bare"]
 
@@ -220,27 +219,6 @@ def test_the_share_rules_redact_each_line_with_an_explicit_holder_rule(
     assert holders.count("ada") == (0 if redact_holders else 2)
     assert holders.count("<redacted:machine-username>") == (2 if redact_holders else 0)
     assert shown["redacted"] == 6
-
-
-@pytest.mark.parametrize(
-    ("form", "export", "records"),
-    [
-        ("beads", "beads.jsonl", {"acme-bd01", "acme-bd02"}),
-        ("beads", "br.jsonl", {"acme-br01", "acme-br02"}),
-        ("beans", "beans", {"demo-ep01", "demo-ta02"}),
-    ],
-)
-def test_a_beads_br_or_beans_backlog_lands_with_its_record_ids(
-    tmp_path: Path, bare: Path, form: str, export: str, records: set
-) -> None:
-    source = vault_migrate.beans.Source(form, FIXTURES / export, "backlog")
-
-    shown = vault_migrate.backlog_to_vault(source, _plan(tmp_path, bare))
-
-    landed = shapes.valid_events(shapes.check(bare, "main"))
-    assert {e["record"] for e in landed if e.get("kind") == "ledger"} == records
-    assert shown["records"] == 2
-    assert shown["events"] == len(landed)
 
 
 def test_a_prefix_exports_in_vault_order_and_folds_as_the_view(tmp_path: Path, bare: Path) -> None:

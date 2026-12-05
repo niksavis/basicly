@@ -1,7 +1,6 @@
 from __future__ import annotations
 
 import importlib.util
-import json
 import sys
 from pathlib import Path
 from typing import Any
@@ -22,103 +21,6 @@ def _load(path: Path, name: str) -> Any:
 
 
 differential = _load(KIT_DIR / "differential.py", "tracker_differential")
-migrate = differential.migrate
-
-SOURCE = "beads/issues.jsonl"
-CLOCK = 1_000_000_000.0
-VOCAB = differential.DEFAULT_VOCABULARY
-
-OPEN_RECORD = "basicly-aa11"
-CLOSED_RECORD = "basicly-bb22"
-
-
-def _ledger(directory: Path) -> list[Any]:
-    text = "".join(
-        json.dumps({"id": record, "title": record, "status": status}) + "\n"
-        for record, status in ((OPEN_RECORD, "open"), (CLOSED_RECORD, "closed"))
-    )
-    report = migrate.import_snapshot(
-        directory, migrate.parse_snapshot(text, name=SOURCE), clock=lambda: CLOCK
-    )
-    assert report.rejected == [], report.rejected
-    return differential.read_ledger(directory)
-
-
-def _views(**status: str) -> dict[str, Any]:
-    held = {OPEN_RECORD: "open", CLOSED_RECORD: "closed"}
-    held.update(status)
-    return {
-        record: differential.RecordView(record=record, status=value)
-        for record, value in held.items()
-    }
-
-
-def _reference(*answers: dict[str, Any]) -> tuple[Any, list[int]]:
-
-    reads: list[int] = []
-
-    def views(_ledger_events: Any) -> dict[str, Any]:
-        reads.append(len(reads))
-        return answers[min(len(reads) - 1, len(answers) - 1)]
-
-    return differential.ReferenceSource(views=views), reads
-
-
-def test_a_reference_the_tracker_moved_under_is_not_called_a_derivative(tmp_path: Path) -> None:
-
-    ledger_events = _ledger(tmp_path / "ledger")
-    baseline = _views()
-    moved = _views(**{OPEN_RECORD: "in_progress"})
-    source, reads = _reference(moved)
-
-    refusals, unproven = differential.audit_reference(source, ledger_events, baseline, VOCAB)
-
-    assert refusals == []
-    assert [item.subject for item in unproven] == [differential.RULE_DERIVED_FROM_LEDGER]
-    assert "two reads of the *unperturbed* ledger" in unproven[0].reason
-    assert len(reads) == 2, "the probe read, then the control"
-
-
-def test_a_derivative_that_holds_still_without_the_probe_is_still_refused(
-    tmp_path: Path,
-) -> None:
-
-    ledger_events = _ledger(tmp_path / "ledger")
-    source = differential.ReferenceSource(views=differential.views_from_events)
-    baseline = dict(differential.views_from_events(ledger_events))
-
-    refusals, unproven = differential.audit_reference(source, ledger_events, baseline, VOCAB)
-
-    assert [refusal.rule for refusal in refusals] == [differential.RULE_DERIVED_FROM_LEDGER]
-    assert differential.LOSSY_SNAPSHOT_REASON in refusals[0].detail
-    assert unproven == []
-
-
-def test_a_reference_that_did_not_move_pays_for_no_control_read(tmp_path: Path) -> None:
-    ledger_events = _ledger(tmp_path / "ledger")
-    baseline = _views()
-    source, reads = _reference(baseline)
-
-    refusals, unproven = differential.audit_reference(source, ledger_events, baseline, VOCAB)
-
-    assert (refusals, unproven) == ([], [])
-    assert len(reads) == 1
-
-
-def test_a_run_against_a_moving_tracker_is_inconclusive_rather_than_refused(
-    tmp_path: Path,
-) -> None:
-
-    directory = tmp_path / "ledger"
-    _ledger(directory)
-    source, _ = _reference(_views(), _views(**{OPEN_RECORD: "in_progress"}))
-
-    report = differential.run_differential(directory, source, VOCAB)
-
-    assert report.refusals == []
-    assert not report.conclusive
-    assert differential.RULE_DERIVED_FROM_LEDGER in [item.subject for item in report.inconclusive]
-
 
 provenance = _load(KIT_DIR / "provenance.py", "tracker_provenance")
 

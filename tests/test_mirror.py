@@ -102,11 +102,11 @@ def test_a_parent_becomes_an_edge_under_the_kits_own_name(kit: Any) -> None:
 
     drafts = mirror.drafts(kit, args, json.dumps({"id": "b-9"}))
 
-    edge = _by_kind(drafts, kit.migrate.KIND_EDGE)
+    edge = _by_kind(drafts, kit.events.KIND_EDGE)
     assert edge.record == "b-9"
-    assert edge.payload[kit.migrate.EDGE_FROM] == "b-9"
-    assert edge.payload[kit.migrate.EDGE_TO] == "b-0"
-    assert edge.payload[kit.migrate.EDGE_TYPE] == kit.DEFAULT_VOCABULARY.parent_child_type
+    assert edge.payload[kit.ledger_keys.EDGE_FROM] == "b-9"
+    assert edge.payload[kit.ledger_keys.EDGE_TO] == "b-0"
+    assert edge.payload[kit.ledger_keys.EDGE_TYPE] == kit.DEFAULT_VOCABULARY.parent_child_type
 
 
 def test_a_create_whose_reply_carries_no_id_is_refused(kit: Any) -> None:
@@ -170,9 +170,9 @@ def test_an_edge_is_recorded_on_the_dependent(kit: Any) -> None:
     draft = _one(mirror.drafts(kit, args, ""))
 
     assert draft.record == "b-2"
-    assert draft.payload[kit.migrate.EDGE_FROM] == "b-2"
-    assert draft.payload[kit.migrate.EDGE_TO] == "b-1"
-    assert draft.payload[kit.migrate.EDGE_TYPE] == "blocks"
+    assert draft.payload[kit.ledger_keys.EDGE_FROM] == "b-2"
+    assert draft.payload[kit.ledger_keys.EDGE_TO] == "b-1"
+    assert draft.payload[kit.ledger_keys.EDGE_TYPE] == "blocks"
 
 
 def test_an_edge_with_no_type_is_refused(kit: Any) -> None:
@@ -186,7 +186,7 @@ def test_a_dep_remove_retracts_exactly_the_edge_a_dep_add_would_have_written(kit
 
     removed = _one(mirror.drafts(kit, ["dep", "remove", "b-2", "b-1", "-t", "blocks"], ""))
 
-    assert added.kind == kit.migrate.KIND_EDGE
+    assert added.kind == kit.events.KIND_EDGE
     assert removed.kind == kit.events.KIND_EDGE_RETRACTED
     assert removed.record == added.record == "b-2"
     assert removed.payload == added.payload
@@ -222,9 +222,9 @@ def test_every_mirrored_event_says_how_the_fact_got_here(kit: Any) -> None:
 
     assert every
     assert all(
-        draft.payload[kit.migrate.PROVENANCE_KEY] == mirror.MIRROR_PROVENANCE for draft in every
+        draft.payload[kit.ledger_keys.PROVENANCE_KEY] == mirror.MIRROR_PROVENANCE for draft in every
     )
-    assert kit.migrate.PROVENANCE_KEY in kit.migrate.RESERVED_KEYS
+    assert kit.ledger_keys.PROVENANCE_KEY in kit.ledger_keys.RESERVED_KEYS
 
 
 def test_a_multi_id_close_moves_every_id_it_names(kit: Any) -> None:

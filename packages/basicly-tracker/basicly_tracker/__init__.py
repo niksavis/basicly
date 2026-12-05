@@ -95,8 +95,6 @@ KIT = installer.Kit(
         "--ledger",
         LEDGER_DIR,
         "--pin",
-        "--import-command",
-        "basicly-tracker init --import {source}",
         *LAYOUT_ARGS,
     ),
 )
@@ -183,26 +181,13 @@ def _mcp_config(args: list[str]) -> int:
 
 
 FOLD_FLAG = "--fold-on-merge"
-END_MIRROR_FLAG = "--end-mirror"
-IMPORT_FLAG = "--import"
-MIRROR_FLAG = "--mirror"
 
 
 def _configure_flags(args: list) -> tuple:
-    passed = []
-    for flag in (FOLD_FLAG, END_MIRROR_FLAG):
-        if flag in args:
-            args.remove(flag)
-            passed.append(flag)
-    for flag, sources in ((IMPORT_FLAG, ("beads", "beans")), (MIRROR_FLAG, ("beads",))):
-        if flag in args:
-            at = args.index(flag)
-            if at + 1 == len(args):
-                named = " or ".join(f"{flag} {source}" for source in sources)
-                raise SystemExit(f"{flag} needs a source: {named}")
-            passed += args[at : at + 2]
-            del args[at : at + 2]
-    return tuple(passed)
+    if FOLD_FLAG in args:
+        args.remove(FOLD_FLAG)
+        return (FOLD_FLAG,)
+    return ()
 
 
 USER_FLAG = "--user"

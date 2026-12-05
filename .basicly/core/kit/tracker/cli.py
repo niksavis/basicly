@@ -35,7 +35,6 @@ commands = _load("commands.py", "basicly_tracker_kit_commands")
 queries = _load("queries.py", "basicly_tracker_kit_queries")
 ledger_views = _load("ledger_views.py", "basicly_tracker_kit_ledger_views")
 fsck = _load("fsck.py", "basicly_tracker_kit_fsck")
-migrate = _load("migrate.py", "basicly_tracker_kit_migrate")
 ledger_keys = _load("ledger_keys.py", "basicly_tracker_kit_ledger_keys")
 shaping = _load("shaping.py", "basicly_tracker_kit_shaping")
 record_view = _load("record_view.py", "basicly_tracker_kit_record_view")
@@ -48,9 +47,7 @@ vault_config = _load("vault_config.py", "basicly_tracker_kit_vault_config")
 vault_cli = _load("vault_cli.py", "basicly_tracker_kit_vault_cli")
 vault_refusal = _load("vault_refusal.py", "basicly_tracker_kit_vault_refusal")
 pin = _load("pin.py", "basicly_tracker_kit_pin")
-mirror = _load("mirror.py", "basicly_tracker_kit_mirror")
 settings = _load("settings.py", "basicly_tracker_kit_settings")
-beans = _load("beans.py", "basicly_tracker_kit_beans")
 refine_sheet = _load("refine_sheet.py", "basicly_tracker_kit_refine_sheet")
 claim_timing = _load("claim_timing.py", "basicly_tracker_kit_claim_timing")
 events = snapshot.events
@@ -78,7 +75,7 @@ _BLOCKING_REPORTS = frozenset({
     "dor",
 })
 
-_STARTS_A_LEDGER = frozenset({"create", "import"})
+_STARTS_A_LEDGER = frozenset({"create"})
 
 
 _field_value = cli_fields.field_value
@@ -161,12 +158,6 @@ _VIEWS: dict[str, Callable[[argparse.Namespace, Any], dict[str, object]]] = {
         a.directory, limit=a.limit, mine=_holder(a) if a.mine else ""
     ),
     **ledger_views.VIEWS,
-    "import": lambda a, c: beans.import_backlog(
-        a.directory,
-        beans.Source(a.source_format, Path(a.export), a.source or None),
-        redact=c.redactor,
-        dry_run=a.dry_run,
-    ),
     "refine-sheet": lambda a, _r: refine_sheet.write(
         a.directory, refine_sheet.sheet_path(a.directory, a.out)
     ),
@@ -176,7 +167,6 @@ _VIEWS: dict[str, Callable[[argparse.Namespace, Any], dict[str, object]]] = {
         context=c,
         view=lambda: vault_cli.view_of(a, c.clock),
     ),
-    "sync": lambda a, _r: mirror.sync(a.directory, a.root, dry_run=a.dry_run),
     "scaffold": lambda a, _r: record_view.scaffold_of(a.directory, a.type),
     "fields": lambda a, _r: fields.table(record_view.templates.load(a.directory)),
     "refine": lambda a, _r: record_view.refine_queue(a.directory),

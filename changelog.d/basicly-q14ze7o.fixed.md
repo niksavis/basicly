@@ -1,0 +1,1 @@
+- Tracker writes from released engines 0.61.0 and earlier work again with the current kit. The kit keeps the edge and provenance key names those engines read, as attributes only, until no supported engine reads them.
