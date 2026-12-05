@@ -1373,6 +1373,8 @@ def _report_catalog_sync(
 
 
 def _origin_name(repo_root: Path) -> str:
+    if not repo_root.is_dir():
+        return ""
     found = checkout.git(["remote", "get-url", "origin"], cwd=repo_root, check=False)
     url = found.stdout.strip().rstrip("/") if found.returncode == 0 else ""
     return re.split(r"[/:\\]", url)[-1].removesuffix(".git") if url else ""
@@ -1433,11 +1435,16 @@ def _setup_tracker(repo_root: Path, *, dry_run: bool = False) -> None:
 
 
 def _name_ledger_prefix(repo_root: Path, *, dry_run: bool) -> None:
-    if load_tracker_prefix(repo_root):
+    try:
+        if load_tracker_prefix(repo_root):
+            return
+    except ValueError:
         return
     prefix = _tracker_prefix(repo_root)
     if not dry_run:
-        tracker.set_ledger_prefix(repo_root, prefix)
+        owned_store.packaged_kit("settings").write(
+            repo_root / owned_store.LEDGER_DIR, "prefix", prefix
+        )
     print(
         f"{'Would set' if dry_run else 'Set'} the tracker id prefix to {prefix}; change it "
         f"with `{owned_store.set_prefix_command(prefix)}`."

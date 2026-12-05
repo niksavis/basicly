@@ -240,11 +240,11 @@ def test_a_unit_switched_off_leaves_what_a_fresh_install_of_the_rest_leaves(
     tmp_path: Path, unit: str
 ) -> None:
     on_args, off_args, section = UNIT_STATES[unit]
-    switched = _consumer(tmp_path / "switched", section.format("true"))
+    switched = _consumer(tmp_path / "switched" / "consumer", section.format("true"))
     assert _install(switched, *on_args).returncode == 0
     with_unit = _projected(switched)
     (switched / "basicly.toml").write_text(section.format("false"), encoding="utf-8")
-    fresh = _consumer(tmp_path / "fresh", section.format("false"))
+    fresh = _consumer(tmp_path / "fresh" / "consumer", section.format("false"))
     stale = _basicly(switched, "permissions-check")
 
     for consumer in (switched, fresh):
@@ -302,8 +302,8 @@ def test_gates_only_projects_no_always_on_instruction_file(tmp_path: Path) -> No
 def test_a_switched_profile_matches_a_fresh_install_of_the_new_profile(
     tmp_path: Path, before: str, after: str
 ) -> None:
-    switched = _consumer(tmp_path / "switched", "")
-    fresh = _consumer(tmp_path / "fresh", "")
+    switched = _consumer(tmp_path / "switched" / "consumer", "")
+    fresh = _consumer(tmp_path / "fresh" / "consumer", "")
     assert _install(switched, "--technologies", "python", "--profile", before).returncode == 0
 
     for consumer in (switched, fresh):
@@ -315,8 +315,8 @@ def test_a_switched_profile_matches_a_fresh_install_of_the_new_profile(
 
 
 def test_no_profile_installs_what_the_full_profile_installs(tmp_path: Path) -> None:
-    plain = _consumer(tmp_path / "plain", "")
-    full = _consumer(tmp_path / "full", "")
+    plain = _consumer(tmp_path / "plain" / "consumer", "")
+    full = _consumer(tmp_path / "full" / "consumer", "")
 
     assert _install(plain, "--technologies", "python").returncode == 0
     assert _install(full, "--technologies", "python", "--profile", "full").returncode == 0
