@@ -6,10 +6,11 @@ import json
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
-from basicly import checkout, runner
+from basicly import checkout, retention, runner
 
 ROOT = Path(__file__).resolve().parent.parent
 
+CORE = "AGENTS.md"
 TARGETS = {
     "codex": "AGENTS.md",
     "claude": ".claude/CLAUDE.md",
@@ -98,7 +99,9 @@ def main() -> int:
         (
             family,
             arm,
-            before["targets"][path]["text"] if arm == "before" else (ROOT / path).read_text(),
+            before["targets"][path]["text"]
+            if arm == "before"
+            else retention.expanded_text(ROOT / CORE),
         )
         for family, path in TARGETS.items()
         for arm in ("before", "after")

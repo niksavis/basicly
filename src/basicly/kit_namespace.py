@@ -15,6 +15,7 @@ from typing import Any
 PREFIX = "basicly_tracker_"
 _lock = threading.RLock()
 _contexts: dict[tuple[Path, str], Namespace] = {}
+_signed: dict[tuple[Path, tuple], Namespace] = {}
 
 
 class KitImportError(ImportError):
@@ -197,6 +198,10 @@ def snapshot(directory: Path) -> Namespace:
     home = directory.resolve()
     paths = _paths(home)
     before = _signature(paths)
+    with _lock:
+        known = _signed.get((home, before))
+    if known is not None:
+        return known
     sources = {path.name: path.read_bytes() for path in paths}
     after_paths = _paths(home)
     after = _signature(after_paths)
@@ -215,4 +220,6 @@ def snapshot(directory: Path) -> Namespace:
     with _lock:
         if key not in _contexts:
             _contexts[key] = Namespace(home, sources, key[1])
+        if before == after:
+            _signed[(home, before)] = _contexts[key]
         return _contexts[key]

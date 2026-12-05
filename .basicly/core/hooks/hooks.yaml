@@ -326,11 +326,12 @@ hooks:
   # documented match-all and the default write-tools matcher would never fire, while
   # Copilot's sessionStart takes no matcher at all.
   - id: session-start
-    description: "Put the ledger's orientation in an agent's context at session open (basicly-yru8eu)."
+    description: "Put the ready count and the top 3 ready records in Claude's context at session open, from the stored answer (basicly-6sr35wk)."
     script: session-start.py
     stage: sessionstart
     manager: claude
     matcher: "*"
+    dispatch: guard
   - id: session-brief
     description: Keep the prompts of a session on this machine, for the next session of the clone (basicly-gtb19bg.43991).
     script: session-brief.py

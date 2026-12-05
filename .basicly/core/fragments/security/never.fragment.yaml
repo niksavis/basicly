@@ -1,9 +1,9 @@
 # yaml-language-server: $schema=../../schemas/fragment.schema.json
 schema_version: 1
 token_cost:
-  claude: 183
+  claude: 0
   codex: 183
-  copilot: 183
+  copilot: 0
 id: never
 description: What an agent never does, secrets, injection, leaked internals, bypassed gates.
 category: security

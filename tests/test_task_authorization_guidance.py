@@ -21,9 +21,7 @@ def _section(text: str, heading: str) -> str:
     return text.split(f"\n## {heading}\n", 1)[1].split("\n## ", 1)[0]
 
 
-@pytest.mark.parametrize(
-    "path", ["AGENTS.md", ".claude/CLAUDE.md", ".github/copilot-instructions.md"]
-)
+@pytest.mark.parametrize("path", ["AGENTS.md"])
 def test_baselines_authorize_the_task_and_preserve_real_protections(path: str) -> None:
     text = (ROOT / path).read_text(encoding="utf-8")
     assert NEVER_GATE in _section(text, "Never")
@@ -77,9 +75,7 @@ def test_optional_budget_command_is_documented_without_grants() -> None:
     assert "basicly policy grant" not in text
 
 
-@pytest.mark.parametrize(
-    "path", ["AGENTS.md", ".claude/CLAUDE.md", ".github/copilot-instructions.md"]
-)
+@pytest.mark.parametrize("path", ["AGENTS.md"])
 def test_baselines_keep_one_owner_and_make_orchestration_explicit(path: str) -> None:
     text = (ROOT / path).read_text(encoding="utf-8")
     work = _section(text, "Work")
@@ -87,9 +83,7 @@ def test_baselines_keep_one_owner_and_make_orchestration_explicit(path: str) -> 
     assert "Use `basicly loop` for non-trivial work" not in text
 
 
-@pytest.mark.parametrize(
-    "path", ["AGENTS.md", ".claude/CLAUDE.md", ".github/copilot-instructions.md"]
-)
+@pytest.mark.parametrize("path", ["AGENTS.md"])
 def test_observer_repair_does_not_depend_on_a_working_controller(path: str) -> None:
     text = (ROOT / path).read_text(encoding="utf-8")
     assert "If you think a gate is wrong, say so and stop." in _section(text, "Never")

@@ -31,6 +31,7 @@ holders = _load("holders.py", "basicly_tracker_kit_holders")
 templates = _load("templates.py", "basicly_tracker_kit_templates")
 values = _load("values.py", "basicly_tracker_kit_values")
 vault_pending = _load("vault_pending.py", "basicly_tracker_kit_vault_pending")
+ready_store = _load("ready_store.py", "basicly_tracker_kit_ready_store")
 events = differential.events
 
 
@@ -165,6 +166,13 @@ def views_and_children(directory: Path | str) -> tuple:
 def ready(directory: Path | str, limit: int | None = None, mine: str = "") -> dict[str, object]:
 
     ledger = ledger_dir(directory)
+    return ready_store.stored(
+        ledger, vault_pending.KEY_NAME, [limit, mine], lambda: computed_ready(ledger, limit, mine)
+    )
+
+
+def computed_ready(ledger: Path, limit: int | None, mine: str) -> dict[str, object]:
+
     order = scheduler.ranking(ledger, limit=None if mine else limit)
     states = events.fold(events.read_events(ledger)[0]).records
     stale_days = templates.load(ledger).stale_days
