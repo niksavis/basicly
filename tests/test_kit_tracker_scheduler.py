@@ -29,7 +29,7 @@ scheduler = _load(KIT_DIR / "scheduler.py", "tracker_scheduler")
 commands = _load(KIT_DIR / "commands.py", "scheduler_process_commands")
 differential = scheduler.differential
 events = scheduler.events
-migrate = differential.migrate
+ledger_keys = differential.ledger_keys
 
 VOCAB = differential.DEFAULT_VOCABULARY
 
@@ -281,8 +281,8 @@ def test_ranking_reads_a_ledger_end_to_end(tmp_path: Path) -> None:
             events.Draft("sched-leaf", events.KIND_STATUS, {"status": "open"}),
             events.Draft(
                 "sched-leaf",
-                migrate.KIND_EDGE,
-                {migrate.EDGE_TO: "sched-epic", migrate.EDGE_TYPE: VOCAB.parent_child_type},
+                events.KIND_EDGE,
+                {ledger_keys.EDGE_TO: "sched-epic", ledger_keys.EDGE_TYPE: VOCAB.parent_child_type},
             ),
         ],
         clock=_fixed(CLOCK_A[0]),

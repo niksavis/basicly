@@ -23,7 +23,7 @@ def _load(path: Path, name: str) -> Any:
 
 
 labels = _load(KIT_DIR / "labels.py", "tracker_labels")
-migrate = _load(KIT_DIR / "migrate.py", "tracker_migrate_for_labels")
+ledger_keys = _load(KIT_DIR / "ledger_keys.py", "tracker_ledger_keys_for_labels")
 
 
 def test_the_writer_vocabulary_is_exactly_what_the_engine_writes() -> None:
@@ -32,7 +32,7 @@ def test_the_writer_vocabulary_is_exactly_what_the_engine_writes() -> None:
 
 
 def test_the_two_vocabularies_really_do_share_one_key() -> None:
-    assert labels.KEY_LABEL == migrate.PROVENANCE_KEY
+    assert labels.KEY_LABEL == ledger_keys.PROVENANCE_KEY
 
 
 def test_a_writer_vocabulary_value_gates_rather_than_routing_a_decision() -> None:

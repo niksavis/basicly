@@ -237,7 +237,7 @@ def _rendered(
     states: Mapping[str, Any],
 ) -> dict:
 
-    reserved = kit_module.migrate.RESERVED_KEYS
+    reserved = kit_module.ledger_keys.RESERVED_KEYS
     record: dict = {key: value for key, value in state.fields.items() if key not in reserved}
     record["id"] = issue_id
     record["status"] = state.status or ""
@@ -481,7 +481,7 @@ def add_artifact(repo_root: Path, issue_id: str, kind: str, body: object) -> Non
         issue_id,
         events.KIND_ARTIFACT,
         {
-            kit_module.migrate.PROVENANCE_KEY: owned_write.OWNED_PROVENANCE,
+            kit_module.ledger_keys.PROVENANCE_KEY: owned_write.OWNED_PROVENANCE,
             ARTIFACT_KIND_KEY: kind,
             ARTIFACT_BODY_KEY: body,
         },
@@ -515,7 +515,7 @@ def add_dispatch(repo_root: Path, issue_id: str, reading: Mapping[str, object]) 
     draft = events.Draft(
         issue_id,
         events.KIND_DISPATCH,
-        {kit_module.migrate.PROVENANCE_KEY: owned_write.OWNED_PROVENANCE, **reading},
+        {kit_module.ledger_keys.PROVENANCE_KEY: owned_write.OWNED_PROVENANCE, **reading},
     )
     try:
         owned_write.land_drafts(repo_root, [draft], f"the dispatch spend for {issue_id}")

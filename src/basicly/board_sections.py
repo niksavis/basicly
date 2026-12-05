@@ -315,8 +315,8 @@ def edge_triples(kit: Any, collected: Iterable[Any]) -> list[tuple[str, str, str
     for event in kit.events.canonical_order(collected):
         if event.kind not in (kit.events.KIND_EDGE, kit.events.KIND_EDGE_RETRACTED):
             continue
-        target = event.payload.get(kit.migrate.EDGE_TO)
-        kind = event.payload.get(kit.migrate.EDGE_TYPE)
+        target = event.payload.get(kit.ledger_keys.EDGE_TO)
+        kind = event.payload.get(kit.ledger_keys.EDGE_TYPE)
         if isinstance(target, str) and isinstance(kind, str):
             held[(event.record, kind, target)] = event.kind == kit.events.KIND_EDGE
     return [edge for edge, asserted in held.items() if asserted]

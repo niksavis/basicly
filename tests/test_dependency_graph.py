@@ -26,11 +26,11 @@ def _graph(repo: Path, edges: dict[str, list[tuple[str, str]]], statuses: dict[s
             drafts.append(
                 kit.events.Draft(
                     record,
-                    kit.migrate.KIND_EDGE,
+                    kit.events.KIND_EDGE,
                     {
-                        kit.migrate.EDGE_FROM: record,
-                        kit.migrate.EDGE_TO: target,
-                        kit.migrate.EDGE_TYPE: edge_type,
+                        kit.ledger_keys.EDGE_FROM: record,
+                        kit.ledger_keys.EDGE_TO: target,
+                        kit.ledger_keys.EDGE_TYPE: edge_type,
                     },
                 )
             )

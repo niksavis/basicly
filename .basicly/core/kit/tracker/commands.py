@@ -44,7 +44,7 @@ process_write = _load("process_write.py", "basicly_tracker_kit_process_write")
 fork_repair = _load("fork_repair.py", "basicly_tracker_kit_fork_repair")
 differential = queries.differential
 events = differential.events
-migrate = differential.migrate
+ledger_keys = differential.ledger_keys
 ids = events.ids
 
 LABELS_FIELD = label_shape.LABELS_FIELD
@@ -285,8 +285,12 @@ def add_dependency(
         _require(ledger, target)
         edges.refuse_edge(ledger, record, target, edge_type)
         edges.refuse_cycle(ledger, record, target, edge_type)
-        payload = {migrate.EDGE_FROM: record, migrate.EDGE_TO: target, migrate.EDGE_TYPE: edge_type}
-        return _append(ledger, [events.Draft(record, migrate.KIND_EDGE, payload)], context, lock)
+        payload = {
+            ledger_keys.EDGE_FROM: record,
+            ledger_keys.EDGE_TO: target,
+            ledger_keys.EDGE_TYPE: edge_type,
+        }
+        return _append(ledger, [events.Draft(record, events.KIND_EDGE, payload)], context, lock)
 
 
 def remove_dependency(
@@ -303,7 +307,11 @@ def remove_dependency(
     with events.LedgerLock(ledger) as lock:
         _require(ledger, record)
         edges.refuse_retraction(queries.views_and_children(ledger)[0], record, target, edge_type)
-        payload = {migrate.EDGE_FROM: record, migrate.EDGE_TO: target, migrate.EDGE_TYPE: edge_type}
+        payload = {
+            ledger_keys.EDGE_FROM: record,
+            ledger_keys.EDGE_TO: target,
+            ledger_keys.EDGE_TYPE: edge_type,
+        }
         drafts = [events.Draft(record, events.KIND_EDGE_RETRACTED, payload)]
         return _append(ledger, drafts, context, lock)
 
@@ -367,14 +375,14 @@ def create_child(
         folded = events.fold(events.read_events(ledger)[0])
         record = ids.next_child_id(parent, set(folded.records))
         edge = {
-            migrate.EDGE_FROM: record,
-            migrate.EDGE_TO: parent,
-            migrate.EDGE_TYPE: differential.DEFAULT_VOCABULARY.parent_child_type,
+            ledger_keys.EDGE_FROM: record,
+            ledger_keys.EDGE_TO: parent,
+            ledger_keys.EDGE_TYPE: differential.DEFAULT_VOCABULARY.parent_child_type,
         }
         drafts = [
             events.Draft(record, events.KIND_CREATED, dict(fields)),
             events.Draft(record, events.KIND_STATUS, {"status": status}),
-            events.Draft(record, migrate.KIND_EDGE, edge),
+            events.Draft(record, events.KIND_EDGE, edge),
         ]
         return _append(ledger, drafts, context, lock)
 

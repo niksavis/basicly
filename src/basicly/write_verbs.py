@@ -35,7 +35,7 @@ CREATED_STATUS = "open"
 
 
 def _payload(kit_module: Any, **fields: object) -> dict[str, object]:
-    payload: dict[str, object] = {kit_module.migrate.PROVENANCE_KEY: MIRROR_PROVENANCE}
+    payload: dict[str, object] = {kit_module.ledger_keys.PROVENANCE_KEY: MIRROR_PROVENANCE}
     payload.update(fields)
     return payload
 
@@ -140,13 +140,13 @@ def _edge_draft(
     kit_module: Any, record: str, target: str, edge_type: str, *, retracted: bool = False
 ) -> object:
 
-    migrate = kit_module.migrate
+    ledger_keys = kit_module.ledger_keys
     events = kit_module.events
     payload = _payload(kit_module)
-    payload[migrate.EDGE_FROM] = record
-    payload[migrate.EDGE_TO] = target
-    payload[migrate.EDGE_TYPE] = edge_type
-    kind = events.KIND_EDGE_RETRACTED if retracted else migrate.KIND_EDGE
+    payload[ledger_keys.EDGE_FROM] = record
+    payload[ledger_keys.EDGE_TO] = target
+    payload[ledger_keys.EDGE_TYPE] = edge_type
+    kind = events.KIND_EDGE_RETRACTED if retracted else events.KIND_EDGE
     return events.Draft(record, kind, payload)
 
 

@@ -39,11 +39,11 @@ def _link(
 
 def _raw_block(ledger: Path, record: str, target: str) -> None:
     edge = {
-        cli.migrate.EDGE_FROM: record,
-        cli.migrate.EDGE_TO: target,
-        cli.migrate.EDGE_TYPE: "blocks",
+        cli.ledger_keys.EDGE_FROM: record,
+        cli.ledger_keys.EDGE_TO: target,
+        cli.ledger_keys.EDGE_TYPE: "blocks",
     }
-    cli.events.append(ledger, [cli.events.Draft(record, cli.migrate.KIND_EDGE, edge)])
+    cli.events.append(ledger, [cli.events.Draft(record, cli.events.KIND_EDGE, edge)])
 
 
 def _complete(ledger: Path, capsys: pytest.CaptureFixture[str], record: str) -> None:

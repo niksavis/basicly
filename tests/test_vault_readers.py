@@ -52,11 +52,11 @@ def _source(tmp_path: Path) -> Path:
         made.Draft(SECOND, made.KIND_STATUS, {"status": "open"}),
         made.Draft(
             SECOND,
-            kit.migrate.KIND_EDGE,
+            kit.events.KIND_EDGE,
             {
-                kit.migrate.EDGE_FROM: SECOND,
-                kit.migrate.EDGE_TO: FIRST,
-                kit.migrate.EDGE_TYPE: "blocks",
+                kit.ledger_keys.EDGE_FROM: SECOND,
+                kit.ledger_keys.EDGE_TO: FIRST,
+                kit.ledger_keys.EDGE_TYPE: "blocks",
             },
         ),
         made.Draft(FIRST, made.KIND_COMMENT, {"text": "carried through the vault"}),

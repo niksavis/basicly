@@ -27,7 +27,7 @@ def _load(file_name: str, module_name: str) -> Any:
 
 
 snapshot = _load("snapshot.py", "basicly_tracker_kit_snapshot")
-migrate = _load("migrate.py", "basicly_tracker_kit_migrate")
+keys = _load("ledger_keys.py", "basicly_tracker_kit_ledger_keys")
 provenance = _load("provenance.py", "basicly_tracker_kit_provenance")
 label_shape = _load("label_shape.py", "basicly_tracker_kit_label_shape")
 forks = _load("forks.py", "basicly_tracker_kit_forks")
@@ -35,8 +35,8 @@ recovery = _load("recovery.py", "basicly_tracker_kit_recovery")
 events = snapshot.events
 
 
-EDGE_KINDS = frozenset({migrate.KIND_EDGE, provenance.KIND_EDGE})
-EDGE_RECORD_KEYS = tuple(sorted({migrate.EDGE_FROM, migrate.EDGE_TO, provenance.KEY_TARGET}))
+EDGE_KINDS = frozenset({events.KIND_EDGE, provenance.KIND_EDGE})
+EDGE_RECORD_KEYS = tuple(sorted({keys.EDGE_FROM, keys.EDGE_TO, provenance.KEY_TARGET}))
 
 
 BROKEN = "broken"

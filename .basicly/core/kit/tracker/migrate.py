@@ -36,24 +36,25 @@ def _load(file_name: str, module_name: str) -> ModuleType:
 
 events = _load("events.py", _EVENTS_MODULE_NAME)
 beads = _load("beads.py", _BEADS_MODULE_NAME)
+keys = _load("ledger_keys.py", "basicly_tracker_kit_ledger_keys")
 
 ids = events.ids
 
 
-EXTRACTED = "EXTRACTED"
+EXTRACTED = keys.EXTRACTED
 
-PROVENANCE_KEY = "provenance"
-SOURCE_KEY = "imported_from"
+PROVENANCE_KEY = keys.PROVENANCE_KEY
+SOURCE_KEY = keys.SOURCE_KEY
 UPDATED_AT = "updated_at"
-DIGEST_KEY = "import_digest"
+DIGEST_KEY = keys.DIGEST_KEY
 
-RESERVED_KEYS = frozenset({PROVENANCE_KEY, SOURCE_KEY, DIGEST_KEY})
+RESERVED_KEYS = keys.RESERVED_KEYS
 
 KIND_EDGE = events.KIND_EDGE
 
-EDGE_FROM = "from"
-EDGE_TO = "to"
-EDGE_TYPE = "type"
+EDGE_FROM = keys.EDGE_FROM
+EDGE_TO = keys.EDGE_TO
+EDGE_TYPE = keys.EDGE_TYPE
 
 ID_FIELD = "id"
 STATUS_FIELD = "status"
@@ -62,10 +63,10 @@ DEPENDENCIES_FIELD = "dependencies"
 STRUCTURAL_FIELDS = frozenset({ID_FIELD, STATUS_FIELD, COMMENTS_FIELD, DEPENDENCIES_FIELD})
 
 SOURCE_ID_KEY = "source_id"
-ASSERTED_BY_KEY = "asserted_by"
-ASSERTED_AT_KEY = "asserted_at"
+ASSERTED_BY_KEY = keys.ASSERTED_BY_KEY
+ASSERTED_AT_KEY = keys.ASSERTED_AT_KEY
 
-DETAIL_KEY = "detail"
+DETAIL_KEY = keys.DETAIL_KEY
 DEFAULT_DELETION_DETAIL = "absent from the source snapshot and confirmed deleted by the caller"
 
 

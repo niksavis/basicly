@@ -41,7 +41,7 @@ def _stamped(kit_module: Any, drafts: Sequence[Any]) -> list[Any]:
     return [
         replace(
             draft,
-            payload={**draft.payload, kit_module.migrate.PROVENANCE_KEY: OWNED_PROVENANCE},
+            payload={**draft.payload, kit_module.ledger_keys.PROVENANCE_KEY: OWNED_PROVENANCE},
         )
         for draft in drafts
     ]
@@ -121,10 +121,10 @@ def _refuse_a_retraction_of_an_absent_edge(
     if not retractions:
         return
     edges = owned_store.kit(repo_root, "edges")
-    migrate = kit_module.migrate
+    ledger_keys = kit_module.ledger_keys
     views = kit_module.views_from_events(kit_module.read_ledger(ledger)) if ledger.is_dir() else {}
     for draft in retractions:
-        target, edge_type = draft.payload[migrate.EDGE_TO], draft.payload[migrate.EDGE_TYPE]
+        target, edge_type = draft.payload[ledger_keys.EDGE_TO], draft.payload[ledger_keys.EDGE_TYPE]
         edges.refuse_retraction(views, draft.record, target, edge_type)
 
 
