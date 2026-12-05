@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import json
+import os
 import subprocess
 import sys
 from pathlib import Path
@@ -11,6 +12,8 @@ import yaml
 from basicly import checkout, cli, hooks, lefthook_artifacts, lefthook_binary, release
 from basicly.hooks import HookSpec
 from basicly.lefthook_config import managed_config, root_config, sync_config, unstaged_hook_remedy
+
+RUNTIME = Path(__file__).resolve().parent.parent / ".basicly/core/hooks/lefthook-runtime.py"
 
 
 def test_merge_preserves_foreign_hooks_and_is_idempotent() -> None:
@@ -32,6 +35,79 @@ def test_only_git_hook_groups_follow_child_output() -> None:
     assert all(
         "follow" not in group for name, group in config.items() if name.startswith("basicly-")
     )
+
+
+def test_only_guard_dispatched_claude_entries_carry_the_dispatch_key() -> None:
+    specs = hooks.load_hook_specs()
+    marked = {spec.id for spec in specs if spec.dispatch}
+    config = yaml.safe_load(managed_config(specs, ".basicly/core/hooks"))
+
+    carried = {
+        (name, entry["id"])
+        for name, group in config.items()
+        if isinstance(group, dict)
+        for entry in json.loads(group["commands"]["basicly-dispatch"]["env"]["BASICLY_HOOK_SPECS"])
+        if "dispatch" in entry
+    }
+
+    assert len(marked) == 10
+    assert carried == {("basicly-claude-pretooluse", spec_id) for spec_id in marked}
+
+
+@pytest.mark.parametrize(
+    ("manager", "stage", "dispatch"),
+    [
+        ("codex", "pretooluse", "guard"),
+        ("claude", "posttooluse", "guard"),
+        ("claude", "pretooluse", "x"),
+    ],
+)
+def test_load_rejects_a_dispatch_outside_the_claude_pretooluse_guard(
+    tmp_path: Path, manager: str, stage: str, dispatch: str
+) -> None:
+    hooks_dir = tmp_path / "hooks"
+    hooks_dir.mkdir()
+    (hooks_dir / "hooks.yaml").write_text(
+        f"hooks:\n  - id: x\n    script: x.py\n    stage: {stage}\n"
+        f"    manager: {manager}\n    dispatch: {dispatch}\n",
+        encoding="utf-8",
+    )
+    with pytest.raises(ValueError, match="has dispatch"):
+        hooks.load_hook_specs(hooks_dir)
+
+
+def _runtime_dispatch(tmp_path: Path, manager: str, stage: str) -> dict:
+    (tmp_path / ".git").mkdir()
+    (tmp_path / "hooks").mkdir()
+    runtime = tmp_path / "hooks" / "lefthook-runtime.py"
+    runtime.write_bytes(RUNTIME.read_bytes())
+    (tmp_path / "hooks" / "refuse.py").write_text("raise SystemExit(2)\n", encoding="utf-8")
+    entry = {"script": "hooks/refuse.py", "files": "", "pass_filenames": False, "matcher": "Bash"}
+    spec = {**entry, "id": "marked", "manager": manager, "stage": stage, "dispatch": "guard"}
+    result = tmp_path / "result.json"
+    env = {key: value for key, value in os.environ.items() if not key.startswith("GIT_")}
+    env.update({"BASICLY_HOOK_SPECS": json.dumps([spec]), "BASICLY_HOOK_RESULT": str(result)})
+    subprocess.run(
+        [sys.executable, str(runtime), "dispatch"],
+        input=json.dumps({"tool_name": "Bash", "tool_input": {"command": "true"}}),
+        capture_output=True,
+        text=True,
+        cwd=tmp_path,
+        env=env,
+        check=False,
+        timeout=120,
+    )
+    return json.loads(result.read_text(encoding="utf-8"))
+
+
+@pytest.mark.parametrize(
+    ("manager", "stage", "code"),
+    [("claude", "pretooluse", 0), ("codex", "pretooluse", 2), ("claude", "posttooluse", 2)],
+)
+def test_runtime_skips_only_the_claude_pretooluse_specs_guard_runs(
+    tmp_path: Path, manager: str, stage: str, code: int
+) -> None:
+    assert _runtime_dispatch(tmp_path, manager, stage)["code"] == code
 
 
 def test_hook_entry_quotes_paths_with_spaces() -> None:

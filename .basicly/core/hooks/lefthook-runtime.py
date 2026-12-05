@@ -62,6 +62,14 @@ def matches(spec: dict, payload: dict) -> bool:
     return re.fullmatch(matcher, str(payload.get(field, ""))) is not None
 
 
+def guard_runs(spec: dict) -> bool:
+    return (
+        spec["manager"] == "claude"
+        and spec["stage"] == "pretooluse"
+        and spec.get("dispatch") == "guard"
+    )
+
+
 def staged_paths(root: Path) -> list[str]:
     proc = subprocess.run(  # nosec B603 B607
         ["git", "diff", "--cached", "--name-only", "--diff-filter=ACMR", "-z"],
@@ -106,7 +114,7 @@ def dispatch() -> int:
     code = 0
     failed = ""
     for spec in specs:
-        if agent and not matches(spec, payload):
+        if agent and (guard_runs(spec) or not matches(spec, payload)):
             continue
         files = [path for path in paths if not spec["files"] or re.search(spec["files"], path)]
         if not agent and spec["stage"] == "pre-commit" and not files and not spec["always_run"]:

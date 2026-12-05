@@ -1,8 +1,8 @@
 from __future__ import annotations
 
 import json
+import os
 import re
-import shlex
 import shutil
 import subprocess
 import sys
@@ -103,7 +103,7 @@ def test_sync_agent_hooks_writes_and_preserves_other_keys(tmp_path: Path) -> Non
     groups = data["hooks"]["PreToolUse"]
     assert groups == [
         {
-            "matcher": "*",
+            "matcher": "Edit|Write|NotebookEdit",
             "hooks": [{"type": "command", "command": EXPECTED_COMMAND}],
         }
     ]
@@ -161,7 +161,7 @@ def test_posttooluse_spec_lands_in_its_own_event_with_its_matcher(tmp_path: Path
     data = _read_settings(tmp_path)
     assert data["hooks"]["PreToolUse"] == [
         {
-            "matcher": "*",
+            "matcher": "Edit|Write|NotebookEdit",
             "hooks": [{"type": "command", "command": EXPECTED_COMMAND}],
         }
     ]
@@ -247,22 +247,27 @@ def test_the_pairing_rule_would_catch_an_unconsumed_stage() -> None:
     assert sorted(set(widened) - consumed) == ["stop"]
 
 
-def _as_the_host_would_run(settings: dict, event: str, tool: str, repo: Path) -> list[list[str]]:
+def _as_the_host_would_run(settings: dict, event: str, tool: str) -> list[str]:
 
     return [
-        shlex.split(
-            hook["command"].replace(claude_settings.PROJECT_DIR_PLACEHOLDER, repo.as_posix())
-        )
+        hook["command"]
         for group in settings["hooks"][event]
         if group["matcher"] == "*" or re.fullmatch(group["matcher"], tool)
         for hook in group["hooks"]
     ]
 
 
-def _fire_agent_hook(argv: list[str], repo: Path, target: Path) -> subprocess.CompletedProcess:
+def _fire_agent_hook(command: str, repo: Path, target: Path) -> subprocess.CompletedProcess:
     payload = {"tool_name": "Edit", "tool_input": {"file_path": str(target)}}
-    return subprocess.run(  # nosec B603 - argv comes from the projection under test
-        argv, input=json.dumps(payload), cwd=repo, capture_output=True, text=True, check=False
+    env = {key: value for key, value in os.environ.items() if not key.startswith("GIT_")}
+    return subprocess.run(  # nosec B603 B607 - the command comes from the projection under test
+        ["sh", "-c", command],
+        input=json.dumps(payload),
+        cwd=repo,
+        env={**env, "CLAUDE_PROJECT_DIR": repo.as_posix()},
+        capture_output=True,
+        text=True,
+        check=False,
     )
 
 
@@ -286,17 +291,20 @@ def test_projected_agent_hook_fires_and_its_refusal_reaches_the_agent(
     generated = tmp_path / "AGENTS.md"
     generated.write_text(GENERATED_MARKER + "# Baseline\n", encoding="utf-8")
 
-    argvs = _as_the_host_would_run(_read_settings(tmp_path), "PreToolUse", "Edit", tmp_path)
-    assert len(argvs) == 1
-    assert argvs[0][-2:] == ["claude", "pretooluse"]
-    guard = argvs[0]
+    settings = _read_settings(tmp_path)
+    guard, runtime = _as_the_host_would_run(settings, "PreToolUse", "Edit")
+    assert '"$g" claude pre' in guard
+    assert runtime.endswith("claude pretooluse")
+    assert _as_the_host_would_run(settings, "PreToolUse", "Bash") == [guard]
     blocked = _fire_agent_hook(guard, tmp_path, generated)
     assert blocked.returncode == 2, blocked.stderr
     assert "basicly build" in blocked.stderr
+    assert _fire_agent_hook(runtime, tmp_path, generated).returncode == 0
 
     plain = tmp_path / "notes.md"
     plain.write_text("# notes\n", encoding="utf-8")
     assert _fire_agent_hook(guard, tmp_path, plain).returncode == 0
+    assert _fire_agent_hook(runtime, tmp_path, plain).returncode == 0
 
 
 def test_the_subagent_cache_ttl_is_written_when_absent(tmp_path: Path) -> None:
