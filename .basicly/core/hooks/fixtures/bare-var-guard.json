@@ -1,0 +1,46 @@
+[
+  {
+    "name": "bare variable head assigned a phrase",
+    "payload": {
+      "tool_name": "Bash",
+      "tool_input": {
+        "command": "W=\"uv run basicly tracker\"; $W ready"
+      },
+      "cwd": "."
+    },
+    "expect": "block"
+  },
+  {
+    "name": "braced bare head after &&",
+    "payload": {
+      "tool_name": "Bash",
+      "tool_input": {
+        "command": "W='git log --oneline' && ${W} -3"
+      },
+      "cwd": "."
+    },
+    "expect": "block"
+  },
+  {
+    "name": "quoted variable head",
+    "payload": {
+      "tool_name": "Bash",
+      "tool_input": {
+        "command": "W=\"uv run basicly tracker\"; \"$W\" ready"
+      },
+      "cwd": "."
+    },
+    "expect": "allow"
+  },
+  {
+    "name": "bare head of a one-word value",
+    "payload": {
+      "tool_name": "Bash",
+      "tool_input": {
+        "command": "W=ls; $W -la"
+      },
+      "cwd": "."
+    },
+    "expect": "allow"
+  }
+]

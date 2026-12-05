@@ -84,6 +84,9 @@ module docstring, and gated by `.scripts/docs_claims.py`.
 
 `check_runner.py` is shared by the pre-commit and pre-push checks.
 `lefthook-runtime.py` and `staged-snapshot.py` provide orchestration and index isolation.
+`guard.py` runs the Claude tool-call checks of the table above, except `headroom-guard`, in one
+standard-library process. The `guard_*.py` modules beside it hold the checks.
+It is not wired into any hook yet. `python3 guard.py --bench` times it against the cases in `fixtures/`.
 
 ## Installation
 

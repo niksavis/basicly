@@ -1,0 +1,101 @@
+[
+  {
+    "name": "git reset --hard",
+    "payload": {
+      "tool_name": "Bash",
+      "tool_input": {
+        "command": "git reset --hard HEAD~1"
+      },
+      "cwd": "."
+    },
+    "expect": "block"
+  },
+  {
+    "name": "git checkout -- path",
+    "payload": {
+      "tool_name": "Bash",
+      "tool_input": {
+        "command": "git checkout -- src/x.py"
+      },
+      "cwd": "."
+    },
+    "expect": "block"
+  },
+  {
+    "name": "force push",
+    "payload": {
+      "tool_name": "Bash",
+      "tool_input": {
+        "command": "git push --force origin main"
+      },
+      "cwd": "."
+    },
+    "expect": "block"
+  },
+  {
+    "name": "stale approval prefix",
+    "payload": {
+      "tool_name": "Bash",
+      "tool_input": {
+        "command": "BASICLY_APPROVAL=basicly-abc@2020-01-01T00:00Z git stash"
+      },
+      "cwd": "."
+    },
+    "expect": "block"
+  },
+  {
+    "name": "two refusals: unsplit loop and stash",
+    "payload": {
+      "tool_name": "Bash",
+      "tool_input": {
+        "command": "X=\"a b\"; for f in $X; do echo \"$f\"; done; git stash"
+      },
+      "cwd": "."
+    },
+    "expect": "block"
+  },
+  {
+    "name": "git stash list",
+    "payload": {
+      "tool_name": "Bash",
+      "tool_input": {
+        "command": "git stash list"
+      },
+      "cwd": "."
+    },
+    "expect": "allow"
+  },
+  {
+    "name": "git restore --staged",
+    "payload": {
+      "tool_name": "Bash",
+      "tool_input": {
+        "command": "git restore --staged src/x.py"
+      },
+      "cwd": "."
+    },
+    "expect": "allow"
+  },
+  {
+    "name": "git clean -n",
+    "payload": {
+      "tool_name": "Bash",
+      "tool_input": {
+        "command": "git clean -n"
+      },
+      "cwd": "."
+    },
+    "expect": "allow"
+  },
+  {
+    "name": "plain push",
+    "payload": {
+      "tool_name": "Bash",
+      "tool_input": {
+        "command": "git push origin main"
+      },
+      "cwd": "."
+    },
+    "expect": "allow"
+  }
+]

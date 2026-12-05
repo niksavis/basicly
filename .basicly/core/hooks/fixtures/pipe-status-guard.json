@@ -1,0 +1,80 @@
+[
+  {
+    "name": "status read with && after tail",
+    "payload": {
+      "tool_name": "Bash",
+      "tool_input": {
+        "command": "make check | tail -5 && echo ok"
+      },
+      "cwd": "."
+    },
+    "expect": "block"
+  },
+  {
+    "name": "status read with $? after tail",
+    "payload": {
+      "tool_name": "Bash",
+      "tool_input": {
+        "command": "make check | tail -5; echo $?"
+      },
+      "cwd": "."
+    },
+    "expect": "block"
+  },
+  {
+    "name": "background pipe into head",
+    "payload": {
+      "tool_name": "Bash",
+      "tool_input": {
+        "command": "make check | head -20",
+        "run_in_background": true
+      },
+      "cwd": "."
+    },
+    "expect": "block"
+  },
+  {
+    "name": "if over a filtered pipe",
+    "payload": {
+      "tool_name": "Bash",
+      "tool_input": {
+        "command": "if make check | tail -1; then echo ok; fi"
+      },
+      "cwd": "."
+    },
+    "expect": "block"
+  },
+  {
+    "name": "status not read after tail",
+    "payload": {
+      "tool_name": "Bash",
+      "tool_input": {
+        "command": "make check | tail -5; echo done"
+      },
+      "cwd": "."
+    },
+    "expect": "allow"
+  },
+  {
+    "name": "pipefail set",
+    "payload": {
+      "tool_name": "Bash",
+      "tool_input": {
+        "command": "set -o pipefail; make check | tail -5 && echo ok"
+      },
+      "cwd": "."
+    },
+    "expect": "allow"
+  },
+  {
+    "name": "pipe into grep",
+    "payload": {
+      "tool_name": "Bash",
+      "tool_input": {
+        "command": "make check | grep error && echo found"
+      },
+      "cwd": "."
+    },
+    "expect": "allow"
+  }
+]

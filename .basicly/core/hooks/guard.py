@@ -1,0 +1,299 @@
+from __future__ import annotations
+
+import argparse
+import json
+import os
+import re
+import sys
+import time
+from collections.abc import Callable
+from datetime import UTC, datetime
+from pathlib import Path
+from typing import NamedTuple
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from guard_commands import (
+    lefthook_guard,
+    lefthook_guard_could_fire,
+    pkill_self_match,
+    rg_replace_guard,
+)
+from guard_git import discard_guard, discard_guard_could_fire
+from guard_paths import credential_read_guard, protect_generated, protect_generated_could_fire
+from guard_redaction import token_redaction
+from guard_shell import Outcome
+from guard_tests import local_test_guard, local_test_guard_could_fire
+from guard_traps import bare_var_guard, pipe_status_guard, unsplit_loop_guard
+
+HOOKS_DIR = Path(__file__).resolve().parent
+FIXTURES_DIR = HOOKS_DIR / "fixtures"
+DEFAULT_WRITE_TOOLS = ("Edit", "Write", "NotebookEdit")
+FAILURE_LOG = Path(".basicly") / "usage" / "guard-failures.log"
+CRASHES = (
+    OSError,
+    ValueError,
+    TypeError,
+    KeyError,
+    IndexError,
+    AttributeError,
+    LookupError,
+    RuntimeError,
+    UnicodeError,
+    re.error,
+)
+USAGE = (
+    "use: guard.py claude pre|post, or guard.py --bench [--limit-ms N] "
+    "[--firing-limit-ms N] [--runs N]"
+)
+
+
+class Check(NamedTuple):
+    check_id: str
+    tools: tuple[str, ...]
+    run: Callable[[dict], Outcome | None]
+    could_fire: Callable[[dict], bool] | None = None
+
+
+PRE_CHECKS: tuple[Check, ...] = (
+    Check(
+        "protect-generated", DEFAULT_WRITE_TOOLS, protect_generated, protect_generated_could_fire
+    ),
+    Check("unsplit-loop-guard", ("Bash",), unsplit_loop_guard),
+    Check("pipe-status-guard", ("Bash",), pipe_status_guard),
+    Check("pkill-self-match", ("Bash",), pkill_self_match),
+    Check("lefthook-guard", ("Bash",), lefthook_guard, lefthook_guard_could_fire),
+    Check("bare-var-guard", ("Bash",), bare_var_guard),
+    Check("rg-replace-guard", ("Bash",), rg_replace_guard),
+    Check("discard-guard", ("Bash",), discard_guard, discard_guard_could_fire),
+    Check("credential-read-guard", ("Bash", "Read", "Grep"), credential_read_guard),
+    Check("local-test-guard", ("Bash",), local_test_guard, local_test_guard_could_fire),
+)
+POST_CHECKS: tuple[Check, ...] = (Check("token-redaction", ("Bash",), token_redaction),)
+
+
+def failure_log(payload: dict) -> Path:
+    start = Path(str(payload.get("cwd") or ".")).absolute()
+    for folder in (start, *start.parents):
+        if (folder / ".basicly").is_dir():
+            return folder / FAILURE_LOG
+    return HOOKS_DIR.parents[2] / FAILURE_LOG
+
+
+def record_failure(payload: dict, check_id: str, error: Exception) -> None:
+    try:
+        target = failure_log(payload)
+        target.parent.mkdir(parents=True, exist_ok=True)
+        ignore = target.parent / ".gitignore"
+        if not ignore.exists():
+            ignore.write_text("*\n", encoding="utf-8")
+        stamp = datetime.now(UTC).isoformat()
+        with target.open("a", encoding="utf-8") as log:
+            log.write(f"{stamp} {check_id} {type(error).__name__}\n")
+    except OSError, ValueError:
+        return
+
+
+def combine_output(outputs: list[str]) -> str:
+    nonempty = [out for out in outputs if out.strip()]
+    if len(nonempty) < 2:
+        return "".join(nonempty)
+    merged: dict = {}
+    for out in nonempty:
+        value = json.loads(out)
+        if not isinstance(value, dict):
+            raise ValueError("agent hook response must be a JSON object")
+        for key, item in value.items():
+            if key == "hookSpecificOutput":
+                target = merged.setdefault(key, {})
+                for name, data in item.items():
+                    if name == "additionalContext" and name in target:
+                        target[name] += "\n" + data
+                    elif name in target and target[name] != data:
+                        raise ValueError(f"conflicting agent hook response: {name}")
+                    else:
+                        target[name] = data
+            elif key == "additionalContext" and key in merged:
+                merged[key] += "\n" + item
+            elif key in merged and merged[key] != item:
+                raise ValueError(f"conflicting agent hook response: {key}")
+            else:
+                merged[key] = item
+    return json.dumps(merged) + "\n"
+
+
+def evaluate(checks: tuple[Check, ...], payload: dict) -> Outcome:
+    tool = str(payload.get("tool_name", ""))
+    code, outs, errs = 0, [], []
+    for check in checks:
+        if tool not in check.tools:
+            continue
+        try:
+            fires = check.could_fire is None or check.could_fire(payload)
+            outcome = check.run(payload) if fires else None
+        except CRASHES as error:
+            errs.append(f"guard: {check.check_id} failed: {type(error).__name__}\n")
+            record_failure(payload, check.check_id, error)
+            continue
+        if outcome is not None:
+            code = code or outcome.code
+            outs.append(outcome.out)
+            errs.append(outcome.err)
+    try:
+        out = combine_output(outs)
+    except ValueError:
+        out = "".join(outs)
+    return Outcome(code, out, "".join(errs))
+
+
+def read_payload() -> dict | None:
+    raw = sys.stdin.buffer.read()
+    try:
+        payload = json.loads(raw.decode("utf-8", "surrogateescape"))
+    except ValueError:
+        return None
+    return payload if isinstance(payload, dict) else None
+
+
+def dispatch(checks: tuple[Check, ...]) -> int:
+    payload = read_payload()
+    if payload is None:
+        return 0
+    code, out, err = evaluate(checks, payload)
+    sys.stdout.write(out)
+    sys.stderr.write(err)
+    return code
+
+
+BENCH_BUDGET_SECONDS = 2.0
+BENCH_NOTE = (
+    "bench: gated per fixture: the non-firing path (payloads the matcher or the text test "
+    "skips, and allow fixtures of a check with no text test) at p95 <= {quiet} ms; the firing "
+    "path (refusal fixtures, and payloads whose text test passes, so the git, subprocess or "
+    "file work runs) at p95 <= {firing} ms"
+)
+
+
+def load_fixtures(check_id: str) -> list[dict]:
+    path = FIXTURES_DIR / f"{check_id}.json"
+    return json.loads(path.read_text(encoding="utf-8")) if path.is_file() else []
+
+
+def synthetic_fixtures(check_id: str) -> list[dict]:
+    if check_id != "token-redaction":
+        return []
+    token = "gh" + "p_" + "0" * 36
+    response = {"stdout": token + "\n", "stderr": "", "interrupted": False}
+    payload = {"tool_name": "Bash", "tool_input": {"command": "gh auth token"}, "cwd": "."}
+    return [{"name": "redacts a token", "payload": {**payload, "tool_response": response}}]
+
+
+def on_firing_path(check: Check, payload: dict) -> bool:
+    if check.could_fire is not None:
+        return check.could_fire(payload)
+    return check.run(payload) is not None
+
+
+def timings(check: Check, payload: dict, runs: int) -> list[float]:
+    evaluate((check,), payload)
+    found: list[float] = []
+    spent = 0.0
+    while len(found) < runs and spent < BENCH_BUDGET_SECONDS:
+        start = time.perf_counter()
+        evaluate((check,), payload)
+        took = time.perf_counter() - start
+        found.append(took * 1000)
+        spent += took
+    return found
+
+
+def percentile(values: list[float], share: float) -> float:
+    ordered = sorted(values)
+    return ordered[min(len(ordered) - 1, int(share * len(ordered)))]
+
+
+class Sampled(NamedTuple):
+    path: str
+    label: str
+    values: list[float]
+
+
+def bench_samples(check: Check, everyone: list[dict], runs: int) -> list[Sampled]:
+    own = load_fixtures(check.check_id) + synthetic_fixtures(check.check_id)
+    found = [
+        Sampled(
+            "firing" if on_firing_path(check, fixture["payload"]) else "non-firing",
+            fixture["name"],
+            timings(check, fixture["payload"], runs),
+        )
+        for fixture in own
+    ]
+    skipped = [
+        value
+        for payload in everyone
+        if str(payload.get("tool_name", "")) not in check.tools
+        for value in timings(check, payload, runs)
+    ]
+    if skipped:
+        found.append(Sampled("non-firing", "payloads the matcher skips", skipped))
+    return found
+
+
+def worst(samples: list[Sampled], path: str) -> tuple[float, str] | None:
+    held = [
+        (percentile(sample.values, 0.95), sample.label) for sample in samples if sample.path == path
+    ]
+    return max(held) if held else None
+
+
+def describe(samples: list[Sampled], path: str) -> str:
+    pooled = [value for sample in samples if sample.path == path for value in sample.values]
+    slowest = worst(samples, path)
+    if slowest is None:
+        return f"{path} no samples"
+    p95, label = slowest
+    return (
+        f"{path} p50 {percentile(pooled, 0.5):.3f} ms, worst fixture p95 {p95:.3f} ms "
+        f"({label}), n={len(pooled)}"
+    )
+
+
+def bench(argv: list[str]) -> int:
+    parser = argparse.ArgumentParser(prog="guard.py --bench")
+    parser.add_argument("--limit-ms", type=float, default=5.0)
+    parser.add_argument("--firing-limit-ms", type=float, default=50.0)
+    parser.add_argument("--runs", type=int, default=200)
+    options = parser.parse_args(argv)
+    os.chdir(HOOKS_DIR.parents[2])
+    checks = PRE_CHECKS + POST_CHECKS
+    everyone = [fixture["payload"] for check in checks for fixture in load_fixtures(check.check_id)]
+    limits = {"non-firing": options.limit_ms, "firing": options.firing_limit_ms}
+    print(BENCH_NOTE.format(quiet=options.limit_ms, firing=options.firing_limit_ms))
+    failures: list[str] = []
+    for check in checks:
+        samples = bench_samples(check, everyone, options.runs)
+        print(f"{check.check_id}: " + " | ".join(describe(samples, path) for path in limits))
+        for path, limit in limits.items():
+            slowest = worst(samples, path)
+            if slowest is not None and slowest[0] > limit:
+                failures.append(
+                    f"bench: {check.check_id} {path} p95 {slowest[0]:.3f} ms > {limit} ms "
+                    f"on {slowest[1]!r}"
+                )
+    for failure in failures:
+        print(failure)
+    return 1 if failures else 0
+
+
+def main(argv: list[str]) -> int:
+    if argv[:1] == ["--bench"]:
+        return bench(argv[1:])
+    if argv == ["claude", "pre"]:
+        return dispatch(PRE_CHECKS)
+    if argv == ["claude", "post"]:
+        return dispatch(POST_CHECKS)
+    print(USAGE, file=sys.stderr)
+    return 2
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))
