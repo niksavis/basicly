@@ -4,7 +4,7 @@ import importlib.util
 import sys
 from collections.abc import Iterable
 from pathlib import Path
-from types import ModuleType
+from types import ModuleType, SimpleNamespace
 from typing import Any
 
 _HERE = Path(__file__).resolve().parent
@@ -44,6 +44,14 @@ def _load_shaping():
 
 ledger_keys = _load_kit("ledger_keys.py", "basicly_tracker_kit_ledger_keys")
 events = _load_kit("events.py", "basicly_tracker_kit_events")
+migrate = SimpleNamespace(
+    PROVENANCE_KEY=ledger_keys.PROVENANCE_KEY,
+    RESERVED_KEYS=ledger_keys.RESERVED_KEYS,
+    EDGE_FROM=ledger_keys.EDGE_FROM,
+    EDGE_TO=ledger_keys.EDGE_TO,
+    EDGE_TYPE=ledger_keys.EDGE_TYPE,
+    KIND_EDGE=events.KIND_EDGE,
+)
 shaping = _load_shaping()
 
 _DERIVATION_MODULE_NAME = "basicly_tracker_kit_derivation"
