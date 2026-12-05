@@ -158,7 +158,7 @@ def test_cli_install_converges_fresh_consumer(tmp_path: Path) -> None:
 
     assert (consumer / "AGENTS.md").is_file()
     assert (consumer / ".claude" / "CLAUDE.md").is_file()
-    assert (consumer / ".github" / "copilot-instructions.md").is_file()
+    assert not (consumer / ".github" / "copilot-instructions.md").exists()
     assert list((consumer / ".claude" / "skills").rglob("SKILL.md"))
     assert (consumer / "lefthook.yml").is_file()
     assert '"label": "basicly: build"' in (consumer / ".vscode" / "tasks.json").read_text(
@@ -992,13 +992,13 @@ def test_cli_build_sweeps_stale_manifest_outputs(work_repo: Path) -> None:
 
 def test_cli_build_target_keeps_other_targets_files(work_repo: Path) -> None:
     run_basicly(work_repo, "build")
-    copilot_baseline = work_repo / ".github" / "copilot-instructions.md"
-    assert copilot_baseline.is_file()
+    codex_baseline = work_repo / "AGENTS.md"
+    assert codex_baseline.is_file()
 
     result = run_basicly(work_repo, "build", "--target", "claude")
     assert result.returncode == 0, result.stderr
     assert "Removed" not in result.stdout
-    assert copilot_baseline.is_file()
+    assert codex_baseline.is_file()
 
 
 def test_cli_unknown_target(work_repo: Path) -> None:

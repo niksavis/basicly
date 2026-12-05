@@ -17,7 +17,7 @@ def _build(repo: Path) -> subprocess.CompletedProcess[str]:
     )
 
 
-ALWAYS_ON_OUTPUTS = ("AGENTS.md", ".claude/CLAUDE.md", ".github/copilot-instructions.md")
+ALWAYS_ON_OUTPUTS = ("AGENTS.md", ".claude/CLAUDE.md")
 
 
 def test_cli_build_keeps_a_hand_authored_file_it_has_never_seen(work_repo: Path) -> None:

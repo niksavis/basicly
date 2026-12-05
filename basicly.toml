@@ -451,7 +451,7 @@ inputs = ["src/**/*.py", ".importlinter", "uv.lock"]
 [[verify.checks]]
 name = "projection-check"
 command = ["uv", "run", "basicly", "check"]
-inputs = [".basicly/core/**", ".basicly-local/**", ".basicly/fragments/**", ".basicly/generated-manifest.json", "AGENTS.md", ".claude/CLAUDE.md", ".claude/**", ".github/copilot-instructions.md", ".ruff.toml", "src/basicly/**", "basicly.toml", "basicly.d/*.toml", "pyproject.toml", "uv.lock"]
+inputs = [".basicly/core/**", ".basicly-local/**", ".basicly/fragments/**", ".basicly/generated-manifest.json", "AGENTS.md", ".claude/CLAUDE.md", ".claude/**", ".ruff.toml", "src/basicly/**", "basicly.toml", "basicly.d/*.toml", "pyproject.toml", "uv.lock"]
 modes = ["full"]
 
 [[verify.checks]]

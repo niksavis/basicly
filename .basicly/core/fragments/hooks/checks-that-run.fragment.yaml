@@ -1,9 +1,9 @@
 # yaml-language-server: $schema=../../schemas/fragment.schema.json
 schema_version: 1
 token_cost:
-  claude: 167
+  claude: 0
   codex: 167
-  copilot: 167
+  copilot: 0
 id: checks-that-run
 description: The checks that run at commit, push and tool call, so the agent knows the boundaries.
 category: hooks

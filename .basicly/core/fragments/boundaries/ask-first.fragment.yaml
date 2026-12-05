@@ -1,9 +1,9 @@
 # yaml-language-server: $schema=../../schemas/fragment.schema.json
 schema_version: 1
 token_cost:
-  claude: 158
+  claude: 0
   codex: 158
-  copilot: 158
+  copilot: 0
 id: ask-first
 description: Actions that need the explicit approval of the person.
 category: boundaries

@@ -177,6 +177,21 @@ def test_the_committed_baseline_derives_rules() -> None:
     assert len(rules) == bullets
 
 
+def test_the_claude_file_derives_the_rules_of_the_agents_file_it_imports() -> None:
+    imported = retention.derive_rules_from(REPO / ".claude/CLAUDE.md")
+
+    assert "@../AGENTS.md" in (REPO / ".claude/CLAUDE.md").read_text(encoding="utf-8")
+    assert imported
+    assert imported == retention.derive_rules_from(REPO / "AGENTS.md")
+
+
+def test_an_import_line_that_names_no_file_stays_as_text(tmp_path: Path) -> None:
+    source = tmp_path / "CLAUDE.md"
+    source.write_text("@missing.md\n- Keep this rule.\n", encoding="utf-8")
+
+    assert retention.expanded_text(source) == "@missing.md\n- Keep this rule.\n"
+
+
 def test_the_scorer_controls_hold_on_the_committed_baseline() -> None:
     rules = retention.derive_rules_from(REPO / ".claude/CLAUDE.md")
     verbatim = retention.score_response(rules, "\n".join(f"- {r.text}" for r in rules))
