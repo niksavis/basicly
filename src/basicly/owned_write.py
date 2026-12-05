@@ -36,12 +36,15 @@ def _origin(repo_root: Path, events: Any) -> dict[str, str]:
     return {"session": redact.redact_committed(session)}
 
 
-def _stamped(kit_module: Any, drafts: Sequence[Any]) -> list[Any]:
+def _stamped(drafts: Sequence[Any]) -> list[Any]:
 
     return [
         replace(
             draft,
-            payload={**draft.payload, kit_module.ledger_keys.PROVENANCE_KEY: OWNED_PROVENANCE},
+            payload={
+                **draft.payload,
+                owned_store.packaged_kit("ledger_keys").PROVENANCE_KEY: OWNED_PROVENANCE,
+            },
         )
         for draft in drafts
     ]
@@ -121,7 +124,7 @@ def _refuse_a_retraction_of_an_absent_edge(
     if not retractions:
         return
     edges = owned_store.kit(repo_root, "edges")
-    ledger_keys = kit_module.ledger_keys
+    ledger_keys = owned_store.packaged_kit("ledger_keys")
     views = kit_module.views_from_events(kit_module.read_ledger(ledger)) if ledger.is_dir() else {}
     for draft in retractions:
         target, edge_type = draft.payload[ledger_keys.EDGE_TO], draft.payload[ledger_keys.EDGE_TYPE]
@@ -154,7 +157,7 @@ def _admitted(
         template,
         found=kit_module.read_ledger(ledger),
     )
-    stamped = _stamped(kit_module, drafts)
+    stamped = _stamped(drafts)
     owned_store.kit(repo_root, "values").refuse(events, stamped, template)
     if read_ledger is not None:
         return stamped
@@ -289,9 +292,7 @@ def create(repo_root: Path, args: Sequence[str]) -> str:
             )
             drafts = mirror.drafts(kit_module, args, json.dumps({"id": record}))
             if target is not None:
-                adapter.land(
-                    adapter.Write(ledger, context, lock, os.environ), _stamped(kit_module, drafts)
-                )
+                adapter.land(adapter.Write(ledger, context, lock, os.environ), _stamped(drafts))
                 return record
             found = events.read_events(ledger)[0]
             owned_store.kit(repo_root, "review").refuse(
@@ -304,7 +305,7 @@ def create(repo_root: Path, args: Sequence[str]) -> str:
             owned_store.kit(repo_root, "values").refuse(events, drafts, _template(repo_root))
             events.append(
                 ledger,
-                _stamped(kit_module, drafts),
+                _stamped(drafts),
                 actor=resolved_actor(repo_root),
                 redact=redact.redact_committed,
                 held_lock=lock,

@@ -89,7 +89,7 @@ def _read_and_fold(
     return (
         kit.events.fold(events).records,
         board_fields.read_markers(events),
-        board_sections.edge_triples(kit, events),
+        board_sections.edge_triples(kit, owned_store.packaged_kit("ledger_keys"), events),
         board_sections.closing_days(kit, events),
     )
 

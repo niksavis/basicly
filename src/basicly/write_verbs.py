@@ -3,7 +3,7 @@ from __future__ import annotations
 import json
 from typing import TYPE_CHECKING, Any
 
-from . import tracker_argv
+from . import owned_store, tracker_argv
 from .owned_store import TrackerDivergenceError
 from .tracker_argv import CREATE_FIELD_FLAGS, UPDATE_FIELD_FLAGS, UPDATE_STATUS_FLAGS, VALUE_FLAGS
 
@@ -34,8 +34,10 @@ _GATE_PASS_STATUS = "pass"  # noqa: S105 — a gate verdict, not a credential
 CREATED_STATUS = "open"
 
 
-def _payload(kit_module: Any, **fields: object) -> dict[str, object]:
-    payload: dict[str, object] = {kit_module.ledger_keys.PROVENANCE_KEY: MIRROR_PROVENANCE}
+def _payload(**fields: object) -> dict[str, object]:
+    payload: dict[str, object] = {
+        owned_store.packaged_kit("ledger_keys").PROVENANCE_KEY: MIRROR_PROVENANCE
+    }
     payload.update(fields)
     return payload
 
@@ -50,7 +52,7 @@ def _update_drafts(kit_module: Any, args: Sequence[str], _stdout: str) -> list[o
     for flag, value in tracker_argv.flag_pairs(args, VALUE_FLAGS["update"]):
         if flag in UPDATE_STATUS_FLAGS:
             drafts += [
-                events.Draft(record, events.KIND_STATUS, _payload(kit_module, status=value))
+                events.Draft(record, events.KIND_STATUS, _payload(status=value))
                 for record in records
             ]
         elif (name := UPDATE_FIELD_FLAGS.get(flag)) is not None:
@@ -59,7 +61,7 @@ def _update_drafts(kit_module: Any, args: Sequence[str], _stdout: str) -> list[o
                 events.Draft(
                     record,
                     events.KIND_FIELD,
-                    _payload(kit_module, name=name, value=stored),
+                    _payload(name=name, value=stored),
                 )
                 for record in records
             ]
@@ -119,12 +121,11 @@ def _create_drafts(kit_module: Any, args: Sequence[str], stdout: str) -> list[ob
             fields[name] = _FIELD_TYPES.get(name, str)(value)
     status = reply.get("status")
     drafts: list[object] = [
-        events.Draft(record, events.KIND_CREATED, _payload(kit_module, **fields)),
+        events.Draft(record, events.KIND_CREATED, _payload(**fields)),
         events.Draft(
             record,
             events.KIND_STATUS,
             _payload(
-                kit_module,
                 status=status if isinstance(status, str) and status else CREATED_STATUS,
             ),
         ),
@@ -140,9 +141,9 @@ def _edge_draft(
     kit_module: Any, record: str, target: str, edge_type: str, *, retracted: bool = False
 ) -> object:
 
-    ledger_keys = kit_module.ledger_keys
+    ledger_keys = owned_store.packaged_kit("ledger_keys")
     events = kit_module.events
-    payload = _payload(kit_module)
+    payload = _payload()
     payload[ledger_keys.EDGE_FROM] = record
     payload[ledger_keys.EDGE_TO] = target
     payload[ledger_keys.EDGE_TYPE] = edge_type
@@ -163,7 +164,7 @@ def _gate_drafts(kit_module: Any, args: Sequence[str], _stdout: str) -> list[obj
         raise TrackerDivergenceError(
             f"tracker gate report names no gate and provider: {' '.join(args)}"
         )
-    payload = _payload(kit_module)
+    payload = _payload()
     payload[kit_module.GATE_NAME_KEY] = gate
     payload[kit_module.GATE_PROVIDER_KEY] = provider
     payload[kit_module.GATE_PASSED_KEY] = values.get("--status", "") == _GATE_PASS_STATUS
@@ -185,7 +186,7 @@ def _close_drafts(kit_module: Any, args: Sequence[str], _stdout: str) -> list[ob
                 events.Draft(
                     record,
                     events.KIND_FIELD,
-                    _payload(kit_module, name=CLOSE_REASON_FIELD, value=reason),
+                    _payload(name=CLOSE_REASON_FIELD, value=reason),
                 )
             )
         drafts.append(
@@ -193,15 +194,12 @@ def _close_drafts(kit_module: Any, args: Sequence[str], _stdout: str) -> list[ob
                 record,
                 events.KIND_FIELD,
                 _payload(
-                    kit_module,
                     name="close_resolution",
                     value=values.get("--resolution", "completed"),
                 ),
             )
         )
-        drafts.append(
-            events.Draft(record, events.KIND_STATUS, _payload(kit_module, status="closed"))
-        )
+        drafts.append(events.Draft(record, events.KIND_STATUS, _payload(status="closed")))
     return drafts
 
 
@@ -212,7 +210,7 @@ def _comment_drafts(kit_module: Any, args: Sequence[str], _stdout: str) -> list[
         raise TrackerDivergenceError(
             f"tracker comments add takes one issue and one body; got {len(args)} arguments"
         )
-    payload = _payload(kit_module, text=args[3])
+    payload = _payload(text=args[3])
     return [events.Draft(args[2], events.KIND_COMMENT, payload)]
 
 

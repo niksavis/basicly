@@ -44,8 +44,9 @@ def _load_shaping():
     return module
 
 
+migrate = _load_kit("migrate.py", "basicly_tracker_kit_migrate")
 ledger_keys = _load_kit("ledger_keys.py", "basicly_tracker_kit_ledger_keys")
-events = _load_kit("events.py", "basicly_tracker_kit_events")
+events = migrate.events
 shaping = _load_shaping()
 
 _DERIVATION_MODULE_NAME = "basicly_tracker_kit_derivation"

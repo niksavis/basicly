@@ -268,7 +268,7 @@ def test_the_edge_reader_agrees_with_the_kits_own_on_the_frozen_corpus(
 ) -> None:
 
     kit, events = fixture_events
-    mine = sorted(board_sections.edge_triples(kit, events))
+    mine = sorted(board_sections.edge_triples(kit, owned_store.packaged_kit("ledger_keys"), events))
     views = kit.views_from_events(events)
     theirs = sorted(
         (record, edge.type, edge.target)
@@ -284,7 +284,7 @@ def test_a_retracted_edge_is_absent_while_both_of_its_events_remain(
 ) -> None:
 
     kit, events = fixture_events
-    triples = set(board_sections.edge_triples(kit, events))
+    triples = set(board_sections.edge_triples(kit, owned_store.packaged_kit("ledger_keys"), events))
     kinds = {event.kind for event in events}
 
     assert kit.events.KIND_EDGE_RETRACTED in kinds
