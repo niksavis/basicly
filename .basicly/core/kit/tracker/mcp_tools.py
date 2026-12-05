@@ -123,7 +123,7 @@ TOOLS = {
         ("record", "target"),
         False,
     ),
-    "sync": ("Share pending vault writes. Inspect failures before continuing.", {}, (), False),
+    "sync": ("Share and fetch vault writes. Inspect failures before continuing.", {}, (), False),
     "fsck": ("Check integrity without repairing or accepting rewritten history.", {}, (), True),
 }
 

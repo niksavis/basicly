@@ -22,25 +22,25 @@ def _kit(root: Path = REPO_ROOT) -> Any:
 def _one_relation_stated_twice(ledger: Path, root: Path) -> Any:
 
     kit = _kit(root)
-    events, migrate = kit.events, kit.migrate
+    events, ledger_keys = kit.events, kit.ledger_keys
     relation = {
-        migrate.EDGE_FROM: CHILD,
-        migrate.EDGE_TO: PARENT,
-        migrate.EDGE_TYPE: PARENT_CHILD,
+        ledger_keys.EDGE_FROM: CHILD,
+        ledger_keys.EDGE_TO: PARENT,
+        ledger_keys.EDGE_TYPE: PARENT_CHILD,
     }
     events.append(
         ledger,
         [
             events.Draft(PARENT, "created", {"title": "the epic"}),
             events.Draft(CHILD, "created", {"title": "the child"}),
-            events.Draft(CHILD, migrate.KIND_EDGE, dict(relation)),
+            events.Draft(CHILD, events.KIND_EDGE, dict(relation)),
             events.Draft(
                 CHILD,
-                migrate.KIND_EDGE,
+                events.KIND_EDGE,
                 {
                     **relation,
-                    migrate.ASSERTED_AT_KEY: "2026-08-16T15:27:37.836780869Z",
-                    migrate.ASSERTED_BY_KEY: "an-importer",
+                    ledger_keys.ASSERTED_AT_KEY: "2026-08-16T15:27:37.836780869Z",
+                    ledger_keys.ASSERTED_BY_KEY: "an-importer",
                 },
             ),
         ],
@@ -53,7 +53,7 @@ def test_two_events_stating_one_relation_fold_to_one_edge(tmp_path: Path, work_r
     kit = _one_relation_stated_twice(tmp_path, work_repo)
     collected = kit.read_ledger(tmp_path)
 
-    stated = [event for event in collected if event.kind == kit.migrate.KIND_EDGE]
+    stated = [event for event in collected if event.kind == kit.events.KIND_EDGE]
     views = kit.views_from_events(collected)
 
     assert len(stated) == 2
@@ -93,7 +93,7 @@ def test_the_committed_ledger_folds_every_stated_relation_to_one_row() -> None:
     kit = _kit()
     labels = kit.provenance.labels
     collected = kit.read_ledger(committed_ledger(REPO_ROOT))
-    edge_kinds = (kit.migrate.KIND_EDGE, kit.events.KIND_EDGE_RETRACTED)
+    edge_kinds = (kit.events.KIND_EDGE, kit.events.KIND_EDGE_RETRACTED)
 
     stated: collections.Counter[tuple[str, object, object]] = collections.Counter()
     for event in collected:

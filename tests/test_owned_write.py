@@ -86,7 +86,7 @@ def test_a_field_write_lands_stamped_as_the_engines_own(tmp_path: Path) -> None:
     field = next(e for e in events_of(repo, PARENT) if e.kind == kit.events.KIND_FIELD)
     assert field.payload["name"] == "issue_type"
     assert field.payload["value"] == "feature"
-    assert field.payload[kit.migrate.PROVENANCE_KEY] == owned_write.OWNED_PROVENANCE
+    assert field.payload[kit.ledger_keys.PROVENANCE_KEY] == owned_write.OWNED_PROVENANCE
 
 
 @pytest.mark.usefixtures("no_br")
@@ -137,15 +137,15 @@ def test_a_create_mints_a_child_id_and_records_the_whole_record(tmp_path: Path) 
     assert [event.kind for event in events_of(repo, record)] == [
         kit.events.KIND_CREATED,
         kit.events.KIND_STATUS,
-        kit.migrate.KIND_EDGE,
+        kit.events.KIND_EDGE,
     ]
     created, status, edge = events_of(repo, record)
     assert created.payload["title"] == "a child"
     assert created.payload["issue_type"] == "task"
     assert (tracker.read_record(repo, record) or {})["labels"] == ["phase-6", "ready"]
     assert status.payload["status"] == "open"
-    assert edge.payload[kit.migrate.EDGE_TO] == PARENT
-    assert edge.payload[kit.migrate.EDGE_TYPE] == kit.DEFAULT_VOCABULARY.parent_child_type
+    assert edge.payload[kit.ledger_keys.EDGE_TO] == PARENT
+    assert edge.payload[kit.ledger_keys.EDGE_TYPE] == kit.DEFAULT_VOCABULARY.parent_child_type
 
 
 @pytest.mark.usefixtures("no_br")
@@ -223,7 +223,7 @@ def test_a_dep_remove_folds_the_edge_away_and_leaves_both_events_in_the_log(
     assert edges_of(repo, "wpc-1.2") == []
     kit = owned_store.kit(repo)
     kinds = [event.kind for event in events_of(repo, "wpc-1.2")]
-    assert kinds.count(kit.migrate.KIND_EDGE) == 1
+    assert kinds.count(kit.events.KIND_EDGE) == 1
     assert kinds.count(kit.events.KIND_EDGE_RETRACTED) == 1
 
 

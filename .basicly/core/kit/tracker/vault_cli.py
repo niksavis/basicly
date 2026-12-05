@@ -124,6 +124,26 @@ def _fetch_vault(args: argparse.Namespace, clock: Clock) -> dict[str, object]:
     return {**fetched, "shared": vault_hooks.due_share(clone, state, clock)}
 
 
+def _sync_vault(args: argparse.Namespace, clock: Clock) -> dict[str, object]:
+    clone = _clone(args)
+    plan = vault_share.Plan(clock, urgent=args.urgent, deadline_s=args.deadline)
+    try:
+        shared = vault_share.share(clone, _state(args), plan=plan)
+    except vault_share.DeadlineError as exc:
+        left = len(vault_share.prune(clone))
+        raise vault_share.DeadlineError(f"{exc}; {left} events stay queued") from None
+    if "head" in shared:
+        return shared
+    timeout = args.deadline if args.urgent else vault_clone.git_runner.DEFAULT_TIMEOUT
+    fetched = vault_clone.fetch(clone, clock=clock, timeout=timeout)
+    if not fetched.get("fetched"):
+        raise vault_share.ShareError(
+            f"sync could not fetch the vault head; {shared.get('pending', 0)} events stay queued; "
+            f"this view is {fetched.get('age_s')} s old; run sync again"
+        )
+    return {**shared, "head": fetched["head"], "fetched": True}
+
+
 def _queue_comment(args: argparse.Namespace, context: Any) -> dict[str, object]:
     clock = context.clock
     vault_queue.checked([vault_queue.comment(args.record, args.text)])
@@ -350,9 +370,7 @@ HANDLERS: dict[str, Callable[[argparse.Namespace, Any], dict[str, object]]] = {
     "reclone-vault": lambda a, c: vault_repair.reclone(_clone(a), clock=c),
     "claim-vault": _claim_vault,
     "unassign-vault": _unassign_vault,
-    "sync-vault": lambda a, c: vault_share.share(
-        _clone(a), _state(a), plan=vault_share.Plan(c, urgent=a.urgent, deadline_s=a.deadline)
-    ),
+    "sync-vault": _sync_vault,
     "commit-msg-vault": lambda a, c: vault_commit_hook.check(
         vault_commit_hook.Commit(
             _clone(a),

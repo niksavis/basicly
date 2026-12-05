@@ -1,7 +1,6 @@
 from __future__ import annotations
 
 import importlib.util
-import json
 import sys
 from collections.abc import Iterable
 from pathlib import Path
@@ -12,13 +11,14 @@ import yaml
 KIT = Path(__file__).resolve().parents[1] / ".basicly" / "core" / "kit" / "tracker"
 STATUS_SOURCE = "docs/architecture/status.yaml"
 STATES_WITHOUT_WORK = frozenset({"shipped", "deferred"})
-_MODULE = "status_records_migrate"
+_MODULE = "status_records_events"
+CLOCK = 1_000_000_000.0
 
 
-def _migrate() -> ModuleType:
+def _events() -> ModuleType:
     if _MODULE in sys.modules:
         return sys.modules[_MODULE]
-    spec = importlib.util.spec_from_file_location(_MODULE, KIT / "migrate.py")
+    spec = importlib.util.spec_from_file_location(_MODULE, KIT / "events.py")
     assert spec and spec.loader
     module = importlib.util.module_from_spec(spec)
     sys.modules[_MODULE] = module
@@ -36,23 +36,21 @@ def named_records(root: Path) -> list[str]:
     })
 
 
-def _record(record_id: str, status: str) -> dict[str, object]:
-    return {
-        "id": record_id,
-        "title": f"status fixture {record_id}",
-        "status": status,
-        "priority": 2,
-        "issue_type": "task",
-        "created_at": "2026-01-01T00:00:00Z",
-    }
+def _drafts(events: ModuleType, record_id: str, status: str) -> list[object]:
+    return [
+        events.Draft(record_id, events.KIND_CREATED, {"title": f"status fixture {record_id}"}),
+        events.Draft(record_id, events.KIND_FIELD, {"name": "priority", "value": 2}),
+        events.Draft(record_id, events.KIND_FIELD, {"name": "issue_type", "value": "task"}),
+        events.Draft(record_id, events.KIND_STATUS, {"status": status}),
+    ]
 
 
 def import_records(root: Path, held: Iterable[tuple[str, str]]) -> None:
-    records = [_record(record_id, status) for record_id, status in held]
-    export = "".join(json.dumps(record, sort_keys=True) + "\n" for record in records)
-    migrate = _migrate()
-    snapshot = migrate.parse_snapshot(export, name="status-fixture")
-    migrate.import_snapshot(root / ".basicly" / "ledger", snapshot, clock=lambda: 1_000_000_000.0)
+    events = _events()
+    ledger = root / ".basicly" / "ledger"
+    ledger.mkdir(parents=True, exist_ok=True)
+    drafts = [draft for record_id, status in held for draft in _drafts(events, record_id, status)]
+    events.append(ledger, drafts, clock=lambda: CLOCK)
 
 
 def hold(root: Path, *, opened: Iterable[str] = (), closed: Iterable[str] = ()) -> None:

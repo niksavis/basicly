@@ -237,11 +237,11 @@ def test_the_kit_and_the_engine_render_one_edge_shape(backlog: Path) -> None:
         [
             kit.events.Draft(
                 f"{ROOT}.1",
-                kit.migrate.KIND_EDGE,
+                kit.events.KIND_EDGE,
                 {
-                    kit.migrate.EDGE_FROM: f"{ROOT}.1",
-                    kit.migrate.EDGE_TO: "tq-ghost",
-                    kit.migrate.EDGE_TYPE: "blocks",
+                    kit.ledger_keys.EDGE_FROM: f"{ROOT}.1",
+                    kit.ledger_keys.EDGE_TO: "tq-ghost",
+                    kit.ledger_keys.EDGE_TYPE: "blocks",
                 },
             )
         ],
@@ -277,13 +277,13 @@ def test_one_relation_stated_by_two_events_shows_as_one_row(
         [
             kit.events.Draft(
                 child,
-                kit.migrate.KIND_EDGE,
+                kit.events.KIND_EDGE,
                 {
-                    kit.migrate.EDGE_FROM: child,
-                    kit.migrate.EDGE_TO: ROOT,
-                    kit.migrate.EDGE_TYPE: "parent-child",
-                    kit.migrate.ASSERTED_AT_KEY: "2026-08-16T15:27:37.836780869Z",
-                    kit.migrate.ASSERTED_BY_KEY: "an-importer",
+                    kit.ledger_keys.EDGE_FROM: child,
+                    kit.ledger_keys.EDGE_TO: ROOT,
+                    kit.ledger_keys.EDGE_TYPE: "parent-child",
+                    kit.ledger_keys.ASSERTED_AT_KEY: "2026-08-16T15:27:37.836780869Z",
+                    kit.ledger_keys.ASSERTED_BY_KEY: "an-importer",
                 },
             )
         ],

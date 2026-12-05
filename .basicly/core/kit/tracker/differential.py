@@ -10,22 +10,21 @@ from types import ModuleType
 from typing import Any
 
 _HERE = Path(__file__).resolve().parent
-_MIGRATE_MODULE_NAME = "basicly_tracker_kit_migrate"
 _SHAPING_MODULE_NAME = "basicly_tracker_kit_shaping"
 
 
-def _load_migrate() -> ModuleType:
+def _load_kit(file_name: str, module_name: str) -> ModuleType:
 
-    cached = sys.modules.get(_MIGRATE_MODULE_NAME)
+    cached = sys.modules.get(module_name)
     if cached is not None:
         return cached
-    spec = importlib.util.spec_from_file_location(_MIGRATE_MODULE_NAME, _HERE / "migrate.py")
+    spec = importlib.util.spec_from_file_location(module_name, _HERE / file_name)
     if spec is None or spec.loader is None:
         raise DifferentialError(
-            "the tracker kit's migrate.py is missing from beside differential.py"
+            f"the tracker kit's {file_name} is missing from beside differential.py"
         )
     module = importlib.util.module_from_spec(spec)
-    sys.modules[_MIGRATE_MODULE_NAME] = module
+    sys.modules[module_name] = module
     spec.loader.exec_module(module)
     return module
 
@@ -45,7 +44,8 @@ def _load_shaping():
     return module
 
 
-migrate = _load_migrate()
+migrate = _load_kit("migrate.py", "basicly_tracker_kit_migrate")
+ledger_keys = _load_kit("ledger_keys.py", "basicly_tracker_kit_ledger_keys")
 events = migrate.events
 shaping = _load_shaping()
 
@@ -143,11 +143,11 @@ def views_from_events(ledger_events: Iterable[Any]) -> dict[str, RecordView]:
     edges: dict[str, dict[Edge, bool]] = {}
     gates: dict[str, dict[tuple[str, str], GateRow]] = {}
     for event in events.canonical_order(collected):
-        if event.kind in (migrate.KIND_EDGE, events.KIND_EDGE_RETRACTED):
+        if event.kind in (events.KIND_EDGE, events.KIND_EDGE_RETRACTED):
             target, edge_type = _edge_fields(event.payload)
             if isinstance(target, str) and isinstance(edge_type, str):
                 held = edges.setdefault(event.record, {})
-                held[Edge(target=target, type=edge_type)] = event.kind == migrate.KIND_EDGE
+                held[Edge(target=target, type=edge_type)] = event.kind == events.KIND_EDGE
         elif event.kind == KIND_GATE:
             gate = event.payload.get(GATE_NAME_KEY)
             provider = event.payload.get(GATE_PROVIDER_KEY)
@@ -181,7 +181,7 @@ def edge_dialects(ledger_events: Iterable[Any]) -> tuple[str, ...]:
     seen = {
         provenance.edge_dialect(event.payload)
         for event in ledger_events
-        if getattr(event, "kind", "") in (migrate.KIND_EDGE, events.KIND_EDGE_RETRACTED)
+        if getattr(event, "kind", "") in (events.KIND_EDGE, events.KIND_EDGE_RETRACTED)
     }
     return tuple(sorted(seen))
 
@@ -228,7 +228,7 @@ def imported_digests(ledger_events: Iterable[Any]) -> frozenset[str]:
     for event in ledger_events:
         if event.kind != events.KIND_CREATED:
             continue
-        digest = event.payload.get(migrate.DIGEST_KEY)
+        digest = event.payload.get(ledger_keys.DIGEST_KEY)
         if isinstance(digest, str) and digest:
             found.add(digest)
     return frozenset(found)
@@ -242,7 +242,7 @@ def probe_events(ledger_events: Sequence[Any], vocabulary: Vocabulary) -> list[A
     record = sorted(folded.records)[0]
     state = folded.records[record]
     status = "open" if state.status in vocabulary.closed_statuses else "closed"
-    payload = {"status": status, migrate.PROVENANCE_KEY: "differential-probe"}
+    payload = {"status": status, ledger_keys.PROVENANCE_KEY: "differential-probe"}
     totals = events.accumulate(state.totals, events.KIND_STATUS, payload)
     probe = events.Event(
         id=events.event_id_for(record, events.KIND_STATUS, payload),

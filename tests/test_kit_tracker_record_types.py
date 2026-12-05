@@ -149,13 +149,13 @@ def test_the_page_reads_the_record_types_from_the_api(tmp_path: Path) -> None:
 
 def test_the_edge_keys_match_the_ones_the_ledger_writes() -> None:
 
-    migrate = commands.migrate
+    ledger_keys = commands.ledger_keys
     vocabulary = commands.differential.DEFAULT_VOCABULARY
 
     assert (record_types.EDGE_FROM, record_types.EDGE_TO, record_types.EDGE_TYPE) == (
-        migrate.EDGE_FROM,
-        migrate.EDGE_TO,
-        migrate.EDGE_TYPE,
+        ledger_keys.EDGE_FROM,
+        ledger_keys.EDGE_TO,
+        ledger_keys.EDGE_TYPE,
     )
     assert vocabulary.parent_child_type == record_types.PARENT_CHILD
-    assert record_types.events.KIND_EDGE == migrate.KIND_EDGE
+    assert record_types.events.KIND_EDGE == events.KIND_EDGE

@@ -216,11 +216,11 @@ def test_a_blocker_the_ledger_does_not_hold_reads_as_unknown_not_as_satisfied(
         [
             events.Draft(
                 record,
-                commands.migrate.KIND_EDGE,
+                commands.events.KIND_EDGE,
                 {
-                    commands.migrate.EDGE_FROM: record,
-                    commands.migrate.EDGE_TO: "acme-gone",
-                    commands.migrate.EDGE_TYPE: "blocks",
+                    commands.ledger_keys.EDGE_FROM: record,
+                    commands.ledger_keys.EDGE_TO: "acme-gone",
+                    commands.ledger_keys.EDGE_TYPE: "blocks",
                 },
             )
         ],

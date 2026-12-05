@@ -95,7 +95,7 @@ def test_a_decomposition_creates_types_and_wires_its_children_from_the_ledger_al
     assert kinds[:3] == [
         kit.events.KIND_CREATED,
         kit.events.KIND_STATUS,
-        kit.migrate.KIND_EDGE,
+        kit.events.KIND_EDGE,
     ]
     assert handoff.entry_verdict(flipped, ROOT, handoff.IMPLEMENTATION_PLAN).admitted
 
