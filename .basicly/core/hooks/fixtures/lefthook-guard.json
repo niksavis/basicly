@@ -1,0 +1,57 @@
+[
+  {
+    "name": "bare lefthook run",
+    "payload": {
+      "tool_name": "Bash",
+      "tool_input": {
+        "command": "lefthook run pre-commit"
+      },
+      "cwd": "."
+    },
+    "expect": "block"
+  },
+  {
+    "name": "lefthook install through npx",
+    "payload": {
+      "tool_name": "Bash",
+      "tool_input": {
+        "command": "npx lefthook install"
+      },
+      "cwd": "."
+    },
+    "expect": "block"
+  },
+  {
+    "name": "lefthook run without auto install",
+    "payload": {
+      "tool_name": "Bash",
+      "tool_input": {
+        "command": "lefthook run pre-commit --no-auto-install"
+      },
+      "cwd": "."
+    },
+    "expect": "allow"
+  },
+  {
+    "name": "lefthook named as an argument",
+    "payload": {
+      "tool_name": "Bash",
+      "tool_input": {
+        "command": "echo lefthook run"
+      },
+      "cwd": "."
+    },
+    "expect": "allow"
+  },
+  {
+    "name": "lefthook run outside a basicly checkout",
+    "payload": {
+      "tool_name": "Bash",
+      "tool_input": {
+        "command": "lefthook run pre-commit"
+      },
+      "cwd": "/"
+    },
+    "expect": "allow"
+  }
+]

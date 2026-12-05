@@ -1,0 +1,46 @@
+[
+  {
+    "name": "loop over a phrase scalar",
+    "payload": {
+      "tool_name": "Bash",
+      "tool_input": {
+        "command": "X=\"a b c\"; for f in $X; do echo \"$f\"; done"
+      },
+      "cwd": "."
+    },
+    "expect": "block"
+  },
+  {
+    "name": "loop over a braced phrase scalar",
+    "payload": {
+      "tool_name": "Bash",
+      "tool_input": {
+        "command": "LIST='one two'; for f in ${LIST}; do echo $f; done"
+      },
+      "cwd": "."
+    },
+    "expect": "block"
+  },
+  {
+    "name": "loop over an array",
+    "payload": {
+      "tool_name": "Bash",
+      "tool_input": {
+        "command": "arr=(a b c); for f in \"${arr[@]}\"; do echo \"$f\"; done"
+      },
+      "cwd": "."
+    },
+    "expect": "allow"
+  },
+  {
+    "name": "loop over a one-word scalar",
+    "payload": {
+      "tool_name": "Bash",
+      "tool_input": {
+        "command": "X=\"abc\"; for f in $X; do echo $f; done"
+      },
+      "cwd": "."
+    },
+    "expect": "allow"
+  }
+]

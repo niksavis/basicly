@@ -1,0 +1,57 @@
+[
+  {
+    "name": "rg -rn cluster",
+    "payload": {
+      "tool_name": "Bash",
+      "tool_input": {
+        "command": "rg -rn foo src"
+      },
+      "cwd": "."
+    },
+    "expect": "block"
+  },
+  {
+    "name": "rg -inr cluster after env",
+    "payload": {
+      "tool_name": "Bash",
+      "tool_input": {
+        "command": "LC_ALL=C rg -inrw foo src"
+      },
+      "cwd": "."
+    },
+    "expect": "block"
+  },
+  {
+    "name": "two refusals: pipe status and rg cluster",
+    "payload": {
+      "tool_name": "Bash",
+      "tool_input": {
+        "command": "rg -rn foo src | head -3 && echo ok"
+      },
+      "cwd": "."
+    },
+    "expect": "block"
+  },
+  {
+    "name": "rg -n",
+    "payload": {
+      "tool_name": "Bash",
+      "tool_input": {
+        "command": "rg -n foo src"
+      },
+      "cwd": "."
+    },
+    "expect": "allow"
+  },
+  {
+    "name": "rg with a separate -r value",
+    "payload": {
+      "tool_name": "Bash",
+      "tool_input": {
+        "command": "rg -r bar foo src"
+      },
+      "cwd": "."
+    },
+    "expect": "allow"
+  }
+]

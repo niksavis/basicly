@@ -1,0 +1,46 @@
+[
+  {
+    "name": "pkill -f with a plain pattern",
+    "payload": {
+      "tool_name": "Bash",
+      "tool_input": {
+        "command": "pkill -f margin"
+      },
+      "cwd": "."
+    },
+    "expect": "block"
+  },
+  {
+    "name": "pgrep -af with a plain pattern",
+    "payload": {
+      "tool_name": "Bash",
+      "tool_input": {
+        "command": "sleep 1; pgrep -af server"
+      },
+      "cwd": "."
+    },
+    "expect": "block"
+  },
+  {
+    "name": "pkill -f with a bracket class",
+    "payload": {
+      "tool_name": "Bash",
+      "tool_input": {
+        "command": "pkill -f '[m]argin'"
+      },
+      "cwd": "."
+    },
+    "expect": "allow"
+  },
+  {
+    "name": "pkill without -f",
+    "payload": {
+      "tool_name": "Bash",
+      "tool_input": {
+        "command": "pkill margin"
+      },
+      "cwd": "."
+    },
+    "expect": "allow"
+  }
+]
