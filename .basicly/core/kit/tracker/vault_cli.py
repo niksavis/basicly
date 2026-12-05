@@ -124,6 +124,16 @@ def _fetch_vault(args: argparse.Namespace, clock: Clock) -> dict[str, object]:
     return {**fetched, "shared": vault_hooks.due_share(clone, state, clock)}
 
 
+def _sync_vault(args: argparse.Namespace, clock: Clock) -> dict[str, object]:
+    clone = _clone(args)
+    plan = vault_share.Plan(clock, urgent=args.urgent, deadline_s=args.deadline)
+    shared = vault_share.share(clone, _state(args), plan=plan)
+    if "head" in shared:
+        return shared
+    fetched = vault_clone.fetch(clone, clock=clock)
+    return {**shared, "head": fetched["head"], "fetched": fetched.get("fetched")}
+
+
 def _queue_comment(args: argparse.Namespace, context: Any) -> dict[str, object]:
     clock = context.clock
     vault_queue.checked([vault_queue.comment(args.record, args.text)])
@@ -350,9 +360,7 @@ HANDLERS: dict[str, Callable[[argparse.Namespace, Any], dict[str, object]]] = {
     "reclone-vault": lambda a, c: vault_repair.reclone(_clone(a), clock=c),
     "claim-vault": _claim_vault,
     "unassign-vault": _unassign_vault,
-    "sync-vault": lambda a, c: vault_share.share(
-        _clone(a), _state(a), plan=vault_share.Plan(c, urgent=a.urgent, deadline_s=a.deadline)
-    ),
+    "sync-vault": _sync_vault,
     "commit-msg-vault": lambda a, c: vault_commit_hook.check(
         vault_commit_hook.Commit(
             _clone(a),
