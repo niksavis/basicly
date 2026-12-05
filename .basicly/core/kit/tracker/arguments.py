@@ -16,7 +16,6 @@ SESSION_HELP = (
     "else the session id of orch, Codex, Copilot or Claude Code)"
 )
 
-IMPORT_FORMATS = ("beads", "beans")
 
 _REPOSITORY = "basicly_tracker_kit_repository_arguments"
 
@@ -176,32 +175,6 @@ def parser(extend: Callable[[Any], None] | None = None) -> argparse.ArgumentPars
     gate.add_argument("record", help="the record id")
 
     _repository_arguments().add_parsers(sub)
-
-    bring = sub.add_parser("import", help="import a foreign tracker's backlog into this ledger")
-    bring.add_argument("directory", help=DIRECTORY_HELP)
-    bring.add_argument(
-        "export",
-        help="the beads export file, one JSON record per line; with --from beans, "
-        "the repository root or its .beans folder",
-    )
-    bring.add_argument(
-        "--from",
-        dest="source_format",
-        choices=IMPORT_FORMATS,
-        default=IMPORT_FORMATS[0],
-        help="the tracker that wrote the export",
-    )
-    bring.add_argument(
-        "--source",
-        default="",
-        help="the name recorded as the provenance of every imported record; "
-        "defaults to the export's file or folder name",
-    )
-    bring.add_argument(
-        "--dry-run",
-        action="store_true",
-        help="report what the same plan would write, and write nothing",
-    )
 
     shape = sub.add_parser("scaffold", help="print what a record of one type must carry")
     shape.add_argument("directory", help=DIRECTORY_HELP)

@@ -378,60 +378,7 @@ Tombstone a record. Its id is never reused.
 python3 .basicly/kit/tracker/cli.py delete .basicly/ledger acme-a1b2
 ```
 
-### import
-
-Bring a JSONL export from another tracker across, one record per line. `--dry-run`
-reports the same plan and writes nothing.
-
-`--from beans` reads a beans backlog instead. Name the repository root that holds
-`.beans`, or the `.beans` folder. Each bean becomes one record, and a bean in
-`.beans/archive` is closed. The parent becomes a `parent-child` edge, `blocking` and
-`blocked_by` become `blocks` edges, and the tags become labels. A frontmatter form or a
-status, type or priority that the reader does not know refuses the file by name, and
-no bean of the batch is imported.
-
-```sh
-python3 .basicly/kit/tracker/cli.py import .basicly/ledger issues.jsonl --dry-run
-```
-
-`basicly-tracker init` and `update` look for a backlog to import. They read files only
-and never run `bd`, `br` or `beans`:
-
-| Found | What init does |
-| --- | --- |
-| `.beads/issues.jsonl` | names it with its record count and offers the import |
-| `.beads/dolt` or `.beads/embeddeddolt`, and no `issues.jsonl` | says to run `bd export -o .beads/issues.jsonl` first |
-| a `.beans` folder of beans | names it with its bean count and offers the import |
-| `.beans.yml`, and no bean under `.beans` | says to import the folder that `.beans.yml` sets by name |
-
-At a terminal, init prints a dry-run summary and asks once. It imports only on `y` or
-`yes`. With no terminal, as when an agent runs it, init imports nothing and prints the
-command that does: `basicly-tracker init --import beads` or
-`basicly-tracker init --import beans`. `--import` refuses a source that the repository
-does not hold, and nothing is written. An imported record has no Trigger, Acceptance
-Criteria or Requirements, so it lands in `refine` and `ready` shows 0 until each record
-is shaped. `refine` lists them. `basicly install` makes the same offer with no prompt,
-and names `basicly tracker import` instead.
-
-A beads import also reads `issue_prefix` (br) or `issue-prefix` (bd) from
-`.beads/config.yaml`. It sets the ledger prefix when the ledger has none, and it reports
-both prefixes and changes neither when they differ.
-
-### sync
-
-Re-import the tracker that this ledger mirrors. `basicly-tracker init --mirror beads`
-starts a mirror: it imports `.beads/issues.jsonl`, writes `mirror.json` in the ledger, and
-installs no claim gate, because br stays the source of truth. `sync` imports new records,
-comments, edges and every status change, so br wins for status. It reports the records
-whose status changed, the records whose fields diverged, and the records br no longer
-holds. It warns when `.beads/beads.db` is newer than the export, and names
-`br sync --flush-only`. `init --end-mirror` ends the mirror and installs the claim gate.
-
-```sh
-python3 .basicly/kit/tracker/cli.py sync .basicly/ledger --dry-run
-```
-
-With `--vault`, `sync` shares the vault queue instead. It fetches, drops queued events the
+`sync --vault` shares the vault queue. It fetches, drops queued events the
 vault already holds, appends the rest to this writer's segment as one commit on the fetched
 head, and pushes it without force. A refused push fetches and rebuilds, at most 5 times; with
 `--urgent` it retries until `--deadline` seconds pass. After a push, `refs/basicly/seen` moves
@@ -602,7 +549,7 @@ python3 .basicly/kit/tracker/cli.py refine .basicly/ledger
 
 ### migrate
 
-Import a ledger, beads, br or beans backlog into a vault, or export one prefix. The steps, the
+Import a ledger into a vault, or export one prefix. The steps, the
 preview, the private map and the redaction rules are in [the vault migration guide](VAULT-MIGRATION.md).
 
 ### migrate-fields

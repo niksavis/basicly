@@ -1,0 +1,1 @@
+- Removed the import from other trackers: the kit and engine `import` commands, the beads, br and beans readers, the install import offer, the `--import`, `--mirror` and `--end-mirror` init flags, ledger `sync DIR`, the board mirror notice, `migrate --from beads|br|beans`, and the shadow differential audit. Version 0.61.0 is the last version with them.

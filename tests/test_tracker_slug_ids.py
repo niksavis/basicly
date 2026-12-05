@@ -1,14 +1,10 @@
 from __future__ import annotations
 
 import json
-from typing import TYPE_CHECKING
 
 import pytest
 
 from tests.kit_deployment_helpers import KIT_RELATIVE, REPO_ROOT, _load
-
-if TYPE_CHECKING:
-    from pathlib import Path
 
 cli = _load(REPO_ROOT / KIT_RELATIVE / "cli.py", "tracker_slug_ids_cli")
 claims = cli.commands.claims
@@ -28,16 +24,6 @@ def _beads_line(record: str) -> str:
         "updated_at": WHEN,
     }
     return json.dumps(line) + "\n"
-
-
-def test_import_keeps_a_slug_id(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
-    export = tmp_path / "issues.jsonl"
-    export.write_text(_beads_line(SLUG), encoding="utf-8")
-    assert cli.main(["import", str(tmp_path / "ledger"), str(export)]) == cli.EXIT_OK
-    report = json.loads(capsys.readouterr().out)
-    assert report["rejected"] == []
-    assert cli.main(["show", str(tmp_path / "ledger"), SLUG]) == cli.EXIT_OK
-    assert json.loads(capsys.readouterr().out)["record"] == SLUG
 
 
 @pytest.mark.parametrize("surface", ["hook", "commit-check"])

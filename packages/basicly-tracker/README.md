@@ -20,7 +20,7 @@ basicly-tracker init
 ```
 
 Plain `init` installs for the user. `--user` and `--scope user` select the same scope.
-Repository options such as `--into`, `--sandbox` and `--import` select project installation.
+Repository options such as `--into` and `--sandbox` select project installation.
 An explicit user scope refuses repository options before writing files.
 
 The user installation writes tracker skills under `~/.claude/skills/` and `~/.agents/skills/`.

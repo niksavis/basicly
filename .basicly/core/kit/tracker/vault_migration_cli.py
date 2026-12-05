@@ -33,7 +33,7 @@ ledger_freeze = _load("ledger_freeze")
 
 
 def add_parser(sub: Any) -> None:
-    form = sub.add_parser("migrate", help="import a backlog into a vault or export one prefix")
+    form = sub.add_parser("migrate", help="import a ledger into a vault or export one prefix")
     form.add_argument(
         "directory",
         nargs="?",
@@ -46,10 +46,8 @@ def add_parser(sub: Any) -> None:
     form.add_argument(
         "--preview", action="store_true", help="check a source without fetching or publishing"
     )
-    form.add_argument(
-        "--from", dest="source_format", choices=("ledger", "beads", "br", "beans"), default="ledger"
-    )
-    form.add_argument("--source", help="the source export or beans folder")
+    form.add_argument("--from", dest="source_format", choices=("ledger",), default="ledger")
+    form.add_argument("--source", help="the source ledger")
     form.add_argument("--vault", help="the vault URL or local repository")
     form.add_argument("--state", help="the private machine state folder")
     form.add_argument("--prefix", help="the prefix to export")
@@ -189,13 +187,8 @@ def _redactor(
 
 
 def _source(args: argparse.Namespace) -> tuple[list, dict[str, object]]:
-    if args.source_format == "ledger":
-        ledger = Path(args.source or args.directory)
-        return migrate.ledger_events(ledger), migrate.templates.read(ledger)
-    if not args.source:
-        raise ValueError("--source is required for --from beads, br or beans")
-    source = migrate.beans.Source(args.source_format, Path(args.source), "migration")
-    return migrate.backlog_events(source), {}
+    ledger = Path(args.source or args.directory)
+    return migrate.ledger_events(ledger), migrate.templates.read(ledger)
 
 
 def _clone(args: argparse.Namespace, state_root: Path | None) -> Any:
