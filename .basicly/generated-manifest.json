@@ -2,7 +2,7 @@
   "version": "1",
   "outputs": {
     ".claude/CLAUDE.md": {
-      "hash": "sha256:7b50d15feae7b63b94d845b2fa6e19e3220527c5b0cac69303b7fc19bd7484a8",
+      "hash": "sha256:b0c988b9725587517ef13db8f94053b7e11ccfb288e4236209f5ebfd69f785b0",
       "source_fragments": [
         "working-rules",
         "never",

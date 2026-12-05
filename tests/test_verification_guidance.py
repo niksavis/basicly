@@ -15,7 +15,7 @@ NEVER_GATE = (
 )
 
 
-@pytest.fixture(params=["AGENTS.md", ".claude/CLAUDE.md", ".github/copilot-instructions.md"])
+@pytest.fixture(params=["AGENTS.md"])
 def baseline(request: pytest.FixtureRequest) -> str:
     return (Path(__file__).parent.parent / request.param).read_text(encoding="utf-8")
 

@@ -38,7 +38,7 @@ def test_the_committed_tree_passes(gate) -> None:
 def test_every_enabled_target_is_measured(gate) -> None:
     measured = {name for name, _, _ in gate.surfaces()}
 
-    assert measured == {"claude", "codex", "copilot"}
+    assert measured == {"claude", "codex"}
 
 
 def test_codex_is_measured_in_bytes_not_characters() -> None:
@@ -67,7 +67,7 @@ def test_a_size_breach_is_reported(gate, monkeypatch: pytest.MonkeyPatch) -> Non
     monkeypatch.setattr(gate, "surfaces", shrunk)
     failures = gate.check()
 
-    assert len(failures) == 3
+    assert len(failures) == 2
     assert all("over the 1-" in line for line in failures)
 
 

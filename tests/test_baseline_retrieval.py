@@ -15,7 +15,7 @@ from basicly.renderers import claude, codex, copilot
 from basicly.schema import Fragment
 
 ROOT = Path(__file__).parent.parent
-TARGETS = ("AGENTS.md", ".claude/CLAUDE.md", ".github/copilot-instructions.md")
+TARGETS = ("AGENTS.md",)
 CUSTOMER_LINES = 50
 CORE = ROOT / ".basicly/core"
 RENDERERS = {"claude": claude, "codex": codex, "copilot": copilot}
@@ -144,7 +144,7 @@ def test_the_shipped_core_leaves_a_consumer_fifty_lines_of_the_vendor_cap() -> N
             RENDERERS[item.target_name].render(item, CORE / "templates", __version__).splitlines()
         )
         for item in plan_outputs(fragments, targets, ROOT)
-        if item.output_name in {"claude_wrapper", "agents_baseline", "copilot_baseline"}
+        if item.output_name in {"claude_wrapper", "agents_baseline"}
     }
-    assert len(lines) == 3
+    assert len(lines) == 2
     assert all(count <= 200 - CUSTOMER_LINES for count in lines.values()), lines

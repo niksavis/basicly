@@ -297,8 +297,24 @@ def derive_rules(baseline: str) -> list[Rule]:
     return rules
 
 
+IMPORT_DEPTH = 4
+_IMPORT = re.compile(r"@(\S+)")
+
+
+def expanded_text(path: Path, depth: int = IMPORT_DEPTH) -> str:
+    lines = []
+    for line in path.read_text(encoding="utf-8").splitlines(keepends=True):
+        found = _IMPORT.fullmatch(line.strip())
+        imported = path.parent / found.group(1) if found else None
+        if imported is not None and depth > 0 and imported.is_file():
+            lines.append(expanded_text(imported, depth - 1))
+        else:
+            lines.append(line)
+    return "".join(lines)
+
+
 def derive_rules_from(path: Path) -> list[Rule]:
-    return derive_rules(path.read_text(encoding="utf-8"))
+    return derive_rules(expanded_text(path))
 
 
 def _idf(rules: list[Rule]) -> dict[str, float]:

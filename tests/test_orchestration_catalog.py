@@ -32,8 +32,8 @@ def test_the_orchestration_catalog_reaches_a_consumer_only_when_enabled(tmp_path
     on = _install(tmp_path)
 
     assert on.returncode == 0, on.stdout + on.stderr
-    for always_on in ("AGENTS.md", ".claude/CLAUDE.md", ".github/copilot-instructions.md"):
-        assert FRAGMENT_TITLE in (tmp_path / always_on).read_text(encoding="utf-8"), always_on
+    assert FRAGMENT_TITLE in (tmp_path / "AGENTS.md").read_text(encoding="utf-8")
+    assert (tmp_path / ".claude/CLAUDE.md").read_text(encoding="utf-8").endswith("@../AGENTS.md\n")
     assert (tmp_path / ".claude/agents/orchestrator.md").is_file()
     assert all((tmp_path / skill).is_file() for skill in SKILL_FILES)
 
