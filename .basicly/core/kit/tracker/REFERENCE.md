@@ -378,8 +378,6 @@ Tombstone a record. Its id is never reused.
 python3 .basicly/kit/tracker/cli.py delete .basicly/ledger acme-a1b2
 ```
 
-### sync
-
 `sync --vault` shares the vault queue. It fetches, drops queued events the
 vault already holds, appends the rest to this writer's segment as one commit on the fetched
 head, and pushes it without force. A refused push fetches and rebuilds, at most 5 times; with
