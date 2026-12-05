@@ -30,7 +30,6 @@ class Mode(NamedTuple):
     env: dict | None
 
 
-BEAN = "---\ntitle: {title}\nstatus: todo\ntype: task\n---\n\nThe body.\n"
 BEANS = {"demo-aa01": "first bean", "demo-bb02": "second bean"}
 BANNER = re.compile(r"board: http://127\.0\.0\.1:(\d+)/ serves ")
 SERVE_TIMEOUT_SECONDS = 30.0
@@ -39,13 +38,24 @@ POLL_SECONDS = 0.05
 
 def _fresh_repository(tmp_path: Path) -> Path:
     repo = tmp_path / "consumer"
-    (repo / ".beans").mkdir(parents=True)
-    subprocess.run(["git", "init", "-q", str(repo)], check=True)  # nosec B603 B607
-    (repo / ".beans.yml").write_text("beans:\n  path: .beans\n", encoding="utf-8")
-    for bean, title in BEANS.items():
-        text = BEAN.format(title=title)
-        (repo / ".beans" / f"{bean}--{title.split()[0]}.md").write_text(text, encoding="utf-8")
+    repo.mkdir(parents=True)
+    clean = {key: value for key, value in os.environ.items() if not key.startswith("GIT_")}
+    subprocess.run(["git", "init", "-q", str(repo)], check=True, env=clean)  # nosec B603 B607
     return repo
+
+
+def _seed(repo: Path) -> None:
+    events = _load(REPO_ROOT / KIT_RELATIVE / "events.py", "consumer_journey_events")
+    fields = {"issue_type": "task", "priority": 2, "description": "## Context\nThe body."}
+    drafts = [
+        draft
+        for record, title in BEANS.items()
+        for draft in (
+            events.Draft(record, events.KIND_CREATED, {**fields, "title": title}),
+            events.Draft(record, events.KIND_STATUS, {"status": "open"}),
+        )
+    ]
+    events.append(repo / LEDGER, drafts, clock=lambda: 0.0)
 
 
 def _run(mode: Mode, argv: list, repo: Path) -> subprocess.CompletedProcess[str]:
@@ -77,8 +87,6 @@ def _sandbox(
         repo,
         "init",
         "--sandbox",
-        "--import",
-        "beans",
     )
     board = _from_wheel(_wheel("board", dist / "board"), "board", repo, "init", "--sandbox")
     mode = Mode((*BARE, str(TRACKER_PYZ)), (*BARE, str(BOARD_PYZ)), None)
@@ -111,7 +119,7 @@ def _machine(
     mode = Mode(
         (str(tools / "bin" / "basicly-tracker"),), (str(tools / "bin" / "basicly-board"),), env
     )
-    tracker = _run(mode, [*mode.tracker, "init", "--import", "beans"], repo)
+    tracker = _run(mode, [*mode.tracker, "init"], repo)
     board = _run(mode, [*mode.board, "init"], repo)
     assert (tools / "home" / ".claude" / "skills" / "basicly-tracker" / "SKILL.md").is_file()
     return mode, tracker, board
@@ -126,9 +134,7 @@ def _install(repo: Path, dist: Path, machine: bool) -> Mode:
     mode, tracker, board = (_machine if machine else _sandbox)(repo, dist)
 
     assert tracker.returncode == 0, f"install: basicly-tracker init failed: {tracker.stderr}"
-    assert "imported 2 record(s) from .beans into .basicly/ledger" in tracker.stdout, (
-        f"install: the beans backlog was not imported: {tracker.stdout}"
-    )
+    _seed(repo)
     assert board.returncode == 0, f"install: basicly-board init failed: {board.stderr}"
     assert (repo / BOARD_PYZ).is_file() != machine, f"install: board layout: {board.stdout}"
     assert not (repo / ".basicly" / "kit").exists(), "install: a mode vendored the kit folder"

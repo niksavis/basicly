@@ -161,16 +161,6 @@ def test_unknown_source_format_refuses_by_name(capsys: pytest.CaptureFixture[str
     assert "unknown-format" in capsys.readouterr().err
 
 
-def test_preview_accepts_br_as_its_own_format_key(
-    capsys: pytest.CaptureFixture[str],
-) -> None:
-    fixture = Path(__file__).parent / "fixtures" / "vault-migrate" / "br.jsonl"
-    code, report = _run(capsys, "--to-vault", "--preview", "--from", "br", "--source", str(fixture))
-    assert code == 0, report
-    assert report["records"] == 2
-    assert report["canonical_events"] == report["events"]
-
-
 def test_preview_redacts_the_git_identity_by_default_and_scans_to_zero(
     tmp_path: Path,
     monkeypatch: pytest.MonkeyPatch,

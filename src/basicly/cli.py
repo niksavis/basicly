@@ -89,7 +89,6 @@ from . import (
     supervise,
     tracker,
     tracker_agent,
-    tracker_import,
     tracker_kit_verbs,
     tracker_query,
     tracker_write,
@@ -1987,8 +1986,6 @@ def cmd_tracker_hook(args: argparse.Namespace) -> int:
         fold_command(),
         "--advice",
         f"{UVX_COMMAND} {FOLD_COMMAND}",
-        "--import-command",
-        "basicly tracker import {path} --from {source}",
     ]
     if dry_run:
         argv.append("--dry-run")
@@ -2552,24 +2549,6 @@ def cmd_usage(args: argparse.Namespace) -> int:
     return _dispatch(args, "usage_command", handlers, group="usage")
 
 
-def cmd_tracker_import(args: argparse.Namespace) -> int:
-    try:
-        code, lines = tracker_import.run_import(
-            _repo_root(),
-            args.export,
-            source_name=args.source,
-            dry_run=args.dry_run,
-            deleted=tuple(args.deleted),
-            source_format=args.source_format,
-        )
-    except ValidationError as exc:
-        print(f"Error: {exc}", file=sys.stderr)
-        return 1
-    for line in lines:
-        print(line, file=sys.stderr if code else sys.stdout)
-    return code
-
-
 def cmd_tracker_scrub(_args: argparse.Namespace) -> int:
 
     try:
@@ -2624,7 +2603,6 @@ def cmd_tracker_bootstrap(args: argparse.Namespace) -> int:
 def cmd_tracker(args: argparse.Namespace) -> int:
     handlers = {
         "write": tracker_write.cmd_write,
-        "import": cmd_tracker_import,
         "scrub": cmd_tracker_scrub,
         "fold": cmd_tracker_fold,
         "agent": cmd_tracker_agent,
@@ -5974,32 +5952,6 @@ def _add_tracker_parser(subparsers: argparse._SubParsersAction) -> None:
         help="Make a tracker write through the engine seam" + tracker_query.RUNS_REPOSITORY_KIT,
     )
     t_write.add_argument("argv", nargs=argparse.REMAINDER, help="The subcommand, after `--`")
-    t_import = tracker_sub.add_parser(
-        "import",
-        help="Import a beads issues.jsonl export or a beans backlog into the ledger"
-        + tracker_query.RUNS_REPOSITORY_KIT,
-    )
-    t_import.add_argument(
-        "export",
-        type=Path,
-        help="The beads export, one JSON object per line; with --from beans, the repo or .beans",
-    )
-    t_import.add_argument(
-        "--from",
-        dest="source_format",
-        choices=("beads", "beans"),
-        default="beads",
-        help="The tracker that wrote the export",
-    )
-    t_import.add_argument("--source", default=None, help="Portable label recorded on every event")
-    t_import.add_argument("--dry-run", action="store_true", help="Report and write nothing")
-    t_import.add_argument(
-        "--deleted",
-        action="append",
-        default=[],
-        metavar="ID",
-        help="A record you confirmed deleted out of band; absence alone never means deleted",
-    )
     tracker_sub.add_parser(
         "scrub",
         help="Rewrite the ledger without machine paths or usernames"

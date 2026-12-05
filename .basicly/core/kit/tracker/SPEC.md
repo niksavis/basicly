@@ -518,68 +518,11 @@ The engine isolates kit modules by directory and source snapshot. Sibling module
 share their types inside that namespace. Older kits keep their original source and
 observable ledger behavior. A source or policy change gets a new namespace.
 
-## 5. Import and coexistence with a tracker being replaced
+## 5. Import from another tracker
 
-A cutover is never done in one step, because the tracked work continues. The kit ships the
-three mechanisms that make the cutover incremental. The rules below are their contract.
-
-**Import** reads another tracker's JSONL export with `import`.
-
-- Each imported event carries provenance `EXTRACTED` (§9.6) and the source name
-  (`imported_from`). Each created record also carries the export's digest (`import_digest`).
-- **The import can run again.** A record that the ledger already holds is not created again.
-  The report names a record whose fields differ as `diverged`, and a record from the same
-  source that the export no longer holds as `absent`. It overwrites neither.
-- `--dry-run` reports the same plan and writes nothing.
-- **Each source maps onto the tracker vocabulary through one table.** `beads.py` holds one
-  table for bd, whose export line carries `_type`, and one for br. The import refuses a
-  status or a type outside the table by name, and does not import that record. It refuses a
-  br `tombstone` as a deletion.
-- **No machine path reaches the ledger.** The import drops `source_repo_path`. It redacts a
-  home, UNC or drive path in every other string with the rules of the engine redactor.
-- **The order is fixed.** Import while the other tracker is still authoritative, then
-  declare the residual baseline, then start the dual write. An import after the dual write
-  starts makes the owned side follow the other one instead of being compared with it.
-- **The kit's own entry point covers the records and their edges.** It creates, reads,
-  queries, updates, closes, links and tombstones records, with no engine import and with
-  redaction as an argument.
-
-**Shadow mode** reads the same ledger, answers the same queries read-only, and asserts the
-same verdicts for phase derivation, the ready set and gate status. Four rules apply:
-
-- **It proves that the dual write agrees, not that history agrees.** The run judges records
-  created after the cutover. The earlier difference is *declared*, not compared.
-- A record that the **reference** holds and the ledger does not has no event to classify. So
-  the declaration captures that set once, at the cutover, in a committed baseline file. **A
-  second declaration is refused**, because it would absorb a real failure into history.
-- **An empty set of records in scope is inconclusive, never clean.** Until records exist
-  after the cutover, the run does not permit the flip. `clean` and `conclusive` are two
-  separate answers.
-- A **refused reference voids the run**, whatever the scope. The boundary decides which
-  records are judged, never whether the reference was the live tracker.
-
-**Dual write** runs for one release with the other tracker still authoritative. A write
-surface with no translator **raises** instead of logging, so the work stops instead of
-silently diverging. A guard placed after the write cannot refuse it, so the order is:
-decide, then spawn, then mirror.
-
-**Flip** the source of truth when the differential is clean and conclusive and no surface
-without a translator is in use.
-
-### 5.1 Three risks in the import step
-
-An export that its owner calls "not the canonical cross-machine sync channel" has three
-consequences for an importer. None is fatal.
-
-- **The export format will drift.** Pin the import against a known good export and expect
-  format changes.
-- **Import is upsert-only.** An export "cannot infer that records absent from an export were
-  deleted, pruned, or simply never exported". So an export cannot express a deletion, and the
-  importer treats tombstones as a first-class concern. Absence is ambiguous by construction
-  in an upsert-only format, which is a different problem from an unknown event kind (§13).
-- **A one-shot import is the only import.** The import cannot carry deletions, so the
-  differential compares against the **live** tracker, never against a second import of its
-  export. Two copies derived from one lossy export agree with each other and prove nothing.
+The kit has no import from another tracker. The beads and beans import, the br mirror and the
+shadow differential were removed after version 0.61.0, the last version that has them. A local
+ledger moves into a vault with `migrate --to-vault` ([VAULT-MIGRATION.md](VAULT-MIGRATION.md)).
 
 ## 9.1 Compaction — declined
 
@@ -782,7 +725,7 @@ with no check that the derived file matches the log is a guess.
 
 ## 14. Testability
 
-The properties to assert, in addition to the differential of §5:
+The properties to assert:
 
 - **Fold determinism.** Two folds of the same log give byte-identical derived files.
 - **Order independence.** A fold of a shuffled log of distinct events gives the same state,
@@ -798,7 +741,7 @@ The properties to assert, in addition to the differential of §5:
 This kit is not a general-purpose issue tracker. It has no user authentication or
 authorization, no sync server or hosted service, and no web application. It has no sprint,
 estimate or reporting ceremony beyond what a loop uses. It has no maintained terminal
-interface, no real-time collaboration, and no import from other trackers beyond §5. Each of
+interface, no real-time collaboration, and no import from other trackers. Each of
 these makes a tool like this one hard to maintain, and the loop needs none of them.
 
 **No LLM monitoring of the ledger.** This rejection is the plausible one, so it has reasons:

@@ -163,7 +163,6 @@ reference below gives the commands of the other three kits.
 | [Resume work or give it to another agent](docs/how-to/resume-a-track.md) | continue after a crash, or with a different agent |
 | [Command reference](docs/reference/cli.md) | every `basicly` command and its flags |
 | [Kits reference](docs/reference/kits.md) | the commands of the tracker, comments and tier kits, and what each kit writes |
-| [Trial the tracker beside br](docs/how-to/trial-the-tracker-beside-br.md) | run the tracker beside br, an earlier tracker, before you retire br |
 | [Architecture](docs/architecture/architecture.md) | how basicly works, and why |
 | [Status](docs/architecture/status.md) | what is shipped, what is being built, and what is planned |
 | [Codex permissions](docs/how-to/configure-codex-permissions.md) | remove the Codex permission policy that an earlier version wrote |

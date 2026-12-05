@@ -53,30 +53,6 @@ def test_a_duplicate_external_ref_is_refused(
     assert f"which {first} already holds" in report["refused"]
 
 
-def test_an_import_with_a_duplicate_external_ref_writes_nothing(
-    tmp_path: Path, capsys: pytest.CaptureFixture[str]
-) -> None:
-    lines = [
-        {
-            "id": f"demo-c{index}",
-            "title": "t",
-            "status": "open",
-            "priority": 2,
-            "issue_type": "task",
-            "created_at": WHEN,
-            "updated_at": WHEN,
-            "external_ref": "EXT-9",
-        }
-        for index in (1, 2)
-    ]
-    export = tmp_path / "issues.jsonl"
-    export.write_text("".join(json.dumps(line) + "\n" for line in lines), encoding="utf-8")
-    code, report = _run(capsys, "import", str(tmp_path / "ledger"), str(export))
-    assert code == cli.EXIT_REFUSED
-    assert "demo-c2 sets external_ref 'EXT-9', which demo-c1 already holds" in report["refused"]
-    assert not list((tmp_path / "ledger").glob("*.jsonl"))
-
-
 def test_an_old_duplicate_blocks_only_an_external_ref_write(
     tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
@@ -93,9 +69,11 @@ def test_an_old_duplicate_blocks_only_an_external_ref_write(
         }
         for index in (1, 2)
     ]
-    export = tmp_path / "issues.jsonl"
-    export.write_text("".join(json.dumps(line) + "\n" for line in lines), encoding="utf-8")
-    assert _run(capsys, "import", str(ledger), str(export))[0] == cli.EXIT_OK
+    ledger.mkdir()
+    created = [
+        cli.events.Draft(str(line.pop("id")), cli.events.KIND_CREATED, line) for line in lines
+    ]
+    cli.events.append(ledger, created, clock=lambda: 0.0)
     found = cli.events.read_events(ledger)[0]
     duplicated = [
         cli.events.Draft(record, cli.events.KIND_FIELD, {"name": "external_ref", "value": "EXT-5"})

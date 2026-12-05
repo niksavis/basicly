@@ -41,8 +41,6 @@ The tracker and board installers add these options to `init` and `update`:
 | --- | --- |
 | `--sandbox` | Write `.basicly/<name>.pyz` and repository guidance instead of using the user install; also moves a repository off the vendored folder |
 | `--user` | Write or, with `uninstall`, remove the user skills in `~/.claude/skills/` and `~/.agents/skills/` |
-| `--mirror beads` | Tracker only: import `.beads/issues.jsonl`, mark the ledger as a mirror, and install no claim gate; `sync` re-imports it |
-| `--end-mirror` | Tracker only: end the mirror and install the claim gate |
 
 ## The four verbs every kit shares
 
@@ -111,7 +109,6 @@ argument, and `create` makes that directory if it does not exist.
 | `basicly-tracker delete DIR RECORD` | Tombstone a record |
 | `basicly-tracker compact DIR [--writer W]` | Fold pending writer shards into the trunk log and remove byte-identical copies from shards and trunk logs. Refuse differing copies before changing any file. `--writer` narrows the pending shards to one and repeats |
 | `basicly-tracker shards DIR` | The pending writer shards the ledger holds, with the warn and refuse thresholds |
-| `basicly-tracker import DIR EXPORT [--source NAME] [--dry-run]` | Import a foreign tracker's JSONL export, keeping ids, comments and dependency edges. `--dry-run` reports the same plan and writes nothing; a re-run appends nothing |
 | `basicly-tracker dor DIR RECORD` | The definition of ready. Exit 0 when the record carries a trigger, acceptance criteria and requirements; exit 1 naming what is missing and how to state it |
 | `basicly-tracker fsck DIR [--rebuild]` | Fold the whole log and report anything unparseable, broken or disagreeing with a derivative. Exit 0 clean, 1 a stale derivative, 2 a broken log. `--rebuild` writes every derivative again from the log first |
 | `basicly-tracker acknowledge-loss DIR RECORD --sequence N --reason TEXT --evidence REF` | Append an audit of unrecoverable history. Repeat `--sequence` for the exact missing sequence set in ascending order. Repeat `--evidence` for historical references. The audit binds surviving history to its digest. `fsck` retains a warning; changed history and new gaps still fail |

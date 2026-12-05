@@ -327,11 +327,6 @@ sections:
       `post-merge` hook folds them after a merge or a pull - measured to fire on both a
       fast-forward and a no-fast-forward merge. The hook runs only when the ledger is the sole
       uncommitted change, because the first version rewrote the tree on every pull
-  - name: A repository leaving another tracker imports its backlog
-    status: shipped
-    note: '`basicly-tracker import` keeps ids, comments and dependency edges; `--dry-run`
-      reports the same plan by the same code path rather than a second estimate, and a re-run
-      appends nothing. The README claimed `init` did this and it never had'
   - name: A definition-of-ready gate a consumer can call
     status: shipped
     note: '`dor` exits non-zero on a record with no trigger, acceptance criteria or
