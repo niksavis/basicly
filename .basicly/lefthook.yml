@@ -44,8 +44,8 @@ basicly-claude-pretooluse:
         PYTHONIOENCODING: utf-8
         BASICLY_HOOK_SPECS: '[{"id": "tier-injection", "script": ".basicly/core/hooks/../kit/tier/claude_tier_hook.py",
           "stage": "pretooluse", "pass_filenames": false, "always_run": false, "files":
-          "", "manager": "claude", "technologies": [], "matcher": "Agent"}, {"id":
-          "protect-generated", "script": ".basicly/core/hooks/protect-generated.py",
+          "", "manager": "claude", "technologies": [], "matcher": "Agent", "dispatch":
+          "guard"}, {"id": "protect-generated", "script": ".basicly/core/hooks/protect-generated.py",
           "stage": "pretooluse", "pass_filenames": false, "always_run": false, "files":
           "", "manager": "claude", "technologies": [], "matcher": "", "dispatch":
           "guard"}, {"id": "unsplit-loop-guard", "script": ".basicly/core/hooks/unsplit-loop-guard.py",
@@ -77,7 +77,8 @@ basicly-claude-pretooluse:
           "", "manager": "claude", "technologies": [], "matcher": "Bash", "dispatch":
           "guard"}, {"id": "headroom-guard", "script": ".basicly/core/hooks/headroom-guard.py",
           "stage": "pretooluse", "pass_filenames": false, "always_run": false, "files":
-          "", "manager": "claude", "technologies": [], "matcher": ""}]'
+          "", "manager": "claude", "technologies": [], "matcher": "", "dispatch":
+          "guard-project"}]'
         BASICLY_FOLD_COMMAND: '["uvx", "--from", "https://github.com/niksavis/basicly/releases/download/v0.61.0/basicly-0.61.0-py3-none-any.whl",
           "basicly", "tracker", "fold"]'
 basicly-codex-pretooluse:
@@ -232,10 +233,11 @@ basicly-claude-posttooluse:
         PYTHONIOENCODING: utf-8
         BASICLY_HOOK_SPECS: '[{"id": "tool-usage", "script": ".basicly/core/hooks/tool-usage.py",
           "stage": "posttooluse", "pass_filenames": false, "always_run": false, "files":
-          "", "manager": "claude", "technologies": [], "matcher": "Bash|Skill"}, {"id":
-          "token-redaction", "script": ".basicly/core/hooks/token-redaction.py", "stage":
-          "posttooluse", "pass_filenames": false, "always_run": false, "files": "",
-          "manager": "claude", "technologies": [], "matcher": "Bash"}]'
+          "", "manager": "claude", "technologies": [], "matcher": "Bash|Skill", "dispatch":
+          "guard"}, {"id": "token-redaction", "script": ".basicly/core/hooks/token-redaction.py",
+          "stage": "posttooluse", "pass_filenames": false, "always_run": false, "files":
+          "", "manager": "claude", "technologies": [], "matcher": "Bash", "dispatch":
+          "guard"}]'
         BASICLY_FOLD_COMMAND: '["uvx", "--from", "https://github.com/niksavis/basicly/releases/download/v0.61.0/basicly-0.61.0-py3-none-any.whl",
           "basicly", "tracker", "fold"]'
 basicly-copilot-posttooluse:
@@ -281,7 +283,8 @@ basicly-claude-userpromptsubmit:
         PYTHONIOENCODING: utf-8
         BASICLY_HOOK_SPECS: '[{"id": "session-brief", "script": ".basicly/core/hooks/session-brief.py",
           "stage": "userpromptsubmit", "pass_filenames": false, "always_run": false,
-          "files": "", "manager": "claude", "technologies": [], "matcher": "*"}]'
+          "files": "", "manager": "claude", "technologies": [], "matcher": "*", "dispatch":
+          "guard"}]'
         BASICLY_FOLD_COMMAND: '["uvx", "--from", "https://github.com/niksavis/basicly/releases/download/v0.61.0/basicly-0.61.0-py3-none-any.whl",
           "basicly", "tracker", "fold"]'
 basicly-copilot-sessionstart:
