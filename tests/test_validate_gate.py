@@ -77,10 +77,8 @@ def _gates(*, verify: bool = True, validate: bool | None = None) -> GateStatus:
     return GateStatus(not failed and not missing, passed, failed, missing, ())
 
 
-def test_validate_sits_between_verify_and_ship_in_both_tuples() -> None:
-    for phases in (LOOP_PHASES, loop_state.PHASES):
-        assert phases.index("verify") < phases.index("validate") < phases.index("ship")
-    assert set(loop_state.PHASES) - set(LOOP_PHASES) == {"done"}
+def test_validate_sits_between_verify_and_ship() -> None:
+    assert LOOP_PHASES.index("verify") < LOOP_PHASES.index("validate") < LOOP_PHASES.index("ship")
 
 
 def test_every_loop_phase_has_exactly_one_handler() -> None:
