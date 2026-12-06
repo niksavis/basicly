@@ -627,6 +627,12 @@ local_only = true
 name = "guard-parity"
 command = ["uv", "run", "python", ".scripts/check_guard_parity.py"]
 modes = ["fast", "full"]
+inputs = [
+  ".basicly/core/hooks/**",
+  ".basicly/core/permissions/**",
+  "src/basicly/permissions.py",
+  ".scripts/check_guard_parity.py",
+]
 
 [[verify.checks]]
 name = "release-notes"
