@@ -55,13 +55,102 @@ def _release(repo: Path, path: str = release.VERSION_FILE.as_posix()) -> None:
     _git(repo, "tag", "v1.0.1")
 
 
+def _never(_sha: str) -> bool:
+    return False
+
+
+def _jobs(*conclusions: str) -> list[dict[str, str]]:
+    return [{"conclusion": conclusion} for conclusion in conclusions]
+
+
+def _run(conclusion: str = "success", attempt: int = 1, jobs: int = 13) -> dict[str, object]:
+    return {
+        "event": "push",
+        "conclusion": conclusion,
+        "attempt": attempt,
+        "jobs": _jobs(*["success"] * jobs),
+    }
+
+
+def test_a_merge_commit_tag_with_green_quality_gates_on_that_commit_reuses_it(
+    tmp_path: Path,
+) -> None:
+    repo, _ = _repo(tmp_path)
+    _git(repo, "checkout", "-q", "-b", "side")
+    _commit(repo, "src/side.py", "SIDE = 1\n", "feat: side")
+    _git(repo, "checkout", "-q", "main")
+    _git(repo, "merge", "-q", "--no-ff", "-m", "chore: merge", "side")
+    merge = _git(repo, "rev-parse", "HEAD")
+    _git(repo, "tag", "v1.0.1")
+
+    ok, reason = reuse.reusable(repo, "v1.0.1", green=_never, exact=lambda sha: sha == merge)
+
+    assert ok, reason
+    assert merge[:12] in reason
+
+
+def test_a_green_parent_does_not_prove_a_merge_commit_tag(tmp_path: Path) -> None:
+    repo, green = _repo(tmp_path)
+    _git(repo, "checkout", "-q", "-b", "side")
+    _commit(repo, "src/side.py", "SIDE = 1\n", "feat: side")
+    _git(repo, "checkout", "-q", "main")
+    _git(repo, "merge", "-q", "--no-ff", "-m", "chore: merge", "side")
+    _git(repo, "tag", "v1.0.1")
+
+    ok, _ = reuse.reusable(
+        repo, "v1.0.1", green=lambda sha: sha == green, exact=lambda sha: sha == green
+    )
+
+    assert not ok
+
+
+@pytest.mark.parametrize(
+    "runs",
+    [
+        [],
+        [_run("failure")],
+        [_run("cancelled")],
+        [_run(attempt=2)],
+        [_run(jobs=12)],
+        [{**_run(), "jobs": _jobs(*["success"] * 12, "skipped")}],
+        [{**_run(), "event": "workflow_dispatch"}],
+    ],
+    ids=["no-run", "failed", "cancelled", "rerun", "fewer-jobs", "skipped-job", "dispatch"],
+)
+def test_a_tagged_commit_without_a_full_first_green_push_run_needs_the_full_checks(
+    runs: list[dict[str, object]],
+) -> None:
+    assert not reuse.proves(runs, 13)
+
+
+def test_a_full_first_green_push_run_proves_the_commit() -> None:
+    assert reuse.proves([_run("failure"), _run()], 13)
+
+
+def test_the_expected_job_set_counts_each_matrix_entry(tmp_path: Path) -> None:
+    repo, _ = _repo(tmp_path)
+    workflow = (
+        "jobs:\n  one:\n    runs-on: x\n  shards:\n    strategy:\n      matrix:\n"
+        "        shard: [1, 2, 3]\n"
+    )
+    sha = _commit(repo, f".github/workflows/{reuse.WORKFLOW}", workflow, "ci: gates")
+
+    assert reuse.expected_jobs(repo, sha) == 4
+
+
+def test_a_commit_without_the_workflow_expects_no_job_set(tmp_path: Path) -> None:
+    repo, sha = _repo(tmp_path)
+
+    assert reuse.expected_jobs(repo, sha) == -1
+
+
 def test_a_release_on_top_of_green_ci_and_ledger_commits_reuses_it(tmp_path: Path) -> None:
     repo, green = _repo(tmp_path)
     _commit(repo, ".basicly/ledger/pending-main.jsonl", "{}\n", "chore(tracker): note")
     _commit(repo, "CHANGELOG.md", "# Changelog\n", "docs(changelog): summary")
     _release(repo)
 
-    ok, reason = reuse.reusable(repo, "v1.0.1", green=lambda sha: sha == green)
+    ok, reason = reuse.reusable(repo, "v1.0.1", green=lambda sha: sha == green, exact=_never)
 
     assert ok, reason
 
@@ -71,7 +160,7 @@ def test_a_code_commit_after_the_green_run_needs_the_full_checks(tmp_path: Path)
     _commit(repo, "src/app.py", "VALUE = 2\n", "fix: value")
     _release(repo)
 
-    ok, reason = reuse.reusable(repo, "v1.0.1", green=lambda sha: sha == green)
+    ok, reason = reuse.reusable(repo, "v1.0.1", green=lambda sha: sha == green, exact=_never)
 
     assert not ok
     assert "changes more than the ledger" in reason
@@ -82,7 +171,7 @@ def test_a_commit_of_release_files_only_after_the_green_run_reuses_it(tmp_path: 
     _commit(repo, release.VERSION_FILE.as_posix(), '__version__ = "1.0.0"\n', "chore: undo cut")
     _release(repo)
 
-    ok, reason = reuse.reusable(repo, "v1.0.1", green=lambda sha: sha == green)
+    ok, reason = reuse.reusable(repo, "v1.0.1", green=lambda sha: sha == green, exact=_never)
 
     assert ok, reason
 
@@ -93,7 +182,7 @@ def test_a_commit_of_release_files_and_code_needs_the_full_checks(tmp_path: Path
     _commit(repo, release.VERSION_FILE.as_posix(), '__version__ = "1.0.0"\n', "chore: undo cut")
     _release(repo)
 
-    ok, reason = reuse.reusable(repo, "v1.0.1", green=lambda sha: sha == green)
+    ok, reason = reuse.reusable(repo, "v1.0.1", green=lambda sha: sha == green, exact=_never)
 
     assert not ok
     assert "changes more than the ledger and the release files" in reason
@@ -108,7 +197,7 @@ def test_a_merge_after_the_green_run_needs_the_full_checks(tmp_path: Path) -> No
     _git(repo, "merge", "-q", "--no-ff", "-m", "chore: merge", "side")
     _release(repo)
 
-    ok, _ = reuse.reusable(repo, "v1.0.1", green=lambda sha: sha == green)
+    ok, _ = reuse.reusable(repo, "v1.0.1", green=lambda sha: sha == green, exact=_never)
 
     assert not ok
 
@@ -117,7 +206,7 @@ def test_a_tag_on_any_other_commit_needs_the_full_checks(tmp_path: Path) -> None
     repo, green = _repo(tmp_path)
     _git(repo, "tag", "v1.0.1")
 
-    ok, reason = reuse.reusable(repo, "v1.0.1", green=lambda sha: sha == green)
+    ok, reason = reuse.reusable(repo, "v1.0.1", green=lambda sha: sha == green, exact=_never)
 
     assert not ok
     assert "does not point at a release commit" in reason
@@ -127,7 +216,7 @@ def test_a_release_commit_that_changes_code_needs_the_full_checks(tmp_path: Path
     repo, green = _repo(tmp_path)
     _release(repo, "src/basicly/cli.py")
 
-    ok, reason = reuse.reusable(repo, "v1.0.1", green=lambda sha: sha == green)
+    ok, reason = reuse.reusable(repo, "v1.0.1", green=lambda sha: sha == green, exact=_never)
 
     assert not ok
     assert "src/basicly/cli.py" in reason
@@ -145,7 +234,7 @@ def test_release_reuse_accepts_only_the_named_tracker_bootstrap_pin(
     _commit(repo, path, 'SOURCE = "basicly-1.0.1.whl"\n', release.COMMIT_SUBJECT)
     _git(repo, "tag", "v1.0.1")
 
-    ok, reason = reuse.reusable(repo, "v1.0.1", green=lambda sha: sha == green)
+    ok, reason = reuse.reusable(repo, "v1.0.1", green=lambda sha: sha == green, exact=_never)
 
     assert ok is expected, reason
     if not expected:
