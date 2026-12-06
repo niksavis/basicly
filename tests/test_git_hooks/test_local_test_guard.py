@@ -87,6 +87,19 @@ def test_several_test_files_pass_only_when_git_shows_each_as_changed() -> None:
     assert "1 of them unchanged" in str(rule.refusal(command, frozenset({"tests/test_a.py"})))
 
 
+def _hook(payload: dict[str, Any]) -> subprocess.CompletedProcess[str]:
+    agent = "copilot" if "toolName" in payload else "claude"
+    agent = "codex" if "hook_event_name" in payload else agent
+    return subprocess.run(  # nosec B603
+        [sys.executable, str(HOOKS / "guard.py"), agent, "pre"],
+        input=json.dumps(payload),
+        capture_output=True,
+        text=True,
+        encoding="utf-8",
+        check=False,
+    )
+
+
 def test_the_hook_blocks_a_bash_call_and_prints_the_allowed_command(tmp_path: Path) -> None:
     payload = {
         "tool_name": "Bash",
@@ -94,14 +107,7 @@ def test_the_hook_blocks_a_bash_call_and_prints_the_allowed_command(tmp_path: Pa
         "cwd": str(tmp_path),
     }
 
-    done = subprocess.run(  # nosec B603
-        [sys.executable, str(HOOKS / "local-test-guard.py")],
-        input=json.dumps(payload),
-        capture_output=True,
-        text=True,
-        encoding="utf-8",
-        check=False,
-    )
+    done = _hook(payload)
 
     assert done.returncode == 2
     assert "pytest with no test file runs the whole suite" in done.stderr
@@ -153,17 +159,6 @@ def test_a_planned_review_command_names_its_test_file() -> None:
     assert _rule()._planned_commands(review) == ["tests/test_a.py"]
 
 
-def _hook(payload: dict[str, Any]) -> subprocess.CompletedProcess[str]:
-    return subprocess.run(  # nosec B603
-        [sys.executable, str(HOOKS / "local-test-guard.py")],
-        input=json.dumps(payload),
-        capture_output=True,
-        text=True,
-        encoding="utf-8",
-        check=False,
-    )
-
-
 def test_a_codex_shell_call_is_refused_with_the_claude_text(tmp_path: Path) -> None:
     done = _hook({
         "hook_event_name": "PreToolUse",
@@ -185,10 +180,9 @@ def test_a_copilot_shell_call_is_denied_with_the_same_reason(
     done = _hook({"toolName": "bash", "toolArgs": arguments, "cwd": str(tmp_path)})
     decision = json.loads(done.stdout)
 
-    assert done.returncode == 2
+    assert done.returncode == 0
     assert decision["permissionDecision"] == "deny"
     assert "pytest with no test file runs the whole suite" in decision["permissionDecisionReason"]
-    assert decision["permissionDecisionReason"] == done.stderr.strip()
 
 
 def test_a_copilot_call_of_another_tool_passes(tmp_path: Path) -> None:

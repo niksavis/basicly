@@ -9,8 +9,9 @@ from pathlib import Path
 import pytest
 
 from basicly import hooks, lefthook_binary, lefthook_config
-from basicly.catalog import bundled_catalog_root
 from tests.native_hooks import invoke, repository
+
+GENERATED_GUARD = Path(__file__).parent / "fixtures" / "hooks" / "protect_generated_hook.py"
 
 
 @pytest.fixture(autouse=True)
@@ -229,7 +230,7 @@ def test_consumer_exclusion_keeps_filename_gate_semantics(tmp_path: Path, exclud
 def test_codex_patch_blocks_every_affected_generated_path(tmp_path: Path, operation: str) -> None:
     repo = repository(tmp_path)
     source = repo / ".basicly/core/hooks"
-    shutil.copyfile(bundled_catalog_root() / "hooks/protect-generated.py", source / "guard.py")
+    shutil.copyfile(GENERATED_GUARD, source / "guard.py")
     spec = hooks.HookSpec("guard", "guard.py", "pretooluse", manager="codex", matcher="apply_patch")
     lefthook_config.sync_config(repo, [spec], ".basicly/core/hooks")
     nested = repo / "nested"

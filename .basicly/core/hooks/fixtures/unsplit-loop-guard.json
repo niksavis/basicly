@@ -42,5 +42,49 @@
       "cwd": "."
     },
     "expect": "allow"
+  },
+  {
+    "name": "script test: the loop that filed the record",
+    "payload": {
+      "tool_name": "Bash",
+      "tool_input": {
+        "command": "MOVE=\"tool-ast-grep tool-curl tool-fd tool-git tool-jq tool-ripgrep tool-sd tool-shellcheck tool-tmux tool-tree tool-typos tool-uv tool-wget tool-xh tool-yq\" && for s in $MOVE; do\n  f=\".basicly/core/skills/$s/skill.yaml\"\n  grep -q '^invocation: model$' \"$f\" || { echo \"MISS $s\"; continue; }\n  sd '^invocation: model$' 'invocation: user' \"$f\"\ndone"
+      },
+      "cwd": "."
+    },
+    "expect": "block"
+  },
+  {
+    "name": "script test: a scalar then a loop over it",
+    "payload": {
+      "tool_name": "Bash",
+      "tool_input": {
+        "command": "V=\"a b c\"; for x in $V; do echo $x; done"
+      },
+      "cwd": "."
+    },
+    "expect": "block"
+  },
+  {
+    "name": "script test: two scalars each looped",
+    "payload": {
+      "tool_name": "Bash",
+      "tool_input": {
+        "command": "A=\"1 2\"\nB=\"3 4\"\nfor i in $A; do :; done\nfor j in ${B}; do :; done"
+      },
+      "cwd": "."
+    },
+    "expect": "block"
+  },
+  {
+    "name": "script test: a braced scalar looped",
+    "payload": {
+      "tool_name": "Bash",
+      "tool_input": {
+        "command": "V=\"a b\"\nfor x in ${V}; do echo $x; done"
+      },
+      "cwd": "."
+    },
+    "expect": "block"
   }
 ]

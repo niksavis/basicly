@@ -45,34 +45,34 @@ basicly-claude-pretooluse:
         BASICLY_HOOK_SPECS: '[{"id": "tier-injection", "script": ".basicly/core/hooks/../kit/tier/claude_tier_hook.py",
           "stage": "pretooluse", "pass_filenames": false, "always_run": false, "files":
           "", "manager": "claude", "technologies": [], "matcher": "Agent", "dispatch":
-          "guard"}, {"id": "protect-generated", "script": ".basicly/core/hooks/protect-generated.py",
+          "guard"}, {"id": "protect-generated", "script": ".basicly/core/hooks/guard.py",
           "stage": "pretooluse", "pass_filenames": false, "always_run": false, "files":
           "", "manager": "claude", "technologies": [], "matcher": "", "dispatch":
-          "guard"}, {"id": "unsplit-loop-guard", "script": ".basicly/core/hooks/unsplit-loop-guard.py",
+          "guard"}, {"id": "unsplit-loop-guard", "script": ".basicly/core/hooks/guard.py",
           "stage": "pretooluse", "pass_filenames": false, "always_run": false, "files":
           "", "manager": "claude", "technologies": [], "matcher": "Bash", "dispatch":
-          "guard"}, {"id": "pipe-status-guard", "script": ".basicly/core/hooks/pipe-status-guard.py",
+          "guard"}, {"id": "pipe-status-guard", "script": ".basicly/core/hooks/guard.py",
           "stage": "pretooluse", "pass_filenames": false, "always_run": false, "files":
           "", "manager": "claude", "technologies": [], "matcher": "Bash", "dispatch":
-          "guard"}, {"id": "pkill-self-match", "script": ".basicly/core/hooks/pkill-self-match.py",
+          "guard"}, {"id": "pkill-self-match", "script": ".basicly/core/hooks/guard.py",
           "stage": "pretooluse", "pass_filenames": false, "always_run": false, "files":
           "", "manager": "claude", "technologies": [], "matcher": "Bash", "dispatch":
-          "guard"}, {"id": "lefthook-guard", "script": ".basicly/core/hooks/lefthook-guard.py",
+          "guard"}, {"id": "lefthook-guard", "script": ".basicly/core/hooks/guard.py",
           "stage": "pretooluse", "pass_filenames": false, "always_run": false, "files":
           "", "manager": "claude", "technologies": [], "matcher": "Bash", "dispatch":
-          "guard"}, {"id": "bare-var-guard", "script": ".basicly/core/hooks/bare-var-guard.py",
+          "guard"}, {"id": "bare-var-guard", "script": ".basicly/core/hooks/guard.py",
           "stage": "pretooluse", "pass_filenames": false, "always_run": false, "files":
           "", "manager": "claude", "technologies": [], "matcher": "Bash", "dispatch":
-          "guard"}, {"id": "rg-replace-guard", "script": ".basicly/core/hooks/rg-replace-guard.py",
+          "guard"}, {"id": "rg-replace-guard", "script": ".basicly/core/hooks/guard.py",
           "stage": "pretooluse", "pass_filenames": false, "always_run": false, "files":
           "", "manager": "claude", "technologies": [], "matcher": "Bash", "dispatch":
-          "guard"}, {"id": "discard-guard", "script": ".basicly/core/hooks/discard-guard.py",
+          "guard"}, {"id": "discard-guard", "script": ".basicly/core/hooks/guard.py",
           "stage": "pretooluse", "pass_filenames": false, "always_run": false, "files":
           "", "manager": "claude", "technologies": [], "matcher": "Bash", "dispatch":
-          "guard"}, {"id": "credential-read-guard", "script": ".basicly/core/hooks/credential-read-guard.py",
+          "guard"}, {"id": "credential-read-guard", "script": ".basicly/core/hooks/guard.py",
           "stage": "pretooluse", "pass_filenames": false, "always_run": false, "files":
           "", "manager": "claude", "technologies": [], "matcher": "Bash|PowerShell|Read|Grep",
-          "dispatch": "guard"}, {"id": "local-test-guard", "script": ".basicly/core/hooks/local-test-guard.py",
+          "dispatch": "guard"}, {"id": "local-test-guard", "script": ".basicly/core/hooks/guard.py",
           "stage": "pretooluse", "pass_filenames": false, "always_run": false, "files":
           "", "manager": "claude", "technologies": [], "matcher": "Bash|PowerShell",
           "dispatch": "guard"}, {"id": "headroom-guard", "script": ".basicly/core/hooks/headroom-guard.py",
@@ -91,13 +91,13 @@ basicly-codex-pretooluse:
         UV_PYTHON: '>=3.14'
         PYTHONUTF8: '1'
         PYTHONIOENCODING: utf-8
-        BASICLY_HOOK_SPECS: '[{"id": "protect-generated-codex", "script": ".basicly/core/hooks/protect-generated.py",
+        BASICLY_HOOK_SPECS: '[{"id": "protect-generated-codex", "script": ".basicly/core/hooks/guard.py",
           "stage": "pretooluse", "pass_filenames": false, "always_run": false, "files":
           "", "manager": "codex", "technologies": [], "matcher": "apply_patch", "dispatch":
-          "guard"}, {"id": "credential-read-guard-codex", "script": ".basicly/core/hooks/credential-read-guard.py",
+          "guard"}, {"id": "credential-read-guard-codex", "script": ".basicly/core/hooks/guard.py",
           "stage": "pretooluse", "pass_filenames": false, "always_run": false, "files":
           "", "manager": "codex", "technologies": [], "matcher": "Bash", "dispatch":
-          "guard"}, {"id": "local-test-guard-codex", "script": ".basicly/core/hooks/local-test-guard.py",
+          "guard"}, {"id": "local-test-guard-codex", "script": ".basicly/core/hooks/guard.py",
           "stage": "pretooluse", "pass_filenames": false, "always_run": false, "files":
           "", "manager": "codex", "technologies": [], "matcher": "Bash", "dispatch":
           "guard"}]'
@@ -215,10 +215,10 @@ basicly-copilot-pretooluse:
         UV_PYTHON: '>=3.14'
         PYTHONUTF8: '1'
         PYTHONIOENCODING: utf-8
-        BASICLY_HOOK_SPECS: '[{"id": "credential-read-guard-copilot", "script": ".basicly/core/hooks/credential-read-guard.py",
+        BASICLY_HOOK_SPECS: '[{"id": "credential-read-guard-copilot", "script": ".basicly/core/hooks/guard.py",
           "stage": "pretooluse", "pass_filenames": false, "always_run": false, "files":
           "", "manager": "copilot", "technologies": [], "matcher": "", "dispatch":
-          "guard"}, {"id": "local-test-guard-copilot", "script": ".basicly/core/hooks/local-test-guard.py",
+          "guard"}, {"id": "local-test-guard-copilot", "script": ".basicly/core/hooks/guard.py",
           "stage": "pretooluse", "pass_filenames": false, "always_run": false, "files":
           "", "manager": "copilot", "technologies": [], "matcher": "", "dispatch":
           "guard"}]'

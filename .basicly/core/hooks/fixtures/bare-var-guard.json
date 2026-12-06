@@ -42,5 +42,49 @@
       "cwd": "."
     },
     "expect": "allow"
+  },
+  {
+    "name": "script test: recorded trap 1",
+    "payload": {
+      "tool_name": "Bash",
+      "tool_input": {
+        "command": "W=\"uv run basicly tracker write --\"; $W dep add basicly-hymq99 basicly-1bsfx3 -t blocks"
+      },
+      "cwd": "."
+    },
+    "expect": "block"
+  },
+  {
+    "name": "script test: recorded trap 2",
+    "payload": {
+      "tool_name": "Bash",
+      "tool_input": {
+        "command": "B=/repo; R=\"uv run --project $B --directory /tmp/s basicly tracker write --\"; $R update wpc-1"
+      },
+      "cwd": "."
+    },
+    "expect": "block"
+  },
+  {
+    "name": "script test: recorded trap 3",
+    "payload": {
+      "tool_name": "Bash",
+      "tool_input": {
+        "command": "S=/tmp/s; G=\"git -C $S/consumer -c user.email=t@example.invalid\"; $G commit -qam \"attr\""
+      },
+      "cwd": "."
+    },
+    "expect": "block"
+  },
+  {
+    "name": "script test: recorded trap 4",
+    "payload": {
+      "tool_name": "Bash",
+      "tool_input": {
+        "command": "C=/tmp/s/consumer; G=\"git -C $C -c user.name=t\"; $G merge -q --no-edit agent-b"
+      },
+      "cwd": "."
+    },
+    "expect": "block"
   }
 ]

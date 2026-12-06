@@ -25,7 +25,7 @@ hooks:
     dispatch: guard
   - id: protect-generated-codex
     description: Block every generated-file path affected by a Codex patch.
-    script: protect-generated.py
+    script: guard.py
     stage: pretooluse
     manager: codex
     matcher: apply_patch
@@ -165,7 +165,7 @@ hooks:
     pass_filenames: false
   - id: protect-generated
     description: "Block agent edits to basicly-generated files (Claude Code PreToolUse hook)."
-    script: protect-generated.py
+    script: guard.py
     stage: pretooluse
     manager: claude
     dispatch: guard
@@ -174,7 +174,7 @@ hooks:
   # and exits 0 (basicly-m2g3). Guidance that must bind becomes a hook.
   - id: unsplit-loop-guard
     description: "Refuse a for-loop over an unsplit scalar (Claude Code PreToolUse hook, basicly-m2g3)."
-    script: unsplit-loop-guard.py
+    script: guard.py
     stage: pretooluse
     manager: claude
     matcher: Bash
@@ -188,21 +188,21 @@ hooks:
   # idiom, or it becomes noise and gets switched off.
   - id: pipe-status-guard
     description: "Refuse reading a pipeline's exit status when a filter ends it (PreToolUse, xkqxp9)."
-    script: pipe-status-guard.py
+    script: guard.py
     stage: pretooluse
     manager: claude
     matcher: Bash
     dispatch: guard
   - id: pkill-self-match
     description: "Refuse pkill -f or pgrep -f whose pattern matches the command's own shell (PreToolUse, pm1dzrp)."
-    script: pkill-self-match.py
+    script: guard.py
     stage: pretooluse
     manager: claude
     matcher: Bash
     dispatch: guard
   - id: lefthook-guard
     description: "Refuse a bare lefthook run or install that rewrites the shared git hooks (PreToolUse, qpr2xmr.3.32)."
-    script: lefthook-guard.py
+    script: guard.py
     stage: pretooluse
     manager: claude
     matcher: Bash
@@ -216,7 +216,7 @@ hooks:
   # is deliberate, so the missing quotes are the discriminator.
   - id: bare-var-guard
     description: "Refuse a command whose head is a bare `$VAR` that same command assigned a phrase."
-    script: bare-var-guard.py
+    script: guard.py
     stage: pretooluse
     manager: claude
     matcher: Bash
@@ -231,55 +231,55 @@ hooks:
   # tried first; it lost the always-on budget contest and would not have bound anyway.
   - id: rg-replace-guard
     description: "Refuse an `rg` short-flag cluster that swallows `-r`'s replacement value."
-    script: rg-replace-guard.py
+    script: guard.py
     stage: pretooluse
     manager: claude
     matcher: Bash
     dispatch: guard
   - id: discard-guard
     description: "Refuse a shell command that discards uncommitted work unless it names a fresh approval (basicly-qpr2xmr.3.24), and refuse any force-push and name the pr/ branch route (basicly-0xbq6hb)."
-    script: discard-guard.py
+    script: guard.py
     stage: pretooluse
     manager: claude
     matcher: Bash
     dispatch: guard
   - id: credential-read-guard
     description: "Refuse a Bash command, Read or Grep that reads a credential store such as ~/.copilot/config.json, and name the safe login checks (basicly-i0yyjj1)."
-    script: credential-read-guard.py
+    script: guard.py
     stage: pretooluse
     manager: claude
     matcher: Bash|PowerShell|Read|Grep
     dispatch: guard
   - id: credential-read-guard-codex
     description: "Refuse a Codex shell command that reads a credential store (basicly-i0yyjj1)."
-    script: credential-read-guard.py
+    script: guard.py
     stage: pretooluse
     manager: codex
     matcher: Bash
     dispatch: guard
   - id: credential-read-guard-copilot
     description: "Refuse a Copilot shell command or file view that reads a credential store (basicly-i0yyjj1)."
-    script: credential-read-guard.py
+    script: guard.py
     stage: pretooluse
     manager: copilot
     dispatch: guard
   - id: local-test-guard
     description: "Refuse a local test set: pytest with no file, a folder or several unchanged files, npm test with no file, basicly verify --mode full and basicly consumer-proof (basicly-1513mc2)."
-    script: local-test-guard.py
+    script: guard.py
     stage: pretooluse
     manager: claude
     matcher: Bash|PowerShell
     dispatch: guard
   - id: local-test-guard-codex
     description: "Refuse a local test set in a Codex session, whose shell tool hooks see as Bash (basicly-1co00la)."
-    script: local-test-guard.py
+    script: guard.py
     stage: pretooluse
     manager: codex
     matcher: Bash
     dispatch: guard
   - id: local-test-guard-copilot
     description: "Refuse a local test set in a Copilot session; the script reads its bash or powershell tool (basicly-1co00la)."
-    script: local-test-guard.py
+    script: guard.py
     stage: pretooluse
     manager: copilot
     dispatch: guard
