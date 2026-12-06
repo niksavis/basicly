@@ -1,0 +1,1 @@
+- Copilot now runs every tool-call check that fits its tools through `guard.py` and sees each refusal reason. Its three hook files in `.github/hooks/` become one, `basicly.json`. Copilot denies every tool call when `python3` (Windows: `py -3.14`) is missing or older than 3.14; install Python 3.14 (basicly-p2eti4a.29294).

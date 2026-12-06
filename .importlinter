@@ -62,6 +62,7 @@ layers =
     pytest_dependencies
     pyright_inputs
     task_context
+    copilot_hooks
     claude_settings | codex_hooks | codex_permissions | runner
     context_window
     markdownlint
