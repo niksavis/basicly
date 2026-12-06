@@ -68,7 +68,8 @@ def claude(folder: Path, since: datetime) -> Tally:
         for item in content if isinstance(content, list) else []:
             if not isinstance(item, dict) or item.get("type") != "tool_use":
                 continue
-            given = item.get("input") if isinstance(item.get("input"), dict) else {}
+            raw = item.get("input")
+            given: dict = raw if isinstance(raw, dict) else {}
             if item.get("name") == "Skill":
                 tally.skills[str(given.get("skill", ""))] += 1
             elif item.get("name") in {"Agent", "Task"}:

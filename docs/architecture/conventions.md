@@ -257,6 +257,10 @@ The [meta harness note](../research/meta-harness.md) gives the state of basicly-
 self-improving loop of basicly-1dpggot with its cut plan, and the deepseek concepts not yet built
 (basicly-upnhikm). It is evidence for planning, not a specification.
 
+The [skill use count](../research/skill-use-2026-12-06.md) counts skill loads and agent starts in
+four weeks of session logs (basicly-p2eti4a.51010). It is evidence for the skill cuts of E5, not a
+specification.
+
 **Three companion files sit beside the architecture document, and none is reference
 material.**
 
