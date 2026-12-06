@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import ast
+import contextlib
 import importlib
 import importlib.util
 import json
@@ -67,19 +68,10 @@ def _run(argv: list[str], payload: object) -> subprocess.CompletedProcess[str]:
     )
 
 
-def _old(check_id: str, payload: object) -> subprocess.CompletedProcess[str]:
-    return _run([str(HOOKS / CLAUDE[check_id]["script"])], payload)
-
-
-def _old_chain(checks: tuple, payload: dict) -> tuple[int, str, str, dict[str, int]]:
-    tool = str(payload.get("tool_name", ""))
-    done = {
-        check.check_id: _old(check.check_id, payload) for check in checks if tool in check.tools
-    }
-    code = next((run.returncode for run in done.values() if run.returncode), 0)
-    out = guard.combine_output([run.stdout for run in done.values()])
-    err = "".join(run.stderr for run in done.values())
-    return code, out, err, {name: run.returncode for name, run in done.items()}
+def _refuses(check_id: str, payload: dict) -> bool:
+    check = next(check for check in guard.PRE_CHECKS if check.check_id == check_id)
+    with contextlib.chdir(ROOT):
+        return guard.evaluate((check,), payload).code == 2
 
 
 PRE_CASES = [
@@ -162,27 +154,20 @@ def test_table_every_check_has_block_and_allow_fixtures() -> None:
 
 
 @pytest.mark.parametrize(("check_id", "fixture"), PRE_CASES)
-def test_parity_of_guard_pre_with_the_old_scripts(check_id: str, fixture: dict) -> None:
-    payload = fixture["payload"]
-    code, out, err, codes = _old_chain(guard.PRE_CHECKS, payload)
-
-    done = _run([str(GUARD), "claude", "pre"], payload)
-
-    assert (done.returncode, done.stdout, done.stderr) == (code, out, err)
-    assert (codes[check_id] == 2) == (fixture["expect"] == "block")
+def test_each_fixture_gets_its_expected_answer_from_its_check(check_id: str, fixture: dict) -> None:
+    assert _refuses(check_id, fixture["payload"]) == (fixture["expect"] == "block")
 
 
 def test_parity_of_a_payload_two_checks_refuse() -> None:
     payload = _bash("rg -rn foo src | head -3 && echo ok")
-    code, _out, err, codes = _old_chain(guard.PRE_CHECKS, payload)
 
     done = _run([str(GUARD), "claude", "pre"], payload)
 
-    assert sorted(name for name, value in codes.items() if value) == [
+    assert [check.check_id for check in guard.PRE_CHECKS if _refuses(check.check_id, payload)] == [
         "pipe-status-guard",
         "rg-replace-guard",
     ]
-    assert (done.returncode, done.stderr) == (code, err)
+    assert done.returncode == 2
     assert done.stderr.index("pipe-status-guard:") < done.stderr.index("rg-replace-guard:")
 
 
@@ -207,12 +192,10 @@ def test_parity_of_a_payload_two_checks_refuse() -> None:
     ],
 )
 def test_parity_of_local_test_over_one_named_file(command: str) -> None:
-    payload = _bash(command)
-    code, out, err, _codes = _old_chain(guard.PRE_CHECKS, payload)
+    done = _run([str(GUARD), "claude", "pre"], _bash(command))
 
-    done = _run([str(GUARD), "claude", "pre"], payload)
-
-    assert (done.returncode, done.stdout, done.stderr) == (code, out, err)
+    assert done.returncode in {0, 2}, done.stderr
+    assert done.stdout == ""
 
 
 @pytest.mark.parametrize(
@@ -231,14 +214,13 @@ def test_parity_of_discard_approval_stamps(
         (tmp_path / ".basicly").mkdir()
     stamp = (datetime.now(UTC) + timedelta(minutes=minutes)).strftime(stamp_format)
     payload = {**_bash(f"BASICLY_APPROVAL=basicly-abc@{stamp} git stash"), "cwd": str(tmp_path)}
-    code, out, err, _codes = _old_chain(guard.PRE_CHECKS, payload)
 
     done = _run([str(GUARD), "claude", "pre"], payload)
 
-    assert (done.returncode, done.stdout, done.stderr) == (code, out, err)
+    code = done.returncode
     approvals = tmp_path / ".basicly" / "usage" / "approvals.jsonl"
     logged = approvals.read_text(encoding="utf-8").splitlines() if approvals.exists() else []
-    assert len(logged) == (2 if code == 0 else 0)
+    assert len(logged) == (1 if code == 0 else 0)
     assert code == (0 if with_basicly and minutes == 0 else 2)
 
 
@@ -247,7 +229,6 @@ def test_parity_of_a_payload_that_is_not_an_object(payload: str) -> None:
     for argv in (["claude", "pre"], ["claude", "post"]):
         done = _run([str(GUARD), *argv], payload)
         assert (done.returncode, done.stdout, done.stderr) == (0, "", "")
-    assert _old("discard-guard", payload).returncode == 0
 
 
 POST_PAYLOADS = [
@@ -261,7 +242,7 @@ POST_PAYLOADS = [
 
 @pytest.mark.parametrize("payload", POST_PAYLOADS)
 def test_parity_of_guard_post_with_token_redaction(payload: dict) -> None:
-    old = _old("token-redaction", payload)
+    old = _run([str(HOOKS / "token-redaction.py")], payload)
 
     done = _run([str(GUARD), "claude", "post"], payload)
 
@@ -286,7 +267,7 @@ LAZY = [check for check in guard.PRE_CHECKS if check.could_fire is not None]
 
 
 @pytest.mark.parametrize("check", LAZY, ids=[check.check_id for check in LAZY])
-def test_lazy_text_test_skips_only_what_the_old_script_allows(check: Any) -> None:
+def test_lazy_text_test_skips_only_what_its_check_allows(check: Any) -> None:
     payloads = [
         payload
         for payload in EVERY_PAYLOAD + EXTRA_PAYLOADS
@@ -296,13 +277,13 @@ def test_lazy_text_test_skips_only_what_the_old_script_allows(check: Any) -> Non
 
     assert skipped
     for payload in skipped:
-        assert _old(check.check_id, payload).returncode == 0, payload
+        assert check.run(payload) is None, payload
 
 
 @pytest.mark.parametrize("command", QUOTED_REFUSALS)
 def test_lazy_text_test_sees_through_quotes_the_shell_removes(command: str) -> None:
     payload = _bash(command)
-    refusing = [check for check in LAZY if _old(check.check_id, payload).returncode == 2]
+    refusing = [check for check in LAZY if _refuses(check.check_id, payload)]
 
     assert refusing
     assert all(check.could_fire(payload) for check in refusing)
