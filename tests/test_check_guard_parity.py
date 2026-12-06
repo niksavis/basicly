@@ -1,0 +1,82 @@
+from __future__ import annotations
+
+import importlib.util
+import json
+import subprocess
+import sys
+from pathlib import Path
+from types import ModuleType
+
+import pytest
+
+REPO_ROOT = Path(__file__).resolve().parent.parent
+SCRIPT = REPO_ROOT / ".scripts" / "check_guard_parity.py"
+GUARD = REPO_ROOT / ".basicly" / "core" / "hooks" / "guard.py"
+
+
+def _gate() -> ModuleType:
+    spec = importlib.util.spec_from_file_location("check_guard_parity_under_test", SCRIPT)
+    assert spec is not None
+    assert spec.loader is not None
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+@pytest.fixture
+def gate(monkeypatch: pytest.MonkeyPatch) -> ModuleType:
+    monkeypatch.chdir(REPO_ROOT)
+    return _gate()
+
+
+def test_every_refusal_is_refused_by_every_agent_that_has_its_tool(gate: ModuleType) -> None:
+    findings, counts, _skipped = gate.parity(gate.load_guard())
+
+    assert findings == []
+    assert all(counts[agent] > 0 for agent in gate.AGENTS)
+
+
+def test_a_check_that_one_agent_drops_is_reported_as_that_agent_allowing(
+    gate: ModuleType, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    guard = gate.load_guard()
+    kept = tuple(check for check in guard.CODEX_PRE_CHECKS if check.check_id != "discard-guard")
+    monkeypatch.setattr(guard, "CODEX_PRE_CHECKS", kept)
+
+    findings, _counts, _skipped = gate.parity(guard)
+
+    assert any("discard-guard" in line and ": codex allow what" in line for line in findings)
+
+
+def test_a_table_sample_that_no_claude_deny_pattern_matches_is_reported(
+    gate: ModuleType, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    guard = gate.load_guard()
+    rules = sys.modules["guard_shell"].RULES
+    monkeypatch.setitem(rules["force_push"], "claude", ["Bash(git push --mirror*)"])
+
+    findings, _counts, _skipped = gate.parity(guard)
+
+    expected = "guard_rules force_push 'git push -f origin main' matches no Claude deny pattern"
+    assert f"guard-parity: {expected}" in findings
+
+
+def test_guard_refuses_a_credential_read_from_the_claude_powershell_tool(tmp_path: Path) -> None:
+    payload = {
+        "hook_event_name": "PreToolUse",
+        "tool_name": "PowerShell",
+        "tool_input": {"command": "Get-Content ~/.codex/auth.json", "description": "read"},
+        "cwd": str(tmp_path),
+    }
+
+    run = subprocess.run(
+        [sys.executable, str(GUARD), "claude", "pre"],
+        input=json.dumps(payload),
+        capture_output=True,
+        text=True,
+        check=False,
+        cwd=tmp_path,
+    )
+
+    assert run.returncode == 2
+    assert "credential-read-guard: refusing" in run.stderr

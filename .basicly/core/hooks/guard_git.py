@@ -7,6 +7,7 @@ from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
 from guard_shell import (
+    RULES,
     Outcome,
     flat,
     refuse,
@@ -23,7 +24,7 @@ DG_APPROVAL = re.compile(
 )
 DG_APPROVAL_AGE = timedelta(minutes=60)
 DG_ASSIGNMENT = re.compile(r"^[A-Za-z_]\w*=")
-DG_FORCE = frozenset({"--force", "--force-with-lease", "--force-if-includes"})
+DG_FORCE = frozenset(RULES["force_push"]["flags"])
 DG_ADVICE = (
     "this discards uncommitted work and is an ask-first item; undo your own edit by "
     "editing the file back, or ask the Orchestrator. After an approval, name it as a prefix "
@@ -53,13 +54,14 @@ def dg_restores_files(args: list[str]) -> bool:
     return not staged or any(arg in {"--worktree", "-W"} for arg in args)
 
 
-DG_RULES: dict[str, Callable[[list[str]], bool]] = {
+DG_TESTS: dict[str, Callable[[list[str]], bool]] = {
     "checkout": lambda args: "--" in args,
     "restore": dg_restores_files,
     "stash": lambda args: not args or args[0] not in DG_STASH_READS,
     "reset": lambda args: "--hard" in args,
     "clean": lambda args: not any(arg == "--dry-run" or DG_CLEAN_DRY.match(arg) for arg in args),
 }
+DG_RULES = {name: DG_TESTS[name] for name in RULES["discard"]["subcommands"]}
 
 
 def dg_forces(words: list[str]) -> bool:

@@ -691,7 +691,7 @@ Measured from the projected files, and regenerated and gated on every commit:
 | Surface | size | cap | headroom | lines | line cap |
 | --- | --- | --- | --- | --- | --- |
 | `.claude/CLAUDE.md` (claude) | 75 bytes | 6144 | 6069 | 2 | 200 |
-| `AGENTS.md` (codex) | 4223 bytes | 6144 | 1921 | 65 | 320 |
+| `AGENTS.md` (codex) | 4248 bytes | 6144 | 1896 | 65 | 320 |
 
 <!-- docs-claims:end always-on-sizes -->
 
@@ -1476,7 +1476,7 @@ styles. The always-on size of each profile, measured from this repository's proj
 
 | Profile | families | `.claude/CLAUDE.md` | `AGENTS.md` |
 | --- | --- | --- | --- |
-| `full` | instructions, skills, output-styles, agents, hooks, tier, tracker, permissions | 75 bytes | 4223 bytes |
+| `full` | instructions, skills, output-styles, agents, hooks, tier, tracker, permissions | 75 bytes | 4248 bytes |
 | `gates-only` | hooks, tier, tracker, permissions | 0 bytes | 0 bytes |
 
 <!-- docs-claims:end profile-sizes -->
@@ -3946,11 +3946,11 @@ appended to `basicly.toml`'s own list rather than replacing it.
 
 | Mode | Checks | Where it runs |
 | --- | --- | --- |
-| fast | 17 | pre-commit and a local pre-push: format, lint and scans of the changed files, the layering contract and the document citations when their inputs change (basicly-2p7rfbd), plus the `local_only` checks that read records, which CI cannot run (basicly-1513mc2) |
-| full | 49 | continuous integration runs it with `--ci`, which skips the ten `local_only` checks that read tracker records; `basicly release-checks` runs those checks before a cut |
+| fast | 18 | pre-commit and a local pre-push: format, lint and scans of the changed files, the layering contract and the document citations when their inputs change (basicly-2p7rfbd), plus the `local_only` checks that read records, which CI cannot run (basicly-1513mc2) |
+| full | 50 | continuous integration runs it with `--ci`, which skips the ten `local_only` checks that read tracker records; `basicly release-checks` runs those checks before a cut |
 | staged | 3 | default direct verification of staged contents |
 
-The configuration declares 50 checks in total. They cover lint, format, three
+The configuration declares 51 checks in total. They cover lint, format, three
 platform-specific type-check passes, scoped hidden-tooling checks, a security scan, dead code, a wiring gate, the kit
 boundary, the layering contract, the test suite, all six projection drift checks, the
 documentation claim gates, the guidance wording tests that a fragment or projected instruction

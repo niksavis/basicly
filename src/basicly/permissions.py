@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import json
 import re
 from dataclasses import dataclass
 from pathlib import Path
@@ -10,6 +11,8 @@ from .catalog import bundled_catalog_root
 
 PERMISSIONS_DIRNAME = "permissions"
 PERMISSIONS_MANIFEST = "permissions.yaml"
+GUARD_RULES = Path("hooks") / "guard_rules.json"
+GUARD_KEY = "guard"
 
 CLAUDE_TARGET = "claude"
 PERMISSION_TARGETS = (CLAUDE_TARGET,)
@@ -77,17 +80,29 @@ def _entries(data: dict, section: str, manifest: Path, *, required: bool) -> lis
     return entries
 
 
+def guard_patterns(manifest: Path, family: str) -> tuple[tuple[str, ...], tuple[str, ...]]:
+    table_path = manifest.parent.parent / GUARD_RULES
+    table = json.loads(table_path.read_text(encoding="utf-8"))
+    entry = table.get(family)
+    if not isinstance(entry, dict):
+        raise ValueError(f"{manifest}: guard family '{family}' is not in {table_path.name}")
+    claude = [*entry.get("claude", []), *(f"Read(~/{store})" for store in entry.get("stores", []))]
+    return tuple(claude), tuple(entry.get("copilot", []))
+
+
 def load_deny_rules(permissions_dir: Path | None = None) -> list[DenyRule]:
     manifest, data = _read_manifest(permissions_dir)
     rules: list[DenyRule] = []
     for entry in _entries(data, "deny", manifest, required=True):
         rule = f"deny rule '{entry['id']}'"
+        family = entry.get(GUARD_KEY)
+        claude, copilot = guard_patterns(manifest, str(family)) if family else ((), ())
         rules.append(
             DenyRule(
                 id=str(entry["id"]),
                 description=str(entry["description"]),
-                claude=_str_list(entry, "claude", rule, manifest),
-                copilot=_str_list(entry, "copilot", rule, manifest),
+                claude=claude + _str_list(entry, "claude", rule, manifest),
+                copilot=copilot + _str_list(entry, "copilot", rule, manifest),
                 requires=_str_list(entry, "requires", rule, manifest),
             )
         )

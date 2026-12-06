@@ -157,22 +157,11 @@ deny:
       - "shell(rm -fr)"
   - id: force-push
     description: block force / lease-force pushes that rewrite remote history
-    claude:
-      - "Bash(git push --force*)"
-      - "Bash(git push --force-with-lease*)"
-      - "Bash(git push -f*)"
-      - "Bash(git push*--force*)"
-      - "Bash(git *push*--force*)"
-      - "Bash(git *push* -f*)"
-      # A + refspec is a force push. The rule names the remote, because the native probe on
-      # Claude Code 2.1.322 showed Bash(git *push* +*) also denies an ordinary push whose
-      # quoted argument holds " +" (basicly-f2zwd26).
-      - "Bash(git *push* origin +*)"
-      - "Bash(git *push* upstream +*)"
-    copilot:
-      - "shell(git push --force)"
-      - "shell(git push --force-with-lease)"
-      - "shell(git push -f)"
+    # The patterns come from force_push in hooks/guard_rules.json, the table the guard reads.
+    # A + refspec is a force push. Those rules name the remote, because the native probe on
+    # Claude Code 2.1.322 showed Bash(git *push* +*) also denies an ordinary push whose
+    # quoted argument holds " +" (basicly-f2zwd26).
+    guard: force_push
   - id: remote-delete
     description: block deletion of remote refs and GitHub releases repositories or runs
     claude:
@@ -215,16 +204,12 @@ deny:
       - "shell(git push --no-gpg-sign)"
   - id: destructive-git
     description: block hard reset, force clean, and history rewrites
+    # The reset and clean patterns come first from discard in hooks/guard_rules.json.
+    guard: discard
     claude:
-      - "Bash(git reset --hard*)"
-      - "Bash(git clean*-f*)"
-      - "Bash(git *reset*--hard*)"
-      - "Bash(git *clean*-f*)"
       - "Bash(git filter-branch*)"
       - "Bash(git filter-repo*)"
     copilot:
-      - "shell(git reset --hard)"
-      - "shell(git clean -f)"
       - "shell(git filter-branch)"
       - "shell(git filter-repo)"
   - id: env-read
@@ -249,8 +234,5 @@ deny:
       - "Edit(**/.env.*)"
   - id: credential-read
     description: block reading the credential stores of GitHub, Copilot, Claude Code and Codex
-    claude:
-      - "Read(~/.copilot/config.json)"
-      - "Read(~/.config/gh/hosts.yml)"
-      - "Read(~/.claude/.credentials.json)"
-      - "Read(~/.codex/auth.json)"
+    # Read(~/<store>) for each store of credential_read in hooks/guard_rules.json.
+    guard: credential_read

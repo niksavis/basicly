@@ -16,7 +16,7 @@ from basicly.hooks import HookSpec, claude_hook_specs, load_hook_specs
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 HOOKS = ".basicly/core/hooks"
-GUARD_MATCHER = "Bash|Edit|Write|MultiEdit|NotebookEdit|Read|Grep|Agent"
+GUARD_MATCHER = "Bash|PowerShell|Edit|Write|MultiEdit|NotebookEdit|Read|Grep|Agent"
 DEFAULT_WRITE = "Edit|Write|NotebookEdit"
 RUNTIME_PRE = (
     "uv run --no-project --no-python-downloads --python '>=3.14' python -X utf8 "

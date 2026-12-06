@@ -17,7 +17,6 @@ CLAUDE_NAMES = {
     "str_replace_editor": "Edit",
 }
 COPILOT_NAMES = {"Bash": "bash", "Read": "view", "Grep": "grep", "Edit": "edit", "Write": "create"}
-POWERSHELL_CHECKS = frozenset({"credential-read-guard", "local-test-guard"})
 PATH_TOOLS = frozenset({"Read", "Edit", "Write"})
 REFUSED = "guard: refused"
 FORMAT = "a refusal is exit 0 with one permissionDecision deny object on stdout"
@@ -28,8 +27,6 @@ def for_copilot(checks: tuple[Any, ...]) -> tuple[Any, ...]:
     found = []
     for check in checks:
         tools = tuple(tool for tool in check.tools if tool in known)
-        if "Bash" in tools and check.check_id in POWERSHELL_CHECKS:
-            tools = (*tools, "PowerShell")
         if tools:
             found.append(check._replace(tools=tools))
     return tuple(found)

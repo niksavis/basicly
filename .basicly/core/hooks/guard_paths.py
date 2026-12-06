@@ -5,6 +5,7 @@ import re
 from pathlib import Path
 
 from guard_shell import (
+    RULES,
     Outcome,
     deny_json,
     refuse,
@@ -76,12 +77,7 @@ def protect_generated(payload: dict) -> Outcome | None:
     )
 
 
-CR_STORES = (
-    ".copilot/config.json",
-    ".config/gh/hosts.yml",
-    ".claude/.credentials.json",
-    ".codex/auth.json",
-)
+CR_STORES = tuple(RULES["credential_read"]["stores"])
 CR_SHELL_TOOLS = frozenset({"bash", "powershell"})
 CR_PATH_FIELDS = {"read": ("file_path", "path"), "view": ("path", "file_path"), "grep": ("path",)}
 CR_NAMING_HEADS = frozenset({"ls", "stat", "test", "[", "[["})

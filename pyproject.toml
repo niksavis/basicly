@@ -101,7 +101,6 @@ ignore_names = [
   "can_leave_classify",
   "clear_overrides",
   "config_overrides",
-  "copilot",
   "dispatches",
   "do_POST",
   "error_tokens",

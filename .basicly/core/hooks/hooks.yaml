@@ -248,7 +248,7 @@ hooks:
     script: credential-read-guard.py
     stage: pretooluse
     manager: claude
-    matcher: Bash|Read|Grep
+    matcher: Bash|PowerShell|Read|Grep
     dispatch: guard
   - id: credential-read-guard-codex
     description: "Refuse a Codex shell command that reads a credential store (basicly-i0yyjj1)."
@@ -268,7 +268,7 @@ hooks:
     script: local-test-guard.py
     stage: pretooluse
     manager: claude
-    matcher: Bash
+    matcher: Bash|PowerShell
     dispatch: guard
   - id: local-test-guard-codex
     description: "Refuse a local test set in a Codex session, whose shell tool hooks see as Bash (basicly-1co00la)."

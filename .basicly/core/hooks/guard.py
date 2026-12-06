@@ -82,8 +82,10 @@ PRE_CHECKS: tuple[Check, ...] = (
     Check("bare-var-guard", ("Bash",), bare_var_guard),
     Check("rg-replace-guard", ("Bash",), rg_replace_guard),
     Check("discard-guard", ("Bash",), discard_guard, discard_guard_could_fire),
-    Check("credential-read-guard", ("Bash", "Read", "Grep"), credential_read_guard),
-    Check("local-test-guard", ("Bash",), local_test_guard, local_test_guard_could_fire),
+    Check("credential-read-guard", ("Bash", "PowerShell", "Read", "Grep"), credential_read_guard),
+    Check(
+        "local-test-guard", ("Bash", "PowerShell"), local_test_guard, local_test_guard_could_fire
+    ),
 )
 POST_CHECKS: tuple[Check, ...] = (
     Check("tool-usage", ("Bash", "Skill"), script_check("tool-usage.py")),

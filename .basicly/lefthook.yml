@@ -71,11 +71,11 @@ basicly-claude-pretooluse:
           "", "manager": "claude", "technologies": [], "matcher": "Bash", "dispatch":
           "guard"}, {"id": "credential-read-guard", "script": ".basicly/core/hooks/credential-read-guard.py",
           "stage": "pretooluse", "pass_filenames": false, "always_run": false, "files":
-          "", "manager": "claude", "technologies": [], "matcher": "Bash|Read|Grep",
+          "", "manager": "claude", "technologies": [], "matcher": "Bash|PowerShell|Read|Grep",
           "dispatch": "guard"}, {"id": "local-test-guard", "script": ".basicly/core/hooks/local-test-guard.py",
           "stage": "pretooluse", "pass_filenames": false, "always_run": false, "files":
-          "", "manager": "claude", "technologies": [], "matcher": "Bash", "dispatch":
-          "guard"}, {"id": "headroom-guard", "script": ".basicly/core/hooks/headroom-guard.py",
+          "", "manager": "claude", "technologies": [], "matcher": "Bash|PowerShell",
+          "dispatch": "guard"}, {"id": "headroom-guard", "script": ".basicly/core/hooks/headroom-guard.py",
           "stage": "pretooluse", "pass_filenames": false, "always_run": false, "files":
           "", "manager": "claude", "technologies": [], "matcher": "", "dispatch":
           "guard-project"}]'

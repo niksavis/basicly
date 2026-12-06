@@ -622,6 +622,19 @@ modes = ["full"]
 # as well as `full`: it reads the committed ledger, `changelog.d` and CHANGELOG.md, all
 # of which are already on disk.
 local_only = true
+
+[[verify.checks]]
+name = "guard-parity"
+command = ["uv", "run", "python", ".scripts/check_guard_parity.py"]
+modes = ["fast", "full"]
+inputs = [
+  ".basicly/core/hooks/**",
+  ".basicly/core/permissions/**",
+  "src/basicly/permissions.py",
+  ".scripts/check_guard_parity.py",
+  "uv.lock",
+]
+
 [[verify.checks]]
 name = "release-notes"
 command = ["uv", "run", "python", ".scripts/check_release_notes.py"]

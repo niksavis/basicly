@@ -3,9 +3,11 @@ from __future__ import annotations
 import json
 import re
 import shlex
+from pathlib import Path
 from typing import NamedTuple
 
 BLOCK_EXIT_CODE = 2
+RULES = json.loads(Path(__file__).with_name("guard_rules.json").read_text(encoding="utf-8"))
 
 
 class Outcome(NamedTuple):

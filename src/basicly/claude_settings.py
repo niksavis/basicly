@@ -35,7 +35,7 @@ PROJECT_DIR_PLACEHOLDER = "${CLAUDE_PROJECT_DIR}"
 HOOK_INTERPRETER = hook_python.COMMAND
 RUNTIME_SCRIPT = "lefthook-runtime.py"
 GUARD_SCRIPT = "guard.py"
-GUARD_MATCHER = "Bash|Edit|Write|MultiEdit|NotebookEdit|Read|Grep|Agent"
+GUARD_MATCHER = "Bash|PowerShell|Edit|Write|MultiEdit|NotebookEdit|Read|Grep|Agent"
 DEFAULT_WRITE_MATCHER = "Edit|Write|NotebookEdit"
 AGENT_HOOK_EVENTS = {
     "pretooluse": "PreToolUse",
