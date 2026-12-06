@@ -599,11 +599,6 @@ name = "waivers"
 command = ["uv", "run", "python", ".scripts/check_waivers.py"]
 modes = ["full"]
 
-[[verify.checks]]
-name = "guard-parity"
-command = ["uv", "run", "python", ".scripts/check_guard_parity.py"]
-modes = ["fast", "full"]
-
 # Release-note debt, as a per-record ratchet (basicly-7phc). `changelog.d` refuses a
 # fragment that is empty or misnamed, so every check it had bound on a fragment that
 # *exists*; nothing bound on a closed record that produced none, and absence is the one
@@ -627,6 +622,12 @@ modes = ["fast", "full"]
 # as well as `full`: it reads the committed ledger, `changelog.d` and CHANGELOG.md, all
 # of which are already on disk.
 local_only = true
+
+[[verify.checks]]
+name = "guard-parity"
+command = ["uv", "run", "python", ".scripts/check_guard_parity.py"]
+modes = ["fast", "full"]
+
 [[verify.checks]]
 name = "release-notes"
 command = ["uv", "run", "python", ".scripts/check_release_notes.py"]
