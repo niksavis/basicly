@@ -12,6 +12,8 @@ import pytest
 from basicly import codex_hooks, hooks, lefthook_config
 from basicly.catalog import bundled_catalog_root
 
+GENERATED_GUARD = Path(__file__).parent / "fixtures" / "hooks" / "protect_generated_hook.py"
+
 
 @pytest.fixture
 def repo(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
@@ -84,7 +86,7 @@ def test_runtime_only_repair_preserves_codex_configuration_and_generated_file_gu
     repo: Path,
 ) -> None:
     scripts = repo / ".basicly/core/hooks"
-    shutil.copyfile(bundled_catalog_root() / "hooks/protect-generated.py", scripts / "guard.py")
+    shutil.copyfile(GENERATED_GUARD, scripts / "guard.py")
     specs = [
         hooks.HookSpec("guard", "guard.py", "pretooluse", manager="codex", matcher="apply_patch")
     ]

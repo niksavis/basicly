@@ -40,7 +40,7 @@ module docstring, and gated by `.scripts/docs_claims.py`.
 | `tracker-fold` | `post-merge` | `git` | [`tracker-fold.py`](tracker-fold.py) | Report pending tracker shards after a merge without changing the repository. |
 | `orch-commit-note` | `post-commit` | `git` | [`orch-commit-note.py`](orch-commit-note.py) | Write the new commit's record and subject to the orchestrator session state. |
 | `tier-injection` | `pretooluse` | `claude` | [`../kit/tier/claude_tier_hook.py`](../kit/tier/claude_tier_hook.py) | Resolve a Claude spawn's declared model tier. |
-| `protect-generated-codex` | `pretooluse` | `codex` | [`protect-generated.py`](protect-generated.py) | Block every generated-file path affected by a Codex patch. |
+| `protect-generated-codex` | `pretooluse` | `codex` | [`guard.py`](guard.py) | Block every generated-file path affected by a Codex patch. |
 | `session-start-codex` | `sessionstart` | `codex` | [`session-start.py`](session-start.py) | Put the ledger's orientation in Codex's context at session open. |
 | `markdownlint` | `pre-commit` | `git` | [`markdownlint.py`](markdownlint.py) | Run markdownlint-cli2 through a node this script resolves itself (basicly-jr0l.14). |
 | `identity-guard` | `pre-commit` | `git` | [`identity-guard.py`](identity-guard.py) | Block commits made with an unconfigured or auto-derived git identity. |
@@ -57,20 +57,20 @@ module docstring, and gated by `.scripts/docs_claims.py`.
 | `tracker-commit-msg-script` | `commit-msg` | `git` | [`tracker-commit-msg.py`](tracker-commit-msg.py) | Validate that a commit message references an issue id the tracker holds. |
 | `tracker-claim-script` | `commit-msg` | `git` | [`tracker-claim.py`](tracker-claim.py) | Refuse a commit that changes files outside the ledger unless the committer holds a named record in progress. In a repository with no record, a commit with only the files that `basicly install` wrote passes. |
 | `pre-push-script` | `pre-push` | `git` | [`pre-push.py`](pre-push.py) | Run the fast checks for the pushed files before a push (the full checks under CI), and refuse a push that would race a landing. |
-| `protect-generated` | `pretooluse` | `claude` | [`protect-generated.py`](protect-generated.py) | Block agent edits to basicly-generated files (Claude Code PreToolUse hook). |
-| `unsplit-loop-guard` | `pretooluse` | `claude` | [`unsplit-loop-guard.py`](unsplit-loop-guard.py) | Refuse a for-loop over an unsplit scalar (Claude Code PreToolUse hook, basicly-m2g3). |
-| `pipe-status-guard` | `pretooluse` | `claude` | [`pipe-status-guard.py`](pipe-status-guard.py) | Refuse reading a pipeline's exit status when a filter ends it (PreToolUse, xkqxp9). |
-| `pkill-self-match` | `pretooluse` | `claude` | [`pkill-self-match.py`](pkill-self-match.py) | Refuse pkill -f or pgrep -f whose pattern matches the command's own shell (PreToolUse, pm1dzrp). |
-| `lefthook-guard` | `pretooluse` | `claude` | [`lefthook-guard.py`](lefthook-guard.py) | Refuse a bare lefthook run or install that rewrites the shared git hooks (PreToolUse, qpr2xmr.3.32). |
-| `bare-var-guard` | `pretooluse` | `claude` | [`bare-var-guard.py`](bare-var-guard.py) | Refuse a command whose head is a bare `$VAR` that same command assigned a phrase. |
-| `rg-replace-guard` | `pretooluse` | `claude` | [`rg-replace-guard.py`](rg-replace-guard.py) | Refuse an `rg` short-flag cluster that swallows `-r`'s replacement value. |
-| `discard-guard` | `pretooluse` | `claude` | [`discard-guard.py`](discard-guard.py) | Refuse a shell command that discards uncommitted work unless it names a fresh approval (basicly-qpr2xmr.3.24), and refuse any force-push and name the pr/ branch route (basicly-0xbq6hb). |
-| `credential-read-guard` | `pretooluse` | `claude` | [`credential-read-guard.py`](credential-read-guard.py) | Refuse a Bash command, Read or Grep that reads a credential store such as ~/.copilot/config.json, and name the safe login checks (basicly-i0yyjj1). |
-| `credential-read-guard-codex` | `pretooluse` | `codex` | [`credential-read-guard.py`](credential-read-guard.py) | Refuse a Codex shell command that reads a credential store (basicly-i0yyjj1). |
-| `credential-read-guard-copilot` | `pretooluse` | `copilot` | [`credential-read-guard.py`](credential-read-guard.py) | Refuse a Copilot shell command or file view that reads a credential store (basicly-i0yyjj1). |
-| `local-test-guard` | `pretooluse` | `claude` | [`local-test-guard.py`](local-test-guard.py) | Refuse a local test set: pytest with no file, a folder or several unchanged files, npm test with no file, basicly verify --mode full and basicly consumer-proof (basicly-1513mc2). |
-| `local-test-guard-codex` | `pretooluse` | `codex` | [`local-test-guard.py`](local-test-guard.py) | Refuse a local test set in a Codex session, whose shell tool hooks see as Bash (basicly-1co00la). |
-| `local-test-guard-copilot` | `pretooluse` | `copilot` | [`local-test-guard.py`](local-test-guard.py) | Refuse a local test set in a Copilot session; the script reads its bash or powershell tool (basicly-1co00la). |
+| `protect-generated` | `pretooluse` | `claude` | [`guard.py`](guard.py) | Block agent edits to basicly-generated files (Claude Code PreToolUse hook). |
+| `unsplit-loop-guard` | `pretooluse` | `claude` | [`guard.py`](guard.py) | Refuse a for-loop over an unsplit scalar (Claude Code PreToolUse hook, basicly-m2g3). |
+| `pipe-status-guard` | `pretooluse` | `claude` | [`guard.py`](guard.py) | Refuse reading a pipeline's exit status when a filter ends it (PreToolUse, xkqxp9). |
+| `pkill-self-match` | `pretooluse` | `claude` | [`guard.py`](guard.py) | Refuse pkill -f or pgrep -f whose pattern matches the command's own shell (PreToolUse, pm1dzrp). |
+| `lefthook-guard` | `pretooluse` | `claude` | [`guard.py`](guard.py) | Refuse a bare lefthook run or install that rewrites the shared git hooks (PreToolUse, qpr2xmr.3.32). |
+| `bare-var-guard` | `pretooluse` | `claude` | [`guard.py`](guard.py) | Refuse a command whose head is a bare `$VAR` that same command assigned a phrase. |
+| `rg-replace-guard` | `pretooluse` | `claude` | [`guard.py`](guard.py) | Refuse an `rg` short-flag cluster that swallows `-r`'s replacement value. |
+| `discard-guard` | `pretooluse` | `claude` | [`guard.py`](guard.py) | Refuse a shell command that discards uncommitted work unless it names a fresh approval (basicly-qpr2xmr.3.24), and refuse any force-push and name the pr/ branch route (basicly-0xbq6hb). |
+| `credential-read-guard` | `pretooluse` | `claude` | [`guard.py`](guard.py) | Refuse a Bash command, Read or Grep that reads a credential store such as ~/.copilot/config.json, and name the safe login checks (basicly-i0yyjj1). |
+| `credential-read-guard-codex` | `pretooluse` | `codex` | [`guard.py`](guard.py) | Refuse a Codex shell command that reads a credential store (basicly-i0yyjj1). |
+| `credential-read-guard-copilot` | `pretooluse` | `copilot` | [`guard.py`](guard.py) | Refuse a Copilot shell command or file view that reads a credential store (basicly-i0yyjj1). |
+| `local-test-guard` | `pretooluse` | `claude` | [`guard.py`](guard.py) | Refuse a local test set: pytest with no file, a folder or several unchanged files, npm test with no file, basicly verify --mode full and basicly consumer-proof (basicly-1513mc2). |
+| `local-test-guard-codex` | `pretooluse` | `codex` | [`guard.py`](guard.py) | Refuse a local test set in a Codex session, whose shell tool hooks see as Bash (basicly-1co00la). |
+| `local-test-guard-copilot` | `pretooluse` | `copilot` | [`guard.py`](guard.py) | Refuse a local test set in a Copilot session; the script reads its bash or powershell tool (basicly-1co00la). |
 | `headroom-guard` | `pretooluse` | `claude` | [`headroom-guard.py`](headroom-guard.py) | Put a Python module's remaining ratchet room in context before it is edited. |
 | `protect-generated-commit` | `pre-commit` | `git` | [`protect-generated-commit.py`](protect-generated-commit.py) | Block a commit that stages a hand-edited basicly-generated file (git backstop). |
 | `tool-usage` | `posttooluse` | `claude` | [`tool-usage.py`](tool-usage.py) | Count which terminal tools and skills the agent actually invokes (PostToolUse hook). |

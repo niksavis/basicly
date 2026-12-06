@@ -72,5 +72,16 @@
       "cwd": "."
     },
     "expect": "allow"
+  },
+  {
+    "name": "script test: an edit of the generated AGENTS.md",
+    "payload": {
+      "tool_name": "Edit",
+      "tool_input": {
+        "file_path": "AGENTS.md"
+      },
+      "cwd": "."
+    },
+    "expect": "block"
   }
 ]

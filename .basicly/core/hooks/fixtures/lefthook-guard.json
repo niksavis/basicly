@@ -53,5 +53,60 @@
       "cwd": "/"
     },
     "expect": "allow"
+  },
+  {
+    "name": "script test: a lefthook call that rewrites the hooks 1",
+    "payload": {
+      "tool_name": "Bash",
+      "tool_input": {
+        "command": ".basicly/bin/lefthook run commit-msg /home/user/.cache/msg.txt"
+      },
+      "cwd": "."
+    },
+    "expect": "block"
+  },
+  {
+    "name": "script test: a lefthook call that rewrites the hooks 2",
+    "payload": {
+      "tool_name": "Bash",
+      "tool_input": {
+        "command": "lefthook install"
+      },
+      "cwd": "."
+    },
+    "expect": "block"
+  },
+  {
+    "name": "script test: a lefthook call that rewrites the hooks 3",
+    "payload": {
+      "tool_name": "Bash",
+      "tool_input": {
+        "command": ".basicly/bin/lefthook install --force"
+      },
+      "cwd": "."
+    },
+    "expect": "block"
+  },
+  {
+    "name": "script test: a lefthook call that rewrites the hooks 4",
+    "payload": {
+      "tool_name": "Bash",
+      "tool_input": {
+        "command": "npx lefthook run pre-commit"
+      },
+      "cwd": "."
+    },
+    "expect": "block"
+  },
+  {
+    "name": "script test: a lefthook call that rewrites the hooks 5",
+    "payload": {
+      "tool_name": "Bash",
+      "tool_input": {
+        "command": "cd lane && LEFTHOOK_VERBOSE=1 lefthook run pre-push"
+      },
+      "cwd": "."
+    },
+    "expect": "block"
   }
 ]

@@ -11,7 +11,7 @@ from typing import Any
 import pytest
 
 HOOKS = Path(__file__).resolve().parents[2] / ".basicly" / "core" / "hooks"
-GUARD = HOOKS / "credential-read-guard.py"
+GUARD = HOOKS / "guard.py"
 REDACTION = HOOKS / "token-redaction.py"
 HOME = "/home/agent"
 STORES = [
@@ -32,9 +32,17 @@ def _load(path: Path, name: str) -> Any:
     return module
 
 
-def _run(script: Path, payload: object, home: str = HOME) -> subprocess.CompletedProcess[str]:
+def _paths() -> Any:
+    sys.path.insert(0, str(HOOKS))
+    return _load(HOOKS / "guard_paths.py", "guard_paths")
+
+
+def _run(
+    script: Path, payload: object, home: str = HOME, agent: str = "claude"
+) -> subprocess.CompletedProcess[str]:
+    shown = [str(script), agent, "pre"] if script == GUARD else [str(script)]
     return subprocess.run(  # nosec B603
-        [sys.executable, str(script)],
+        [sys.executable, *shown],
         input=json.dumps(payload),
         capture_output=True,
         text=True,
@@ -50,7 +58,7 @@ def test_a_shell_read_of_a_credential_store_is_refused_in_every_home_form(
 ) -> None:
     path = form + store
     for command in (f"cat {path}", f"jq . < {path}", f"cd /tmp && head -5 {path} | tail -1"):
-        found = _load(GUARD, "credential_read_guard").reading(command, HOME)
+        found = _paths().cr_reading(command, HOME)
         assert [entry[1] for entry in found] == [store], command
 
 
@@ -66,7 +74,7 @@ def test_a_shell_read_of_a_credential_store_is_refused_in_every_home_form(
     ],
 )
 def test_a_command_that_only_names_a_store_or_reads_another_file_passes(command: str) -> None:
-    assert _load(GUARD, "credential_read_guard").reading(command, HOME) == []
+    assert _paths().cr_reading(command, HOME) == []
 
 
 @pytest.mark.parametrize(
@@ -125,8 +133,8 @@ def test_a_grep_of_a_folder_beside_the_stores_passes() -> None:
 
 def test_a_copilot_shell_read_is_denied_in_its_own_protocol() -> None:
     payload = {"toolName": "bash", "toolArgs": json.dumps({"command": "cat ~/.codex/auth.json"})}
-    done = _run(GUARD, payload)
-    assert done.returncode == 2
+    done = _run(GUARD, payload, agent="copilot")
+    assert done.returncode == 0
     assert json.loads(done.stdout)["permissionDecision"] == "deny"
 
 

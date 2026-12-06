@@ -1,0 +1,1 @@
+- The ten per-check guard scripts that no hook ran any more are removed from the core; `guard.py` runs those checks for Claude Code, Codex and Copilot, and their refusal cases are now guard fixtures.

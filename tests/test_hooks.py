@@ -87,7 +87,7 @@ def test_manifest_ships_hook_contracts_before_configured_checks() -> None:
 def test_manifest_ships_protect_generated_for_claude() -> None:
     specs = load_hook_specs()
     guard = next(spec for spec in specs if spec.id == "protect-generated")
-    assert guard.script == "protect-generated.py"
+    assert guard.script == "guard.py"
     assert guard.manager == "claude"
     assert git_hook_specs(specs) == [s for s in specs if s.manager == "git"]
     assert guard in claude_hook_specs(specs)
