@@ -1,0 +1,1 @@
+- The guard and the Claude deny list now read one rule table for force-push, discard and credential rules, a new `guard-parity` check fails when Claude, Codex or Copilot allows what another refuses, and Claude's PowerShell tool now runs the credential-read and local-test guards.

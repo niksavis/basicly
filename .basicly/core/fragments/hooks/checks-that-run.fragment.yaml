@@ -17,6 +17,6 @@ body: |
   - Commit: secret scan, internal-name scan, git identity, no prose comments or docstrings in code, markdown lint, no hand edits of generated files, and the project's fast checks.
   - Commit message: conventional format with a record id.
   - Push and pull request: the project's checks, then CI.
-  - Every tool call, in Claude Code: refuses reading a credential store, editing a generated file, discarding work, force-pushing, a broad local test run, and known shell traps (a loop over an unsplit variable, `$?` after a pipe, a bare `$VAR` command, `rg -rn`, a `pkill -f` that matches itself).
+  - Every tool call, in Claude Code, Codex and Copilot alike: refuses reading a credential store, editing a generated file, discarding work, force-pushing, a broad local test run, and known shell traps (a loop over an unsplit variable, `$?` after a pipe, a bare `$VAR` command, `rg -rn`, a `pkill -f` that matches itself).
 
   A refusal names the fix. Follow it; do not work around it.

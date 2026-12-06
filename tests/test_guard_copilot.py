@@ -48,7 +48,7 @@ def _copilot(tool: str, args: dict, *, as_text: bool = True) -> dict:
 def test_copilot_table_runs_powershell_only_through_the_checks_that_read_it() -> None:
     tools = {check.check_id: check.tools for check in guard.COPILOT_PRE_CHECKS}
 
-    assert tools["credential-read-guard"] == ("Bash", "Read", "Grep", "PowerShell")
+    assert tools["credential-read-guard"] == ("Bash", "PowerShell", "Read", "Grep")
     assert tools["local-test-guard"] == ("Bash", "PowerShell")
     assert tools["pipe-status-guard"] == ("Bash",)
     assert tools["protect-generated"] == ("Edit", "Write")
