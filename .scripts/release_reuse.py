@@ -118,19 +118,19 @@ def _gh_json(*args: str) -> object:
     return json.loads(done.stdout or "null") if done.returncode == 0 else None
 
 
-def runs_on_commit(sha: str) -> list[dict]:
+def runs_on_commit(sha: str, gh: Callable[..., object] = _gh_json) -> list[dict]:
     fields = "databaseId,event,conclusion,attempt"
-    listed = _gh_json("run", "list", "--workflow", WORKFLOW, "--commit", sha, "--json", fields)
+    listed = gh("run", "list", "--workflow", WORKFLOW, "--commit", sha, "--json", fields)
     runs = []
     for run in listed if isinstance(listed, list) else []:
-        view = _gh_json("run", "view", str(run.get("databaseId")), "--json", "jobs")
+        view = gh("run", "view", str(run.get("databaseId")), "--json", "jobs")
         jobs = view.get("jobs") if isinstance(view, dict) else None
         runs.append({**run, "jobs": jobs if isinstance(jobs, list) else []})
     return runs
 
 
-def passed_on_commit(root: Path, sha: str) -> bool:
-    return proves(runs_on_commit(sha), expected_jobs(root, sha))
+def passed_on_commit(root: Path, sha: str, gh: Callable[..., object] = _gh_json) -> bool:
+    return proves(runs_on_commit(sha, gh), expected_jobs(root, sha))
 
 
 def reusable(

@@ -144,6 +144,62 @@ def test_a_commit_without_the_workflow_expects_no_job_set(tmp_path: Path) -> Non
     assert reuse.expected_jobs(repo, sha) == -1
 
 
+def _gates_repo(tmp_path: Path) -> tuple[Path, str]:
+    repo, _ = _repo(tmp_path)
+    workflow = (
+        "jobs:\n  messages:\n    runs-on: x\n  shards:\n    strategy:\n      matrix:\n"
+        "        shard: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]\n"
+    )
+    return repo, _commit(repo, f".github/workflows/{reuse.WORKFLOW}", workflow, "ci: gates")
+
+
+def _fake_gh(run: dict[str, object] | None, jobs: int = 13) -> object:
+    def gh(*args: str) -> object:
+        if run is None:
+            return None
+        if args[:2] == ("run", "list"):
+            return [{**run, "databaseId": 7}]
+        return {"jobs": _jobs(*["success"] * jobs)}
+
+    return gh
+
+
+@pytest.mark.parametrize(
+    ("run", "jobs"),
+    [
+        (None, 13),
+        ({"event": "push", "conclusion": "success", "attempt": 2}, 13),
+        ({"event": "push", "conclusion": "success", "attempt": 1}, 12),
+    ],
+    ids=["gh-fails", "second-attempt", "twelve-jobs"],
+)
+def test_passed_on_commit_refuses_a_run_that_does_not_prove_the_commit(
+    tmp_path: Path, run: dict[str, object] | None, jobs: int
+) -> None:
+    repo, sha = _gates_repo(tmp_path)
+
+    assert not reuse.passed_on_commit(repo, sha, gh=_fake_gh(run, jobs))
+
+
+def test_passed_on_commit_accepts_a_first_green_push_run_with_every_job(tmp_path: Path) -> None:
+    repo, sha = _gates_repo(tmp_path)
+    run = {"event": "push", "conclusion": "success", "attempt": 1}
+
+    assert reuse.passed_on_commit(repo, sha, gh=_fake_gh(run))
+
+
+def test_runs_on_commit_reads_the_jobs_of_each_listed_run() -> None:
+    run = {"event": "push", "conclusion": "success", "attempt": 1}
+
+    runs = reuse.runs_on_commit("abc", gh=_fake_gh(run, 3))
+
+    assert [len(found["jobs"]) for found in runs] == [3]
+
+
+def test_runs_on_commit_is_empty_when_gh_fails() -> None:
+    assert reuse.runs_on_commit("abc", gh=_fake_gh(None)) == []
+
+
 def test_a_release_on_top_of_green_ci_and_ledger_commits_reuses_it(tmp_path: Path) -> None:
     repo, green = _repo(tmp_path)
     _commit(repo, ".basicly/ledger/pending-main.jsonl", "{}\n", "chore(tracker): note")
