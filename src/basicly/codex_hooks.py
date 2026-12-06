@@ -13,6 +13,23 @@ if TYPE_CHECKING:
 
 CONFIG = Path(".codex/hooks.json")
 EVENTS = {"pretooluse": "PreToolUse", "posttooluse": "PostToolUse", "sessionstart": "SessionStart"}
+GUARD_EVENTS = {"pretooluse": "pre", "sessionstart": "start"}
+GUARD_SCRIPT = "guard.py"
+LAUNCHER = (
+    "import sys,runpy,pathlib;h=pathlib.Path.cwd();r=sys.argv[1];"
+    "g=next((p/r for p in (h,*h.parents) if (p/r).is_file()),None);"
+    "g or sys.exit('guard: '+r+' not found in '+str(h)+' or above; run basicly install');"
+    "sys.argv[:]=[str(g),*sys.argv[2:]];runpy.run_path(str(g),run_name='__main__')"
+)
+
+
+def guard_hook(hooks_relpath: str, stage: str) -> dict:
+    tail = f'-c "{LAUNCHER}" "{hooks_relpath}/{GUARD_SCRIPT}" codex {GUARD_EVENTS[stage]}'
+    return {"type": "command", "command": f"python3 {tail}", "commandWindows": f"py -3.14 {tail}"}
+
+
+def guarded(spec: HookSpec) -> bool:
+    return spec.dispatch == "guard" and spec.stage in GUARD_EVENTS
 
 
 def windows_command(runtime: str, stage: str) -> str:
@@ -39,11 +56,14 @@ def merge_hooks(settings: dict, specs: list[HookSpec], hooks_relpath: str) -> di
     output = dict(settings)
     section = dict(output.get("hooks") or {})
     runtime = f"{hooks_relpath}/lefthook-runtime.py"
+    managed = (runtime, f"{hooks_relpath}/{GUARD_SCRIPT}")
     for event in EVENTS.values():
         kept = []
         for group in section.get(event, []):
             entries = [
-                hook for hook in group.get("hooks", []) if runtime not in hook.get("command", "")
+                hook
+                for hook in group.get("hooks", [])
+                if not any(path in hook.get("command", "") for path in managed)
             ]
             if entries:
                 kept.append({**group, "hooks": entries})
@@ -51,8 +71,18 @@ def merge_hooks(settings: dict, specs: list[HookSpec], hooks_relpath: str) -> di
             section[event] = kept
         else:
             section.pop(event, None)
-    for stage in dict.fromkeys(spec.stage for spec in specs):
-        matchers = [spec.matcher for spec in specs if spec.stage == stage]
+    for stage in dict.fromkeys(spec.stage for spec in specs if guarded(spec)):
+        matchers = [spec.matcher for spec in specs if guarded(spec) and spec.stage == stage]
+        matcher = (
+            "*" if stage != "pretooluse" or not all(matchers) else "|".join(dict.fromkeys(matchers))
+        )
+        section.setdefault(EVENTS[stage], []).append({
+            "matcher": matcher,
+            "hooks": [guard_hook(hooks_relpath, stage)],
+        })
+    runtime_specs = [spec for spec in specs if not guarded(spec)]
+    for stage in dict.fromkeys(spec.stage for spec in runtime_specs):
+        matchers = [spec.matcher for spec in runtime_specs if spec.stage == stage]
         matcher = (
             "*"
             if any(value in {"", "*"} for value in matchers)

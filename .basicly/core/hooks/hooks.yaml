@@ -29,12 +29,14 @@ hooks:
     stage: pretooluse
     manager: codex
     matcher: apply_patch
+    dispatch: guard
   - id: session-start-codex
     description: Put the ledger's orientation in Codex's context at session open.
     script: session-start.py
     stage: sessionstart
     manager: codex
     matcher: '*'
+    dispatch: guard
   # Staged files only, with --no-globs so the config globs are not appended; the
   # root ignores of .markdownlint-cli2.yaml still apply, because markdownlint-cli2
   # appends them as negated globs before it enumerates files. Launched through a script that resolves node itself rather than `npx
@@ -254,6 +256,7 @@ hooks:
     stage: pretooluse
     manager: codex
     matcher: Bash
+    dispatch: guard
   - id: credential-read-guard-copilot
     description: "Refuse a Copilot shell command or file view that reads a credential store (basicly-i0yyjj1)."
     script: credential-read-guard.py
@@ -272,6 +275,7 @@ hooks:
     stage: pretooluse
     manager: codex
     matcher: Bash
+    dispatch: guard
   - id: local-test-guard-copilot
     description: "Refuse a local test set in a Copilot session; the script reads its bash or powershell tool (basicly-1co00la)."
     script: local-test-guard.py

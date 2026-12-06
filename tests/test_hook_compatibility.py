@@ -11,8 +11,9 @@ from pathlib import Path, PurePosixPath, PureWindowsPath
 import pytest
 import yaml
 
-from basicly import hooks, lefthook_config, verify
+from basicly import codex_hooks, hooks, lefthook_config, verify
 from basicly.config import VerifyCheck
+from basicly.hooks import HookSpec
 from tests.native_hooks import repository
 from tests.vault_permissions_consumer import fetch_private_state
 
@@ -194,3 +195,40 @@ def test_a_minimal_consumer_job_keeps_the_upstream_argument_behaviour(
             "utf-8", "backslashreplace"
         )
         assert _recorded(repo) == intended
+
+
+def _codex_launcher(cwd: Path, payload: dict) -> subprocess.CompletedProcess[bytes]:
+    specs = [HookSpec("g", "g.py", "pretooluse", manager="codex", matcher="Bash", dispatch="guard")]
+    hook = codex_hooks.merge_hooks({}, specs, ".basicly/core/hooks")["hooks"]["PreToolUse"][0]
+    data = json.dumps(payload).encode()
+    if os.name != "nt":
+        return subprocess.run(
+            ["sh", "-c", hook["hooks"][0]["command"]],
+            cwd=cwd,
+            input=data,
+            capture_output=True,
+            check=False,
+        )
+    line = hook["hooks"][0]["commandWindows"]
+    probe = subprocess.run(["py", "-3.14", "--version"], capture_output=True, check=False)
+    if probe.returncode != 0:
+        line = line.replace("py -3.14", f'"{sys.executable}"', 1)
+    return subprocess.run(
+        f'cmd.exe /C "{line}"', cwd=cwd, input=data, capture_output=True, check=False
+    )
+
+
+@pytest.mark.parametrize(("command", "code"), [("git reset --hard HEAD~1", 2), ("git status", 0)])
+def test_codex_launcher_runs_guard_from_a_subfolder_on_the_native_shell(
+    command: str, code: int
+) -> None:
+    payload = {"tool_name": "Bash", "tool_input": {"command": command}, "cwd": "."}
+    result = _codex_launcher(ROOT / "src", payload)
+    assert result.returncode == code, result.stderr
+    assert (b"discard-guard" in result.stderr) == (code == 2)
+
+
+def test_codex_launcher_without_guard_fails_open_with_a_reason(tmp_path: Path) -> None:
+    result = _codex_launcher(tmp_path, {"tool_name": "Bash", "tool_input": {"command": "true"}})
+    assert result.returncode == 1
+    assert b"not found" in result.stderr

@@ -88,6 +88,7 @@ module docstring, and gated by `.scripts/docs_claims.py`.
 standard-library process. The `guard_*.py` modules beside it hold the checks.
 The checks that `hooks.yaml` marks `dispatch: guard` run only in `guard.py`.
 Claude Code calls it on PreToolUse for Bash, Edit, Write, MultiEdit, NotebookEdit, Read and Grep, and `lefthook-runtime.py` skips those checks.
+Codex calls `guard.py codex pre` on PreToolUse for `Bash` and `apply_patch`, and `guard.py codex start` at session start; `python3 guard.py --fixtures codex` replays the fixtures in the Codex shape.
 `python3 guard.py --bench` times it against the cases in `fixtures/`.
 
 ## Installation

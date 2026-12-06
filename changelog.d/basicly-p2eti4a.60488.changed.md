@@ -1,0 +1,1 @@
+- Codex now runs every tool-call check that fits its tools (10 instead of 3) through `guard.py`, called with `python3` on Linux and `py -3.14` on Windows in place of the encoded PowerShell launcher. After you upgrade, trust the changed project hooks once with `/hooks` in Codex; until then no basicly hook runs there (basicly-p2eti4a.60488).

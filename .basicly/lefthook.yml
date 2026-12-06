@@ -93,13 +93,14 @@ basicly-codex-pretooluse:
         PYTHONIOENCODING: utf-8
         BASICLY_HOOK_SPECS: '[{"id": "protect-generated-codex", "script": ".basicly/core/hooks/protect-generated.py",
           "stage": "pretooluse", "pass_filenames": false, "always_run": false, "files":
-          "", "manager": "codex", "technologies": [], "matcher": "apply_patch"}, {"id":
-          "credential-read-guard-codex", "script": ".basicly/core/hooks/credential-read-guard.py",
+          "", "manager": "codex", "technologies": [], "matcher": "apply_patch", "dispatch":
+          "guard"}, {"id": "credential-read-guard-codex", "script": ".basicly/core/hooks/credential-read-guard.py",
           "stage": "pretooluse", "pass_filenames": false, "always_run": false, "files":
-          "", "manager": "codex", "technologies": [], "matcher": "Bash"}, {"id": "local-test-guard-codex",
-          "script": ".basicly/core/hooks/local-test-guard.py", "stage": "pretooluse",
-          "pass_filenames": false, "always_run": false, "files": "", "manager": "codex",
-          "technologies": [], "matcher": "Bash"}]'
+          "", "manager": "codex", "technologies": [], "matcher": "Bash", "dispatch":
+          "guard"}, {"id": "local-test-guard-codex", "script": ".basicly/core/hooks/local-test-guard.py",
+          "stage": "pretooluse", "pass_filenames": false, "always_run": false, "files":
+          "", "manager": "codex", "technologies": [], "matcher": "Bash", "dispatch":
+          "guard"}]'
         BASICLY_FOLD_COMMAND: '["uvx", "--from", "https://github.com/niksavis/basicly/releases/download/v0.61.0/basicly-0.61.0-py3-none-any.whl",
           "basicly", "tracker", "fold"]'
 basicly-codex-sessionstart:
@@ -114,7 +115,8 @@ basicly-codex-sessionstart:
         PYTHONIOENCODING: utf-8
         BASICLY_HOOK_SPECS: '[{"id": "session-start-codex", "script": ".basicly/core/hooks/session-start.py",
           "stage": "sessionstart", "pass_filenames": false, "always_run": false, "files":
-          "", "manager": "codex", "technologies": [], "matcher": "*"}]'
+          "", "manager": "codex", "technologies": [], "matcher": "*", "dispatch":
+          "guard"}]'
         BASICLY_FOLD_COMMAND: '["uvx", "--from", "https://github.com/niksavis/basicly/releases/download/v0.61.0/basicly-0.61.0-py3-none-any.whl",
           "basicly", "tracker", "fold"]'
 pre-commit:

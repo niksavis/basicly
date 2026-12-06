@@ -81,3 +81,45 @@ def test_projection_retains_foreign_handlers_in_a_shared_event_group(tmp_path: P
     assert not codex_hooks.mismatches(tmp_path, specs, ".basicly/core/hooks")
     assert codex_hooks.sync_hooks(tmp_path, [], ".basicly/core/hooks")
     assert json.loads(path.read_text(encoding="utf-8"))["hooks"]["PreToolUse"] == [groups[0]]
+
+
+def _guard_specs() -> list[HookSpec]:
+    return [
+        HookSpec(
+            "a", "a.py", "pretooluse", manager="codex", matcher="apply_patch", dispatch="guard"
+        ),
+        HookSpec("b", "b.py", "pretooluse", manager="codex", matcher="Bash", dispatch="guard"),
+        HookSpec("s", "s.py", "sessionstart", manager="codex", matcher="*", dispatch="guard"),
+    ]
+
+
+def test_guard_specs_call_guard_py_with_python3_and_py_3_14() -> None:
+    settings = codex_hooks.merge_hooks({}, _guard_specs(), ".basicly/core/hooks")
+    pre = settings["hooks"]["PreToolUse"][0]
+    start = settings["hooks"]["SessionStart"][0]["hooks"][0]
+
+    assert pre["matcher"] == "apply_patch|Bash"
+    assert pre["hooks"][0]["command"].startswith('python3 -c "')
+    assert pre["hooks"][0]["commandWindows"].startswith('py -3.14 -c "')
+    assert pre["hooks"][0]["command"].endswith('".basicly/core/hooks/guard.py" codex pre')
+    assert start["command"].endswith('/guard.py" codex start')
+    assert "lefthook-runtime.py" not in json.dumps(settings)
+    assert "EncodedCommand" not in json.dumps(settings)
+
+
+def test_guard_launcher_has_no_shell_metacharacters_of_sh_or_cmd() -> None:
+    assert not set(codex_hooks.LAUNCHER) & set('"$`\\!%&|<>^')
+
+
+def test_projection_replaces_the_old_encoded_launcher_and_is_stable(tmp_path: Path) -> None:
+    path = tmp_path / codex_hooks.CONFIG
+    path.parent.mkdir()
+    old = [HookSpec("g", "g.py", "pretooluse", manager="codex", matcher="apply_patch|Bash")]
+    path.write_text(json.dumps(codex_hooks.merge_hooks({}, old, ".basicly/core/hooks")), "utf-8")
+
+    assert codex_hooks.sync_hooks(tmp_path, _guard_specs(), ".basicly/core/hooks")
+    groups = json.loads(path.read_text(encoding="utf-8"))["hooks"]
+    assert [len(groups[event]) for event in ("PreToolUse", "SessionStart")] == [1, 1]
+    assert "EncodedCommand" not in path.read_text(encoding="utf-8")
+    assert not codex_hooks.sync_hooks(tmp_path, _guard_specs(), ".basicly/core/hooks")
+    assert not codex_hooks.mismatches(tmp_path, _guard_specs(), ".basicly/core/hooks")
