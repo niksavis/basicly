@@ -12,6 +12,7 @@ from pathlib import Path
 from typing import NamedTuple
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+import guard_copilot
 from guard_commands import (
     lefthook_guard,
     lefthook_guard_could_fire,
@@ -45,7 +46,7 @@ CRASHES = (
 )
 USAGE = (
     "use: guard.py claude pre|post|start|project|prompt, guard.py codex pre|start, "
-    "guard.py --fixtures codex, or guard.py --bench [--limit-ms N] "
+    "guard.py copilot pre, guard.py --fixtures codex|copilot, or guard.py --bench [--limit-ms N] "
     "[--firing-limit-ms N] [--runs N]"
 )
 CODEX_TOOLS = {"Bash": "Bash", "Edit": "apply_patch", "Write": "apply_patch"}
@@ -106,6 +107,7 @@ def for_codex(checks: tuple[Check, ...]) -> tuple[Check, ...]:
 
 
 CODEX_PRE_CHECKS = for_codex(PRE_CHECKS)
+COPILOT_PRE_CHECKS = guard_copilot.for_copilot(PRE_CHECKS)
 
 
 def failure_log(payload: dict) -> Path:
@@ -394,26 +396,45 @@ def replay_codex() -> int:
     return 1 if failures else 0
 
 
+def copilot_pre(payload: dict) -> Outcome:
+    return guard_copilot.reply(evaluate(COPILOT_PRE_CHECKS, guard_copilot.claude_payload(payload)))
+
+
+def copilot() -> int:
+    payload = read_payload()
+    if payload is None:
+        return 0
+    code, out, err = copilot_pre(payload)
+    sys.stdout.write(out)
+    sys.stderr.write(err)
+    return code
+
+
+def replay_copilot() -> int:
+    os.chdir(HOOKS_DIR.parents[2])
+    return guard_copilot.replay(copilot_pre, COPILOT_PRE_CHECKS, PRE_CHECKS, load_fixtures)
+
+
 def main(argv: list[str]) -> int:
     if argv[:1] == ["--bench"]:
         return bench(argv[1:])
-    if argv == ["--fixtures", "codex"]:
-        return replay_codex()
-    codex: dict[str, Callable[[], int]] = {
-        "pre": lambda: dispatch(CODEX_PRE_CHECKS, codex_reply),
-        "start": lambda: start(read_payload() or {}),
+    agents: dict[str, dict[str, Callable[[], int]]] = {
+        "--fixtures": {"codex": replay_codex, "copilot": replay_copilot},
+        "codex": {
+            "pre": lambda: dispatch(CODEX_PRE_CHECKS, codex_reply),
+            "start": lambda: start(read_payload() or {}),
+        },
+        "copilot": {"pre": copilot},
+        "claude": {
+            "pre": lambda: dispatch(PRE_CHECKS),
+            "post": lambda: dispatch(POST_CHECKS),
+            "project": lambda: dispatch(PROJECT_CHECKS),
+            "start": lambda: start(read_payload() or {}),
+            "prompt": prompt,
+        },
     }
-    if len(argv) == 2 and argv[0] == "codex" and argv[1] in codex:
-        return codex[argv[1]]()
-    events: dict[str, Callable[[], int]] = {
-        "pre": lambda: dispatch(PRE_CHECKS),
-        "post": lambda: dispatch(POST_CHECKS),
-        "project": lambda: dispatch(PROJECT_CHECKS),
-        "start": lambda: start(read_payload() or {}),
-        "prompt": prompt,
-    }
-    if len(argv) == 2 and argv[0] == "claude" and argv[1] in events:
-        return events[argv[1]]()
+    if len(argv) == 2 and argv[1] in agents.get(argv[0], {}):
+        return agents[argv[0]][argv[1]]()
     print(USAGE, file=sys.stderr)
     return 2
 

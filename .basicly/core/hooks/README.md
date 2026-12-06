@@ -89,6 +89,7 @@ standard-library process. The `guard_*.py` modules beside it hold the checks.
 The checks that `hooks.yaml` marks `dispatch: guard` run only in `guard.py`.
 Claude Code calls it on PreToolUse for Bash, Edit, Write, MultiEdit, NotebookEdit, Read and Grep, and `lefthook-runtime.py` skips those checks.
 Codex calls `guard.py codex pre` on PreToolUse for `Bash` and `apply_patch`, and `guard.py codex start` at session start; `python3 guard.py --fixtures codex` replays the fixtures in the Codex shape.
+Copilot reads one generated file, `.github/hooks/basicly.json`. Its preToolUse calls `guard.py copilot pre`, which turns the Copilot payload into the shape the checks read and denies with one `permissionDecision` object; PowerShell calls run only the credential and local-test checks. Its postToolUse and sessionStart still call `lefthook-runtime.py`. `python3 guard.py --fixtures copilot` replays the fixtures as Copilot payloads.
 `python3 guard.py --bench` times it against the cases in `fixtures/`.
 
 ## Installation

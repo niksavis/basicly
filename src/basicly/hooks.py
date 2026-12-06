@@ -1,8 +1,6 @@
 from __future__ import annotations
 
-import json
 import os
-import shlex
 import shutil
 import subprocess
 from collections.abc import Callable
@@ -21,24 +19,14 @@ from .lefthook_config import (
     HookSpec,
     hook_dispatch,
 )
-from .lefthook_config import INTERPRETER as HOOK_PYTHON
 from .legacy_hooks import back_up_leftovers, foreign_git_hook, parse_config
-from .projection import SyncResult, atomic_write_text, sync_file, write_if_changed
+from .projection import SyncResult, atomic_write_text, write_if_changed
 from .schema import ValidationError, technology_selected
 
 HOOKS_MANIFEST = "hooks.yaml"
 PRECOMMIT_CONFIG = ".pre-commit-config.yaml"
 
 AGENT_HOOK_HOSTS = {CLAUDE_MANAGER: "claude", CODEX_MANAGER: "codex", COPILOT_MANAGER: "copilot"}
-
-COPILOT_HOOKS_DIR = Path(".github/hooks")
-COPILOT_MANAGED_PREFIX = "basicly-"
-
-COPILOT_EVENTS = {
-    "posttooluse": "postToolUse",
-    "pretooluse": "preToolUse",
-    "sessionstart": "sessionStart",
-}
 
 
 def _catalog_hooks_dir() -> Path:
@@ -114,87 +102,6 @@ def agent_hook_surface_present(
     which = which or shutil.which
     host = AGENT_HOOK_HOSTS.get(manager)
     return host is not None and which(host) is not None
-
-
-def _copilot_hook_path(repo_root: Path, spec: HookSpec) -> Path:
-    return repo_root / COPILOT_HOOKS_DIR / f"{COPILOT_MANAGED_PREFIX}{spec.id}.json"
-
-
-def render_copilot_hook(spec: HookSpec, hooks_relpath: str) -> str:
-    event = COPILOT_EVENTS.get(spec.stage)
-    if event is None:
-        raise ValueError(
-            f"copilot hook '{spec.id}' has stage {spec.stage!r}; allowed: {sorted(COPILOT_EVENTS)}"
-        )
-    script = f"{hooks_relpath}/lefthook-runtime.py"
-    entry: dict = {
-        "type": "command",
-        "bash": f"{HOOK_PYTHON} {shlex.quote(script)} copilot {spec.stage}",
-        "powershell": f"{HOOK_PYTHON} '{script}' copilot {spec.stage}",
-    }
-    return json.dumps({"version": 1, "hooks": {event: [entry]}}, indent=2) + "\n"
-
-
-def sync_copilot_hooks(
-    repo_root: Path, core_hooks_dir: Path, selection: frozenset[str] | None = None
-) -> SyncResult:
-    selected = selected_hook_specs(copilot_hook_specs(load_hook_specs()), selection)
-    specs = list({spec.stage: spec for spec in selected}.values())
-    result = SyncResult()
-    hooks_relpath = core_hooks_dir.as_posix()
-
-    wanted = {_copilot_hook_path(repo_root, spec) for spec in specs}
-    for spec in specs:
-        rendered = render_copilot_hook(spec, hooks_relpath)
-        sync_file(_copilot_hook_path(repo_root, spec), rendered.encode("utf-8"), result)
-
-    hooks_dir = repo_root / COPILOT_HOOKS_DIR
-    if hooks_dir.is_dir():
-        for path in sorted(hooks_dir.glob(f"{COPILOT_MANAGED_PREFIX}*.json")):
-            if path not in wanted:
-                path.unlink()
-                result.written.append(path)
-    return result
-
-
-def check_copilot_hooks(
-    repo_root: Path, core_hooks_dir: Path, selection: frozenset[str] | None = None
-) -> list[tuple[Path, str]]:
-    selected = selected_hook_specs(copilot_hook_specs(load_hook_specs()), selection)
-    specs = list({spec.stage: spec for spec in selected}.values())
-    hooks_relpath = core_hooks_dir.as_posix()
-    mismatches: list[tuple[Path, str]] = []
-
-    wanted = {}
-    for spec in specs:
-        path = _copilot_hook_path(repo_root, spec)
-        wanted[path] = render_copilot_hook(spec, hooks_relpath).encode("utf-8")
-        if not path.exists():
-            mismatches.append((path, "missing"))
-        elif path.read_bytes() != wanted[path]:
-            mismatches.append((path, "content mismatch"))
-
-    hooks_dir = repo_root / COPILOT_HOOKS_DIR
-    if hooks_dir.is_dir():
-        mismatches.extend(
-            (path, "not in the catalog (stale managed hook file)")
-            for path in sorted(hooks_dir.glob(f"{COPILOT_MANAGED_PREFIX}*.json"))
-            if path not in wanted
-        )
-    return mismatches
-
-
-def remove_copilot_hooks(repo_root: Path) -> int:
-    hooks_dir = repo_root / COPILOT_HOOKS_DIR
-    if not hooks_dir.is_dir():
-        return 0
-    removed = 0
-    for path in sorted(hooks_dir.glob(f"{COPILOT_MANAGED_PREFIX}*.json")):
-        path.unlink()
-        removed += 1
-    if not any(hooks_dir.iterdir()):
-        hooks_dir.rmdir()
-    return removed
 
 
 def sync_hooks(

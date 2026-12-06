@@ -63,10 +63,10 @@ def matches(spec: dict, payload: dict) -> bool:
 
 
 def guard_runs(spec: dict) -> bool:
-    return spec["manager"] in {"claude", "codex"} and spec.get("dispatch") in {
-        "guard",
-        "guard-project",
-    }
+    guarded = spec["manager"] in {"claude", "codex"} or (
+        spec["manager"] == "copilot" and spec["stage"] == "pretooluse"
+    )
+    return guarded and spec.get("dispatch") in {"guard", "guard-project"}
 
 
 def staged_paths(root: Path) -> list[str]:

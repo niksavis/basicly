@@ -136,13 +136,13 @@ from .config import (
     retire_legacy_tracker_prefix,
     unknown_config_keys,
 )
+from .copilot_hooks import check_copilot_hooks, remove_copilot_hooks, sync_copilot_hooks
 from .entry import guarded
 from .entry import line_buffer_stdout as _line_buffer_stdout
 from .entry import tolerate_narrow_consoles as _tolerate_narrow_consoles
 from .hooks import (
     AGENT_HOOK_HOSTS,
     agent_hook_surface_present,
-    check_copilot_hooks,
     check_hooks,
     claude_hook_specs,
     copilot_hook_specs,
@@ -152,10 +152,8 @@ from .hooks import (
     install_hooks,
     load_hook_specs,
     missing_hook_installations,
-    remove_copilot_hooks,
     remove_managed_hooks,
     selected_hook_specs,
-    sync_copilot_hooks,
     sync_hooks,
 )
 from .lefthook_config import enabled_hook_specs

@@ -37,7 +37,7 @@ def test_only_git_hook_groups_follow_child_output() -> None:
     )
 
 
-def test_only_guard_dispatched_claude_and_codex_entries_carry_the_dispatch_key() -> None:
+def test_only_guard_dispatched_agent_entries_carry_the_dispatch_key() -> None:
     specs = hooks.load_hook_specs()
     marked = {spec.id for spec in specs if spec.dispatch}
     config = yaml.safe_load(managed_config(specs, ".basicly/core/hooks"))
@@ -50,17 +50,19 @@ def test_only_guard_dispatched_claude_and_codex_entries_carry_the_dispatch_key()
         if "dispatch" in entry
     }
 
-    assert len(marked) == 20
+    assert len(marked) == 22
     assert carried == {
         (f"basicly-{spec.manager}-{spec.stage}", spec.id) for spec in specs if spec.dispatch
     }
-    assert {spec.manager for spec in specs if spec.dispatch} == {"claude", "codex"}
+    assert {spec.manager for spec in specs if spec.dispatch} == {"claude", "codex", "copilot"}
 
 
 @pytest.mark.parametrize(
     ("manager", "stage", "dispatch"),
     [
         ("codex", "posttooluse", "guard"),
+        ("copilot", "posttooluse", "guard"),
+        ("copilot", "sessionstart", "guard"),
         ("codex", "pretooluse", "guard-project"),
         ("claude", "posttooluse", "guard-project"),
         ("claude", "pretooluse", "x"),
@@ -106,7 +108,12 @@ def _runtime_dispatch(tmp_path: Path, manager: str, stage: str) -> dict:
 
 @pytest.mark.parametrize(
     ("manager", "stage", "code"),
-    [("claude", "pretooluse", 0), ("codex", "pretooluse", 0), ("copilot", "posttooluse", 2)],
+    [
+        ("claude", "pretooluse", 0),
+        ("codex", "pretooluse", 0),
+        ("copilot", "pretooluse", 0),
+        ("copilot", "posttooluse", 2),
+    ],
 )
 def test_runtime_skips_only_the_specs_guard_runs(
     tmp_path: Path, manager: str, stage: str, code: int

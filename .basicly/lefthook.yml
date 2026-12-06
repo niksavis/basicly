@@ -217,10 +217,11 @@ basicly-copilot-pretooluse:
         PYTHONIOENCODING: utf-8
         BASICLY_HOOK_SPECS: '[{"id": "credential-read-guard-copilot", "script": ".basicly/core/hooks/credential-read-guard.py",
           "stage": "pretooluse", "pass_filenames": false, "always_run": false, "files":
-          "", "manager": "copilot", "technologies": [], "matcher": ""}, {"id": "local-test-guard-copilot",
-          "script": ".basicly/core/hooks/local-test-guard.py", "stage": "pretooluse",
-          "pass_filenames": false, "always_run": false, "files": "", "manager": "copilot",
-          "technologies": [], "matcher": ""}]'
+          "", "manager": "copilot", "technologies": [], "matcher": "", "dispatch":
+          "guard"}, {"id": "local-test-guard-copilot", "script": ".basicly/core/hooks/local-test-guard.py",
+          "stage": "pretooluse", "pass_filenames": false, "always_run": false, "files":
+          "", "manager": "copilot", "technologies": [], "matcher": "", "dispatch":
+          "guard"}]'
         BASICLY_FOLD_COMMAND: '["uvx", "--from", "https://github.com/niksavis/basicly/releases/download/v0.61.0/basicly-0.61.0-py3-none-any.whl",
           "basicly", "tracker", "fold"]'
 basicly-claude-posttooluse:

@@ -54,6 +54,7 @@ CODEX_MANAGER = "codex"
 HOOK_MANAGERS = (GIT_MANAGER, CLAUDE_MANAGER, CODEX_MANAGER, COPILOT_MANAGER)
 GUARD_STAGES = ("pretooluse", "posttooluse", "sessionstart", "userpromptsubmit")
 CODEX_GUARD_STAGES = ("pretooluse", "sessionstart")
+COPILOT_GUARD_STAGES = ("pretooluse",)
 
 
 @dataclass(frozen=True)
@@ -77,11 +78,12 @@ def hook_dispatch(entry: dict, manager: str, manifest: Path) -> str:
         *((GUARD_DISPATCH, CLAUDE_MANAGER, stage) for stage in GUARD_STAGES),
         (GUARD_PROJECT_DISPATCH, CLAUDE_MANAGER, "pretooluse"),
         *((GUARD_DISPATCH, CODEX_MANAGER, stage) for stage in CODEX_GUARD_STAGES),
+        *((GUARD_DISPATCH, COPILOT_MANAGER, stage) for stage in COPILOT_GUARD_STAGES),
     }:
         raise ValueError(
             f"{manifest}: hook '{entry['id']}' has dispatch {dispatch!r}; "
             f"allowed: {GUARD_DISPATCH!r} on a {CLAUDE_MANAGER} hook or a {CODEX_MANAGER} "
-            f"pretooluse or sessionstart hook, "
+            f"pretooluse or sessionstart hook or a {COPILOT_MANAGER} pretooluse hook, "
             f"or {GUARD_PROJECT_DISPATCH!r} on a {CLAUDE_MANAGER} pretooluse hook"
         )
     return dispatch

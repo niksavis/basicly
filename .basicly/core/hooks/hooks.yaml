@@ -262,6 +262,7 @@ hooks:
     script: credential-read-guard.py
     stage: pretooluse
     manager: copilot
+    dispatch: guard
   - id: local-test-guard
     description: "Refuse a local test set: pytest with no file, a folder or several unchanged files, npm test with no file, basicly verify --mode full and basicly consumer-proof (basicly-1513mc2)."
     script: local-test-guard.py
@@ -281,6 +282,7 @@ hooks:
     script: local-test-guard.py
     stage: pretooluse
     manager: copilot
+    dispatch: guard
   # `module-size` is a budget, not a rule: prose can say the gate
   # exists and cannot say a module has 456 tokens left. `.scripts/headroom.py` is the read
   # that answers it before the code is written, and the `python` skill gives the command -
