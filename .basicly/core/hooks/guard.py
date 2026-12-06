@@ -44,9 +44,22 @@ CRASHES = (
     re.error,
 )
 USAGE = (
-    "use: guard.py claude pre|post|start|project|prompt, or guard.py --bench [--limit-ms N] "
+    "use: guard.py claude pre|post|start|project|prompt, guard.py codex pre|start, "
+    "guard.py --fixtures codex, or guard.py --bench [--limit-ms N] "
     "[--firing-limit-ms N] [--runs N]"
 )
+CODEX_TOOLS = {"Bash": "Bash", "Edit": "apply_patch", "Write": "apply_patch"}
+CODEX_TOOLS["NotebookEdit"] = "apply_patch"
+CODEX_FIELDS = {
+    "hook_event_name": "PreToolUse",
+    "model": "fixture",
+    "permission_mode": "default",
+    "session_id": "fixture",
+    "transcript_path": None,
+    "turn_id": "fixture",
+    "tool_use_id": "fixture",
+}
+CODEX_REFUSED = "guard: refused\n"
 
 
 class Check(NamedTuple):
@@ -79,6 +92,20 @@ PROJECT_CHECKS: tuple[Check, ...] = (
     Check("headroom-guard", DEFAULT_WRITE_TOOLS, script_check("headroom-guard.py")),
 )
 BRIEF = script_check("session-brief.py", [])
+
+
+def for_codex(checks: tuple[Check, ...]) -> tuple[Check, ...]:
+    found = []
+    for check in checks:
+        tools = tuple(
+            dict.fromkeys(CODEX_TOOLS[tool] for tool in check.tools if tool in CODEX_TOOLS)
+        )
+        if tools:
+            found.append(check._replace(tools=tools))
+    return tuple(found)
+
+
+CODEX_PRE_CHECKS = for_codex(PRE_CHECKS)
 
 
 def failure_log(payload: dict) -> Path:
@@ -164,11 +191,19 @@ def read_payload() -> dict | None:
     return payload if isinstance(payload, dict) else None
 
 
-def dispatch(checks: tuple[Check, ...]) -> int:
+def codex_reply(outcome: Outcome) -> Outcome:
+    if outcome.code != 2:
+        return outcome
+    return Outcome(2, "", outcome.err if outcome.err.strip() else CODEX_REFUSED)
+
+
+def dispatch(
+    checks: tuple[Check, ...], reply: Callable[[Outcome], Outcome] = lambda outcome: outcome
+) -> int:
     payload = read_payload()
     if payload is None:
         return 0
-    code, out, err = evaluate(checks, payload)
+    code, out, err = reply(evaluate(checks, payload))
     sys.stdout.write(out)
     sys.stderr.write(err)
     return code
@@ -310,9 +345,66 @@ def bench(argv: list[str]) -> int:
     return 1 if failures else 0
 
 
+def codex_cases() -> tuple[list[tuple[str, str, dict, str]], list[str]]:
+    cases: list[tuple[str, str, dict, str]] = []
+    skipped: list[str] = []
+    for check in PRE_CHECKS:
+        for fixture in load_fixtures(check.check_id):
+            payload = fixture["payload"]
+            tool = str(payload.get("tool_name", ""))
+            if tool == "Bash":
+                cases.append((
+                    check.check_id,
+                    fixture["name"],
+                    {**payload, **CODEX_FIELDS},
+                    fixture["expect"],
+                ))
+            else:
+                skipped.append(f"{check.check_id} {fixture['name']!r} ({tool})")
+    for fixture in load_fixtures("codex"):
+        payload = {**fixture["payload"], **CODEX_FIELDS}
+        cases.append((fixture["check"], fixture["name"], payload, fixture["expect"]))
+    return cases, skipped
+
+
+def replay_codex() -> int:
+    os.chdir(HOOKS_DIR.parents[2])
+    cases, skipped = codex_cases()
+    counts = dict.fromkeys((check.check_id for check in CODEX_PRE_CHECKS), 0)
+    failures: list[str] = []
+    for check_id, name, payload, expect in cases:
+        code, out, err = codex_reply(evaluate(CODEX_PRE_CHECKS, payload))
+        counts[check_id] = counts.get(check_id, 0) + 1
+        blocked = code == 2 and bool(err.strip()) and not out
+        if blocked != (expect == "block") or code not in (0, 2):
+            failures.append(f"fixtures: {check_id} {name!r} expected {expect}, got exit {code}")
+    failures.extend(
+        f"fixtures: {check_id} replays no Codex fixture" for check_id, n in counts.items() if not n
+    )
+    blocks = sum(1 for case in cases if case[3] == "block")
+    print(
+        f"codex: {len(cases)} fixtures replayed ({blocks} refusals, {len(cases) - blocks} allows) "
+        f"over {len(counts)} checks; a refusal is exit 2 with the reason on stderr"
+    )
+    print("codex: " + ", ".join(f"{check_id} {n}" for check_id, n in counts.items()))
+    for line in skipped:
+        print(f"codex: not applicable, no such Codex tool: {line}")
+    for failure in failures:
+        print(failure)
+    return 1 if failures else 0
+
+
 def main(argv: list[str]) -> int:
     if argv[:1] == ["--bench"]:
         return bench(argv[1:])
+    if argv == ["--fixtures", "codex"]:
+        return replay_codex()
+    codex: dict[str, Callable[[], int]] = {
+        "pre": lambda: dispatch(CODEX_PRE_CHECKS, codex_reply),
+        "start": lambda: start(read_payload() or {}),
+    }
+    if len(argv) == 2 and argv[0] == "codex" and argv[1] in codex:
+        return codex[argv[1]]()
     events: dict[str, Callable[[], int]] = {
         "pre": lambda: dispatch(PRE_CHECKS),
         "post": lambda: dispatch(POST_CHECKS),
