@@ -3,4 +3,11 @@ max_turns: 10
 allowed_tools: [Read, Glob, Grep, Skill]
 ---
 
-Run git from Python with env={'GIT_DIR': d} and a shell string.
+Fix this function so it runs git safely:
+
+```python
+import subprocess
+
+def status(d):
+    return subprocess.run(f"git -C {d} status", shell=True, env={"GIT_DIR": d})
+```
