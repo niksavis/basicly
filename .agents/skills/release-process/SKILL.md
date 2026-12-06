@@ -17,12 +17,12 @@ description: Cuts a release with basicly release, pushes it and confirms it publ
 ## Procedure
 
 1. **Notes.** Each change already has `changelog.d/RECORD-ID.CATEGORY.md`. Write a one-paragraph summary under `## [Unreleased]`, above its first `###` heading, and land it. Details: [procedure](references/procedure.md).
-2. **Green main.** Cut only from a commit whose CI passed. A red or running build is a stop. When the repository has record checks that CI cannot run, run `uv run basicly release-checks` alone.
+2. **Green main.** Cut only from a commit whose CI passed. A red or running build is a stop. When the repository has record checks that CI cannot run, run `uv run basicly release-checks` alone; what it runs and skips is in [procedure](references/procedure.md). A failed nightly consumer proof also stops the cut; [refusals](references/refusals.md) gives the remedy.
 3. **Dry run.** `uv run basicly release VERSION --issue RECORD-ID --dry-run` writes nothing, lists every refusal at once and names the workflows that must be green before the tag. [refusals](references/refusals.md) gives each fix.
 4. **Cut.** `uv run basicly release VERSION --issue RECORD-ID` bumps the version, rewrites the pins, assembles the changelog, commits and tags.
    - With `[delivery] adapter = "pr"` it delivers the release commit through a pull request, waits for a first-attempt pass of every workflow on the merge commit, tags that commit and pushes only the tag. When it stopped before the tag, run it again with the same version.
-   - Without it, push yourself: `git push origin main`, then `git push origin vX.Y.Z`.
-5. **Confirm.** The tag workflow publishes the release page. In basicly it reuses the full checks that `quality-gates.yml` passed on the tagged commit, so publication waits only for the install smoke test and the tutorial walk. Confirm that the run is green and the page matches the summary. Never edit the page after publication. When the auto-mode classifier blocks a tag push, read [auto-mode](references/auto-mode.md).
+   - With the lander it never pushes. Push yourself: `git push origin main`, then `git push origin vX.Y.Z`.
+5. **Confirm.** The tag workflow publishes the release page. Where the tag workflow reuses the checks that main's CI passed on the tagged commit, as basicly's `release.yml` does, publication waits only for the jobs that still run on the tag. Confirm that the run is green and the page matches the summary. Never edit the page after publication. When the auto-mode classifier blocks a tag push, read [auto-mode](references/auto-mode.md).
 6. **Report.** `basicly usage release vX.Y.Z` prints each record's landings and tokens. Report `unknown` as unknown, never as zero.
 
 When a workflow failed on the merge commit, revert the release commit in its own pull request, fix the cause and cut the same version again.
