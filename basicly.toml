@@ -632,6 +632,7 @@ inputs = [
   ".basicly/core/permissions/**",
   "src/basicly/permissions.py",
   ".scripts/check_guard_parity.py",
+  "uv.lock",
 ]
 
 [[verify.checks]]
