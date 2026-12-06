@@ -11,7 +11,6 @@ import time
 from collections.abc import Callable, Iterable, Iterator, Sequence
 from concurrent.futures import Future, ThreadPoolExecutor, wait
 from dataclasses import dataclass
-from datetime import UTC, datetime
 from enum import Enum
 from pathlib import Path
 from typing import Any
@@ -185,17 +184,12 @@ class HeartbeatThread(threading.Thread):
         lock_path: Path,
         session_id: str,
         interval: float = HEARTBEAT_INTERVAL_S,
-        *,
-        board: Callable[[float], object] | None = None,
-        report: Callable[[str], None] | None = None,
     ) -> None:
 
         super().__init__(name="supervisor-heartbeat", daemon=True)
         self._lock_path = lock_path
         self._session_id = session_id
         self._interval = interval
-        self._board = board
-        self._report = report
         self._stopped = threading.Event()
         self.lost: LockLostError | None = None
 
@@ -206,16 +200,6 @@ class HeartbeatThread(threading.Thread):
             except LockLostError as exc:
                 self.lost = exc
                 return
-            self._emit_board()
-
-    def _emit_board(self) -> None:
-
-        if self._board is None:
-            return
-        try:
-            self._board(self._interval)
-        except Exception as exc:  # noqa: BLE001 — a board must never fail a pass
-            _say(self._report, f"board:    snapshot not written - {exc}")
 
     def stop(self) -> None:
         self._stopped.set()
@@ -447,7 +431,6 @@ class Observation:
     holder: LockInfo | None = None
     holder_stale: bool = False
     holder_on_this_root: bool = False
-    grant_level: str | None = None
     token_budget: int | None = None
     spent_tokens: int = 0
     human_wait_s: int = 0
@@ -473,7 +456,6 @@ def observe(repo_root: Path, root_issue: str, *, lane_label: str | None = None) 
 
     state = derive_session(repo_root, root_issue, lane_label=lane_label)
     holder = read_holder(repo_root)
-    grant = policy.active_grant(repo_root, root_issue)
     spend = session_spend_status(repo_root, state)
     limit = policy.active_token_limit(repo_root, root_issue)
     wait = policy.session_wait_summary(repo_root, root_issue)
@@ -489,7 +471,6 @@ def observe(repo_root: Path, root_issue: str, *, lane_label: str | None = None) 
         holder=holder,
         holder_stale=holder is not None and holder.age_s >= STALE_AFTER_S,
         holder_on_this_root=holder is not None and holder.root_issue == root_issue,
-        grant_level=grant.level if grant is not None else None,
         token_budget=limit.token_budget if limit is not None else None,
         spent_tokens=spend.spent_tokens,
         human_wait_s=wait.human_wait_s,
@@ -946,10 +927,7 @@ def _unstarted(issue_id: str, runner_name: str, detail: str, why: Unstarted) -> 
 
 def _declined_start(issue_id: str, runner_name: str, gate: ProviderGate) -> LaneOutcome | None:
 
-    declined = gate.declined(issue_id, runner_name)
-    if declined is not None:
-        note_standing(LANE_REFUSED, declined.detail, issue_id)
-    return declined
+    return gate.declined(issue_id, runner_name)
 
 
 def ready_lanes(
@@ -1101,7 +1079,6 @@ def _pass_lanes(
     repo_root: Path, session: SessionState, skip: frozenset[str]
 ) -> tuple[AdoptedLane, ...]:
 
-    clear_standings()
     return ready_lanes(repo_root, session, skip=skip)
 
 
@@ -1117,10 +1094,6 @@ def _admit_wip(
     _say(report, f"wip:      {bound.coverage}")
     wip.record_refusal(repo_root, session.root_issue, bound)
     land = f"; land or review {', '.join(bound.downstream)}" if bound.downstream else ""
-    note_standing(LANE_REFUSED, bound.reason, *(lane.issue_id for lane in bound.refused))
-    note_standing(LANE_PARKED, "unlanded work the bound is counting", *bound.downstream)
-    admitted = (lane.issue_id for lane in bound.admitted)
-    note_standing(LANE_QUEUED, "admitted, waiting for a runner slot", *admitted)
     held = tuple(
         _unstarted(
             lane.issue_id, runner_name, f"not started: {bound.reason}{land}", Unstarted.REFUSED
@@ -1276,8 +1249,6 @@ class LaneStream:
 
         self.agent = agent
         self.model = model
-        self.started_at = datetime.now(UTC).isoformat()
-        self._start = time.monotonic()
         self._lock = threading.Lock()
         self._events = 0
         self._tokens = 0
@@ -1306,10 +1277,6 @@ class LaneStream:
     def doing(self) -> str:
         with self._lock:
             return self._doing
-
-    @property
-    def elapsed_s(self) -> float:
-        return max(0.0, time.monotonic() - self._start)
 
     def fingerprint(self) -> str:
 
@@ -1347,7 +1314,6 @@ def live_lane(issue_id: str, stream: LaneStream) -> Iterator[LaneStream]:
 
     with _LIVE_LOCK:
         _LIVE_LANES[issue_id] = stream
-        _STANDING.pop(issue_id, None)
     try:
         yield stream
     finally:
@@ -1367,57 +1333,6 @@ def inflight_activity() -> dict[str, str]:
     with _LIVE_LOCK:
         live = tuple(_LIVE_LANES.items())
     return {issue_id: stream.doing for issue_id, stream in live if stream.doing}
-
-
-def inflight_dispatch() -> dict[str, LaneStream]:
-
-    with _LIVE_LOCK:
-        return dict(_LIVE_LANES)
-
-
-LANE_LANDED = "landed"
-LANE_QUEUED = "queued"
-LANE_RUNNING = "running"
-LANE_WAITS_TO_LAND = "waits-to-land"
-LANE_LANDING = "landing"
-LANE_REFUSED = "refused"
-LANE_PARKED = "parked"
-
-
-@dataclass(frozen=True)
-class LaneStanding:
-    state: str
-    detail: str = ""
-    since: str = ""
-
-
-_STANDING: dict[str, LaneStanding] = {}
-
-
-def note_standing(state: str, detail: str, *issue_ids: str) -> None:
-    standing = LaneStanding(state, detail, datetime.now(UTC).isoformat())
-    with _LIVE_LOCK:
-        for issue_id in issue_ids:
-            _STANDING[issue_id] = standing
-
-
-def forget_standing(*issue_ids: str) -> None:
-    with _LIVE_LOCK:
-        for issue_id in issue_ids:
-            _STANDING.pop(issue_id, None)
-
-
-def clear_standings() -> None:
-    with _LIVE_LOCK:
-        _STANDING.clear()
-
-
-def lane_standings() -> dict[str, LaneStanding]:
-    with _LIVE_LOCK:
-        return dict(_STANDING)
-
-
-LIVE_OVERREPORT_BOUND = 2.0
 
 
 STALL_FLAG_QUESTION = "lane may be stuck: intervene now or let the hard kill arrive?"
@@ -1511,9 +1426,6 @@ def _dispatch_lane(  # noqa: PLR0913 — one parameter per independent lane inpu
 
     record = worktree.load_session(lane.binding.name, repo_root)
     if record is None:
-        note_standing(
-            LANE_REFUSED, f"worktree {lane.binding.name!r} has no session record", lane.issue_id
-        )
         return _unstarted(
             lane.issue_id,
             spec.name,
@@ -1526,7 +1438,6 @@ def _dispatch_lane(  # noqa: PLR0913 — one parameter per independent lane inpu
     queued = escalate_working_set(repo_root, admission)
     if admission.refused:
         held = f"; held by {queued.decision_id}" if queued is not None else ""
-        note_standing(LANE_REFUSED, f"{admission.violation}{held}", lane.issue_id)
         return _unstarted(
             lane.issue_id,
             spec.name,
@@ -1761,21 +1672,7 @@ def route_outcomes(
     for outcome in ordered:
         if _is_green(outcome) or outcome.salvaged:
             integration_record.enqueue(repo_root, outcome.issue_id, "ready for serial integration")
-    queue = _note_landing_queue(ordered)
-    try:
-        return _land_in_order(repo_root, session, ordered, beat)
-    finally:
-        forget_standing(*queue)
-
-
-def _note_landing_queue(ordered: Sequence[LaneOutcome]) -> tuple[str, ...]:
-
-    waiting = [one.issue_id for one in ordered if _is_green(one) or one.salvaged]
-    for position, issue_id in enumerate(waiting, start=1):
-        note_standing(
-            LANE_WAITS_TO_LAND, f"{position} of {len(waiting)} in the landing queue", issue_id
-        )
-    return tuple(waiting)
+    return _land_in_order(repo_root, session, ordered, beat)
 
 
 def _land_in_order(
@@ -1812,7 +1709,6 @@ def _land_in_order(
         try:
             if lands:
                 integration_record.record(repo_root, outcome.issue_id, "started")
-                note_standing(LANE_LANDING, "the supervisor is landing this lane", outcome.issue_id)
             one = _route_one(repo_root, session, outcome, landed, collisions)
         except merge.TrackerCommitRefusedError as exc:
             one = RoutedOutcome(
@@ -1829,12 +1725,6 @@ def _land_in_order(
                 "completed" if one.progressed else "waiting",
                 one.detail or one.route,
             )
-            if one.progressed:
-                forget_standing(outcome.issue_id)
-            elif one.route in ("held", READY_TO_LAND):
-                note_standing(LANE_WAITS_TO_LAND, one.detail, outcome.issue_id)
-            else:
-                note_standing(LANE_REFUSED, one.detail or one.route, outcome.issue_id)
         routed.append(one)
         if one.progressed:
             landed.append((outcome.issue_id, merge.changed_paths(repo_root, before)))

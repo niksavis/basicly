@@ -2743,7 +2743,7 @@ def test_observe_reports_the_holder_lanes_decisions_and_spend(
         ),
     )
     assert [item.decision_id for item in view.pending_decisions] == [queued.decision_id]
-    assert (view.grant_level, view.token_budget, view.spent_tokens) == ("L2", 5000, 1200)
+    assert (view.token_budget, view.spent_tokens) == (5000, 1200)
     assert (view.human_wait_s, view.delegated_wait_s, view.dispatch_s) == (1_800, 0, 12.5)
 
 
@@ -2760,7 +2760,7 @@ def test_observe_an_unsupervised_root_is_a_valid_read(
     assert view.supervised is False
     assert view.lanes == ()
     assert view.pending_decisions == ()
-    assert (view.grant_level, view.token_budget, view.spent_tokens) == (None, None, 0)
+    assert (view.token_budget, view.spent_tokens) == (None, 0)
 
 
 def test_observe_flags_a_stale_holder_as_not_supervising(
@@ -4496,18 +4496,6 @@ def test_inflight_note_says_what_a_running_lane_is_doing() -> None:
         note = supervise._inflight_note(started, futures, set(futures))
 
     assert "[kai: Rebasing onto main]" in note
-
-
-def test_the_over_report_bound_sits_above_every_measured_ratio() -> None:
-
-    measured = {
-        "basicly-vkh0.9": 7_426_083 / 4_160_032,
-        "basicly-lpsf": 25_595_734 / 16_495_867,
-        "basicly-vkh0.12": 11_994_844 / 7_730_640,
-        "basicly-vkh0.11": 16_671_836 / 11_431_736,
-    }
-    assert max(measured.values()) < supervise.LIVE_OVERREPORT_BOUND
-    assert min(measured.values()) > 1.0, "every sample must show live over recorded"
 
 
 def test_a_lane_ceiling_reaches_the_dispatch_from_the_runner_config(

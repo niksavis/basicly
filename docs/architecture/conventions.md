@@ -159,22 +159,21 @@ argument for mermaid, the vendor comparison and the declines above stay here.
 generated blocks** do: the always-on size table and the layering contract, each between
 paired `docs-claims` markers. Never hand-edit inside the markers.
 
-**Ten pytest tripwires bind, in `tests/test_docs_drift.py`.** Three read the CLI reference
+**Nine pytest tripwires bind, in `tests/test_docs_drift.py`.** Two read the CLI reference
 and seven read the architecture document, so editing either can turn the suite red. The
-three are why the CLI reference could leave this document at all (basicly-mfavrh): a
+two are why the CLI reference could leave this document at all (basicly-mfavrh): a
 reference nothing checks is a second, competing account of the system.
 
 1. every registered subcommand appears in the CLI reference;
 2. the CLI reference documents no unregistered subcommand — the reverse direction the
    `cli-commands` assertion cannot check;
-3. the `basicly board serve` row names every flag that command registers;
-4. the fragment table's `category` row equals `schema.CATEGORIES`;
-5. every field the fragment table names is a real `Fragment` field;
-6. five more on the architecture document: the verify-mode counts, the mode each hook stage
+3. the fragment table's `category` row equals `schema.CATEGORIES`;
+4. every field the fragment table names is a real `Fragment` field;
+5. five more on the architecture document: the verify-mode counts, the mode each hook stage
    runs, the agent-source and shared-block counts, the worktree redirect file and its
    resolver, and that a generated block the document points at exists.
 
-**Tripwires 4 and 5 are the reason the fragment field table exists at all.** Deleting it in
+**Tripwires 3 and 4 are the reason the fragment field table exists at all.** Deleting it in
 favour of a citation to the schema file would blind both. `schema_version` is a source-file
 key with no dataclass field, so the document states it in prose rather than as a table row.
 

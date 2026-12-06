@@ -11,8 +11,6 @@ from pathlib import Path
 import pytest
 
 from basicly import (
-    board_bodies,
-    board_snapshot,
     decisions,
     decompose,
     lens_review,
@@ -263,10 +261,8 @@ def _release_standings(repo: Path) -> object:
     [
         pytest.param(decisions.closed_ids, id="gate"),
         pytest.param(_release_standings, id="release-script"),
-        pytest.param(board_bodies.bodies, id="board"),
         pytest.param(lambda repo: lens_review.latest_per_lens(repo, "b-1"), id="review-gate"),
         pytest.param(lambda repo: decompose.frozen_estimates(repo, "b-1"), id="frozen-forecast"),
-        pytest.param(board_snapshot.build_document, id="board-snapshot"),
         pytest.param(lambda repo: tracker.read_record(repo, "b-1"), id="owned-record"),
         pytest.param(tracker.all_comment_texts, id="all-comment-texts"),
     ],

@@ -7,13 +7,13 @@ from pathlib import Path
 import pytest
 import yaml
 
-from basicly import loop_state
 from basicly.catalog_lint import (
     _DESCRIPTION_PERSON_RE,
     lint_catalog,
     listing_budget_warnings,
     skill_warnings,
 )
+from basicly.config import LOOP_PHASES
 from basicly.schema import MODEL_TIERS
 from basicly.skill_source import discover_skills
 
@@ -515,7 +515,7 @@ def test_a_load_time_failure_reports_the_same_path_style_as_the_lint_walk(
 
 def test_no_skill_description_names_a_phase_the_engine_does_not_have() -> None:
 
-    known = set(loop_state.PHASES)
+    known = {*LOOP_PHASES, "done"}
     offenders: list[str] = []
     for skill in discover_skills(Path.cwd()):
         for chain in re.findall(r"\(([^()]*→[^()]*)\)", skill.description):
@@ -526,13 +526,13 @@ def test_no_skill_description_names_a_phase_the_engine_does_not_have() -> None:
 
     assert offenders == [], (
         f"skill description(s) name a phase the engine does not have: {offenders}; "
-        f"loop_state.PHASES is {sorted(known)}"
+        f"the engine phases are {sorted(known)}"
     )
 
 
 def test_the_phase_check_would_catch_a_phantom() -> None:
 
-    known = set(loop_state.PHASES)
+    known = {*LOOP_PHASES, "done"}
     chain = "intake → classify → build → teardown"
     named = {step.strip() for step in chain.split("→")}
 

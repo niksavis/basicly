@@ -1,16 +1,11 @@
 from __future__ import annotations
 
 import importlib.util
-import os
 import sys
-import time
 from pathlib import Path
 from types import ModuleType
 
 import pytest
-
-from basicly import board_render, board_serve
-from tests.test_board_render import render
 
 REPO_ROOT = Path(__file__).parent.parent
 SCRIPT = REPO_ROOT / ".scripts" / "check_design_tokens.py"
@@ -70,16 +65,12 @@ def _failing_pairs(palette: dict[str, str]) -> list[str]:
     ]
 
 
-def test_tracker_and_board_read_one_token_file() -> None:
+def test_the_tracker_page_reads_the_one_token_file() -> None:
 
     tracker = TRACKER.read_text(encoding="utf-8")
-    board = render("wall-v1.json")
-    tokens = (REPO_ROOT / gate.TOKENS).read_text(encoding="utf-8")
 
     assert tracker.count('<link rel="stylesheet" href="tokens.css">') == 1
     assert ":root" not in tracker
-    assert board.count(tokens) == 1
-    assert board_render.tokens_path() == REPO_ROOT / gate.TOKENS
 
 
 def test_the_dark_theme_passes_wcag_aa_contrast() -> None:
@@ -151,42 +142,6 @@ def test_a_border_width_or_zero_is_not_a_scale_literal(literal: str) -> None:
     assert [gate.scale_literals(item) for item in found] == [[]]
 
 
-def test_a_bridge_triple_that_drifts_from_its_token_is_refused() -> None:
-
-    theme = (REPO_ROOT / gate.THEME).read_text(encoding="utf-8")
-    drifted = theme.replace("--bs-primary-rgb: 79, 70, 229", "--bs-primary-rgb: 1, 2, 3")
-
-    assert gate.bridge_findings(theme, TOKENS) == []
-    (finding,) = gate.bridge_findings(drifted, TOKENS)
-    assert "--bs-primary-rgb" in finding.detail
-
-
-def test_the_board_server_restamps_when_the_token_file_changes(tmp_path: Path) -> None:
-
-    template = tmp_path / "board_page.html.j2"
-    tokens = tmp_path / "tokens.css"
-    template.write_text("page", encoding="utf-8")
-    tokens.write_text(":root {}", encoding="utf-8")
-    old, new = time.time() - 3600, time.time() + 3600
-    os.utime(template, (old, old))
-    os.utime(tokens, (new, new))
-
-    assert board_serve.newest_template_mtime(tmp_path, tokens) == new
-
-
-@pytest.mark.parametrize("fixture", ["wall-v1.json"])
-def test_the_rendered_board_reads_only_tokens(fixture: str) -> None:
-
-    tokens = (REPO_ROOT / gate.TOKENS).read_text(encoding="utf-8")
-    page = render(fixture)
-    assert page.count(tokens) == 1
-
-    found = list(gate.declarations("rendered.html", page.replace(tokens, "")))
-
-    assert found, "the rendered page holds no declaration, so the gate read nothing"
-    assert gate.colour_findings(found, TOKENS) == []
-
-
 def test_the_tracker_page_holds_no_scale_literal() -> None:
 
     path = TRACKER.relative_to(REPO_ROOT).as_posix()
@@ -195,26 +150,3 @@ def test_the_tracker_page_holds_no_scale_literal() -> None:
     assert found, "the tracker page holds no declaration, so the gate read nothing"
     assert [literal for item in found for literal in gate.scale_literals(item)] == []
     assert path not in gate.load_ratchet(REPO_ROOT).frozen
-
-
-SPACING_FAMILY = ("margin", "padding", "gap", "row-gap", "column-gap")
-
-
-def _is_spacing(name: str) -> bool:
-    return name.startswith(SPACING_FAMILY) or (name.startswith("--bs-") and "padding" in name)
-
-
-def test_no_board_page_holds_a_spacing_literal() -> None:
-
-    board = REPO_ROOT / ".basicly" / "core" / "templates" / "board"
-    pages = sorted(board.glob("*.j2"))
-    found = [
-        f"{item.path}:{item.line} {item.name}: {literal}"
-        for page in pages
-        for item in gate.declarations(page.name, page.read_text(encoding="utf-8"))
-        if _is_spacing(item.name)
-        for literal in gate.scale_literals(item)
-    ]
-
-    assert len(pages) == 5
-    assert found == []

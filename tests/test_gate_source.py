@@ -107,7 +107,6 @@ def test_the_store_is_reached_only_from_its_own_seam_modules() -> None:
     )
 
     assert branching == [
-        "board_snapshot.py",
         "dependency_graph.py",
         "gate_source.py",
         "label_source.py",

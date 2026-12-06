@@ -55,7 +55,6 @@ def _observation(**overrides: object) -> supervise.Observation:
         ),
         "holder_stale": False,
         "holder_on_this_root": True,
-        "grant_level": "L2",
         "token_budget": 5000,
         "spent_tokens": 1200,
         "human_wait_s": 5_400,
@@ -168,7 +167,6 @@ def test_loop_session_names_an_unsupervised_root(
             holder_on_this_root=False,
             lanes=(),
             pending_decisions=(),
-            grant_level=None,
             token_budget=None,
             spent_tokens=0,
         ),
@@ -231,11 +229,7 @@ def test_loop_session_json_emits_the_whole_observation(
     assert payload["lanes"][0]["branch"] == "harness/basicly-epic-1"
     assert payload["lanes"][0]["last_tokens"] == 1200
     assert payload["pending_decisions"][0]["kind"] == "validate"
-    assert (payload["grant_level"], payload["token_budget"], payload["spent_tokens"]) == (
-        "L2",
-        5000,
-        1200,
-    )
+    assert (payload["token_budget"], payload["spent_tokens"]) == (5000, 1200)
     assert (payload["human_wait_s"], payload["delegated_wait_s"], payload["dispatch_s"]) == (
         5_400,
         45,

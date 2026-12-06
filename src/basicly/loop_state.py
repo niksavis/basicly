@@ -6,8 +6,6 @@ from pathlib import Path
 from . import dependency_graph, policy, tracker, validate_gate
 from .config import CHECKPOINTS, PolicyConfig, load_policy_config
 
-PHASES = ("intake", "classify", "decompose", "build", "verify", "validate", "ship", "done")
-
 WORKTREE_REF_PREFIX = "worktree:"
 
 KNOWN_STATUSES = frozenset({
@@ -130,47 +128,6 @@ def read_node_state(
         has_children=has_children,
         title=str(record.get("title", "")),
     )
-
-
-def phase_map(repo_root: Path, config: PolicyConfig | None = None) -> dict[str, str]:
-
-    return {record: held[0] for record, held in state_map(repo_root, config).items()}
-
-
-def state_map(
-    repo_root: Path, config: PolicyConfig | None = None
-) -> dict[str, tuple[str, bool, str]]:
-
-    config = config or load_policy_config(repo_root)
-    live = tracker.all_views(repo_root)
-    parents = {
-        edge.target
-        for view in live.values()
-        for edge in view.dependencies
-        if edge.type == PARENT_CHILD
-    }
-    built: dict[str, tuple[str, bool, str]] = {}
-    for record, view in live.items():
-        gates = policy.classify_gates(
-            [policy.GateVerdict(row.gate, row.provider, row.passed) for row in view.gates],
-            validate_gate.required_in(view.comments, config),
-        )
-        built[record] = (
-            derive_phase(
-                view.status,
-                tuple(
-                    name
-                    for name in CHECKPOINTS
-                    if policy.checkpoint_approved_in(view.comments, name)
-                ),
-                parse_worktree_ref(view.external_ref),
-                gates,
-                record in parents,
-            ),
-            gates.can_advance,
-            view.status,
-        )
-    return built
 
 
 @dataclass(frozen=True)

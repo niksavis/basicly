@@ -1,6 +1,5 @@
 from __future__ import annotations
 
-import ast
 import os
 import shutil
 import subprocess
@@ -62,11 +61,6 @@ def _add_undeclared_module(root: Path) -> None:
     (root / "basicly" / "ghost.py").write_text('"""Undeclared."""\n', encoding="utf-8")
 
 
-def _action_surface_reads_engine_state(root: Path) -> None:
-
-    _append_import(root / "basicly" / "board_actions.py", "from basicly import policy")
-
-
 def test_contracts_pass_on_the_unchanged_package(tmp_path: Path) -> None:
     result = _run_lint_imports(_stage_package(tmp_path))
 
@@ -93,14 +87,6 @@ def test_contracts_pass_on_the_unchanged_package(tmp_path: Path) -> None:
             ("not listed as layers", "basicly.ghost"),
             id="module-outside-every-tier",
         ),
-        pytest.param(
-            _action_surface_reads_engine_state,
-            (
-                "basicly.board_actions is not allowed to import basicly.tracker",
-                "basicly.board_actions -> basicly.policy",
-            ),
-            id="action-surface-reaching-engine-state",
-        ),
     ],
 )
 def test_contracts_break_on_a_real_violation(
@@ -115,24 +101,6 @@ def test_contracts_break_on_a_real_violation(
     assert result.returncode != 0, output
     for fragment in expected:
         assert fragment in output, output
-
-
-@pytest.mark.parametrize("module", ["board_snapshot", "board_fields"])
-def test_the_board_producer_does_not_import_supervise(module: str) -> None:
-
-    source = REPO_ROOT / "src" / "basicly" / f"{module}.py"
-    tree = ast.parse(source.read_text(encoding="utf-8"))
-    imported = set()
-    for node in ast.walk(tree):
-        if isinstance(node, ast.Import):
-            imported.update(alias.name for alias in node.names)
-        elif isinstance(node, ast.ImportFrom):
-            imported.update(alias.name for alias in node.names)
-            imported.add(node.module or "")
-
-    assert imported, "no imports were read, so this probe proves nothing"
-    assert "supervise" not in imported
-    assert not any(name.endswith(".supervise") for name in imported)
 
 
 def test_the_contracts_run_in_the_fast_pre_commit_mode() -> None:

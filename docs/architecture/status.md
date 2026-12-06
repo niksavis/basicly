@@ -84,18 +84,6 @@ evidence each state requires. It is not restated here: the renderer reads that t
 | The judged-output contract: a reviewer structurally incapable of seeing the producer's conclusion, a review base recorded before dispatch, re-review scoped to the fix range, late rounds escalating a tier | deferred | | Closed in the owner backlog triage of 2026-11-17 (basicly-a4q3.11): the engine reviewer dispatch is being removed under basicly-gtb19bg.30.2 |
 | Cost per landed unit | deferred | | Closed in the owner backlog triage of 2026-11-17 (basicly-884gj4): the engine lane cost split loses its population when basicly-gtb19bg.30.2 removes engine dispatch |
 
-## The board
-
-| Capability | Status | Record | Note |
-| --- | --- | --- | --- |
-| A published snapshot contract a foreign harness can conform to | shipped | | `.basicly/core/schemas/board-snapshot.schema.json`, deliberately not strict, so a consumer meeting an undeclared key counts and reports it rather than erroring. Carries no figure it cannot re-derive |
-| A file-only producer that folds the log once and spawns nothing | shipped | | Four modules — bounds, row reducers, `.basicly/usage/` sections, assembly — with the fold count and the subprocess count both pinned by spies, because "reads only files" is a claim one convenient import breaks |
-| Omit-never-estimate, so an absent source is absent rather than zero | shipped | | The schema has no field marking a value as estimated, so a guess would render identically to a billed figure |
-| A command that emits a snapshot | shipped | | `basicly board --out <page>` writes `board-snapshot.json` beside the page, and `basicly board serve` serves it at `/snapshot.json` |
-| A rendered page a human can open | shipped | | `board_render.py` and `.basicly/core/templates/board/board_page.html.j2`; `basicly board --out` writes it |
-| A conformance kit so another project can adopt the board | shipped | | `tests/test_board_parity.py` and `tests/fixtures/board/foreign/produce.py` (8d65663f); `.basicly/core/kit/board/README.md` carries the adopt steps |
-| Live modes — a snapshot on the supervisor tick, and a read-only wall view | shipped | | `basicly board serve` refreshes on the supervisor 15-second tick in wall mode and on `--refresh` otherwise, by its own help text |
-
 ## The software factory
 
 | Capability | Status | Record | Note |

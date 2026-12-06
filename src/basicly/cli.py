@@ -15,7 +15,6 @@ import tomllib
 from collections.abc import Callable, Mapping
 from dataclasses import asdict, dataclass, field, replace
 from datetime import UTC, datetime
-from functools import partial
 from pathlib import Path
 from typing import Any
 
@@ -24,8 +23,6 @@ from . import (
     affected,
     agents,
     automode_trust,
-    board_cli,
-    board_facts,
     catalog_lint,
     catalog_profile,
     catalog_verify,
@@ -45,6 +42,7 @@ from . import (
     delivery_pr,
     dispatch_brief,
     fleet,
+    grant_spend,
     health,
     install_lane,
     installed_files,
@@ -879,15 +877,16 @@ def cmd_health(args: argparse.Namespace) -> int:
     if not agents:
         ui.say("health: no run-records yet", style="ok")
         return 0
+    scored = health.agent_health(run_record.load_run_records(repo_root) or {})
     rows = [
         [
-            agent["agent"],
-            str(agent["runs"]),
-            f"{agent['failure_rate']:.0%}",
-            f"{agent['rework_rate']:.0%}",
-            f"{agent['health_score']:.2f}",
+            agent.agent,
+            str(agent.runs),
+            f"{agent.failure_rate:.0%}",
+            f"{agent.rework_rate:.0%}",
+            f"{agent.health_score:.2f}",
         ]
-        for agent in agents
+        for agent in scored
     ]
     ui.table("Agent health", ["agent", "runs", "fail", "rework", "score"], rows)
     if report["regressions"]:
@@ -956,7 +955,7 @@ def _latest_handover(repo_root: Path) -> dict[str, Any]:
 def _live_grants(repo_root: Path, views: dict[str, Any]) -> dict[str, Any]:
 
     texts = tracker.all_comment_texts(repo_root)
-    sources = board_facts.spend_sources(repo_root)
+    sources = grant_spend.spend_sources(repo_root)
     rows: list[dict[str, Any]] = []
     for record in sorted(views):
         if str(getattr(views[record], "status", "")) == _CLOSED_STATUS:
@@ -966,7 +965,7 @@ def _live_grants(repo_root: Path, views: dict[str, Any]) -> dict[str, Any]:
         grant = policy.active_grant(repo_root, record)
         if grant is None:
             continue
-        split = board_facts.grant_split(repo_root, record, grant, sources=sources)
+        split = grant_spend.grant_split(repo_root, record, grant, sources=sources)
         spent = None if split is None else split.tokens
         budget = grant.token_budget
         remaining = None if spent is None or budget is None else budget - spent
@@ -4311,8 +4310,7 @@ def _cmd_loop_supervise(args: argparse.Namespace) -> int:
     if log.rotated:
         say(f"rotated:  {len(log.rotated)} lane-log session(s) dropped past the {keep} kept")
     _print_supervise_header(repo_root, session_id, overrides, say)
-    emit = partial(board_facts.emit_tick, repo_root, lane_label=args.label)
-    hb = supervise.HeartbeatThread(lock, session_id, board=emit, report=say)
+    hb = supervise.HeartbeatThread(lock, session_id)
     hb.start()
     try:
         return _supervise_rounds(repo_root, args, hb=hb, say=say, session_id=session_id)
@@ -6016,7 +6014,6 @@ def _build_parser() -> argparse.ArgumentParser:
 
     _add_brief_parser(subparsers)
 
-    board_cli.add_parsers(subparsers)
     _add_tracker_parser(subparsers)
 
     skills_build_parser = subparsers.add_parser(
@@ -6148,7 +6145,6 @@ def _handlers() -> dict[str, Callable[[argparse.Namespace], int]]:
         "usage": cmd_usage,
         "brief": cmd_brief,
         "skill-read": cmd_skill_read,
-        "board": board_cli.cmd_board,
         "tracker": cmd_tracker,
         "session": cmd_session,
     }
@@ -6156,7 +6152,7 @@ def _handlers() -> dict[str, Callable[[argparse.Namespace], int]]:
 
 DEPRECATED_COMMANDS: dict[tuple[str, ...], str] = {
     ("catalog", "review"): "basicly catalog verify",
-    ("health",): "basicly board",
+    ("health",): "",
     ("rubric", "eval"): "",
     ("runner", "run"): "basicly loop run <id>",
     ("usage", "forecast"): "basicly usage outcomes",

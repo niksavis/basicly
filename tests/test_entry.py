@@ -14,7 +14,7 @@ PROBE = (
     "import json, sys\n"
     "from basicly import entry\n"
     "code = entry.main(sys.argv[1:])\n"
-    "loaded = [name for name in ('basicly.cli', 'basicly.board_cli', 'basicly.config')"
+    "loaded = [name for name in ('basicly.cli', 'basicly.config')"
     " if name in sys.modules]\n"
     "sys.stderr.write(json.dumps({'code': code, 'loaded': loaded}))\n"
 )

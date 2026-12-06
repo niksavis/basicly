@@ -7,7 +7,6 @@ from typing import TYPE_CHECKING
 
 from basicly import policy, retrospective, roles
 from basicly.config import LOOP_PHASES
-from basicly.loop_state import PHASES
 from tests import fake_tracker
 
 if TYPE_CHECKING:
@@ -275,4 +274,3 @@ def test_the_phase_resolves_the_retrospector_and_is_not_a_rung_in_the_ladder() -
 
     assert roles.ROLE_BY_PHASE[retrospective.PHASE] == "retrospector"
     assert retrospective.PHASE not in LOOP_PHASES
-    assert retrospective.PHASE not in PHASES

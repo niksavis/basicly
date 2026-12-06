@@ -232,34 +232,6 @@ sections:
   - name: Cost per landed unit
     status: deferred
     note: "Closed in the owner backlog triage of 2026-11-17 (basicly-884gj4): the engine lane cost split loses its population when basicly-gtb19bg.30.2 removes engine dispatch"
-- name: The board
-  capabilities:
-  - name: A published snapshot contract a foreign harness can conform to
-    status: shipped
-    note: '`.basicly/core/schemas/board-snapshot.schema.json`, deliberately not strict, so a
-      consumer meeting an undeclared key counts and reports it rather than erroring. Carries
-      no figure it cannot re-derive'
-  - name: A file-only producer that folds the log once and spawns nothing
-    status: shipped
-    note: 'Four modules — bounds, row reducers, `.basicly/usage/` sections, assembly — with
-      the fold count and the subprocess count both pinned by spies, because "reads only files"
-      is a claim one convenient import breaks'
-  - name: Omit-never-estimate, so an absent source is absent rather than zero
-    status: shipped
-    note: The schema has no field marking a value as estimated, so a guess would render
-      identically to a billed figure
-  - name: A command that emits a snapshot
-    status: shipped
-    note: '`basicly board --out <page>` writes `board-snapshot.json` beside the page, and `basicly board serve` serves it at `/snapshot.json`'
-  - name: A rendered page a human can open
-    status: shipped
-    note: '`board_render.py` and `.basicly/core/templates/board/board_page.html.j2`; `basicly board --out` writes it'
-  - name: A conformance kit so another project can adopt the board
-    status: shipped
-    note: '`tests/test_board_parity.py` and `tests/fixtures/board/foreign/produce.py` (8d65663f); `.basicly/core/kit/board/README.md` carries the adopt steps'
-  - name: Live modes — a snapshot on the supervisor tick, and a read-only wall view
-    status: shipped
-    note: '`basicly board serve` refreshes on the supervisor 15-second tick in wall mode and on `--refresh` otherwise, by its own help text'
 - name: The software factory
   capabilities:
   - name: 'Requirements as a typed field, so validation has a standard to judge against'

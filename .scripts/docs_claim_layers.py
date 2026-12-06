@@ -36,7 +36,7 @@ BANDS: tuple[Band, ...] = (
     Band(
         "loop mechanics",
         "invest",
-        ("merge", "decompose", "policy", "verify", "board_snapshot", "decisions", "plan_gate"),
+        ("merge", "decompose", "policy", "verify", "decisions", "plan_gate"),
     ),
     Band("configuration and isolation", "config", ("config", "worktree")),
     Band(
@@ -56,8 +56,8 @@ BANDS: tuple[Band, ...] = (
     ),
     Band(
         "tracker seam",
-        "board_schema",
-        ("owned_store", "mirror", "dispatch_phase", "board_schema", "board_fields"),
+        "runner_envelope",
+        ("owned_store", "mirror", "dispatch_phase"),
     ),
     Band(
         "leaf data and pure helpers",

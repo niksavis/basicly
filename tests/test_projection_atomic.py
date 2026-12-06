@@ -7,7 +7,7 @@ from typing import IO, Any
 
 import pytest
 
-from basicly import board_snapshot, claude_settings, projection
+from basicly import claude_settings, projection
 
 
 def test_a_planted_predictable_temporary_link_cannot_change_its_target(tmp_path: Path) -> None:
@@ -163,7 +163,7 @@ def test_publication_uses_ordinary_file_creation_permissions(tmp_path: Path) -> 
     assert stat.S_IMODE(target.stat().st_mode) == stat.S_IMODE(control.stat().st_mode)
 
 
-def test_actual_settings_and_snapshot_callers_preserve_their_bytes(tmp_path: Path) -> None:
+def test_the_settings_caller_preserves_its_bytes(tmp_path: Path) -> None:
     settings = tmp_path / claude_settings.CLAUDE_SETTINGS_PATH
     settings.parent.mkdir(parents=True)
     settings.write_text('{"keep": "value"}\n', encoding="utf-8")
@@ -174,7 +174,3 @@ def test_actual_settings_and_snapshot_callers_preserve_their_bytes(tmp_path: Pat
         "worktree": {"bgIsolation": "none"},
     }
     assert not claude_settings.set_bg_isolation_none(tmp_path)
-    document = {"schema": "harness-board/v1", "generated_at": "2026-10-24T00:00:00Z"}
-    path = board_snapshot.write_document(tmp_path, document)
-    assert path.read_text(encoding="utf-8") == board_snapshot.serialize(document)
-    assert list(tmp_path.rglob("*.basicly-tmp")) == []

@@ -28,11 +28,9 @@ FROZEN_FRAGMENT = fragment(f"{_GATE}.frozen")
 RERUN = "uv run pytest tests/test_design_tokens.py -q"
 
 TOKENS = Path(".basicly/core/kit/board/web/tokens.css")
-THEME = Path(".basicly/core/templates/board/board_theme.css.j2")
 PAGE_GLOBS = (
     ".basicly/core/kit/board/web/*.html",
     ".basicly/core/kit/board/web/*.css",
-    ".basicly/core/templates/board/*.j2",
 )
 
 COLOUR_PROPERTIES = frozenset({
@@ -102,7 +100,6 @@ _DURATION = re.compile(r"(?<![\w.#-])(\d*\.?\d+)(ms|s)\b")
 _BARE_NUMBER = re.compile(r"(?<![\w.#-])(\d*\.?\d+)(?![\w%.])")
 _TOKEN_DEFINED = re.compile(r"^\s*(--[a-z0-9-]+)\s*:\s*([^;]+);", re.MULTILINE)
 _DARK_BLOCK = re.compile(r"@media \(prefers-color-scheme: dark\)\s*\{(.*?)\n\s*\}\s*\n", re.DOTALL)
-_TRIPLE = re.compile(r"^(\d{1,3}),\s*(\d{1,3}),\s*(\d{1,3})$")
 
 
 @dataclass(frozen=True)
@@ -223,42 +220,6 @@ def colour_findings(found: Iterable[Declaration], tokens: Tokens) -> list[Findin
     return findings
 
 
-def _hex_triple(value: str) -> tuple[int, int, int] | None:
-
-    if not re.fullmatch(r"#[0-9a-fA-F]{6}", value):
-        return None
-    return int(value[1:3], 16), int(value[3:5], 16), int(value[5:7], 16)
-
-
-def bridge_findings(theme: str, tokens: Tokens) -> list[Finding]:
-
-    dark_match = _DARK_BLOCK.search(theme)
-    blocks = {"light": theme.replace(dark_match.group(1), "") if dark_match else theme}
-    blocks["dark"] = dark_match.group(1) if dark_match else ""
-    sources = dict(_TOKEN_DEFINED.findall(blocks["light"]))
-    findings: list[Finding] = []
-    for scheme, block in blocks.items():
-        palette = tokens.light if scheme == "light" else tokens.dark
-        for name, value in _TOKEN_DEFINED.findall(block):
-            triple = _TRIPLE.match(value.strip())
-            if not name.endswith("-rgb") or not triple:
-                continue
-            source = _USED.findall(sources.get(name.removesuffix("-rgb"), ""))
-            expected = _hex_triple(palette.get(source[0], "")) if source else None
-            actual = tuple(int(part) for part in triple.groups())
-            if expected != actual:
-                findings.append(
-                    Finding(
-                        f"{THEME} ({scheme})",
-                        f"{name}: {value.strip()} is not the {scheme} value of "
-                        f"{source[0] if source else 'any token'} {expected}",
-                        f"write {', '.join(map(str, expected)) if expected else 'the triple'} "
-                        f"so the bridge mirrors {TOKENS}, then rerun `{RERUN}`",
-                    )
-                )
-    return findings
-
-
 def scale_findings(found: list[Declaration], ratchet: Ratchet[int]) -> list[Finding]:
 
     counts = Counter(item.path for item in found for _ in scale_literals(item))
@@ -318,7 +279,6 @@ def collect(repo: Path, ratchet: Ratchet[int]) -> list[Finding]:
     tokens = parse_tokens((repo / TOKENS).read_text(encoding="utf-8"))
     found = scan(repo)
     findings = colour_findings(found, tokens)
-    findings += bridge_findings((repo / THEME).read_text(encoding="utf-8"), tokens)
     findings += scale_findings(found, ratchet)
     files = len(page_paths(repo))
     if files != ratchet.count:

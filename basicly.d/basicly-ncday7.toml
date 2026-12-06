@@ -48,7 +48,6 @@
 base_commit = "c45df6e04bef66a8662e879f003843389f109121"
 
 [ratchet.module_size]
-count_delta = 3
 rebaseline_reason = "where a lane stands in the pass, published by the frames that are the only holders of it: six state words the schema closes on, the LaneStanding record, the registry and its accessors, and five write sites - the WIP bound, the spend ceiling, the runner queue, the provider gate and the serial landing loop. supervise.py is 12x the cap, so a waiver would delete its 49855-token ceiling to buy 1510; no prose was cut and its comment share is unchanged at 56.6%."
 
 [ratchet.module_size.rebaselined]

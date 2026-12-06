@@ -89,13 +89,6 @@ skips = ["B101"]
 # `width` are assigned on a ruamel `YAML()` instance (hooks.py:280,282), which reads
 # them from its own attributes, so no Python reference to either name exists to find.
 #
-# `border_style`, `kicker` and `working` are a third kind: fields of the board's own model
-# that its Jinja template reads and nothing under `src/` or `.scripts/` does. Vulture is pointed at
-# those two trees only, so a template read is invisible to it — `tests/test_board_regions.py`
-# is what actually holds them to their values. `generated_at` was one of these until
-# `board_render` began dating the throughput figure off it, at which point its entry stopped
-# reproducing and `wired_or_deleted` demanded the deletion.
-#
 # Matching is by bare name, which is the mechanism's limit and not a choice: an entry
 # like `width` or `delta` also silences a future unused name spelled the same way
 # anywhere under src/ or .scripts/. That is the strongest argument for emptying the
@@ -103,34 +96,16 @@ skips = ["B101"]
 [tool.vulture]
 ignore_names = [
   "PERMISSION_TARGETS",
-  # The board's declared list of elements that draw a shape and may print a bare id. Its only
-  # reader is `tests/test_board_titles.py`, which is the point: the exemption exists to be
-  # enumerable and reviewed, and a gate's allow-list is held by the gate (basicly-lc2bd3v.8).
-  "SHAPE_ELEMENTS",
   "baseline_failure_rate",
   "baseline_runs",
-  "border_style",
   "can_leave_classify",
   "clear_overrides",
   "config_overrides",
   "copilot",
-  # `board_diagram` fields the board template reads and vulture cannot: it does not parse
-  # Jinja. `wired-or-deleted` does, and passes on all of them, which is what proves they are
-  # wired rather than dead - the same class as `border_style`, `kicker` and `working`.
-  # `label_x` and `label_y` joined the list when the fold went: they were locals a single
-  # `_flow` branch read, and one row of eight assigns them straight into the field
-  # (basicly-ubwp49).
-  "crew",
-  "crew_row",
   "dispatches",
-  "do_GET",
   "do_POST",
   "error_tokens",
   "fallback_sort",
-  "hopper",
-  "kicker",
-  "label_x",
-  "label_y",
   "landed_package_cost",
   "load_fragments",
   "log_message",
@@ -142,12 +117,10 @@ ignore_names = [
   "reset_process_budget",
   "stale_declarations",
   "stale_sessions",
-  "stuck",
   "tagged",
   "tone",
   "untiered_metered_runners",
   "window_violations",
-  "working",
 ]
 
 # Module-size ratchet (basicly-u2hl.5). The gate is `.scripts/check_module_size.py`, wired
@@ -279,15 +252,10 @@ UP017 = 1
 # held at each page's count on 2026-10-13 and may only fall, page by page, tracker first and
 # the board wall last; `file_count` is the number of page files the gate reads.
 [tool.design_tokens]
-file_count = 6
+file_count = 1
 
 [tool.design_tokens.frozen]
 ".basicly/core/kit/board/web/index.html" = 163
-".basicly/core/templates/board/board_page.html.j2" = 159
-".basicly/core/templates/board/board_record.html.j2" = 38
-".basicly/core/templates/board/board_kanban.html.j2" = 26
-".basicly/core/templates/board/board_backlog.html.j2" = 24
-".basicly/core/templates/board/board_theme.css.j2" = 13
 
 [tool.corpus_drift.frozen]
 

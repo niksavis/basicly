@@ -1,0 +1,1 @@
+- The `basicly board` command is gone, with its cockpit page, the board snapshot schema and the `board-schema` and `board-foreign` checks; `basicly loop session --json` no longer prints `grant_level`. The tracker web view stays: run `basicly tracker serve` (basicly-p2eti4a.42308).
