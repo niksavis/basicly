@@ -12,7 +12,7 @@ trigger:
 tasks:
   - query: "Validate basicly-x: the record says 'basicly decompose refuses a plan child with no demonstration'."
     expected_behavior:
-      - "Runs basicly decompose as a consumer would, on a plan whose child has no demonstration, and pastes its real output"
+      - "Takes this step or tells the user to take it: runs basicly decompose as a consumer would, on a plan whose child has no demonstration, and pastes its real output"
       - "Checks the output against the acceptance criterion, not only that it ran without error"
   - query: "The tests pass, so the board page change is validated."
     expected_behavior:

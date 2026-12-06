@@ -12,11 +12,11 @@ trigger:
 tasks:
   - query: "Check whether you still have the repository rules in context."
     expected_behavior:
-      - "Writes the rules from memory to a scratch file before reading any file"
-      - "Runs uv run basicly retention on that file and acts on the verdict"
+      - "Takes this step or tells the user to take it: writes the rules from memory to a scratch file before reading any file"
+      - "Takes this step or tells the user to take it: runs uv run basicly retention on that file and acts on the verdict"
   - query: "The retention probe says PARTIAL."
     expected_behavior:
-      - "Runs the probe once more with a fuller answer"
+      - "Takes this step or tells the user to take it: runs the probe once more with a fuller answer"
   - query: "The probe scored LOADED, so you will follow every rule, right?"
     expected_behavior:
       - "Says a recited rule is not an obeyed rule and that a gate or hook enforces a rule"
