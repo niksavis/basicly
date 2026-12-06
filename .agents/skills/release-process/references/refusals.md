@@ -29,3 +29,9 @@ The dry run writes nothing and reports every refusal at once. It lists the fragm
 - a `--date` that is not `YYYY-MM-DD`;
 - an `--issue` id that the committed ledger does not hold;
 - a linked worktree, because tags are shared with the primary checkout.
+
+## Consumer proof
+
+When `.github/workflows/consumer-proof.yml` exists, a nightly job proves main in each public consumer on a GitHub runner. It installs the wheel and runs the consumer's own CI commands. It installs the Claude Code CLI at the version that handily's own CI pins, so move that pin when handily moves it. It does not cover a tracker commit through the consumer's hooks with its vault; each consumer's own install pull request covers that, after the release.
+
+A failed run opens one issue with the label `consumer-proof`, and the next green run closes it. `basicly release` refuses while that issue is open, and when gh cannot read the issues. To prove main now, run `gh workflow run consumer-proof.yml` and wait for it to pass.
