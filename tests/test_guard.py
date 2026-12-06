@@ -192,10 +192,18 @@ def test_parity_of_a_payload_two_checks_refuse() -> None:
     ],
 )
 def test_parity_of_local_test_over_one_named_file(command: str) -> None:
+    rules = importlib.import_module("guard_tests")
+    cwd = rules.lt_directory(command, ROOT)
+    found = rules.lt_refusal(
+        command, lambda: rules.lt_changed_files(cwd), lambda: rules.lt_planned_files(cwd)
+    )
+
     done = _run([str(GUARD), "claude", "pre"], _bash(command))
 
-    assert done.returncode in {0, 2}, done.stderr
     assert done.stdout == ""
+    assert done.returncode == (2 if found else 0), done.stderr
+    if found:
+        assert f"local-test-guard: refusing {found}" in done.stderr
 
 
 @pytest.mark.parametrize(
