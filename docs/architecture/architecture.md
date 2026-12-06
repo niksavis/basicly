@@ -3759,7 +3759,7 @@ it in a tier.
 
 <!-- docs-claims:begin layering-contract -->
 
-The 86 tiers hold 209 modules and group into 9 bands. Every band may import every band below
+The 66 tiers hold 182 modules and group into 9 bands. Every band may import every band below
 it, and nothing above it. Every count here is derived from `.importlinter`. The band
 *boundaries* are not: 9 bands over the tier stack is an editorial reading the contract does not
 carry, so they are declared in `.scripts/docs_claim_layers.py` and the counts are derived
@@ -3768,13 +3768,13 @@ against them.
 ```mermaid
 flowchart TB
   b1["1 · entry — 1 module<br/>cli"]
-  b2["2 · drivers — 17<br/>supervise · loop · release · usage_report"]
-  b3["3 · loop mechanics — 60<br/>merge · decompose · policy · verify · board_snapshot · decisions · plan_gate"]
+  b2["2 · drivers — 8<br/>supervise · loop · release · usage_report"]
+  b3["3 · loop mechanics — 58<br/>merge · decompose · policy · verify · decisions · plan_gate"]
   b4["4 · configuration and isolation — 3<br/>config · worktree"]
   b5["5 · agent runtime — 12<br/>runner · lane_log · lane_split · context_window · claude_settings"]
   b6["6 · projection — 17<br/>loader · planner · renderers · skills · agents · hooks · permissions"]
   b7["7 · records and telemetry — 19<br/>run_record · artifact_record · lens_review · spend_calibration"]
-  b8["8 · tracker seam — 27<br/>owned_store · mirror · dispatch_phase · board_schema · board_fields"]
+  b8["8 · tracker seam — 11<br/>owned_store · mirror · dispatch_phase"]
   b9["9 · leaf data and pure helpers — 53<br/>integrity · schema · redact · roles · read_cost · ui · stemmer"]
 
   b1 --> b2 --> b3 --> b4 --> b5 --> b6 --> b7 --> b8 --> b9
@@ -3947,10 +3947,10 @@ appended to `basicly.toml`'s own list rather than replacing it.
 | Mode | Checks | Where it runs |
 | --- | --- | --- |
 | fast | 17 | pre-commit and a local pre-push: format, lint and scans of the changed files, the layering contract and the document citations when their inputs change (basicly-2p7rfbd), plus the `local_only` checks that read records, which CI cannot run (basicly-1513mc2) |
-| full | 51 | continuous integration runs it with `--ci`, which skips the ten `local_only` checks that read tracker records; `basicly release-checks` runs those checks before a cut |
+| full | 49 | continuous integration runs it with `--ci`, which skips the ten `local_only` checks that read tracker records; `basicly release-checks` runs those checks before a cut |
 | staged | 3 | default direct verification of staged contents |
 
-The configuration declares 52 checks in total. They cover lint, format, three
+The configuration declares 50 checks in total. They cover lint, format, three
 platform-specific type-check passes, scoped hidden-tooling checks, a security scan, dead code, a wiring gate, the kit
 boundary, the layering contract, the test suite, all six projection drift checks, the
 documentation claim gates, the guidance wording tests that a fragment or projected instruction

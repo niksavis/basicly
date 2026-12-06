@@ -146,27 +146,6 @@ def test_section_30_counts_the_agent_sources_and_the_shared_blocks(architecture:
     assert f"plus {blocks} shared blocks" in section
 
 
-def test_the_board_serve_row_names_every_serve_flag(cli_reference: str) -> None:
-
-    parser = cli._build_parser()
-    top = next(a for a in parser._actions if isinstance(a, argparse._SubParsersAction))
-    board_sub = next(
-        a for a in top.choices["board"]._actions if isinstance(a, argparse._SubParsersAction)
-    )
-    flags = {
-        option
-        for action in board_sub.choices["serve"]._actions
-        for option in action.option_strings
-        if option.startswith("--") and option != "--help"
-    }
-    row = next(
-        line for line in cli_reference.splitlines() if line.startswith("| `basicly board serve")
-    )
-
-    missing = sorted(flag for flag in flags if flag not in row)
-    assert not missing, f"the board serve row names no {missing}"
-
-
 def test_section_27_1_names_the_live_redirect_file_and_its_resolver(architecture: str) -> None:
     section = _subsection(architecture, "### 27.1 The worktree")
 

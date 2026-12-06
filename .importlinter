@@ -22,21 +22,11 @@ exhaustive = True
 layers =
     cli
     entry
-    board_cli
-    board_facts
-    board_advance
-    board_serve
-    board_activity
-    board_asks
-    board_action_surface
-    board_actions
-    board_unsupervised
-    board_bodies
+    grant_spend
     supervise | usage_report | release_report | release_resume
     loop | release
     release_preview | consumer_proof | release_checks
-    board_snapshot
-    board_usage | claude_user_settings
+    claude_user_settings
     catalog_lint | contention | cost_rollup | curate | health | landing_gate | own_cleanup_run | scaffold_write | tracker_query | tracker_write | user_skills
     tracker_board_json
     commit | landing_recovery | merge | own_cleanup | release_delivery
@@ -85,16 +75,6 @@ layers =
     tracker_argv
     dispatch_phase
     runner_envelope
-    board_sections
-    board_render
-    board_backlog | board_kanban
-    board_record
-    board_diagram | board_footer | board_graph | board_regions
-    board_loop
-    board_output
-    board_assets | board_icons
-    board_wall
-    board_fields | board_schema
     worktree_preservation | remote_branches
     worktree_contents | lane_fork
     verify_log | install_lane | installed_files
@@ -125,41 +105,3 @@ exhaustive = True
 layers =
     claude | codex | copilot
     common
-
-# The C12 rule the tier stack cannot carry: every board consumer reads the snapshot document
-# and nothing else. `owned_store`, `owned_write`, `mirror` and `tracker_argv` sit near the
-# bottom of the stack, so layering alone lets anything above them import them — which is
-# exactly what a renderer that only ever works against basicly's own producer would do. The
-# reference producer `board_snapshot` is deliberately not a source, because reading all of it is
-# its whole job. `board_serve` is not one either, and the design's prediction that it would be
-# was wrong: a forbidden contract counts indirect imports, and Mode B hosts the fold — measured
-# 2026-08-21, adding it reported seven broken chains, every one running through `board_snapshot`
-# or through the lock read `supervise` owns. Unit E's `board_actions` folds nothing, so it joins -
-# and the contract is load-bearing there rather than decorative: `policy`, which mints the confirm
-# code the action surface must never read, imports `tracker`, so `board_actions -> policy` breaks
-# this contract through an indirect chain (basicly-rn0o.6).
-[importlinter:contract:consumer-reads-only-the-snapshot]
-name = A board consumer reads the snapshot document, never engine state
-type = forbidden
-source_modules =
-    basicly.board_actions
-    basicly.board_asks
-    basicly.board_backlog
-    basicly.board_diagram
-    basicly.board_footer
-    basicly.board_graph
-    basicly.board_icons
-    basicly.board_kanban
-    basicly.board_loop
-    basicly.board_record
-    basicly.board_regions
-    basicly.board_render
-    basicly.board_wall
-forbidden_modules =
-    basicly.mirror
-    basicly.owned_store
-    basicly.owned_write
-    basicly.tracker
-    basicly.tracker_argv
-    basicly.tracker_write
-    basicly.write_verbs

@@ -115,21 +115,6 @@ def source_loss(repo_root: Path, record: str) -> list[dict]:
     return loss(present_ledger(repo_root), record)
 
 
-def ledger_fingerprint(repo_root: Path) -> tuple:
-    directory = present_ledger(repo_root)
-    files = sorted([*directory.glob("events-*.jsonl"), *directory.glob("pending-*.jsonl")])
-    version = []
-    for path in files:
-        metadata = path.stat()
-        version.append((path.name, metadata.st_mtime_ns, metadata.st_size))
-    return tuple(version)
-
-
-def activity_source(repo_root: Path) -> tuple[list[Any], Any]:
-    module = kit(repo_root)
-    return module.read_ledger(present_ledger(repo_root)), module
-
-
 def confirmation_evidence(repo_root: Path, record: str) -> tuple[dict[str, Any], bool] | str:
 
     events = kit(repo_root, "events")

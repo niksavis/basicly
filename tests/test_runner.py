@@ -1539,10 +1539,7 @@ WALL_CLOCK_EXEMPT = {
     "policy.py": "the confirm-code TTL is persisted to disk and read back by another process",
 }
 
-STAMP_COMPARISON_EXEMPT = {
-    "board_sections.py": 1,
-    "board_wall.py": 1,
-}
+STAMP_COMPARISON_EXEMPT: dict[str, int] = {}
 
 
 def test_no_engine_interval_is_measured_on_a_wall_clock() -> None:

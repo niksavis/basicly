@@ -127,7 +127,7 @@ def test_a_tier_below_the_last_band_belongs_to_no_band_and_is_named(work_repo: P
 
 
 def test_a_band_example_the_contract_moved_out_of_its_band_is_refused(work_repo: Path) -> None:
-    _edit_contract(work_repo, "\n    board_snapshot\n", "\n    board_snapshot | mirror\n")
+    _edit_contract(work_repo, "\n    decisions\n", "\n    decisions | mirror\n")
     _edit_contract(work_repo, "comment_rows | mirror", "comment_rows")
     with pytest.raises(layers.ClaimError, match="mirror"):
         layers.grouped(layers.tiers(work_repo))

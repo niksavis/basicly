@@ -53,7 +53,7 @@ PLACES = (
 )
 USER_SKILL = modes.UserSkill(
     command="basicly-board",
-    engine_use="`basicly board serve`",
+    engine_use="`basicly tracker serve`",
     places=PLACES,
     replacements=(
         ("name: tracker-board", "name: basicly-board"),

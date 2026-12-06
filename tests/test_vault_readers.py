@@ -9,7 +9,6 @@ from typing import Any
 import pytest
 
 from basicly import (
-    board_snapshot,
     dependency_graph,
     gate_source,
     label_source,
@@ -79,22 +78,14 @@ def _vault_repo(tmp_path: Path, vault: Path) -> tuple[Path, Path]:
     return source, repo
 
 
-def test_present_ledger_holds_the_vault_events_in_vault_order_and_the_board_reads_it_unchanged(
-    tmp_path: Path, bare: Path
-) -> None:
+def test_present_ledger_holds_the_vault_events_in_vault_order(tmp_path: Path, bare: Path) -> None:
     source, repo = _vault_repo(tmp_path, bare)
 
     view = owned_store.present_ledger(repo)
-    shown = board_snapshot.build_document(repo, now=MOMENT)
-    plain = board_snapshot.build_document(source, now=MOMENT)
 
     held = owned_store.kit(source).read_ledger(owned_store.ledger_dir(source))
     assert [e.id for e in vault_view.events.read_events(view)[0]] == [e.id for e in held]
     assert not view.is_relative_to(repo)
-    assert {key: value for key, value in shown.items() if key != "repo"} == {
-        key: value for key, value in plain.items() if key != "repo"
-    }
-    assert LOCAL not in json.dumps(shown)
 
 
 def test_the_graph_gate_and_label_readers_read_the_vault_view(tmp_path: Path, bare: Path) -> None:
@@ -111,7 +102,7 @@ def test_the_graph_gate_and_label_readers_read_the_vault_view(tmp_path: Path, ba
     ]
 
 
-def test_the_board_graph_gate_and_label_readers_read_no_ledger_folder_as_empty(
+def test_the_graph_gate_and_label_readers_read_no_ledger_folder_as_empty(
     tmp_path: Path,
 ) -> None:
     repo = owned_repo(tmp_path / "bare-repo")
@@ -120,12 +111,10 @@ def test_the_board_graph_gate_and_label_readers_read_no_ledger_folder_as_empty(
     assert dependency_graph.owned_blocked(repo) == ()
     assert label_source.owned_labelled(repo, LABEL) == {}
     assert gate_source.owned_gates(repo, FIRST) == []
-    assert board_snapshot._read_and_fold(repo) is not None
 
 
 READS: dict[str, Callable[[Path], set[str]]] = {
     "ledger_events": lambda r: {e.record for e in tracker.ledger_events(r)[0]},
-    "activity_source": lambda r: {e.record for e in tracker.activity_source(r)[0]},
     "all_records": lambda r: {str(row["id"]) for row in tracker.all_records(r)},
     "owned_record": lambda r: {i for i in (FIRST, LOCAL) if tracker.owned_record(r, i)},
     "all_comment_rows": lambda r: set(tracker.all_comment_rows(r)),
@@ -168,7 +157,6 @@ def test_every_tracker_reader_resolves_its_folder_through_the_vault_view(
     calls: list[Callable[[], object]] = [
         lambda: tracker.source_loss(repo, FIRST),
         lambda: tracker.readiness(repo, {"id": FIRST}, None),
-        lambda: tracker.ledger_fingerprint(repo),
         lambda: tracker.read_artifacts(repo, FIRST),
     ]
 
@@ -176,5 +164,3 @@ def test_every_tracker_reader_resolves_its_folder_through_the_vault_view(
         call()
 
     assert asked == [repo] * len(calls)
-    names = {name for name, _mtime, _size in tracker.ledger_fingerprint(repo)}
-    assert names == {path.name for path in owned_store.present_ledger(repo).glob("*.jsonl")}
