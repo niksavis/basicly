@@ -7,6 +7,8 @@
 - Dry run
 - What the cut does
 - Publication
+- Record checks before the cut
+- Pushes
 
 ### 2. Write the notes
 
@@ -67,3 +69,17 @@ basicly usage release vX.Y.Z
 ```
 
 It prints each record's landing stages and tokens, and the release window from the first landing to the tag. `unknown` means that no source recorded the value. Report it as unknown, never as zero.
+
+## Record checks before the cut
+
+CI reads no tracker record (the Quality Gate rule), so run the record checks alone before the cut:
+
+```sh
+uv run basicly release-checks
+```
+
+It runs each `local_only` record check alone and prints its time. It runs the live-ledger tests only when one of their inputs changed since the last release tag, and prints whether they ran or were skipped. It runs no full suite. A waiver marker added to a source file outside those inputs does not count as a change, so name such a commit in the release record and run the live-ledger tests for it.
+
+## Pushes
+
+With the lander, the command never pushes. Push the release commit and its tag only under the publication rule of the skill. With `[delivery] adapter = "pr"`, the command pushes only the tag.

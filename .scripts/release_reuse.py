@@ -8,6 +8,8 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 
+import yaml
+
 from basicly import lefthook_config, release, release_history, shipped_core
 
 QUIET_PREFIXES = (".basicly/ledger/",)
@@ -79,8 +81,70 @@ def green_in_ci(sha: str) -> bool:
     return any(run.get("conclusion") == "success" for run in json.loads(done.stdout or "[]"))
 
 
-def reusable(root: Path, tag: str, green: Callable[[str], bool] = green_in_ci) -> tuple[bool, str]:
+def expected_jobs(root: Path, sha: str) -> int:
+    try:
+        text = _git(root, "show", f"{sha}:.github/workflows/{WORKFLOW}")
+    except subprocess.CalledProcessError:
+        return -1
+    total = 0
+    for job in (yaml.safe_load(text) or {}).get("jobs", {}).values():
+        matrix = (job.get("strategy") or {}).get("matrix") or {}
+        if not isinstance(matrix, dict) or {"include", "exclude"} & matrix.keys():
+            return -1
+        size = 1
+        for values in matrix.values():
+            if not isinstance(values, list):
+                return -1
+            size *= len(values)
+        total += size
+    return total
+
+
+def proves(runs: list[dict], expected: int) -> bool:
+    return expected > 0 and any(
+        run.get("event") == "push"
+        and run.get("conclusion") == "success"
+        and run.get("attempt") == 1
+        and len(run.get("jobs", [])) == expected
+        and all(job.get("conclusion") == "success" for job in run["jobs"])
+        for run in runs
+    )
+
+
+def _gh_json(*args: str) -> object:
+    done = subprocess.run(  # nosec B603 B607
+        ["gh", *args], capture_output=True, text=True, check=False
+    )
+    return json.loads(done.stdout or "null") if done.returncode == 0 else None
+
+
+def runs_on_commit(sha: str, gh: Callable[..., object] = _gh_json) -> list[dict]:
+    fields = "databaseId,event,conclusion,attempt"
+    listed = gh("run", "list", "--workflow", WORKFLOW, "--commit", sha, "--json", fields)
+    runs = []
+    for run in listed if isinstance(listed, list) else []:
+        view = gh("run", "view", str(run.get("databaseId")), "--json", "jobs")
+        jobs = view.get("jobs") if isinstance(view, dict) else None
+        runs.append({**run, "jobs": jobs if isinstance(jobs, list) else []})
+    return runs
+
+
+def passed_on_commit(root: Path, sha: str, gh: Callable[..., object] = _gh_json) -> bool:
+    return proves(runs_on_commit(sha, gh), expected_jobs(root, sha))
+
+
+def reusable(
+    root: Path,
+    tag: str,
+    green: Callable[[str], bool] = green_in_ci,
+    exact: Callable[[str], bool] | None = None,
+) -> tuple[bool, str]:
     head = _git(root, "rev-parse", f"{tag}^{{commit}}").strip()
+    if (exact or (lambda sha: passed_on_commit(root, sha)))(head):
+        return True, (
+            f"{tag} points at {head[:12]}, and every {WORKFLOW} job passed on that commit "
+            "in its first push run"
+        )
     if _git(root, "log", "-1", "--format=%s", head).strip() != release.COMMIT_SUBJECT:
         return False, f"{tag} does not point at a release commit"
     stray = _stray(root, head)
