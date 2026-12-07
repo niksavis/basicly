@@ -4,7 +4,7 @@ from pathlib import Path
 
 import pytest
 
-from basicly import release_checks
+from basicly import cli, consumer_proof, macos_gate, release_checks
 from tests.release_repo_fixture import _git, seeded
 
 
@@ -177,9 +177,47 @@ def test_release_checks_on_a_dirty_tree_records_nothing(repo: Path) -> None:
 
     said = release_checks.record(repo, release_checks.run_checks(repo, lambda _argv, _cwd: 0))
 
-    assert "not recorded" in said
+    assert said.startswith("release-checks: not recorded, the working tree has changes: dirty.txt;")
+    assert "uv run basicly release-checks" in said
     assert release_checks.refusal(repo) is not None
 
 
 def test_a_repository_without_record_checks_is_not_refused(repo: Path) -> None:
     assert release_checks.refusal(repo) is None
+
+
+def _result(repo: Path) -> Path:
+    head = _git(repo, "rev-parse", "HEAD").strip()
+    git_dir = Path(_git(repo, "rev-parse", "--absolute-git-dir").strip())
+    return git_dir / release_checks.RESULTS / f"{head}.json"
+
+
+@pytest.mark.parametrize("saved", ['{"head": "abc", "pass', "[]", '{"head": "abc"}', b"\xff\xfe"])
+def test_a_broken_release_checks_result_is_refused_by_name(repo: Path, saved: str | bytes) -> None:
+    _declare(repo)
+    release_checks.record(repo, release_checks.run_checks(repo, lambda _argv, _cwd: 0))
+    path = _result(repo)
+    path.write_bytes(saved if isinstance(saved, bytes) else saved.encode("utf-8"))
+
+    refused = str(release_checks.refusal(repo))
+
+    assert "release-checks result for HEAD" in refused and "is unreadable" in refused
+    assert "run uv run basicly release-checks, then release again" in refused
+
+
+def test_a_release_with_a_broken_release_checks_result_exits_one_with_the_refusal(
+    repo: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    _declare(repo)
+    release_checks.record(repo, release_checks.run_checks(repo, lambda _argv, _cwd: 0))
+    _result(repo).write_text("{not json", encoding="utf-8")
+    monkeypatch.setattr(consumer_proof, "open_issue_refusal", lambda _root: None)
+    monkeypatch.setattr(macos_gate, "refusal", lambda _root: None)
+    monkeypatch.chdir(repo)
+
+    code = cli.main(["release", "0.6.0", "--issue", "basicly-test", "--dry-run"])
+
+    err = capsys.readouterr().err
+    assert code == 1
+    assert "release-checks result for HEAD" in err and "is unreadable" in err
+    assert "Traceback" not in err
