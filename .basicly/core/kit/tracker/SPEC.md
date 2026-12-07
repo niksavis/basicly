@@ -101,9 +101,8 @@ These checks establish recorded evidence, not automated proof of semantic INVEST
 
 A completed close requires a meaningful delivered reason and current `confirm --evidence`
 for every criterion: the agreed exact argv, a filled observed result, and exit code 0.
-A `task`, `bug` or `chore` may instead close with `--landed COMMIT --tests JSON`: the
-landing-verification artifact of that commit, and a test file in that commit or `null` for
-each criterion; a `null` opens a follow-up that holds the parent open.
+The close by landing evidence (`--landed COMMIT --tests JSON`) is retired. A follow-up that
+an earlier landing close opened still holds its parent open.
 Generic closed updates share this refusal before writing events. `close --resolution
 cancelled` requires a meaningful abandonment reason, retains closed history, and leaves
 blocking dependencies unmet. Existing imports and closed history remain readable without

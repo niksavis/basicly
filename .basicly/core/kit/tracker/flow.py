@@ -26,12 +26,13 @@ def _load(file_name: str, module_name: str) -> Any:
 
 queries = _load("queries.py", "basicly_tracker_kit_queries")
 holders = _load("holders.py", "basicly_tracker_kit_holders")
-landing_evidence = _load("landing_evidence.py", "basicly_tracker_kit_landing_evidence")
 
 DEFAULT_DAYS = 7
 HOUR = timedelta(hours=1)
 UTC = timezone(timedelta(0))
 CLAIM_KINDS = frozenset({"claim", "take"})
+RESOLUTION = "close_resolution"
+COMPLETED = "completed"
 
 
 def _moment(stamp: str) -> datetime:
@@ -57,15 +58,6 @@ def vault_starts(vault_events: Iterable[Mapping[str, object]]) -> dict[str, date
     return starts
 
 
-def _landed(event: Any) -> bool:
-    body = event.payload.get("body")
-    return (
-        event.payload.get("artifact") == landing_evidence.ARTIFACT
-        and isinstance(body, Mapping)
-        and body.get("status") == landing_evidence.VERIFIED
-    )
-
-
 def _timelines(ledger_events: Iterable[Any]) -> dict[str, dict[str, datetime]]:
     lines: dict[str, dict[str, datetime]] = {}
     for event in ledger_events:
@@ -76,8 +68,6 @@ def _timelines(ledger_events: Iterable[Any]) -> dict[str, dict[str, datetime]]:
             line.setdefault("started", moment)
         elif status == "closed":
             line["closed"] = moment
-        if event.kind == "artifact" and _landed(event):
-            line.setdefault("landed", moment)
     return lines
 
 
@@ -89,10 +79,10 @@ def _delivered(
     found = []
     for record, line in _timelines(ledger_events).items():
         state = records.get(record)
-        closed, landed = line.get("closed"), line.get("landed")
-        if state is None or state.tombstoned or state.status != "closed":
+        closed = line.get("closed")
+        if state is None or state.tombstoned or state.status != "closed" or closed is None:
             continue
-        if closed is None or landed is None or landed > closed:
+        if state.fields.get(RESOLUTION) != COMPLETED:
             continue
         begun = [moment for moment in (line.get("started"), starts.get(record)) if moment]
         start = min(begun) if begun else None
