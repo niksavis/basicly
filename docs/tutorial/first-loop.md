@@ -13,10 +13,9 @@ use the [how-to guides](../how-to/) instead; the authoritative reference is
 
 ## What you will have at the end
 
-- A tracked issue (a *bead*) that went `open → closed` through the loop.
-- A `harness/<bead-id>` branch that was created, built on, merged, and deleted.
-- Six commits in your base branch: two of them yours, plus the merge and the
-  three tracker commits the engine makes at claim, landing, and close.
+- A tracked issue (a *bead*) that the loop classified and set in progress.
+- A `harness/<bead-id>` branch in its own worktree, with your change committed on it.
+- The commands that deliver that branch by pull request and close the bead after the merge.
 
 ## Before you start
 
@@ -234,8 +233,7 @@ created: myrepo-2i3r
 ```
 
 The record is filed and ready: a task, bug or chore starts without a review. A review is
-still how you agree the checks with a person, and a close needs it unless the record closes
-by its landing evidence. This walkthrough records the full review to show how to retain a
+still how you agree the checks with a person, and a completed close needs it. This walkthrough records the full review to show how to retain a
 real discussion: six INVEST rationales, conversation references and a check for each
 criterion. Write the agreement on the card first:
 
@@ -390,14 +388,13 @@ grep -c "basicly status" NOTES.md
 
 The last command is the check the review planned, and it prints `1`.
 
-**The loop never commits your work for you.** Landing rebases the branch, so an
-uncommitted change (or a branch with no commit) makes the next step stop with
-*commit the work on `<branch>` before landing*.
+**The loop never commits your work for you.** Commit the change on the branch
+before you deliver it.
 
-## Step 7 — land, verify, ship
+## Step 7 — confirm, then deliver by pull request
 
-Go back to the base checkout — landing mutates it, and running from inside the
-worktree strands the merge:
+Go back to the base checkout. The tracker that `cli.py` writes in the worktree is not
+the shared one, so record the confirmation from the base checkout:
 
 ```sh
 cd ../../myrepo
@@ -405,55 +402,28 @@ python3 .basicly/core/kit/tracker/cli.py confirm .basicly/ledger myrepo-2i3r --e
 basicly loop run myrepo-2i3r --runner manual
 ```
 
-`confirm` records the result of each planned check; the loop requires actual confirmation
-before merge and will not close the bead without it. Record it from the base checkout, because the tracker that `cli.py` writes in
-the worktree is not the shared one.
+`confirm` records the result of each planned check. The loop then stops at the build
+phase and names the delivery route:
 
 ```text
 override: runner.default=manual
-Preserved ... generated artifact(s), with inventory: /path/to/myrepo/.git/basicly-preserved/myrepo-2i3r-11247be64bb546f589a052d404f357d0/manifest.json
-  hooks: post-merge, post-commit, pre-commit, commit-msg, pre-push — repository-local Lefthook hooks installed
-Cleaned up worktree 'myrepo-2i3r' (worktree + branch + metadata).
-[merged] build -> verify: merged harness/myrepo-2i3r @ 919b83d8348e (1 commit(s)) into main @ 947a0f9; landing 6.8s (merge 3.3s, verify 1.8s, probe 1.7s)
-[shipped] verify -> ship: ship checkpoint satisfied
-[tore-down] ship -> done: worktree torn down and issue closed; tracker state committed
+[blocked] build -> build: basicly no longer lands a branch: push the branch, open a pull request, and merge it with `gh pr merge` once CI is green on its head
 ```
 
-One command rebased the branch, ran the verify gate, recorded the result on the bead,
-merged, completed the authorized ship step, tore the worktree down and closed the
-bead. This one exits `0`, because it reached `done` rather than stopping.
-
-Do not read the transcript top to bottom as the order things happened in: the `[...]` and
-phase lines print together at the end, after the work they describe, which is why
-the cleanup line sits above the `[merged]` line that preceded it.
-
-The `[merged]` line proves that the branch landed before cleanup and closure.
-The task request covers those normal transitions. A failed required gate still blocks them.
-The remaining `checkpoint` names in status output are compatibility records, not another consent request.
-
-Your verify gate passed vacuously here: a fresh `basicly.toml` declares no
-checks, so there was nothing to run. Before you use this on a real repo, wire
-your tests in — [wire up the verify gate](../how-to/wire-up-the-verify-gate.md).
-
-## What you just built
+basicly does not merge your branch. You deliver it the way you deliver any change: push
+the branch, open a pull request, and merge it once CI is green.
 
 ```sh
-git log --oneline -6
+git push -u origin harness/myrepo-2i3r
+gh pr create --base main --head harness/myrepo-2i3r --fill
+gh pr merge <pull-request-number> --merge --match-head-commit <head-commit>
 ```
 
-```text
-bed0451 chore(tracker): close the shipped track (myrepo-2i3r)
-947a0f9 chore(worktree): merge a harness worktree back to its base (myrepo-2i3r)
-f8d40f0 chore(tracker): sync tracker state for the harness loop (myrepo-2i3r)
-919b83d docs: add a getting started note (myrepo-2i3r)
-94a79f0 chore(tracker): record the claim before provisioning (myrepo-2i3r)
-a175fd6 chore: install basicly (myrepo-2i3r)
-```
+Your verify gate has nothing to run yet: a fresh `basicly.toml` declares no checks.
+Before you use this on a real repo, wire your tests in, so that CI checks the pull
+request — [wire up the verify gate](../how-to/wire-up-the-verify-gate.md).
 
-You wrote two of those six — the install commit and the change itself. The
-engine wrote the merge and the three `chore(tracker)` commits, at the claim, the
-landing, and the close, which is why you never `git add .basicly/ledger` yourself on
-loop-tracked work.
+## What you just built
 
 ```sh
 basicly loop status myrepo-2i3r
@@ -462,18 +432,19 @@ basicly loop status myrepo-2i3r
 The fields that moved since Step 4:
 
 ```text
-issue:       myrepo-2i3r (task, closed)
-phase:       done
+issue:       myrepo-2i3r (task, in_progress)
+phase:       build
 worktree:    myrepo-2i3r on harness/myrepo-2i3r
-gates:       advance ALLOWED
-  passed:    verify
-checkpoints: classify, ship
-rework:      verify=0
 ```
 
-The user task request authorized the normal phases. The verify gate and merge still ran.
-No L-level grant, mandatory budget or repeated phase approval was needed. A larger feature
-uses the same workflow with a decomposition step in the middle.
+The record stays in progress until the pull request merges. After the merge, close it
+with the delivered outcome:
+
+```sh
+python3 .basicly/core/kit/tracker/cli.py close .basicly/ledger myrepo-2i3r --reason "<delivered outcome>"
+```
+
+A larger feature uses the same workflow with a decomposition step in the middle.
 
 ## Where to go next
 
