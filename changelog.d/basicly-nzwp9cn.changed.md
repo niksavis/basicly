@@ -1,1 +1,0 @@
-- `basicly release` refuses a cut when the repository declares `local_only` record checks and no passing `uv run basicly release-checks` run is recorded for the exact HEAD; `release-checks` records its result for HEAD on a clean tree (basicly-nzwp9cn).

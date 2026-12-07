@@ -1,1 +1,0 @@
-- `basicly release` refuses by name, with `uv run basicly release-checks` as the repair, when the recorded release-checks result is not readable JSON, instead of crashing. `basicly release-checks` on a dirty tree names the first changed path (basicly-gflqjnn).
