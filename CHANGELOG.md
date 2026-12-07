@@ -6,6 +6,8 @@ to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+This release removes the landing core: basicly no longer lands a branch itself. Push the branch, open a pull request and merge it with `gh pr merge` once CI is green on its head (basicly-p2eti4a.86947). `basicly worktree merge` and the loop land step refuse and name that route, and `worktree merge-queue`, `worktree unlock` and `release --delivery` are gone. `basicly release` cuts and tags locally; deliver the release commit by pull request and push the tag after the merge. Delete `[delivery]` and `[landing]` from `basicly.toml` after the upgrade, because `basicly loop preflight` now reports them as unknown sections. CI still refuses every tracker read at run time through `verify --ci`, while the pre-push ledger-lock refusal and the `basicly check` workflow lint are removed.
+
 ## v0.62.0 - 2026-12-07
 
 Delta: v0.61.0..v0.62.0
