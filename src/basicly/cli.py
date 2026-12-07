@@ -81,6 +81,7 @@ from . import (
     tracker_kit_verbs,
     tracker_paths,
     tracker_query,
+    tracker_verdict,
     tracker_write,
     ui,
     usage_report,
@@ -2591,6 +2592,7 @@ def cmd_tracker(args: argparse.Namespace) -> int:
         "bootstrap": cmd_tracker_bootstrap,
         "sync": tracker_query.cmd_sync,
         **tracker_query.HANDLERS,
+        **tracker_verdict.HANDLERS,
     }
     return _dispatch(args, "tracker_command", handlers, group="tracker")
 
@@ -5692,6 +5694,7 @@ def _add_tracker_parser(subparsers: argparse._SubParsersAction) -> None:
     )
     tracker_sub = tracker_parser.add_subparsers(dest="tracker_command", required=True)
     tracker_query.add_parsers(tracker_sub)
+    tracker_verdict.add_parsers(tracker_sub)
     t_bootstrap = tracker_sub.add_parser("bootstrap", help="Establish persistent tracker memory")
     t_bootstrap.add_argument("--repository", type=Path, default=Path.cwd())
     t_agent = tracker_sub.add_parser("agent", help="Launch an agent with its own tracker session")

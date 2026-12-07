@@ -657,6 +657,44 @@ Each check's `result` is what the command printed. `confirm` refuses a result th
 current review and confirmation. `--resolution cancelled` records reasoned abandonment,
 keeps history, and does not satisfy a blocking dependency. `stats` includes `by_resolution`.
 
+## Verdict and merge
+
+A reviewer that did not build the change gives a verdict. The merge runs only on that
+verdict, on the same change, with green CI on the exact head commit. The kit's
+`verdict_merge.py` holds the decision and spawns nothing. The basicly engine runs git and
+`gh` and offers the two commands. A repository with only the kit has no merge command.
+
+### verdict
+
+`basicly tracker verdict <id> --pr N --verdict PASS|PASS+NOTES|FAIL [--notes TEXT]` reads the
+pull request diff with `gh pr diff` and computes its `git patch-id --stable`. It appends a
+`[verdict]` comment with the verdict, the head commit, the patch-id, the notes, the writer id
+and the reviewer. The reviewer is the holder name, resolved as `claim` resolves it.
+
+```sh
+basicly tracker verdict acme-a1b2 --pr 7 --verdict PASS
+```
+
+### merge
+
+`basicly tracker merge <id> --pr N` reads the head commit once and recomputes the patch-id.
+It takes no other flag. It refuses when:
+
+- the latest verdict is on another patch-id, or is `FAIL`;
+- the record has no holder, the reviewer is the holder (the builder), or a commit message of
+  the pull request names the reviewer;
+- `gh run list --commit HEAD` lists no run, or a run that is not completed with success.
+
+A refusal names both ids. Then it runs `gh pr merge N --merge --match-head-commit HEAD` and
+appends a `[merge decision]` comment with the pull request, head, patch-id, verdict, notes,
+reviewer, builder, writer id, CI run ids and the merge command. It prints the same entry and
+a one-line summary. A builder that sets another holder name in its own environment can still
+write its own verdict. The decision entry records both names, so a person can see it.
+
+```sh
+basicly tracker merge acme-a1b2 --pr 7
+```
+
 ## Vault push protection
 
 The tracker installs a native Git pre-push guard in its private vault clones.

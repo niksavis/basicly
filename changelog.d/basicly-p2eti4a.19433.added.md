@@ -1,0 +1,1 @@
+- Added `basicly tracker verdict` and `basicly tracker merge`: a reviewer other than the record's holder records a verdict on the pull request's patch-id, and `merge` runs `gh pr merge --merge --match-head-commit` only on a passing verdict for that patch-id with green CI on the head, then writes a decision comment (basicly-p2eti4a.19433).
