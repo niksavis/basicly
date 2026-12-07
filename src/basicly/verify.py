@@ -8,7 +8,6 @@ from pathlib import Path
 
 from . import (
     affected,
-    landing_guard,
     pyright_inputs,
     pytest_inputs,
     tracker,
@@ -60,35 +59,8 @@ def linked_worktree_guard(repo_root: Path) -> str | None:
     )
 
 
-_REMEDY_CHARS = 400
-
-
-def check_remedy(output: str, check: str) -> str | None:
-
-    label = f"{check}:"
-    lines = [line.strip() for line in output.splitlines() if line.strip().startswith(label)]
-    if not lines:
-        return None
-    joined = " · ".join(line.removeprefix(label).strip() for line in lines)
-    return joined if len(joined) <= _REMEDY_CHARS else joined[:_REMEDY_CHARS] + "…"
-
-
 RELEASE_NOTES_CHECK = "release-notes"
 RELEASE_NOTES_LANDING_FLAG = "--landing"
-
-
-def release_note_debt(repo_root: Path, tree: Path, mode: str, bead: str) -> str | None:
-
-    declared = load_verify_config(repo_root).checks
-    check = next((item for item in declared if item.name == RELEASE_NOTES_CHECK), None)
-    if check is None:
-        return None
-    asked = replace(check, command=(*check.command, RELEASE_NOTES_LANDING_FLAG, bead))
-    result = run_check(asked, tree, mode, capture=True)
-    if result.status != "fail":
-        return None
-    said = (check_remedy(result.output, check.name) or result.detail or result.output).strip()
-    return said or f"{check.name} failed and printed nothing"
 
 
 def staged_files(repo_root: Path, suffix: str) -> list[str] | None:
@@ -370,7 +342,7 @@ def run_verify(
     report = VerifyReport(
         mode, tuple(results), run_id, receipts, round(time.perf_counter() - started, 3), selection
     )
-    report = landing_guard.finish_verification(repo_root, report)
+    write_run_artifact(repo_root, report)
     if caching and stable and report.passed:
         verify_cache.write(
             repo_root,
@@ -401,28 +373,6 @@ DEPENDENCY_DEFECT_SIGNATURES: tuple[tuple[tuple[str, ...], str], ...] = (
         "contention its own fault (R8 in docs/architecture/architecture.md §32.9)",
     ),
 )
-
-
-def _defect_reason(output: str) -> str | None:
-    for line in output.splitlines():
-        for substrings, reason in DEPENDENCY_DEFECT_SIGNATURES:
-            if all(s in line for s in substrings):
-                return reason
-    return None
-
-
-def dependency_defect(report: VerifyReport) -> str | None:
-
-    failures = [r for r in report.results if r.status == "fail"]
-    if not failures:
-        return None
-    reasons: list[str] = []
-    for result in failures:
-        reason = _defect_reason(result.output) if result.output else None
-        if reason is None:
-            return None
-        reasons.append(f"{result.name}: {reason}")
-    return "; ".join(reasons)
 
 
 def apply_fixes(repo_root: Path, mode: str, config: VerifyConfig | None = None) -> VerifyReport:

@@ -10,7 +10,6 @@ import pytest
 from basicly import (
     decisions,
     loop,
-    merge,
     policy,
     repair_brief,
     rubrics,
@@ -254,16 +253,6 @@ def test_a_rubric_failure_briefs_the_deterministic_findings_only() -> None:
     assert evidence[0].output == "no test names it"
 
 
-def test_a_landing_verify_failure_briefs_the_command_that_reproduces_it() -> None:
-    failed = merge.MergeResult("i", "verify-failed", "verify full failed: pytest, ruff")
-
-    evidence = loop._landing_evidence(failed, "full")
-
-    assert [e.command for e in evidence] == ["basicly verify --mode full"]
-    conflict = merge.MergeResult("i", "merge-conflicts", "conflicts in x.py", ("x.py",))
-    assert loop._landing_evidence(conflict, "full") == ()
-
-
 def test_per_gate_allowances_stop_compounding_at_the_lane_ceiling(
     at, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
@@ -304,32 +293,6 @@ def test_the_ceiling_is_never_stricter_than_the_per_gate_cap_it_bounds() -> None
     for max_rework in range(0, 6):
         config = PolicyConfig(required_gates=("verify",), max_rework=max_rework)
         assert loop.lane_rework_ceiling(config) >= max_rework
-
-
-def test_a_stale_brief_is_discarded_and_the_landing_runs_in_the_same_invocation(
-    at, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
-) -> None:
-
-    cwd = _worktree(tmp_path, monkeypatch)
-    at(_state())
-    brief = repair_brief.RepairBrief("i", verify.DEFAULT_GATE, "failed", branch_head="aaa1111")
-    assert repair_brief.write_repair_brief(cwd, brief)
-    monkeypatch.setattr(merge, "branch_head", lambda *_a, **_k: "bbb2222")
-    done = merge.MergeResult("i", "merged", "landed @ bbb2222")
-    merged: list[str] = []
-    monkeypatch.setattr(loop.merge, "merge_worktree", lambda _r, n, **_k: merged.append(n) or done)
-    notes: list[str] = []
-    monkeypatch.setattr(
-        loop, "_add_comment", lambda _r, _i, body: notes.append(body), raising=False
-    )
-    monkeypatch.setattr(runner, "run", lambda *_a, **_k: pytest.fail("no repair on a stale brief"))
-
-    result = loop.advance(tmp_path, "i", config=CONFIG, inputs=loop.Inputs(execution="worker"))
-
-    assert merged == ["i"], "the landing must run in this same invocation"
-    assert result.needs_input is None
-    assert notes and "may already be fixed" in notes[0] and "discarding it" in notes[0]
-    assert "worktree 'i'" in notes[0]
 
 
 def test_a_same_holder_resume_refuses_a_review_staled_by_changed_criteria(

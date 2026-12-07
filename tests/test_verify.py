@@ -513,19 +513,6 @@ def test_cli_verify_fix_reports_a_broken_fixer_without_hiding_the_verdict(
     assert "[verify] FAIL: fmt" in captured.err
 
 
-def test_a_streamed_failure_retains_its_original_dependency_evidence(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
-
-    monkeypatch.setattr(verify, "_spawn", _as_spawn(lambda *_a, **_kw: _Proc(1, _LOCK_TIMEOUT)))
-    config = VerifyConfig((_check("pytest", ("full",)),))
-
-    report = verify.run_verify(tmp_path, "full", config)
-
-    assert report.results[0].output == _LOCK_TIMEOUT
-    assert verify.dependency_defect(report) is not None
-
-
 def test_capture_collects_output_for_the_signature_test(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -534,80 +521,6 @@ def test_capture_collects_output_for_the_signature_test(
     result = verify.run_check(_check("pytest", ("full",)), tmp_path, "full", capture=True)
 
     assert result.output == "out-err"
-
-
-def test_dependency_defect_names_the_check_and_why_forgiving_is_safe(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    monkeypatch.setattr(verify, "_spawn", _as_spawn(lambda *_a, **_kw: _Proc(1, _LOCK_TIMEOUT)))
-    config = VerifyConfig((_check("pytest", ("full",)),))
-    report = verify.run_verify(tmp_path, "full", config)
-
-    reason = verify.dependency_defect(report)
-
-    assert reason is not None
-    assert reason.startswith("pytest: ")
-    assert "one lock" in reason
-
-
-def test_dependency_defect_ignores_the_signature_on_a_passing_check() -> None:
-    passing = verify.VerifyReport(
-        "full", (verify.CheckResult("pytest", "pass", 0, output=_LOCK_TIMEOUT),)
-    )
-
-    assert verify.dependency_defect(passing) is None
-
-
-def test_dependency_defect_needs_the_error_class_on_the_same_line() -> None:
-
-    bare = verify.VerifyReport(
-        "full",
-        (
-            verify.CheckResult(
-                "pytest", "fail", 1, output="E  assert 'cannot be before created_at' in text\n"
-            ),
-        ),
-    )
-
-    assert verify.dependency_defect(bare) is None
-
-
-def test_dependency_defect_forgives_a_br_write_lock_timeout() -> None:
-
-    contended = verify.VerifyReport(
-        "full", (verify.CheckResult("pytest", "fail", 1, output=_LOCK_TIMEOUT),)
-    )
-
-    reason = verify.dependency_defect(contended)
-
-    assert reason is not None
-    assert reason.startswith("pytest: ")
-    assert "one lock" in reason
-
-
-def test_dependency_defect_needs_the_error_class_on_the_lock_line_too() -> None:
-    bare = verify.VerifyReport(
-        "full",
-        (
-            verify.CheckResult(
-                "pytest", "fail", 1, output="E  assert 'another writer holds' in message\n"
-            ),
-        ),
-    )
-
-    assert verify.dependency_defect(bare) is None
-
-
-def test_dependency_defect_refuses_when_only_some_failures_are_explained() -> None:
-    mixed = verify.VerifyReport(
-        "full",
-        (
-            verify.CheckResult("pytest", "fail", 1, output=_LOCK_TIMEOUT),
-            verify.CheckResult("ruff", "fail", 1, output="E  F401 unused import\n"),
-        ),
-    )
-
-    assert verify.dependency_defect(mixed) is None
 
 
 _LOCK_TIMEOUT = (
@@ -1143,17 +1056,6 @@ _RELEASE_NOTES = (
     "release-notes:   write `changelog.d/basicly-fi1i7z.<category>.md`, or declare it "
     "invisible to a consumer\n"
 )
-
-
-def test_the_remedy_a_ratchet_gate_printed_is_carried() -> None:
-    remedy = verify.check_remedy(_RELEASE_NOTES, "release-notes")
-    assert remedy is not None
-    assert "changelog.d/basicly-fi1i7z.<category>.md" in remedy
-    assert not remedy.startswith("release-notes:")
-
-
-def test_a_check_that_printed_no_labelled_line_yields_no_remedy() -> None:
-    assert verify.check_remedy(_RELEASE_NOTES, "module-size") is None
 
 
 def test_successful_streamed_output_is_retained_for_confirmation(

@@ -1,13 +1,10 @@
 from __future__ import annotations
 
-import argparse
-import contextlib
-import json
 from pathlib import Path
 
 import pytest
 
-from basicly import ci_landing, cli, merge, remote_branches, worktree
+from basicly import remote_branches, worktree
 from tests.remote_branches_fixture import _git, _lane, _on_origin, seeded_main
 from tests.test_worktree import _init_repo
 
@@ -96,35 +93,6 @@ def test_a_branch_with_no_remote_copy_is_left_alone(main: Path) -> None:
     assert (
         remote_branches.delete_landed(main, "harness/none", "main", worktree.unlanded_paths) == ""
     )
-
-
-def test_every_land_ref_of_a_failed_ci_landing_is_dropped(main: Path) -> None:
-    head = _git(main, "rev-parse", "HEAD")
-    for attempt in (1, 3):
-        _git(main, "push", "-q", "origin", f"{head}:refs/heads/land/feat/{attempt}")
-    proofs = main / ci_landing.PROOFS
-    proofs.parent.mkdir(parents=True, exist_ok=True)
-    proofs.write_text(json.dumps({"feat": {"attempt": "3"}}), encoding="utf-8")
-
-    assert ci_landing.drop_refs(main, "feat") == []
-
-    assert [_on_origin(main, f"land/feat/{n}") for n in (1, 2, 3)] == [False, False, False]
-
-
-@pytest.mark.parametrize(("mode", "dropped"), [(ci_landing.MODE, ["feat"]), ("full", [])])
-def test_a_landing_that_does_not_merge_drops_its_land_refs_only_in_ci_mode(
-    monkeypatch: pytest.MonkeyPatch, tmp_path: Path, mode: str, dropped: list[str]
-) -> None:
-    calls: list[str] = []
-    refused = merge.MergeResult("feat", "verify-failed", "shard 9 failed")
-    monkeypatch.setattr(cli, "_repo_root", lambda: tmp_path)
-    monkeypatch.setattr(cli.landing_lock, "hold", lambda *_a, **_k: contextlib.nullcontext())
-    monkeypatch.setattr(cli.merge, "merge_worktree", lambda *_a, **_k: refused)
-    monkeypatch.setattr(ci_landing, "drop_refs", lambda _root, lane: calls.append(lane) or [])
-    args = argparse.Namespace(name="feat", bead="basicly-x1", mode=mode, wait=0)
-
-    assert cli._cmd_worktree_merge(args) == 1
-    assert calls == dropped
 
 
 def test_cleanup_of_a_landed_lane_deletes_its_remote_branch(
@@ -249,17 +217,6 @@ def test_a_branch_with_no_commit_of_its_own_is_kept(main: Path) -> None:
     assert _on_origin(main, "harness/fresh")
 
 
-def test_drop_refs_leaves_a_ref_that_only_ends_like_a_land_ref(main: Path) -> None:
-    head = _git(main, "rev-parse", "HEAD")
-    _git(main, "push", "-q", "origin", f"{head}:refs/heads/x/land/feat/1")
-    proofs = main / ci_landing.PROOFS
-    proofs.parent.mkdir(parents=True, exist_ok=True)
-    proofs.write_text(json.dumps({"feat": {"attempt": "1"}}), encoding="utf-8")
-
-    assert ci_landing.drop_refs(main, "feat") == []
-    assert _on_origin(main, "x/land/feat/1")
-
-
 def test_a_cleanup_that_kept_the_remote_branch_can_run_again_once_base_is_pushed(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:
@@ -290,31 +247,6 @@ def test_a_cleanup_that_kept_the_remote_branch_can_run_again_once_base_is_pushed
     assert f"deleted origin/{session.branch}" in capsys.readouterr().out
     assert not _on_origin(repo, session.branch)
     assert worktree.load_session("early", repo) is None
-
-
-@pytest.mark.parametrize("proofs", [None, {"other": {"attempt": "2"}}])
-def test_drop_refs_for_a_lane_with_no_proof_entry_drops_nothing(
-    main: Path, proofs: dict[str, dict[str, str]] | None
-) -> None:
-    if proofs is not None:
-        path = main / ci_landing.PROOFS
-        path.parent.mkdir(parents=True, exist_ok=True)
-        path.write_text(json.dumps(proofs), encoding="utf-8")
-
-    assert ci_landing.drop_refs(main, "feat") == []
-
-
-def test_a_failed_proof_records_its_attempt_before_the_push(main: Path) -> None:
-    flows = main / ".github" / "workflows"
-    flows.mkdir(parents=True, exist_ok=True)
-    (flows / "quality-gates.yml").write_text("on:\n  workflow_dispatch:\n", encoding="utf-8")
-    candidate = ci_landing.Candidate("feat", "basicly-x1", "main", _git(main, "rev-parse", "HEAD"))
-    _git(main, "remote", "set-url", "--push", "origin", str(main / "missing.git"))
-
-    with pytest.raises(ci_landing.CiLandingError):
-        ci_landing.prove(main, candidate, gh=lambda _argv: "[]")
-
-    assert ci_landing.proved(main, "feat")["attempt"] == "1"
 
 
 def test_a_repository_with_no_origin_has_nothing_to_delete(main: Path) -> None:

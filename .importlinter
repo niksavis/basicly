@@ -23,15 +23,15 @@ layers =
     cli
     entry
     grant_spend
-    supervise | usage_report | release_report | release_resume
+    supervise | usage_report | release_report
     loop | release
     release_preview | consumer_proof | release_checks
     claude_user_settings
-    catalog_lint | contention | cost_rollup | curate | health | landing_gate | own_cleanup_run | scaffold_write | tracker_query | tracker_write | user_skills
+    catalog_lint | contention | cost_rollup | curate | health | own_cleanup_run | scaffold_write | tracker_query | tracker_write | user_skills
     tracker_board_json
-    commit | landing_recovery | merge | own_cleanup | release_delivery
-    delivery_pr | landing_candidate | own_backups
-    ci_landing | pr_push | rebase | repair_brief | wip | working_set
+    commit | merge | own_cleanup
+    own_backups
+    repair_brief | wip | working_set
     classify | context_meter | decompose | loop_state | plan_entry | retrospective | rubrics
     validate_gate
     dispatch_brief
@@ -44,7 +44,6 @@ layers =
     verify_execution | verify_hook_lint | verify_parallel | verify_shard
     invest
     worktree
-    landing_guard
     config
     lane_split
     lane_log
@@ -62,7 +61,7 @@ layers =
     provider_limit | runner_usage
     decider_contract
     corpus_drift | decision_marker | orch_note
-    artifact_record | integration_record | lens_review | run_record | skill_source
+    artifact_record | lens_review | run_record | skill_source
     spend_calibration
     demonstration_proof
     dependency_graph | gate_source | label_source
@@ -80,7 +79,7 @@ layers =
     verify_log | install_lane | installed_files
     lefthook_config | lefthook_binary
     lefthook_artifacts
-    automode_trust | base_lock | landing_lock | macos_gate | catalog_routing | catalog_source | catalog_profile | checkout | ci_records | copilot_tools | dropin | integrity | lane_owner | needs_input | plan_record | legacy_hooks | projection | read_cost | redact | review | roles | scaffolds | schema | session | tracker_usage | tree_schema | ui | usage | verify_artifact | verify_cache | write_preflight
+    automode_trust | base_lock | macos_gate | catalog_routing | catalog_source | catalog_profile | checkout | ci_records | copilot_tools | dropin | integrity | lane_owner | needs_input | plan_record | legacy_hooks | projection | read_cost | redact | review | roles | scaffolds | schema | session | tracker_usage | tree_schema | ui | usage | verify_artifact | verify_cache | write_preflight
     tracker_paths
     verify_receipt
     affected

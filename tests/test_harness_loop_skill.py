@@ -1,13 +1,10 @@
 from __future__ import annotations
 
-import inspect
 import re
 from pathlib import Path
 
 import pytest
 import yaml
-
-from basicly import loop
 
 SKILL_YAML = (
     Path(__file__).parent.parent / ".basicly" / "core" / "skills" / "harness-loop" / "skill.yaml"
@@ -52,11 +49,6 @@ def test_ship_is_never_described_as_merging(instructions: str) -> None:
     flowed = re.sub(r"\s+", " ", instructions)
     offenders = re.findall(r"[Ss]hip[a-z]* merges[^.]*", flowed)
     assert not offenders, f"skill claims ship merges: {offenders}"
-
-
-def test_ship_phase_only_tears_down_and_closes() -> None:
-    assert "merge_worktree" in inspect.getsource(loop._verify_and_land)
-    assert "merge_worktree" not in inspect.getsource(loop._on_ship)
 
 
 def test_phase_rows_name_the_loop_run_form(phase_rows: dict[str, str]) -> None:

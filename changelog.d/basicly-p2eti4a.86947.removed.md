@@ -1,0 +1,1 @@
+- Removed the landing core: `basicly worktree merge` now refuses and names the pull request route; `worktree merge-queue`, `worktree unlock`, `release --delivery` and the `[delivery]` and `[landing]` keys are gone; `basicly release` cuts and tags locally for delivery by pull request (basicly-p2eti4a.86947).

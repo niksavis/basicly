@@ -82,4 +82,4 @@ It runs each `local_only` record check alone and prints its time. It runs the li
 
 ## Pushes
 
-With the lander, the command never pushes. Push the release commit and its tag only under the publication rule of the skill. With `[delivery] adapter = "pr"`, the command pushes only the tag.
+The command never pushes. Deliver the release commit by pull request, then push its tag after the merge, under the publication rule of the skill.

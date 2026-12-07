@@ -185,28 +185,6 @@ def _pin_runner(monkeypatch: pytest.MonkeyPatch, default: str) -> None:
     )
 
 
-def _pin_finding_sets(
-    monkeypatch: pytest.MonkeyPatch, *verdicts: policy.Convergence
-) -> list[tuple[str, str, tuple[str, ...]]]:
-
-    recorded: list[tuple[str, str, tuple[str, ...]]] = []
-    scripted = list(verdicts)
-
-    def record(_repo_root, issue_id, gate, findings):
-        members = policy.finding_signature(findings)
-        recorded.append((issue_id, gate, members))
-        if scripted:
-            return scripted.pop(0)
-        return policy.Convergence(policy.PROGRESSING, members, (), 0)
-
-    monkeypatch.setattr(policy, "record_finding_set", record)
-    return recorded
-
-
-def _stalled(rounds: int, *members: str) -> policy.Convergence:
-    return policy.Convergence(policy.STALLED, members, members, rounds)
-
-
 def _ready_leaf(at, monkeypatch: pytest.MonkeyPatch) -> dict:
     at(_state("classify", issue_type="task"))
     monkeypatch.setattr(policy, "definition_of_ready", lambda *_a: DoRResult(True, ()))
@@ -1199,283 +1177,6 @@ def test_decompose_fan_in_does_not_wait_on_a_deferred_child(
     assert "still open" not in result.detail
 
 
-def test_decompose_merges_children_when_all_closed(
-    at, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
-) -> None:
-    at(_state("decompose", has_children=True))
-    monkeypatch.setattr(policy, "checkpoint_approved", lambda *_a: True)
-    monkeypatch.setattr(loop, "_child_states", lambda _ctx: [("i.1", "closed"), ("i.2", "closed")])
-    monkeypatch.setattr(loop, "_ensure_child_worktrees", lambda *_a: None)
-    monkeypatch.setattr(
-        worktree, "list_sessions", lambda *_a, **_k: [_session("i-1"), _session("i-2")]
-    )
-    monkeypatch.setattr(
-        merge,
-        "merge_queue",
-        lambda *_a, **_k: [
-            merge.QueueResult(merge.MergeResult("i-1", "merged", "ok")),
-            merge.QueueResult(merge.MergeResult("i-2", "merged", "ok")),
-        ],
-    )
-    monkeypatch.setattr(verify, "run_verify", lambda *_a, **_k: verify.VerifyReport("full", ()))
-    monkeypatch.setattr(verify, "report_gate", lambda *_a, **_k: (True, "ok"))
-    result = _advance(tmp_path)
-    assert result.to_phase == "verify" and result.action == "merged"
-
-
-def test_a_refused_verify_gate_blocks_instead_of_deriving_back_to_build(
-    at, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
-) -> None:
-
-    at(_state("decompose", has_children=True))
-    monkeypatch.setattr(policy, "checkpoint_approved", lambda *_a: True)
-    monkeypatch.setattr(loop, "_child_states", lambda _ctx: [("i.1", "closed"), ("i.2", "closed")])
-    monkeypatch.setattr(loop, "_ensure_child_worktrees", lambda *_a: None)
-    monkeypatch.setattr(worktree, "list_sessions", lambda *_a, **_k: [_session("i-1")])
-    monkeypatch.setattr(
-        merge,
-        "merge_queue",
-        lambda *_a, **_k: [merge.QueueResult(merge.MergeResult("i-1", "merged", "ok"))],
-    )
-    monkeypatch.setattr(verify, "run_verify", lambda *_a, **_k: verify.VerifyReport("full", ()))
-    monkeypatch.setattr(
-        verify,
-        "report_gate",
-        lambda *_a, **_k: (False, "br gate report failed: no configured transition"),
-    )
-
-    result = _advance(tmp_path)
-
-    assert result.blocked
-    assert result.to_phase != "verify"
-    assert "verify gate not recorded" in result.detail
-    assert "no configured transition" in result.detail
-
-
-def test_decompose_skips_self_landed_children(
-    at, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
-) -> None:
-    at(_state("decompose", has_children=True))
-    monkeypatch.setattr(policy, "checkpoint_approved", lambda *_a: True)
-    monkeypatch.setattr(loop, "_child_states", lambda _ctx: [("i.1", "closed"), ("i.2", "closed")])
-    monkeypatch.setattr(loop, "_ensure_child_worktrees", lambda *_a: None)
-    monkeypatch.setattr(worktree, "list_sessions", lambda *_a, **_k: [])
-
-    def _no_queue(*_a, **_k):
-        raise AssertionError("merge_queue must not run when no child worktree is live")
-
-    monkeypatch.setattr(merge, "merge_queue", _no_queue)
-    monkeypatch.setattr(verify, "run_verify", lambda *_a, **_k: verify.VerifyReport("full", ()))
-    monkeypatch.setattr(verify, "report_gate", lambda *_a, **_k: (True, "ok"))
-    result = _advance(tmp_path)
-    assert result.to_phase == "verify" and result.action == "merged"
-    assert "2 already self-landed" in result.detail
-
-
-def test_decompose_merges_only_live_children(
-    at, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
-) -> None:
-    at(_state("decompose", has_children=True))
-    monkeypatch.setattr(policy, "checkpoint_approved", lambda *_a: True)
-    monkeypatch.setattr(loop, "_child_states", lambda _ctx: [("i.1", "closed"), ("i.2", "closed")])
-    monkeypatch.setattr(loop, "_ensure_child_worktrees", lambda *_a: None)
-    monkeypatch.setattr(worktree, "list_sessions", lambda *_a, **_k: [_session("i-2")])
-    queued = {}
-
-    def _queue(_root, items, **_k):
-        queued["items"] = items
-        return [merge.QueueResult(merge.MergeResult(name, "merged", "ok")) for name, _ in items]
-
-    monkeypatch.setattr(merge, "merge_queue", _queue)
-    monkeypatch.setattr(verify, "run_verify", lambda *_a, **_k: verify.VerifyReport("full", ()))
-    monkeypatch.setattr(verify, "report_gate", lambda *_a, **_k: (True, "ok"))
-    result = _advance(tmp_path)
-    assert queued["items"] == [("i-2", "i.2")]
-    assert result.to_phase == "verify" and result.action == "merged"
-    assert "merged 1 child worktree(s); 1 already self-landed" in result.detail
-
-
-def test_decompose_escalates_on_merge_failure(
-    at, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
-) -> None:
-    at(_state("decompose", has_children=True))
-    monkeypatch.setattr(policy, "checkpoint_approved", lambda *_a: True)
-    monkeypatch.setattr(loop, "_child_states", lambda _ctx: [("i.1", "closed")])
-    monkeypatch.setattr(loop, "_ensure_child_worktrees", lambda *_a: None)
-    monkeypatch.setattr(worktree, "list_sessions", lambda *_a, **_k: [_session("i-1")])
-    monkeypatch.setattr(
-        merge,
-        "merge_queue",
-        lambda *_a, **_k: [
-            merge.QueueResult(
-                merge.MergeResult("i-1", "merge-conflicts", "conflicts"), attempts=2, escalate=True
-            )
-        ],
-    )
-    result = _advance(tmp_path)
-    assert result.action == "escalated" and "merge failed" in result.detail
-
-
-def test_build_leaf_lands_and_records_gate(
-    at, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
-) -> None:
-    at(_state("build", worktree=WorktreeBinding("i", "harness/i")))
-    monkeypatch.setattr(
-        merge, "merge_worktree", lambda *_a, **_k: merge.MergeResult("i", "merged", "landed")
-    )
-    monkeypatch.setattr(verify, "run_verify", lambda *_a, **_k: verify.VerifyReport("full", ()))
-    monkeypatch.setattr(verify, "report_gate", lambda *_a, **_k: (True, "ok"))
-    result = _advance(tmp_path)
-    assert result.to_phase == "verify" and result.action == "merged"
-
-
-def test_landing_gate_is_attributed_to_the_runner(
-    at, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
-) -> None:
-    at(_state("build", worktree=WorktreeBinding("i", "harness/i")))
-    monkeypatch.setattr(
-        merge, "merge_worktree", lambda *_a, **_k: merge.MergeResult("i", "merged", "landed")
-    )
-    monkeypatch.setattr(verify, "run_verify", lambda *_a, **_k: verify.VerifyReport("full", ()))
-    run_record.record(
-        tmp_path,
-        "i",
-        run_record.build_record(
-            agent="claude",
-            handoff=False,
-            returncode=0,
-            duration_s=1.0,
-            command=("claude", "-p", run_record.REDACTED_PROMPT),
-            model="opus",
-        ),
-    )
-    captured: dict[str, object] = {}
-    monkeypatch.setattr(verify, "report_gate", lambda *_a, **k: captured.update(k) or (True, "ok"))
-    _advance(tmp_path)
-    assert captured.get("actor") == "claude"
-
-
-def test_blocked_landing_carries_the_merge_attempt(
-    at, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
-) -> None:
-
-    at(_state("build", worktree=WorktreeBinding("i", "harness/i")))
-    attempt = merge.MergeResult("i", "merge-conflicts", "conflicts in: x.py", conflicts=("x.py",))
-    monkeypatch.setattr(merge, "merge_worktree", lambda *_a, **_k: attempt)
-    monkeypatch.setattr(policy, "record_rework", lambda *_a: 1)
-
-    result = _advance(tmp_path)
-
-    assert result.blocked and result.landing is attempt
-    assert attempt.conflicted and attempt.conflicts == ("x.py",)
-
-
-def test_not_ready_landing_carries_the_merge_attempt(
-    at, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
-) -> None:
-    at(_state("build", worktree=WorktreeBinding("i", "harness/i")))
-    attempt = merge.MergeResult("i", "not-ready", "commit the work on 'harness/i' before landing")
-    monkeypatch.setattr(merge, "merge_worktree", lambda *_a, **_k: attempt)
-
-    result = _advance(tmp_path)
-
-    assert result.blocked and result.landing is attempt and not attempt.conflicted
-
-
-def test_a_landing_interrupted_before_the_gate_resumes_at_the_gate(
-    at, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
-) -> None:
-
-    at(_state("build", worktree=WorktreeBinding("i", "harness/i")))
-    attempt = merge.MergeResult(
-        "i", merge.ALREADY_LANDED, "harness/i is already an ancestor of main"
-    )
-    monkeypatch.setattr(merge, "merge_worktree", lambda *_a, **_k: attempt)
-    charged: list = []
-    monkeypatch.setattr(policy, "record_rework", lambda *a, **_k: charged.append(a) or 1)
-    monkeypatch.setattr(verify, "run_verify", lambda *_a, **_k: verify.VerifyReport("full", ()))
-    recorded: list = []
-    monkeypatch.setattr(verify, "report_gate", lambda *a, **_k: recorded.append(a) or (True, "ok"))
-
-    result = _advance(tmp_path)
-
-    assert not result.blocked
-    assert result.to_phase == "verify" and result.action == "merged"
-    assert charged == []
-    assert recorded, "the missing verify gate is what this resumes to record"
-
-
-def test_an_unreliable_gate_spends_no_rework_and_records_the_flake(
-    at, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
-) -> None:
-    at(_state("build", worktree=WorktreeBinding("i", "harness/i")))
-    attempt = merge.MergeResult(
-        "i", merge.VERIFY_UNRELIABLE, "verify full failed on pytest but passed on re-run"
-    )
-    monkeypatch.setattr(merge, "merge_worktree", lambda *_a, **_k: attempt)
-    charged: list = []
-    monkeypatch.setattr(policy, "record_rework", lambda *a, **_k: charged.append(a) or 1)
-    flakes: list = []
-    monkeypatch.setattr(policy, "record_unreliable_gate", lambda *a, **_k: flakes.append(a) or 1)
-
-    result = _advance(tmp_path)
-
-    assert charged == []
-    assert result.blocked and result.action == "blocked"
-    assert result.landing is attempt
-    assert [(a[1], a[2]) for a in flakes] == [("i", merge.MERGE_GATE)]
-
-
-@pytest.mark.parametrize("destination", [False, True])
-def test_a_tool_launch_failure_does_not_spend_source_rework(
-    at, monkeypatch: pytest.MonkeyPatch, tmp_path: Path, destination: bool
-) -> None:
-    at(_state("build", worktree=WorktreeBinding("i", "harness/i")))
-    detail = "verification environment unavailable: cannot run ruff (Permission denied)"
-    attempt = merge.MergeResult("i", "merged" if destination else "verify-unavailable", detail)
-    monkeypatch.setattr(merge, "merge_worktree", lambda *_a, **_k: attempt)
-
-    def unavailable(*_args, **_kwargs):
-        raise PermissionError(13, "Permission denied")
-
-    monkeypatch.setattr(verify, "_spawn", unavailable)
-    check = verify.run_check(
-        verify.VerifyCheck("ruff", ("ruff",), frozenset({"full"})), tmp_path, "full"
-    )
-    monkeypatch.setattr(
-        verify, "run_verify", lambda *_a, **_k: verify.VerifyReport("full", (check,))
-    )
-    monkeypatch.setattr(verify, "report_gate", lambda *_a, **_k: (True, "recorded"))
-    charged: list = []
-    monkeypatch.setattr(policy, "record_rework", lambda *a, **_k: charged.append(a) or 1)
-    _pin_finding_sets(monkeypatch)
-    result = _advance(tmp_path)
-    assert result.blocked and result.needs_input == "verification-environment"
-    assert "Permission denied" in result.detail
-    assert charged == []
-
-
-def test_build_leaf_reworks_on_failed_merge(
-    at, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
-) -> None:
-    at(_state("build", worktree=WorktreeBinding("i", "harness/i")))
-    monkeypatch.setattr(
-        merge,
-        "merge_worktree",
-        lambda *_a, **_k: merge.MergeResult("i", "merge-conflicts", "conflicts in x.py"),
-    )
-    monkeypatch.setattr(policy, "record_rework", lambda *_a: 2)
-    queued: list[tuple[str, str]] = []
-    monkeypatch.setattr(
-        loop.decisions,
-        "enqueue",
-        lambda _r, issue, kind, *_a, **_k: queued.append((issue, kind)),
-    )
-    result = _advance(tmp_path)
-    assert result.action == "escalated" and "merge failed" in result.detail
-    assert queued == [("i", "escalation")]
-
-
 def _killed_dispatch(cwd: Path) -> loop._Dispatch:
     spec = runner.RunnerSpec("claude", command=("claude", "-p"))
     return loop._Dispatch(
@@ -1527,135 +1228,6 @@ def test_a_killed_dispatch_the_salvage_refused_still_asks_for_a_re_dispatch(
 
     assert held is not None
     assert "no uncommitted work; inspect the worktree and re-dispatch" in held.detail
-
-
-def _red_landing(at, monkeypatch: pytest.MonkeyPatch, status: str = "verify-failed") -> list[tuple]:
-    at(_state("build", worktree=WorktreeBinding("i", "harness/i")))
-    monkeypatch.setattr(
-        merge,
-        "merge_worktree",
-        lambda *_a, **_k: merge.MergeResult("i", status, "verify full failed: pytest"),
-    )
-    monkeypatch.setattr(policy, "record_rework", lambda *_a: 1)
-    monkeypatch.setattr(loop.decisions, "enqueue", lambda *_a, **_k: None)
-    refunds: list[tuple] = []
-
-    def refund(_repo_root, issue_id, gate):
-        refunds.append((issue_id, gate))
-        return True
-
-    monkeypatch.setattr(policy, "spend_convergence_refund", refund)
-    monkeypatch.setattr(policy, "rework_charged", lambda *_a: 0)
-    return refunds
-
-
-def test_one_stalled_rework_round_warns_on_the_bead_and_keeps_spending(
-    at, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
-) -> None:
-
-    refunds = _red_landing(at, monkeypatch)
-    _pin_finding_sets(monkeypatch, _stalled(1, "pytest"))
-
-    result = _advance(tmp_path)
-
-    assert result.action == "blocked" and refunds == []
-    assert "warning:" in result.detail and "changed nothing it reports" in result.detail
-
-
-def test_a_stalled_round_that_is_also_the_cap_round_queues_the_warning_with_it(
-    at, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
-) -> None:
-
-    _red_landing(at, monkeypatch)
-    monkeypatch.setattr(policy, "record_rework", lambda *_a: CONFIG.max_rework)
-    _pin_finding_sets(monkeypatch, _stalled(1, "pytest"))
-    queued: list[str] = []
-    monkeypatch.setattr(
-        loop.decisions,
-        "enqueue",
-        lambda _r, _issue, _kind, _q, reason, *_a, **_k: queued.append(reason),
-    )
-
-    result = _advance(tmp_path)
-
-    assert result.action == "escalated"
-    assert len(queued) == 1 and "changed nothing it reports" in queued[0]
-
-
-def test_a_second_stalled_rework_round_escalates_without_consuming_the_cap(
-    at, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
-) -> None:
-
-    refunds = _red_landing(at, monkeypatch)
-    _pin_finding_sets(monkeypatch, _stalled(2, "pytest"))
-    queued: list[tuple[str, str, str]] = []
-    monkeypatch.setattr(
-        loop.decisions,
-        "enqueue",
-        lambda _r, issue, kind, question, *_a, **_k: queued.append((issue, kind, question)),
-    )
-
-    result = _advance(tmp_path)
-
-    assert result.action == "escalated"
-    assert refunds == [("i", merge.MERGE_GATE)]
-    assert "this attempt refunded" in result.detail and "not converging" in result.detail
-    assert queued == [("i", "escalation", policy.rework_escalation_question(merge.MERGE_GATE))]
-
-
-def test_a_second_escalation_says_the_refund_is_gone_and_still_stops(
-    at, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
-) -> None:
-
-    _red_landing(at, monkeypatch)
-    monkeypatch.setattr(policy, "spend_convergence_refund", lambda *_a: False)
-    monkeypatch.setattr(policy, "rework_charged", lambda *_a: 2)
-    _pin_finding_sets(monkeypatch, _stalled(3, "pytest"))
-
-    result = _advance(tmp_path)
-
-    assert result.action == "escalated"
-    assert "already spent" in result.detail and "rework 2/2" in result.detail
-
-
-def test_a_growing_finding_set_escalates_on_its_first_occurrence(
-    at, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
-) -> None:
-    refunds = _red_landing(at, monkeypatch)
-    _pin_finding_sets(
-        monkeypatch, policy.Convergence(policy.DIVERGING, ("pytest", "ruff"), ("pytest",), 0)
-    )
-
-    result = _advance(tmp_path)
-
-    assert result.action == "escalated" and refunds == [("i", merge.MERGE_GATE)]
-    assert "worse, not better" in result.detail
-
-
-def test_a_landing_reports_its_status_and_the_gates_own_rendering_as_its_findings(
-    at, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
-) -> None:
-
-    _red_landing(at, monkeypatch)
-    recorded = _pin_finding_sets(monkeypatch)
-
-    _advance(tmp_path)
-
-    assert recorded == [
-        ("i", merge.MERGE_GATE, ("status=verify-failed", "verify full failed: pytest"))
-    ]
-
-
-def test_a_collided_landing_records_no_finding_set_in_the_loop(
-    at, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
-) -> None:
-
-    _red_landing(at, monkeypatch, status="merge-conflicts")
-    recorded = _pin_finding_sets(monkeypatch)
-
-    result = _advance(tmp_path)
-
-    assert recorded == [] and result.blocked
 
 
 def test_skill_reference_reaches_dispatch_without_eager_body(
@@ -1879,26 +1451,6 @@ def test_a_disregarded_validation_result_is_named_rather_than_admitted(at, tmp_p
     assert "some-agent" in result.detail and "disregarded" in result.detail
 
 
-def test_a_refused_validation_advance_has_no_side_effects(
-    at, monkeypatch: pytest.MonkeyPatch, tmp_path: Path, tracker_commits: list
-) -> None:
-    at(_state("validate", gates=_validate_gates(), worktree=WorktreeBinding("n", "b")))
-    calls: list[list[str]] = []
-    monkeypatch.setattr(loop, "_write", lambda _r, args, **_k: calls.append(args))
-    monkeypatch.setattr(
-        loop.worktree, "cleanup", lambda *_a, **_k: pytest.fail("tore down a live worktree")
-    )
-    monkeypatch.setattr(
-        loop.merge, "merge_worktree", lambda *_a, **_k: pytest.fail("merged while refusing")
-    )
-
-    result = _advance(tmp_path)
-
-    assert result.blocked
-    assert not any(args[:1] == ["close"] for args in calls)
-    assert tracker_commits == []
-
-
 def _brief_after_rework(
     monkeypatch: pytest.MonkeyPatch,
     tmp_path: Path,
@@ -2023,34 +1575,6 @@ def _validate_repair(
     roots: list[str] = []
     monkeypatch.setattr(policy, "spend_status", lambda _r, root: roots.append(root) or _unhalted())
     return seen, roots
-
-
-@pytest.mark.usefixtures("queued")
-def test_a_failed_validation_repairs_against_the_brief_then_re_lands_the_commit(
-    at, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
-) -> None:
-
-    seen, roots = _validate_repair(at, monkeypatch, tmp_path)
-    done = merge.MergeResult("i", "merged", "landed @ def5678")
-    merged: list[str] = []
-    monkeypatch.setattr(loop.merge, "merge_worktree", lambda _r, n, **_k: merged.append(n) or done)
-    monkeypatch.setattr(loop, "_dispatch_reviews", lambda _ctx: None)
-    monkeypatch.setattr(policy, "gate_status", lambda *_a: _validate_gates())
-
-    repair = loop.advance(
-        tmp_path, "i", config=CONFIG, inputs=loop.Inputs(execution="worker"), grant_root="root"
-    )
-    monkeypatch.setattr(loop.merge, "is_ancestor", lambda *_a: False)
-    reland = loop.advance(
-        tmp_path, "i", config=CONFIG, inputs=loop.Inputs(execution="worker"), grant_root="root"
-    )
-
-    assert roots == ["root", "root"]
-    assert [call["cwd"] for call in seen] == [tmp_path / "wt", tmp_path]
-    assert "off-by-one" in seen[0]["prompt"] and "shell injection" in seen[0]["prompt"]
-    assert seen[1]["prompt"] == dispatch_brief.validate_prompt("i")
-    assert merged == ["i"], "the repair commit must not strand"
-    assert _VGATE in repair.detail and reland.to_phase == "validate"
 
 
 def test_verify_blocks_when_the_required_quality_condition_is_refused(
@@ -2361,26 +1885,6 @@ def test_worktree_landed_non_ancestor_is_stranded(monkeypatch: pytest.MonkeyPatc
     monkeypatch.setattr(merge, "git", git)
     monkeypatch.setattr(worktree, "load_session", lambda *_a, **_k: _session("i"))
     assert loop._worktree_landed(Path("/x"), WorktreeBinding("i", "harness/i")) is False
-
-
-@pytest.mark.parametrize("phase", ["build", "ship"])
-def test_base_checkout_phase_refuses_a_linked_worktree(
-    at, monkeypatch: pytest.MonkeyPatch, tmp_path: Path, phase: str
-) -> None:
-
-    at(_state(phase, worktree=WorktreeBinding("i", "harness/i")))
-    monkeypatch.setattr(worktree, "is_linked_checkout", lambda *_a, **_k: True)
-
-    def _boom(*_a, **_k):
-        raise AssertionError("must not merge/ship from a linked worktree")
-
-    monkeypatch.setattr(merge, "merge_worktree", _boom)
-    monkeypatch.setattr(worktree, "cleanup", _boom)
-
-    result = _advance(tmp_path)
-    assert result.blocked and result.needs_input == "base-checkout"
-    assert result.to_phase == result.from_phase
-    assert "base checkout" in result.detail
 
 
 def test_done_is_terminal(at, tmp_path: Path) -> None:
@@ -2907,39 +2411,6 @@ def test_a_misspelled_phase_refuses_the_advance_of_every_phase(
     assert result.blocked and "verfiy" in result.detail
 
 
-def test_a_missing_build_artifact_refuses_before_the_merge(
-    at, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
-) -> None:
-    at(_state("build", worktree=WorktreeBinding("i", "harness/i")))
-    checkout = tmp_path / "wt"
-    checkout.mkdir()
-    monkeypatch.setattr(worktree, "load_session", lambda *_a, **_k: _session_at(checkout))
-    monkeypatch.setattr(
-        merge, "merge_worktree", lambda *_a, **_k: pytest.fail("the merge must not be attempted")
-    )
-    result = loop.advance(tmp_path, "i", config=_evidence_config(build="build.log"))
-    assert result.blocked and result.needs_input == "evidence"
-
-
-def test_a_build_artifact_is_looked_for_in_the_lane_worktree_not_the_base(
-    at, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
-) -> None:
-
-    at(_state("build", worktree=WorktreeBinding("i", "harness/i")))
-    checkout = tmp_path / "wt"
-    checkout.mkdir()
-    (checkout / "build.log").write_text("built", encoding="utf-8")
-    monkeypatch.setattr(worktree, "load_session", lambda *_a, **_k: _session_at(checkout))
-    monkeypatch.setattr(
-        merge, "merge_worktree", lambda *_a, **_k: merge.MergeResult("i", "merged", "landed")
-    )
-    monkeypatch.setattr(verify, "run_verify", lambda *_a, **_k: verify.VerifyReport("full", ()))
-    monkeypatch.setattr(verify, "report_gate", lambda *_a, **_k: (True, "ok"))
-    monkeypatch.setattr(policy, "record_evidence", lambda *_a: True)
-    result = loop.advance(tmp_path, "i", config=_evidence_config(build="build.log"))
-    assert result.to_phase == "verify" and result.action == "merged"
-
-
 def _lane(has_children: bool = True) -> NodeState:
     return _state("build", worktree=WorktreeBinding("i", "harness/i"), has_children=has_children)
 
@@ -2995,199 +2466,9 @@ def test_a_declared_build_artifact_does_not_block_a_lanes_own_subtasks(
     assert calls["closed"] == ["i.1"]
 
 
-def test_a_build_declaration_without_a_session_record_fails_closed(
-    at, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
-) -> None:
-    at(_state("build", worktree=WorktreeBinding("i", "harness/i")))
-    monkeypatch.setattr(worktree, "load_session", lambda *_a, **_k: None)
-    monkeypatch.setattr(
-        merge, "merge_worktree", lambda *_a, **_k: pytest.fail("the merge must not be attempted")
-    )
-    result = loop.advance(tmp_path, "i", config=_evidence_config(build="build.log"))
-    assert result.blocked and "no session record" in result.detail
-
-
 def test_every_loop_phase_has_a_handler_and_vice_versa() -> None:
 
     assert set(loop._HANDLERS) == set(LOOP_PHASES)
-
-
-def _scope_config(collision: str = "block") -> PolicyConfig:
-    return PolicyConfig(required_gates=("verify",), max_rework=2, scope_collision=collision)
-
-
-def _pin_scope(
-    monkeypatch: pytest.MonkeyPatch,
-    *,
-    scopes: dict[str, tuple[str, ...] | None],
-    changed: tuple[str, ...],
-    live: tuple[str, ...] = ("i",),
-) -> list[tuple[tuple[str, ...], tuple[str, ...]]]:
-
-    monkeypatch.setattr(worktree, "load_session", lambda *_a, **_k: _session())
-    monkeypatch.setattr(
-        decompose,
-        "bead_class_and_scope",
-        lambda _r, bead: None if scopes.get(bead) is None else ("task", scopes[bead]),
-    )
-    monkeypatch.setattr(
-        merge, "branch_changed_paths", lambda *_a: pytest.fail("the diff must not be read")
-    )
-    if scopes.get("i") is not None:
-        monkeypatch.setattr(merge, "branch_changed_paths", lambda *_a: changed)
-    monkeypatch.setattr(merge, "known_bead_ids", lambda _r: set(scopes))
-    monkeypatch.setattr(worktree, "list_sessions", lambda _r: [_session(name) for name in live])
-    recorded: list[tuple[tuple[str, ...], tuple[str, ...]]] = []
-
-    def _record(_repo_root, _issue, paths, colliding=()):
-        recorded.append((tuple(paths), tuple(colliding)))
-        return True
-
-    monkeypatch.setattr(policy, "record_scope_violation", _record)
-    return recorded
-
-
-def _pin_clean_landing(monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setattr(
-        merge, "merge_worktree", lambda *_a, **_k: merge.MergeResult("i", "merged", "landed")
-    )
-    monkeypatch.setattr(verify, "run_verify", lambda *_a, **_k: verify.VerifyReport("full", ()))
-    monkeypatch.setattr(verify, "report_gate", lambda *_a, **_k: (True, "ok"))
-
-
-def test_an_out_of_scope_edit_into_a_live_lanes_ground_refuses_the_landing(
-    at, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
-) -> None:
-
-    at(_state("build", worktree=WorktreeBinding("i", "harness/i")))
-    recorded = _pin_scope(
-        monkeypatch,
-        scopes={"i": ("src/a.py",), "j": ("src/b.py",)},
-        changed=("src/a.py", "src/b.py"),
-        live=("i", "j"),
-    )
-    monkeypatch.setattr(
-        merge, "merge_worktree", lambda *_a, **_k: pytest.fail("the merge must not be attempted")
-    )
-    result = loop.advance(tmp_path, "i", config=_scope_config())
-    assert result.blocked and result.needs_input == "scope"
-    assert "src/b.py" in result.detail and "j" in result.detail
-    assert recorded == [(("src/b.py",), ("j",))]
-
-
-def test_an_out_of_scope_edit_nobody_else_declared_is_recorded_and_lands(
-    at, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
-) -> None:
-
-    at(_state("build", worktree=WorktreeBinding("i", "harness/i")))
-    recorded = _pin_scope(
-        monkeypatch,
-        scopes={"i": ("src/a.py",), "j": ("src/b.py",)},
-        changed=("src/a.py", "docs/x.md"),
-        live=("i", "j"),
-    )
-    _pin_clean_landing(monkeypatch)
-    result = loop.advance(tmp_path, "i", config=_scope_config())
-    assert result.to_phase == "verify" and result.action == "merged"
-    assert recorded == [(("docs/x.md",), ())]
-
-
-def test_a_collision_with_a_torn_down_lane_is_not_a_collision(
-    at, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
-) -> None:
-    at(_state("build", worktree=WorktreeBinding("i", "harness/i")))
-    recorded = _pin_scope(
-        monkeypatch,
-        scopes={"i": ("src/a.py",), "j": ("src/b.py",)},
-        changed=("src/b.py",),
-        live=("i",),
-    )
-    _pin_clean_landing(monkeypatch)
-    result = loop.advance(tmp_path, "i", config=_scope_config())
-    assert result.action == "merged"
-    assert recorded == [(("src/b.py",), ())]
-
-
-def test_the_configured_policy_can_land_on_the_collision_instead(
-    at, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
-) -> None:
-    at(_state("build", worktree=WorktreeBinding("i", "harness/i")))
-    recorded = _pin_scope(
-        monkeypatch,
-        scopes={"i": ("src/a.py",), "j": ("src/b.py",)},
-        changed=("src/b.py",),
-        live=("i", "j"),
-    )
-    _pin_clean_landing(monkeypatch)
-    result = loop.advance(tmp_path, "i", config=_scope_config("warn"))
-    assert result.action == "merged"
-    assert recorded == [(("src/b.py",), ("j",))]
-
-
-def test_a_bead_that_declared_no_scope_is_not_checked_at_all(
-    at, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
-) -> None:
-    at(_state("build", worktree=WorktreeBinding("i", "harness/i")))
-    recorded = _pin_scope(monkeypatch, scopes={"i": None}, changed=("anything.py",))
-    _pin_clean_landing(monkeypatch)
-    result = loop.advance(tmp_path, "i", config=_scope_config())
-    assert result.action == "merged"
-    assert recorded == []
-
-
-def test_a_lane_that_stayed_inside_its_scope_writes_nothing(
-    at, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
-) -> None:
-    at(_state("build", worktree=WorktreeBinding("i", "harness/i")))
-    recorded = _pin_scope(
-        monkeypatch,
-        scopes={"i": ("src/**",)},
-        changed=("src/a.py", "src/b.py", ".basicly/ledger/events-0001.jsonl"),
-    )
-    _pin_clean_landing(monkeypatch)
-    result = loop.advance(tmp_path, "i", config=_scope_config())
-    assert result.action == "merged"
-    assert recorded == []
-
-
-def test_the_dispatch_records_its_forecast_beside_the_scope_it_measured(
-    at, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
-) -> None:
-
-    at(_state("build", worktree=WorktreeBinding("i", "harness/i")))
-    monkeypatch.setattr(
-        decompose,
-        "dispatch_sizing",
-        lambda *_a: decompose.DispatchSizing(
-            task_class="task",
-            estimate=decompose.CostEstimate(
-                scope_tokens=9_000, overhead_tokens=3_000, build_factor=2.0
-            ),
-            source=decompose.FROZEN_FORECAST,
-        ),
-    )
-    recorded: dict = {}
-    monkeypatch.setattr(loop, "record_run", lambda *_a, **kw: recorded.update(kw))
-    _pin_runner(monkeypatch, "claude")
-    monkeypatch.setattr(
-        runner,
-        "run",
-        lambda spec, *_a, **_k: runner.RunResult(
-            spec.name, tuple(spec.command), executed=True, returncode=0
-        ),
-    )
-    monkeypatch.setattr(merge, "merge_worktree", lambda *_a, **_k: pytest.fail("no landing here"))
-
-    loop._run_agent(
-        loop._Ctx(tmp_path, "i", _state("build"), CONFIG, loop.Inputs(execution="worker")),
-        "i",
-        tmp_path,
-    )
-
-    assert recorded["scope_tokens"] == 9_000
-    assert recorded["forecast_tokens"] == 21_000
-    assert recorded["task_class"] == "task"
-    assert recorded["forecast_source"] == decompose.FROZEN_FORECAST
 
 
 def test_the_interactive_dispatch_records_a_write_phase_and_a_seeded_factor(
@@ -3229,44 +2510,6 @@ def test_the_interactive_dispatch_records_a_write_phase_and_a_seeded_factor(
     assert recorded["phase"] == run_record.BUILD_PHASE
     assert run_record.is_write_phase(recorded["phase"])
     assert recorded["build_factor_source"] == decompose.BUILD_FACTOR_SEED
-
-
-def test_a_dispatch_that_failed_still_records_the_scope_it_was_sized_on(
-    at, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
-) -> None:
-
-    at(_state("build", worktree=WorktreeBinding("i", "harness/i")))
-    monkeypatch.setattr(
-        decompose,
-        "dispatch_sizing",
-        lambda *_a: decompose.DispatchSizing(
-            task_class="task",
-            estimate=decompose.CostEstimate(
-                scope_tokens=9_000, overhead_tokens=3_000, build_factor=2.0
-            ),
-            source=decompose.FROZEN_FORECAST,
-        ),
-    )
-    recorded: dict = {}
-    monkeypatch.setattr(loop, "record_run", lambda *_a, **kw: recorded.update(kw))
-    _pin_runner(monkeypatch, "claude")
-    monkeypatch.setattr(
-        runner,
-        "run",
-        lambda spec, *_a, **_k: runner.RunResult(
-            spec.name, tuple(spec.command), executed=True, returncode=143
-        ),
-    )
-    monkeypatch.setattr(merge, "merge_worktree", lambda *_a, **_k: pytest.fail("no landing here"))
-
-    loop._run_agent(
-        loop._Ctx(tmp_path, "i", _state("build"), CONFIG, loop.Inputs(execution="worker")),
-        "i",
-        tmp_path,
-    )
-
-    assert recorded["scope_tokens"] == 9_000
-    assert recorded["forecast_tokens"] == 21_000
 
 
 def test_sizing_at_dispatch_is_empty_when_the_bead_declares_no_scope(
@@ -3615,3 +2858,98 @@ def test_default_session_provisions_without_starting_configured_headless_runner(
     assert created["n"] == "i"
     assert result.needs_input == "implementation"
     assert "continue as task owner in /tmp/i" in result.detail
+
+
+@pytest.mark.parametrize("phase", ["build", "ship"])
+def test_base_checkout_phase_refuses_a_linked_worktree(
+    at, monkeypatch: pytest.MonkeyPatch, tmp_path: Path, phase: str
+) -> None:
+
+    at(_state(phase, worktree=WorktreeBinding("i", "harness/i")))
+    monkeypatch.setattr(worktree, "is_linked_checkout", lambda *_a, **_k: True)
+
+    def _boom(*_a, **_k):
+        raise AssertionError("must not merge/ship from a linked worktree")
+
+    monkeypatch.setattr(worktree, "cleanup", _boom)
+
+    result = _advance(tmp_path)
+    assert result.blocked and result.needs_input == "base-checkout"
+    assert result.to_phase == result.from_phase
+    assert "base checkout" in result.detail
+
+
+def test_the_dispatch_records_its_forecast_beside_the_scope_it_measured(
+    at, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+
+    at(_state("build", worktree=WorktreeBinding("i", "harness/i")))
+    monkeypatch.setattr(
+        decompose,
+        "dispatch_sizing",
+        lambda *_a: decompose.DispatchSizing(
+            task_class="task",
+            estimate=decompose.CostEstimate(
+                scope_tokens=9_000, overhead_tokens=3_000, build_factor=2.0
+            ),
+            source=decompose.FROZEN_FORECAST,
+        ),
+    )
+    recorded: dict = {}
+    monkeypatch.setattr(loop, "record_run", lambda *_a, **kw: recorded.update(kw))
+    _pin_runner(monkeypatch, "claude")
+    monkeypatch.setattr(
+        runner,
+        "run",
+        lambda spec, *_a, **_k: runner.RunResult(
+            spec.name, tuple(spec.command), executed=True, returncode=0
+        ),
+    )
+
+    loop._run_agent(
+        loop._Ctx(tmp_path, "i", _state("build"), CONFIG, loop.Inputs(execution="worker")),
+        "i",
+        tmp_path,
+    )
+
+    assert recorded["scope_tokens"] == 9_000
+    assert recorded["forecast_tokens"] == 21_000
+    assert recorded["task_class"] == "task"
+    assert recorded["forecast_source"] == decompose.FROZEN_FORECAST
+
+
+def test_a_dispatch_that_failed_still_records_the_scope_it_was_sized_on(
+    at, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+
+    at(_state("build", worktree=WorktreeBinding("i", "harness/i")))
+    monkeypatch.setattr(
+        decompose,
+        "dispatch_sizing",
+        lambda *_a: decompose.DispatchSizing(
+            task_class="task",
+            estimate=decompose.CostEstimate(
+                scope_tokens=9_000, overhead_tokens=3_000, build_factor=2.0
+            ),
+            source=decompose.FROZEN_FORECAST,
+        ),
+    )
+    recorded: dict = {}
+    monkeypatch.setattr(loop, "record_run", lambda *_a, **kw: recorded.update(kw))
+    _pin_runner(monkeypatch, "claude")
+    monkeypatch.setattr(
+        runner,
+        "run",
+        lambda spec, *_a, **_k: runner.RunResult(
+            spec.name, tuple(spec.command), executed=True, returncode=143
+        ),
+    )
+
+    loop._run_agent(
+        loop._Ctx(tmp_path, "i", _state("build"), CONFIG, loop.Inputs(execution="worker")),
+        "i",
+        tmp_path,
+    )
+
+    assert recorded["scope_tokens"] == 9_000
+    assert recorded["forecast_tokens"] == 21_000

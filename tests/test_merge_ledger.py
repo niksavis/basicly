@@ -109,24 +109,3 @@ def test_nothing_is_restaged_between_the_two_attempts(
     merge.commit_tracker_state(tmp_path, "basicly-x")
     verbs = [args[0] for args in calls]
     assert verbs[verbs.index("commit") : verbs.index("commit") + 2] == ["commit", "commit"]
-
-
-def test_the_landing_carries_the_retry_into_its_own_narrative(
-    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
-) -> None:
-
-    _refusing_git(monkeypatch, refusals=1)
-    session = merge.Session("w", "harness/x", "main", "abc", str(tmp_path), "now")
-    monkeypatch.setattr(merge, "load_session", lambda *_a, **_k: session)
-    monkeypatch.setattr(merge, "_pre_merge_state", lambda *_a, **_k: None)
-    monkeypatch.setattr(merge, "current_branch", lambda *_a, **_k: "main")
-    monkeypatch.setattr(merge, "_assert_base_ready", lambda *_a, **_k: None)
-    monkeypatch.setattr(
-        merge, "_replay_verify_merge", lambda *_a, **_k: merge.MergeResult("w", "merged", "landed")
-    )
-
-    result = merge.merge_worktree(tmp_path, "w", bead="basicly-x")
-
-    assert result.detail.startswith("landed; ")
-    assert "refused once and taken on a retry" in result.detail
-    assert "FAILED: release-notes" in result.detail

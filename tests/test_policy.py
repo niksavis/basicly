@@ -1656,61 +1656,6 @@ def test_gating_spend_counts_toward_the_budget(
     assert policy.session_spend(tmp_path, "root").measured_tokens == 70
 
 
-def test_an_unreliable_gate_event_is_recorded_and_counted(
-    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
-) -> None:
-    _install(monkeypatch, _FakeBr())
-    assert policy.unreliable_gate_events(tmp_path, "i", "merge") == 0
-
-    assert policy.record_unreliable_gate(tmp_path, "i", "merge", "pytest passed on re-run") == 1
-    assert policy.record_unreliable_gate(tmp_path, "i", "merge") == 2
-    assert policy.unreliable_gate_events(tmp_path, "i", "merge") == 2
-
-
-def test_an_unreliable_gate_event_is_not_a_rework_attempt(
-    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
-) -> None:
-    _install(monkeypatch, _FakeBr())
-    policy.record_unreliable_gate(tmp_path, "i", "merge")
-
-    assert policy.rework_attempts(tmp_path, "i", "merge") == 0
-    assert policy.rework_charged(tmp_path, "i", "merge") == 0
-
-
-def test_an_unreliable_gate_event_is_scoped_to_its_gate(
-    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
-) -> None:
-    _install(monkeypatch, _FakeBr())
-    policy.record_unreliable_gate(tmp_path, "i", "merge")
-    assert policy.unreliable_gate_events(tmp_path, "i", "verify") == 0
-
-
-def test_the_count_reaches_a_bound_that_forces_a_human_look(
-    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
-) -> None:
-
-    _install(monkeypatch, _FakeBr())
-    counts = [
-        policy.record_unreliable_gate(tmp_path, "i", "merge")
-        for _ in range(policy.MAX_UNRELIABLE_GATE_EVENTS)
-    ]
-
-    assert counts[-1] == policy.MAX_UNRELIABLE_GATE_EVENTS
-    assert counts[-2] < policy.MAX_UNRELIABLE_GATE_EVENTS
-    assert policy.rework_charged(tmp_path, "i", "merge") == 0
-
-
-def test_the_two_escalations_stay_distinguishable_in_one_queue() -> None:
-
-    unreliable = policy.unreliable_gate_escalation_question("merge")
-    rework = policy.rework_escalation_question("merge")
-
-    assert policy.gate_from_unreliable_escalation(unreliable) == "merge"
-    assert policy.gate_from_rework_escalation(rework) == "merge"
-    assert policy.gate_from_rework_escalation(unreliable) is None
-    assert policy.gate_from_unreliable_escalation(rework) is None
-
-
 def test_land_anyway_is_told_apart_from_the_other_offered_choice() -> None:
 
     assert policy.answer_lands_anyway("land anyway") is True
@@ -1719,30 +1664,6 @@ def test_land_anyway_is_told_apart_from_the_other_offered_choice() -> None:
     assert policy.answer_lands_anyway("fix the flake") is False
     assert policy.answer_lands_anyway("do not land anyway") is False
     assert policy.answer_lands_anyway("") is False
-
-
-def test_the_gate_override_is_spendable_exactly_once(
-    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
-) -> None:
-    _install(monkeypatch, _FakeBr())
-    assert policy.gate_override_spent(tmp_path, "i", "merge") is False
-
-    assert policy.spend_gate_override(tmp_path, "i", "merge") is True
-    assert policy.gate_override_spent(tmp_path, "i", "merge") is True
-    assert policy.spend_gate_override(tmp_path, "i", "merge") is False
-
-
-def test_the_gate_override_is_scoped_to_its_gate_and_is_not_a_rework_credit(
-    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
-) -> None:
-    _install(monkeypatch, _FakeBr())
-    policy.spend_gate_override(tmp_path, "i", "merge")
-
-    assert policy.gate_override_spent(tmp_path, "i", "verify") is False
-    assert policy.unreliable_gate_events(tmp_path, "i", "merge") == 0
-    assert policy.rework_attempts(tmp_path, "i", "merge") == 0
-    assert policy.rework_allowances(tmp_path, "i", "merge") == 0
-    assert policy.rework_charged(tmp_path, "i", "merge") == 0
 
 
 def _round(tmp_path: Path, *findings: str, gate: str = "verify") -> policy.Convergence:
@@ -1848,18 +1769,6 @@ def test_an_unreadable_finding_set_record_is_dropped_rather_than_raised(
     assert _round(tmp_path, "pytest").verdict == policy.STALLED
 
 
-def test_a_finding_set_record_is_no_rework_credit_and_no_attempt(
-    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
-) -> None:
-    _install(monkeypatch, _FakeBr())
-    _round(tmp_path, "pytest")
-
-    assert policy.rework_attempts(tmp_path, "i", "verify") == 0
-    assert policy.rework_recorded(tmp_path, "i") == 0
-    assert policy.rework_allowances(tmp_path, "i", "verify") == 0
-    assert policy.unreliable_gate_events(tmp_path, "i", "verify") == 0
-
-
 def test_the_signature_is_free_of_the_order_and_the_repetition_a_gate_reported(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
@@ -1925,113 +1834,6 @@ _CEILING_FAILURE = (
     "of 128,000, above working_set_max 72,000; raise it to at least 128,000'\n"
     "E         Use -v to get more diff\n"
 )
-
-
-def test_a_tracker_wide_gate_failure_is_attributed_to_the_lane_that_declared_it() -> None:
-
-    found = policy.shared_tracker_gate_failure(_CEILING_FAILURE, "basicly-tcmy.6")
-
-    assert found is not None
-    assert found.culprits == ("basicly-tcmy.5",)
-    assert "shared tracker" in found.reason
-
-
-def test_a_lane_named_by_the_gate_itself_still_owns_the_failure() -> None:
-
-    assert policy.shared_tracker_gate_failure(_CEILING_FAILURE, "basicly-tcmy.5") is None
-
-
-def test_output_the_register_does_not_recognise_is_the_lanes_own_failure() -> None:
-    assert policy.shared_tracker_gate_failure("E   assert 3 == 4\n", "basicly-tcmy.6") is None
-    assert (
-        policy.shared_tracker_gate_failure(
-            "E   assert basicly-tcmy.5 in changed\n", "basicly-tcmy.6"
-        )
-        is None
-    )
-
-
-def test_only_ids_of_the_shared_tracker_are_read_as_culprits() -> None:
-
-    line = (
-        "E  AssertionError: assert ['other-tcmy.5 completed at an estimate of 9,000, "
-        "above working_set_max 8,000; raise it to at least 16,000 read-capped'] == []\n"
-    )
-    assert policy.shared_tracker_gate_failure(line, "basicly-tcmy.6") is None
-
-
-def test_the_attribution_lands_on_the_culprit_and_the_event_on_the_blocked_lane(
-    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
-) -> None:
-    fake = _FakeBr()
-    _install(monkeypatch, fake)
-
-    events = policy.record_shared_gate_failure(
-        tmp_path, "basicly-tcmy.6", "merge", ("basicly-tcmy.5",), "verify full failed on pytest"
-    )
-
-    assert events == 1
-    assert policy.shared_gate_events(tmp_path, "basicly-tcmy.6", "merge") == 1
-    blocked = [c for i, c in enumerate(fake.comments) if fake.owners[i] == "basicly-tcmy.6"]
-    culprit = [c for i, c in enumerate(fake.comments) if fake.owners[i] == "basicly-tcmy.5"]
-    assert len(blocked) == 1 and blocked[0].startswith(policy.SHARED_GATE_MARKER)
-    assert "culprits=basicly-tcmy.5" in blocked[0]
-    assert culprit == [f"{policy.GATE_INVALIDATED_MARKER} gate=merge lanes=basicly-tcmy.6"]
-
-
-def test_the_blocked_lane_is_charged_no_rework_for_it(
-    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
-) -> None:
-    _install(monkeypatch, _FakeBr())
-    policy.record_shared_gate_failure(tmp_path, "basicly-tcmy.6", "merge", ("basicly-tcmy.5",))
-
-    assert policy.rework_attempts(tmp_path, "basicly-tcmy.6", "merge") == 0
-    assert policy.rework_charged(tmp_path, "basicly-tcmy.6", "merge") == 0
-    assert policy.unreliable_gate_events(tmp_path, "basicly-tcmy.6", "merge") == 0
-
-
-def test_the_attribution_is_idempotent_while_the_event_counts(
-    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
-) -> None:
-
-    fake = _FakeBr()
-    _install(monkeypatch, fake)
-
-    for _ in range(3):
-        policy.record_shared_gate_failure(tmp_path, "basicly-tcmy.6", "merge", ("basicly-tcmy.5",))
-
-    assert policy.shared_gate_events(tmp_path, "basicly-tcmy.6", "merge") == 3
-    culprit = [c for i, c in enumerate(fake.comments) if fake.owners[i] == "basicly-tcmy.5"]
-    assert len(culprit) == 1
-
-
-def test_the_shared_gate_event_is_scoped_to_its_gate(
-    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
-) -> None:
-    _install(monkeypatch, _FakeBr())
-    policy.record_shared_gate_failure(tmp_path, "basicly-tcmy.6", "merge", ("basicly-tcmy.5",))
-    assert policy.shared_gate_events(tmp_path, "basicly-tcmy.6", "verify") == 0
-
-
-def test_all_three_gate_escalations_stay_distinguishable_in_one_queue() -> None:
-
-    shared = policy.shared_gate_escalation_question("merge", ("basicly-tcmy.5",))
-    unreliable = policy.unreliable_gate_escalation_question("merge")
-    rework = policy.rework_escalation_question("merge")
-
-    assert policy.gate_from_shared_gate_escalation(shared) == "merge"
-    assert policy.gate_from_shared_gate_escalation(unreliable) is None
-    assert policy.gate_from_shared_gate_escalation(rework) is None
-    assert policy.gate_from_unreliable_escalation(shared) is None
-    assert policy.gate_from_rework_escalation(shared) is None
-    assert "basicly-tcmy.5" in shared
-
-
-def test_the_shared_gate_question_offers_no_remedy_the_engine_leaves_unimplemented() -> None:
-
-    shared = policy.shared_gate_escalation_question("merge", ("basicly-tcmy.5",))
-    assert "land anyway" not in shared.lower()
-    assert policy.answer_lands_anyway(shared) is False
 
 
 def _with_spend(monkeypatch: pytest.MonkeyPatch, total: int) -> None:

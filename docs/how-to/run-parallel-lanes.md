@@ -195,16 +195,14 @@ A worker session under auto mode runs the whole lane cycle without a prompt when
 basicly worktree create <name>
 git -C ../<repo>.worktrees/<name> add <path>
 git -C ../<repo>.worktrees/<name> commit -m "<subject> (<record>)"
-uv run basicly worktree merge <name> --bead <record> --mode ci
+git -C ../<repo>.worktrees/<name> push -u origin harness/<name>
+gh pr create --head harness/<name> --fill
 basicly worktree cleanup <name>
 ```
 
 - Auto mode treats a lane folder as part of the project only when the user's `autoMode` settings say so. `orch automode plan` and `orch automode apply` write these entries, with the guarded landing, cleanup and tag lines (see `packages/basicly-orch/README.md`, section "orch automode").
 - Run one guarded step per tool call. The classifier judges a call as a whole, so a call that bundles a safe step with a risky one is refused whole.
-- Run the merge with `uv run basicly`. The globally installed `basicly` does not put the project's `.venv` on the path of a check, so a check that runs a bare `pytest` fails.
-- When the lane changes the landing engine, the merge refuses with `NOT-READY` and names the command to run from the lane's engine. Run that command.
-- To land through a pull request, add `--delivery pr`, or set `[delivery] adapter = "pr"` in `basicly.toml`. basicly's own repository sets it, so its lanes land through pull requests; `--delivery lander` is the fallback when GitHub is down. GitHub merges the pull request when every landing workflow is green on its exact head, and the merge never pushes the base itself.
-- With `--delivery pr`, a lane behind `origin/main` needs no rebuild. The merge replays its commits onto `origin/main` in a candidate worktree named `LANE--replay`, without moving the lane branch, and opens the pull request from that candidate. It refuses by name when the replay conflicts or when the replayed diff differs from the lane's three-dot diff. When the lane also changes the landing engine, the merge stops with `NOT-READY` and names the command to run from the candidate's engine. After a failed check the candidate stays, so a rerun proves the same head; remove it with `basicly worktree cleanup LANE--replay` once you rebuild or drop the lane.
+- `basicly worktree merge` no longer lands a lane. Merge the pull request with `gh pr merge` once CI is green on its head, then clean up the lane.
 
 ## Watching a lane
 

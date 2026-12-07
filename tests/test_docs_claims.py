@@ -218,11 +218,6 @@ def test_the_command_tables_cover_every_subcommand_of_every_group() -> None:
     ("fragment", "parent", "dropped"),
     [
         (
-            r"\|merge-queue",
-            "worktree",
-            "merge-queue",
-        ),
-        (
             r"merge\|",
             "worktree",
             "merge",

@@ -3,7 +3,6 @@ from __future__ import annotations
 import shutil
 import subprocess
 from pathlib import Path
-from typing import Any
 
 import pytest
 
@@ -32,15 +31,6 @@ def no_spawn(monkeypatch: pytest.MonkeyPatch) -> None:
         pytest.fail(f"the engine spawned a process after the flip: {cmd}")
 
     monkeypatch.setattr(subprocess, "run", refuse)
-
-
-def _ledger_events(repo: Path) -> list[Any]:
-    kit = tracker.kit(repo)
-    return kit.read_ledger(tracker.ledger_dir(repo))
-
-
-def _kinds(repo: Path, record: str) -> list[str]:
-    return [event.kind for event in _ledger_events(repo) if event.record == record]
 
 
 def test_a_bead_no_store_holds_reads_as_none(tmp_path: Path) -> None:
@@ -129,16 +119,12 @@ def test_the_engine_carries_every_marker_family_with_br_absent(tmp_path: Path) -
 
     repo = _owned_repo(tmp_path, "seam-0001", "seam-0002")
     policy.approve_checkpoint(repo, "seam-0001", "ship")
-    assert policy.spend_gate_override(repo, "seam-0001", "verify") is True
-    policy.record_unreliable_gate(repo, "seam-0001", "verify", "passed unchanged")
     policy.set_token_limit(repo, "seam-0001", 8_000_000)
     charged = policy.record_rework(repo, "seam-0001", "verify")
     ident = run_record.record_marker(repo, "seam-0001", _run("a", tokens=1234))
     other = run_record.record_marker(repo, "seam-0002", _run("c", tokens=99))
 
     assert policy.checkpoint_approved(repo, "seam-0001", "ship") is True
-    assert policy.gate_override_spent(repo, "seam-0001", "verify") is True
-    assert policy.unreliable_gate_events(repo, "seam-0001", "verify") == 1
     active = policy.active_token_limit(repo, "seam-0001")
     assert active is not None
     assert active.token_budget == 8_000_000

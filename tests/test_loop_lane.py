@@ -177,10 +177,6 @@ def _pin_lane(
     return calls
 
 
-def _no_rubrics(monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setattr(loop.rubrics, "load_rubrics", lambda *_a, **_k: [])
-
-
 def test_lane_records_its_subtask_plan_then_blocks(
     at, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
@@ -350,23 +346,3 @@ def test_lane_holds_a_subtask_waiting_on_a_decision(
     )
     result = loop.advance(tmp_path, "i", config=CONFIG)
     assert result.blocked and "waiting on a dependency or a queued decision" in result.detail
-
-
-def test_lane_integrates_with_full_verify_once_every_subtask_closes(
-    at, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
-) -> None:
-    at(_lane())
-    calls = _pin_lane(monkeypatch, subtasks=[("i.1", "closed"), ("i.2", "closed")])
-    _no_rubrics(monkeypatch)
-    landed = {}
-
-    def _merge(_root, name, *, bead, verify_mode, override_gate):
-        landed["name"], landed["bead"], landed["mode"] = name, bead, verify_mode
-        landed["override"] = override_gate
-        return merge.MergeResult(name, "merged", "landed")
-
-    monkeypatch.setattr(merge, "merge_worktree", _merge)
-    result = loop.advance(tmp_path, "i", config=CONFIG, inputs=loop.Inputs(verify_mode="fast"))
-    assert landed == {"name": "i", "bead": "i", "mode": "full", "override": False}
-    assert calls["verify"] == ["full"] and calls["gates"] == [("i", "full")]
-    assert result.to_phase == "verify" and result.action == "merged"

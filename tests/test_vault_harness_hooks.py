@@ -9,7 +9,7 @@ from pathlib import Path
 
 import pytest
 
-from basicly import landing_guard, merge
+from basicly import merge
 from tests.test_kit_ledger_freeze import freeze
 from tests.test_kit_vault_cli_wiring import LEDGER, _environment, _kit, _repo
 from tests.test_kit_vault_share import bare
@@ -167,52 +167,6 @@ def test_an_empty_vault_has_an_empty_known_id_set_instead_of_disabling_the_check
 ) -> None:
     root = _frozen(tmp_path, bare)
     assert merge.known_bead_ids(root) == set()
-
-
-def test_landing_refuses_a_lane_that_changes_frozen_history_before_any_merge(
-    tmp_path: Path, bare: Path
-) -> None:
-    root = _frozen(tmp_path, bare)
-
-    def git(*args: str) -> str:
-        return subprocess.run(
-            [
-                "git",
-                "-C",
-                str(root),
-                "-c",
-                "user.name=test-holder",
-                "-c",
-                "user.email=test@example.invalid",
-                *args,
-            ],
-            check=True,
-            capture_output=True,
-            text=True,
-        ).stdout.strip()
-
-    git("add", ".basicly", ".basicly-tracker.toml", "pyproject.toml")
-    git("commit", "-qm", "seed")
-    git("branch", "-M", "main")
-    git("checkout", "-qb", "candidate")
-    (root / "source.txt").write_text("ordinary code\n", encoding="utf-8")
-    git("add", "source.txt")
-    git("commit", "-qm", "ordinary change")
-    git("checkout", "-q", "main")
-    assert landing_guard.frozen_tracker_change(root, "main", "candidate") == ""
-    before = _history(root)
-    destination = git("rev-parse", "main")
-    git("checkout", "-q", "candidate")
-    (root / ".basicly/ledger-archive/pending-topic.jsonl").write_text(
-        '{"record":"acme-c3d4"}\n', encoding="utf-8"
-    )
-    git("add", ".basicly/ledger-archive")
-    git("commit", "-qm", "late legacy event")
-    git("checkout", "-q", "main")
-    reason = landing_guard.frozen_tracker_change(root, "main", "candidate")
-    assert "frozen tracker data" in reason and "--to-vault --preview" in reason
-    assert _history(root) == before
-    assert git("rev-parse", "main") == destination
 
 
 @pytest.mark.parametrize("entry", ["kit", "harness"])

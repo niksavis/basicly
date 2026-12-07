@@ -17,7 +17,6 @@ from basicly import (
     decisions,
     decompose,
     dispatch_brief,
-    integration_record,
     loop,
     loop_state,
     merge,
@@ -39,12 +38,6 @@ class _Proc:
         self.stdout = stdout
         self.stderr = ""
         self.returncode = returncode
-
-
-@pytest.fixture(autouse=True)
-def isolated_integration_progress(monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setattr(integration_record, "read", lambda *_a: ())
-    monkeypatch.setattr(integration_record, "record", lambda *_a, **_k: None)
 
 
 def _lock_path(repo: Path) -> Path:
@@ -875,12 +868,6 @@ def _codex_events(tokens: int) -> str:
 
 def _codex() -> runner.RunnerSpec:
     return next(s for s in runner.BUILTIN_RUNNERS if s.name == "codex")
-
-
-def _finished(spec: runner.RunnerSpec, stdout: str) -> runner.RunResult:
-    return runner.RunResult(
-        spec.name, tuple(spec.command), executed=True, returncode=0, stdout=stdout
-    )
 
 
 def _lane_issues() -> dict[str, dict]:

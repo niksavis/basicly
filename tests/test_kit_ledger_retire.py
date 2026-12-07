@@ -3,12 +3,10 @@ from __future__ import annotations
 import json
 import os
 import subprocess
-from collections.abc import Callable
 from pathlib import Path
 
 import pytest
 
-from basicly import landing_guard
 from tests.test_kit_ledger_freeze import _migration, freeze
 from tests.test_kit_vault_share import bare
 from tests.test_kit_vault_view import cli
@@ -90,81 +88,3 @@ def test_retire_refuses_an_archive_that_git_does_not_hold(
     assert "git does not hold" in json.loads(capsys.readouterr().out)["refused"]
     assert freeze.fingerprint(root / ARCHIVE) == before
     assert not freeze.retired(root / MARKER)
-
-
-def _keep(root: Path) -> None:
-    _git(root, "checkout", "main", "--", EXTRA.as_posix())
-
-
-def _restore_all(root: Path) -> None:
-    _git(root, "checkout", "main", "--", ARCHIVE.as_posix())
-
-
-def _old_marker(root: Path) -> None:
-    _git(root, "checkout", "main", "--", MARKER.as_posix())
-
-
-def _rewrite(key: str, value: object) -> Callable[[Path], None]:
-    def apply(root: Path) -> None:
-        marker = json.loads((root / MARKER).read_text(encoding="utf-8"))
-        marker[key] = value
-        (root / MARKER).write_text(json.dumps(marker), encoding="utf-8")
-
-    return apply
-
-
-def _rebind(root: Path) -> None:
-    config = root / ".basicly-tracker.toml"
-    config.write_text(config.read_text(encoding="utf-8") + "\n", encoding="utf-8")
-
-
-def _add_event(root: Path) -> None:
-    (root / ARCHIVE).mkdir()
-    (root / ARCHIVE / "pending-late.jsonl").write_text("{}\n", encoding="utf-8")
-
-
-def test_landing_allows_exactly_the_complete_retirement(
-    frozen: tuple[Path, Path], bare: Path
-) -> None:
-    root, state = frozen
-    _git(root, "checkout", "-qb", "candidate")
-    assert _move(root, state, bare, "--retire") == 0
-    _commit(root)
-    _git(root, "checkout", "-q", "main")
-
-    assert landing_guard.frozen_tracker_change(root, "main", "candidate") == ""
-
-    _git(root, "merge", "-q", "--ff-only", "candidate")
-    _git(root, "checkout", "-qb", "later")
-    _rewrite("notice", "changed again")(root)
-    _commit(root)
-    _git(root, "checkout", "-q", "main")
-    assert "frozen tracker data" in landing_guard.frozen_tracker_change(root, "main", "later")
-
-
-@pytest.mark.parametrize(
-    "change",
-    [
-        pytest.param(_keep, id="partial-deletion"),
-        pytest.param(_restore_all, id="marker-only"),
-        pytest.param(_old_marker, id="archive-only"),
-        pytest.param(_rewrite("files", {}), id="other-digests"),
-        pytest.param(_rewrite("vault_digest", "0" * 64), id="other-vault"),
-        pytest.param(_rewrite("prefix", "other"), id="other-prefix"),
-        pytest.param(_rebind, id="changed-config"),
-        pytest.param(_add_event, id="late-event"),
-    ],
-)
-def test_landing_refuses_every_other_change_with_the_retirement(
-    frozen: tuple[Path, Path], bare: Path, change: Callable[[Path], None]
-) -> None:
-    root, state = frozen
-    _git(root, "checkout", "-qb", "candidate")
-    assert _move(root, state, bare, "--retire") == 0
-    change(root)
-    _commit(root)
-    _git(root, "checkout", "-q", "main")
-
-    reason = landing_guard.frozen_tracker_change(root, "main", "candidate")
-
-    assert "frozen tracker data" in reason

@@ -20,7 +20,6 @@ from . import (
     dispatch_brief,
     handoff,
     invest,
-    landing_gate,
     lens_review,
     loop_state,
     merge,
@@ -64,7 +63,6 @@ _LEAF_TYPES = ("bug", "chore", "task")
 _BASE_CHECKOUT_PHASES = ("build", "ship")
 
 _SUBTASK_VERIFY_MODE = "fast"
-_LANE_VERIFY_MODE = "full"
 
 
 @dataclass(frozen=True)
@@ -308,7 +306,7 @@ def _on_validate(ctx: _Ctx) -> AdvanceResult:
 
     gate = validate_gate.VALIDATE_GATE
     if gate in ctx.state.gates.required_failed:
-        repaired = _repair_from_validate(ctx, gate)
+        repaired = _repair_from_validate(ctx)
         if repaired is not None:
             return repaired
         return _rework(ctx, gate, f"{gate} failed: the change did not survive validation")
@@ -320,32 +318,14 @@ def _on_validate(ctx: _Ctx) -> AdvanceResult:
     )
 
 
-def _repair_from_validate(ctx: _Ctx, gate: str) -> AdvanceResult | None:
+def _repair_from_validate(ctx: _Ctx) -> AdvanceResult | None:
 
     binding = ctx.state.worktree
     if binding is None:
         return None
     if _worktree_landed(ctx.repo_root, binding):
         return _repair_in_place(ctx, binding)
-    mode = ctx.inputs.verify_mode
-    changed = _changed_paths(ctx, binding.name)
-    landed = merge.merge_worktree(ctx.repo_root, binding.name, bead=ctx.issue_id, verify_mode=mode)
-    if not landed.merged:
-        return _no_evidence_landing_block(ctx, landed) or _rework(
-            ctx,
-            merge.MERGE_GATE,
-            f"re-landing the repair failed: {landed.detail}",
-            landing=landed,
-            findings=_landing_findings(landed),
-            evidence=_landing_evidence(landed, mode),
-        )
-    held = _record_change_summary(ctx, changed, landed)
-    if held is not None:
-        return held
-    revalidated = _dispatch_validation(ctx, gate)
-    if revalidated is not None:
-        return revalidated
-    return _blocked(ctx, f"the repair landed; {gate} was not re-run", needs_input="validation")
+    return _blocked(ctx, merge.LANDING_ROUTE)
 
 
 def _dispatch_validation(ctx: _Ctx, gate: str) -> AdvanceResult | None:
@@ -976,167 +956,13 @@ def _scope_block(ctx: _Ctx, worktree_name: str) -> AdvanceResult | None:
     )
 
 
-def _unreliable_landing_block(ctx: _Ctx, result: merge.MergeResult) -> AdvanceResult:
-
-    events = policy.record_unreliable_gate(
-        ctx.repo_root, ctx.issue_id, merge.MERGE_GATE, result.detail
-    )
-    if events < policy.MAX_UNRELIABLE_GATE_EVENTS:
-        return _blocked(ctx, result.detail, landing=result)
-    answered = landing_gate.answered_unreliable_escalation(ctx.repo_root, ctx.issue_id)
-    if answered is not None:
-        return _blocked(
-            ctx,
-            f"{result.detail}; the escalation on gate {merge.MERGE_GATE} is already "
-            f"answered by {answered.answered_by}: {answered.answer!r}, and that answer "
-            "no longer authorises a landing — the flake is still there, so fix the gate "
-            "and advance again",
-            landing=result,
-        )
-    question = policy.unreliable_gate_escalation_question(merge.MERGE_GATE)
-    decisions.enqueue(
-        ctx.repo_root,
-        ctx.issue_id,
-        policy.REWORK_ESCALATION_KIND,
-        question,
-        result.detail,
-    )
-    return _blocked(ctx, f"escalated: {question}", landing=result)
-
-
-def _shared_gate_landing_block(ctx: _Ctx, result: merge.MergeResult) -> AdvanceResult:
-
-    policy.record_shared_gate_failure(
-        ctx.repo_root, ctx.issue_id, merge.MERGE_GATE, result.culprits, result.detail
-    )
-    question = policy.shared_gate_escalation_question(merge.MERGE_GATE, result.culprits)
-    answered = landing_gate.answered_shared_gate_escalation(ctx.repo_root, ctx.issue_id)
-    if answered is not None:
-        return _blocked(
-            ctx,
-            f"{result.detail}; the escalation on gate {merge.MERGE_GATE} is already "
-            f"answered by {answered.answered_by}: {answered.answer!r}, and the record "
-            "still fails the gate — fix it and advance again",
-            landing=result,
-        )
-    decisions.enqueue(
-        ctx.repo_root, ctx.issue_id, policy.REWORK_ESCALATION_KIND, question, result.detail
-    )
-    return _blocked(ctx, f"escalated: {question}", landing=result)
-
-
-def _no_evidence_landing_block(ctx: _Ctx, result: merge.MergeResult) -> AdvanceResult | None:
-
-    if result.status == merge.VERIFY_UNAVAILABLE:
-        return _blocked(ctx, result.detail, landing=result, needs_input="verification-environment")
-    if result.unreliable:
-        return _unreliable_landing_block(ctx, result)
-    if result.foreign:
-        return _shared_gate_landing_block(ctx, result)
-    return None
-
-
-def _verify_and_land(
-    ctx: _Ctx, worktree_name: str, *, verify_mode: str | None = None
-) -> AdvanceResult:
+def _verify_and_land(ctx: _Ctx, worktree_name: str) -> AdvanceResult:
 
     for precondition in (_build_evidence_block, _scope_block):
         held = precondition(ctx, worktree_name)
         if held is not None:
             return held
-    mode = verify_mode or ctx.inputs.verify_mode
-    override = landing_gate.gate_override(ctx.repo_root, ctx.issue_id)
-    changed = _changed_paths(ctx, worktree_name)
-    result = merge.merge_worktree(
-        ctx.repo_root,
-        worktree_name,
-        bead=ctx.issue_id,
-        verify_mode=mode,
-        override_gate=override is not None,
-    )
-    if override is not None and result.reached_gate:
-        policy.spend_gate_override(ctx.repo_root, ctx.issue_id, override)
-        result = replace(
-            result, detail=f"{result.detail} (gate '{override}' skipped: answered 'land anyway')"
-        )
-    if result.status == merge.ALREADY_LANDED:
-        return _record_verify(ctx, result.detail, verify_mode=mode)
-    if result.status == "not-ready":
-        return _blocked(ctx, result.detail, landing=result)
-    if (held := _no_evidence_landing_block(ctx, result)) is not None:
-        return held
-    if not result.merged:
-        return _rework(
-            ctx,
-            merge.MERGE_GATE,
-            f"merge failed: {result.detail}",
-            landing=result,
-            findings=_landing_findings(result),
-            evidence=_landing_evidence(result, mode),
-        )
-    held = _record_change_summary(ctx, changed, result)
-    return (
-        held
-        if held is not None
-        else _record_verify(
-            ctx, result.detail, verify_mode=mode, landing_report=result.verification
-        )
-    )
-
-
-def _changed_paths(ctx: _Ctx, worktree_name: str) -> tuple[str, ...] | None:
-
-    if not handoff.adopted(ctx.repo_root, handoff.CHANGE_SUMMARY):
-        return None
-    session = worktree.load_session(worktree_name, ctx.repo_root)
-    if session is None:
-        return None
-    return merge.branch_changed_paths(ctx.repo_root, session.base, session.branch)
-
-
-def _record_change_summary(
-    ctx: _Ctx, changed: tuple[str, ...] | None, result: merge.MergeResult
-) -> AdvanceResult | None:
-
-    if changed is None or not result.landed_head:
-        return None
-    payload = handoff.summary_payload(
-        ctx.issue_id,
-        ctx.state.title,
-        (result.landed_head, changed),
-        handoff.SelfCheck(result.status, result.detail, passed=result.merged),
-    )
-    try:
-        handoff.record(ctx.repo_root, ctx.issue_id, handoff.CHANGE_SUMMARY, payload)
-    except handoff.ArtifactError as exc:
-        return _blocked(ctx, exc.verdict.reason, needs_input="artifact")
-    return None
-
-
-def _landing_findings(result: merge.MergeResult) -> tuple[str, ...]:
-
-    if result.conflicted:
-        return ()
-    return (f"status={result.status}", result.detail)
-
-
-def _landing_evidence(
-    result: merge.MergeResult, mode: str
-) -> tuple[repair_brief.GateEvidence, ...]:
-
-    if result.status != repair_brief.LANDING_VERIFY_FAILED:
-        return ()
-    whole_suite = f"basicly verify --mode {mode}"
-    if not result.checks:
-        return (repair_brief.GateEvidence(check=f"verify {mode}", command=whole_suite),)
-    return tuple(
-        repair_brief.GateEvidence(
-            check=check.name,
-            command=" ".join(check.command) or whole_suite,
-            output=repair_brief.clip_output(check.output or check.detail),
-        )
-        for check in result.checks
-    )[: repair_brief.MAX_REPAIR_EVIDENCE]
+    return _blocked(ctx, merge.LANDING_ROUTE)
 
 
 def _repair_in_place(ctx: _Ctx, binding: loop_state.WorktreeBinding) -> AdvanceResult | None:
@@ -1357,7 +1183,7 @@ def _integrate_lane(ctx: _Ctx, binding: loop_state.WorktreeBinding, cwd: Path) -
     validate = _validate_lane(ctx, cwd)
     if validate is not None:
         return validate
-    return _verify_and_land(ctx, binding.name, verify_mode=_LANE_VERIFY_MODE)
+    return _verify_and_land(ctx, binding.name)
 
 
 def _validate_lane(ctx: _Ctx, cwd: Path) -> AdvanceResult | None:
@@ -1435,21 +1261,9 @@ def _build_children(ctx: _Ctx) -> AdvanceResult:
     items = [(_worktree_name(cid), cid) for cid, _ in children]
     live = {session.name for session in worktree.list_sessions(ctx.repo_root)}
     pending = [(name, cid) for name, cid in items if name in live]
-    landing_report = None
     if pending:
-        results = merge.merge_queue(
-            ctx.repo_root, pending, config=ctx.config, verify_mode=ctx.inputs.verify_mode
-        )
-        failed = next((q for q in results if not q.result.merged), None)
-        if failed is not None:
-            action = "escalated" if failed.escalate else "blocked"
-            reason = f"merge failed for {failed.result.name}: {failed.result.detail}"
-            return _blocked(ctx, reason, action=action)
-        landing_report = results[-1].result.verification if results else None
-    detail = f"merged {len(pending)} child worktree(s)"
-    if len(pending) < len(items):
-        detail += f"; {len(items) - len(pending)} already self-landed"
-    return _record_verify(ctx, detail, landing_report=landing_report)
+        return _blocked(ctx, merge.LANDING_ROUTE)
+    return _record_verify(ctx, f"{len(items)} child worktree(s) already landed")
 
 
 def _record_verify(
