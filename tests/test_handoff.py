@@ -1,15 +1,12 @@
 from __future__ import annotations
 
 import ast
-import hashlib
 import json
-import re
 from pathlib import Path
 
 import pytest
 
-from basicly import artifact_record, catalog_source, handoff, merge, tracker
-from basicly.checkout import git
+from basicly import artifact_record, catalog_source, handoff, tracker
 from basicly.decompose import CreatedChild, DecomposeResult
 from tests import flipped_tracker, plan_fixtures
 from tests.test_artifact_record import artifact_events, legacy_marker, record_marker
@@ -56,15 +53,6 @@ def _open_the_synthetic_records(request: pytest.FixtureRequest) -> None:
             kit.events.Draft(record, kit.events.KIND_STATUS, {"status": "open"})
             for record in ("proj-feat", "proj-i")
         ],
-    )
-
-
-def summary() -> dict:
-    return handoff.summary_payload(
-        "proj-i",
-        "carry the plan into build",
-        ("abc1234", ("src/basicly/handoff.py",)),
-        handoff.SelfCheck("merged", "landed", passed=True),
     )
 
 
@@ -159,12 +147,6 @@ def test_an_unrelated_marker_family_is_not_an_artifact(work_repo: Path) -> None:
     assert artifact_record.read(work_repo, "proj-feat", handoff.IMPLEMENTATION_PLAN) is None
 
 
-def test_the_other_kind_of_artifact_is_not_read_as_this_one(work_repo: Path) -> None:
-    handoff.record(work_repo, "proj-i", handoff.CHANGE_SUMMARY, summary())
-    assert artifact_record.read(work_repo, "proj-i", handoff.IMPLEMENTATION_PLAN) is None
-    assert artifact_record.read(work_repo, "proj-i", handoff.CHANGE_SUMMARY) is not None
-
-
 def test_a_repo_without_the_schema_runs_neither_end(tmp_path: Path) -> None:
 
     assert not handoff.adopted(tmp_path, handoff.IMPLEMENTATION_PLAN)
@@ -187,8 +169,8 @@ def test_a_kind_no_producer_records_is_reported_unwired_and_not_counted_as_a_con
         for kind in UNWIRED
         if (work_repo / catalog_source.SCHEMAS_DIR / f"{kind}.schema.json").is_file()
     ]
-    assert len(UNWIRED) == 5
-    assert len(installed) == 4
+    assert len(UNWIRED) == 6
+    assert len(installed) == 5
     assert [kind for kind in UNWIRED if handoff.wired(kind)] == []
     assert [kind for kind in handoff.PRODUCERS if not handoff.adopted(work_repo, kind)] == list(
         UNWIRED
@@ -250,86 +232,6 @@ def test_a_declared_producer_that_stopped_recording_its_kind_is_a_defect_not_unw
             defects.append(f"{kind}: {producer} is never called")
 
     assert defects == []
-
-
-def test_a_derived_change_summary_records_and_reads_back_admitted(work_repo: Path) -> None:
-    handoff.record(work_repo, "proj-i", handoff.CHANGE_SUMMARY, summary())
-    assert handoff.entry_verdict(work_repo, "proj-i", handoff.CHANGE_SUMMARY).admitted
-
-
-def test_a_build_that_changed_nothing_has_no_summary_to_hand_on(work_repo: Path) -> None:
-    payload = handoff.summary_payload(
-        "proj-i", "why", ("abc1234", ()), handoff.SelfCheck("merged", "landed", passed=True)
-    )
-    with pytest.raises(handoff.ArtifactError) as caught:
-        handoff.record(work_repo, "proj-i", handoff.CHANGE_SUMMARY, payload)
-    assert "changed" in caught.value.verdict.reason
-
-
-def test_the_changed_paths_are_carried_as_a_count_and_a_digest_not_as_the_list() -> None:
-    payload = summary()
-    assert "changed" not in payload
-    assert payload["changed_count"] == 1
-    assert re.fullmatch("[0-9a-f]{64}", payload["changed_digest"])
-
-
-def _lane_commit(repo: Path, paths: tuple[str, ...]) -> str:
-    git(["init", "-q", "-b", "main"], cwd=repo)
-    git(["config", "user.email", "tester@example.invalid"], cwd=repo)
-    git(["config", "user.name", "tester"], cwd=repo)
-    git(["commit", "-q", "--allow-empty", "-m", "base"], cwd=repo)
-    git(["checkout", "-q", "-b", "harness/proj-i"], cwd=repo)
-    for path in paths:
-        (repo / path).parent.mkdir(parents=True, exist_ok=True)
-        (repo / path).write_text("the lane's work\n", encoding="utf-8")
-    git(["add", *paths], cwd=repo)
-    git(["commit", "-q", "-m", "the lane's work"], cwd=repo)
-    return git(["rev-parse", "HEAD"], cwd=repo).stdout.strip()
-
-
-def test_a_reader_derives_the_changed_paths_from_the_commit_the_summary_carries(
-    work_repo: Path,
-) -> None:
-
-    head = _lane_commit(work_repo, ("lane/a.py", "lane/b.py"))
-    changed = merge.branch_changed_paths(work_repo, "main", "harness/proj-i")
-    payload = handoff.summary_payload(
-        "proj-i", "why", (head, changed), handoff.SelfCheck("merged", "landed", passed=True)
-    )
-    handoff.record(work_repo, "proj-i", handoff.CHANGE_SUMMARY, payload)
-
-    derived = git(["show", "--name-only", "--format=", head], cwd=work_repo).stdout.split()
-    digest = hashlib.sha256("\n".join(sorted(derived)).encode("utf-8")).hexdigest()
-    stored = _artifact_bodies(work_repo, "proj-i")[-1]
-    assert sorted(derived) == ["lane/a.py", "lane/b.py"]
-    assert stored == payload
-    assert (payload["changed_count"], payload["changed_digest"]) == (len(derived), digest)
-
-
-def test_a_summary_written_before_the_list_was_dropped_is_still_accepted(
-    work_repo: Path,
-) -> None:
-
-    payload = summary()
-    payload["changed"] = ["src/basicly/handoff.py"]
-    del payload["changed_count"], payload["changed_digest"]
-    artifact_record.write(work_repo, "proj-i", handoff.CHANGE_SUMMARY, payload)
-    assert handoff.entry_verdict(work_repo, "proj-i", handoff.CHANGE_SUMMARY).admitted
-
-
-def test_a_four_hundred_file_lane_is_stored_in_under_a_kilobyte(work_repo: Path) -> None:
-
-    payload = handoff.summary_payload(
-        "proj-i",
-        "touch four hundred files",
-        ("abc1234", tuple(f"src/basicly/generated_{index}.py" for index in range(400))),
-        handoff.SelfCheck("merged", "landed", passed=True),
-    )
-    handoff.record(work_repo, "proj-i", handoff.CHANGE_SUMMARY, payload)
-    body = _artifact_bodies(work_repo, "proj-i")[-1]
-    assert payload["changed_count"] == 400
-    stored = json.dumps(body, sort_keys=True, separators=(",", ":"), ensure_ascii=False)
-    assert len(stored.encode("utf-8")) < 1000
 
 
 def _stored_on_a_real_ledger(repo: Path, record: str, body: str) -> None:

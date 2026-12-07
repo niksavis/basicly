@@ -24,4 +24,3 @@
 rebaseline_reason = "the base-checkout lock's funnel in a module with 2 tokens of headroom; the mechanism itself is a new module"
 
 [ratchet.module_size.rebaselined]
-"src/basicly/merge.py" = 192

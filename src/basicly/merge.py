@@ -34,24 +34,6 @@ VERIFY_UNRELIABLE = "verify-unreliable"
 
 VERIFY_FOREIGN = "verify-foreign"
 
-VERIFY_UNAVAILABLE = "verify-unavailable"
-
-STALE_BRANCH = "stale-branch"
-
-
-ALREADY_LANDED = "already-landed"
-
-
-PRE_GATE_STATUSES = (
-    "not-ready",
-    VERIFY_UNAVAILABLE,
-    STALE_BRANCH,
-    ALREADY_LANDED,
-    "rebase-conflicts",
-    "rebase-merge-commit",
-    "rebase-dropped-paths",
-)
-
 
 @dataclass(frozen=True)
 class ProbeResult:
@@ -68,7 +50,6 @@ class MergeResult:
     conflicts: tuple[str, ...] = ()
     checks: tuple[verify.CheckResult, ...] = ()
     culprits: tuple[str, ...] = ()
-    verification: verify.VerifyReport | None = None
 
     @property
     def merged(self) -> bool:
@@ -87,11 +68,6 @@ class MergeResult:
     def foreign(self) -> bool:
 
         return self.status == VERIFY_FOREIGN
-
-    @property
-    def reached_gate(self) -> bool:
-
-        return self.status not in PRE_GATE_STATUSES
 
 
 def probe_merge(repo_root: Path, base: str, branch: str) -> ProbeResult:

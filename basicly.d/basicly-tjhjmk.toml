@@ -33,4 +33,3 @@
 rebaseline_reason = "the landing's per-stage clock and the log it appends to, in a module that had 0 tokens of headroom and is the only place a landing's stages can be timed from"
 
 [ratchet.module_size.rebaselined]
-"src/basicly/merge.py" = 1579

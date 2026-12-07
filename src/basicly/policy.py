@@ -312,7 +312,6 @@ def gate_from_rework_escalation(question: str) -> str | None:
     return match.group("gate") if match else None
 
 
-MAX_UNRELIABLE_GATE_EVENTS = 3
 _UNRELIABLE_ESCALATION_RE = re.compile(r"^gate (?P<gate>\S+) is unreliable:")
 
 
@@ -506,26 +505,6 @@ def spend_convergence_refund(repo_root: Path, issue_id: str, gate: str) -> bool:
     grant_rework_allowance(repo_root, issue_id, gate)
     _add_comment(repo_root, issue_id, marker)
     return True
-
-
-SHARED_TRACKER_GATE_SIGNATURES: tuple[tuple[tuple[str, ...], str], ...] = (
-    (
-        ("completed at an estimate of", "above working_set_max"),
-        "the working-set ceiling asserts over every completed lane in the shared "
-        "tracker, so one lane's scope declaration fails it inside every sibling "
-        "landing of the same pass",
-    ),
-    (
-        ("failed at an estimate of", "admits it"),
-        "the working-set ceiling's upper half asserts over every failed lane in the "
-        "shared tracker, so one lane's record fails it inside every sibling landing "
-        "of the same pass",
-    ),
-)
-
-
-SHARED_GATE_MARKER = f"{MARKER} gate-shared-tracker"
-GATE_INVALIDATED_MARKER = f"{MARKER} gate-invalidated"
 
 
 def _checkpoint_marker(name: str) -> str:

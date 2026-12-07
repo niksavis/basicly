@@ -16,7 +16,7 @@ from basicly import (
 from basicly.config import PolicyConfig
 from basicly.loop_state import NodeState
 from basicly.policy import GateStatus
-from tests.test_handoff import _FakeBr, decomposition, fake_br, spec, summary
+from tests.test_handoff import _FakeBr, decomposition, fake_br, spec
 
 __all__ = ["fake_br"]
 
@@ -133,19 +133,3 @@ def test_build_entry_admits_a_sound_plan(work_repo: Path, monkeypatch: pytest.Mo
     monkeypatch.setattr(loop, "_build_children", lambda ctx: loop._moved(ctx, "build", "built"))
     result = _advance(work_repo, _state("decompose", has_children=True), monkeypatch)
     assert result.action == "built"
-
-
-@pytest.mark.usefixtures("landing")
-def test_verify_entry_refuses_a_corrupted_change_summary(
-    work_repo: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    payload = summary()
-    del payload["commit"]
-    artifact_record.write(work_repo, "proj-i", handoff.CHANGE_SUMMARY, payload)
-    monkeypatch.setattr(verify, "run_verify", lambda *_a, **_k: pytest.fail("verify ran anyway"))
-    monkeypatch.setattr(loop, "_child_states", lambda _ctx: [("proj-i.1", "closed")])
-    monkeypatch.setattr(loop, "_ensure_child_worktrees", lambda *_a: None)
-    monkeypatch.setattr(worktree, "list_sessions", lambda *_a, **_k: [])
-    result = _advance(work_repo, _state("decompose", has_children=True), monkeypatch)
-    assert result.blocked and result.needs_input == "artifact"
-    assert "commit" in result.detail

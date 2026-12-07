@@ -1274,9 +1274,6 @@ def _record_verify(
     landing_report: verify.VerifyReport | None = None,
 ) -> AdvanceResult:
 
-    summary = handoff.entry_verdict(ctx.repo_root, ctx.issue_id, handoff.CHANGE_SUMMARY)
-    if not summary.admitted:
-        return _blocked(ctx, summary.reason, needs_input="artifact")
     mode = verify_mode or ctx.inputs.verify_mode
     report = (
         verify.run_verify(ctx.repo_root, mode, reuse=landing_report)

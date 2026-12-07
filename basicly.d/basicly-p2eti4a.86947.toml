@@ -1,0 +1,6 @@
+[ratchet.noqa_debt]
+count_delta = -1
+
+[ratchet.noqa_debt.frozen]
+ARG001 = -1
+PLR0913 = -1

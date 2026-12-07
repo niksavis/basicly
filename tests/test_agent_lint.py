@@ -197,7 +197,7 @@ SCHEMAS_DIR = REPO_ROOT / ".basicly/core/schemas"
 FIELD_SET_BLOCK = "artifact-field-set"
 
 REPLY_COMPOSED: dict[str, str] = {handoff.RELEASE_RECORD: "curator"}
-ENGINE_DERIVED = frozenset({handoff.IMPLEMENTATION_PLAN, handoff.CHANGE_SUMMARY})
+ENGINE_DERIVED = frozenset({handoff.IMPLEMENTATION_PLAN})
 
 
 def _required_field_names(node: object) -> set[str]:

@@ -39,5 +39,4 @@ base_commit = "63a057187157f00f73bfbe7bd0242f70fbeb5af2"
 rebaseline_reason = "the landing verdict is where the captured checks have to live and the brief render is where they have to be read, so both frozen modules grew by code; every test addition was placed in a new sibling module instead of declared, and the never-empty-detail rule went to the module whose docstring states the redaction rule it obeys"
 
 [ratchet.module_size.rebaselined]
-"src/basicly/merge.py" = 202
 "src/basicly/loop.py" = 133

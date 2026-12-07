@@ -164,7 +164,6 @@ waiver_count = 1
 "src/basicly/decompose.py" = 24498
 "src/basicly/hooks.py" = 7076
 "src/basicly/loop.py" = 31620
-"src/basicly/merge.py" = 15401
 "src/basicly/policy.py" = 32482
 "src/basicly/release.py" = 9897
 "src/basicly/run_record.py" = 13835

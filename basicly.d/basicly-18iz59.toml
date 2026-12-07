@@ -32,7 +32,6 @@ base_commit = "4573706a77a78bebba47adff09129b765eec9d56"
 rebaseline_reason = "the landing's own refusal decision, in the only module that can hold it: merge.py owns MergeResult and release.py already imports merge, so the release side cannot be imported back"
 
 [ratchet.module_size.rebaselined]
-"src/basicly/merge.py" = 96
 
 # Reasoned, so `unreasoned_count` does not move.
 [ratchet.noqa_debt.frozen]

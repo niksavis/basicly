@@ -59,10 +59,6 @@ def linked_worktree_guard(repo_root: Path) -> str | None:
     )
 
 
-RELEASE_NOTES_CHECK = "release-notes"
-RELEASE_NOTES_LANDING_FLAG = "--landing"
-
-
 def staged_files(repo_root: Path, suffix: str) -> list[str] | None:
 
     try:
@@ -362,17 +358,6 @@ def run_verify(
             overhead_s=max(0, report.duration_s - sum(result.duration_s for result in results)),
         )
     return report
-
-
-DEPENDENCY_DEFECT_SIGNATURES: tuple[tuple[tuple[str, ...], str], ...] = (
-    (
-        ("LockUnavailableError", "another writer holds"),
-        "the ledger serialises every append behind one lock and fails the write "
-        "outright when it cannot take it before the timeout, so a gate contends with "
-        "whatever else drives the tracker at that moment; no diff can make that "
-        "contention its own fault (R8 in docs/architecture/architecture.md §32.9)",
-    ),
-)
 
 
 def apply_fixes(repo_root: Path, mode: str, config: VerifyConfig | None = None) -> VerifyReport:
