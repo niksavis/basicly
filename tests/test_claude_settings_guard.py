@@ -28,6 +28,25 @@ needs_sh = pytest.mark.skipif(SH is None, reason="the hook host runs the command
 needs_links = pytest.mark.skipif(os.name == "nt", reason="the PATH fixture links sh into a folder")
 
 
+def _git_bash() -> str | None:
+    if os.name != "nt":
+        return shutil.which("bash")
+    git = shutil.which("git")
+    if git is None:
+        return None
+    exec_path = subprocess.run(  # nosec B603 - a fixed git query
+        [git, "--exec-path"], capture_output=True, text=True, check=True, timeout=30
+    ).stdout.strip()
+    bash = Path(exec_path).parents[2] / "bin" / "bash.exe"
+    return str(bash) if bash.is_file() else None
+
+
+BASH = _git_bash()
+needs_bash = pytest.mark.skipif(
+    os.name != "nt" and BASH is None, reason="the hook names bash as its shell"
+)
+
+
 def _catalog() -> list[HookSpec]:
     return claude_hook_specs(load_hook_specs())
 
@@ -241,14 +260,18 @@ def _bash(command: str, cwd: Path) -> str:
 
 
 def _run_guard(
-    cwd: Path, payload: str, path: str | None = None, project: Path = REPO_ROOT
+    cwd: Path,
+    payload: str,
+    path: str | None = None,
+    project: Path = REPO_ROOT,
+    argv: list[str] | None = None,
 ) -> subprocess.CompletedProcess[str]:
     assert SH is not None
     env = {key: value for key, value in os.environ.items() if not key.startswith("GIT_")}
     env["CLAUDE_PROJECT_DIR"] = project.as_posix()
     env["PATH"] = path or f"{Path(sys.executable).parent}{os.pathsep}{env.get('PATH', '')}"
     return subprocess.run(  # nosec B603 - the command comes from the projection under test
-        [SH, "-c", claude_settings.guard_command(HOOKS)],
+        argv or [SH, "-c", claude_settings.guard_command(HOOKS)],
         input=payload,
         cwd=cwd,
         env=env,
@@ -329,3 +352,52 @@ def test_session_start_runs_guard_start_without_a_block_on_failure() -> None:
     assert '"$g" claude start' in hook["command"]
     assert "onFailure" not in hook
     assert "lefthook-runtime.py" not in json.dumps(hooks["SessionStart"])
+
+
+def _generated_guard_command() -> str:
+    path = REPO_ROOT / claude_settings.CLAUDE_SETTINGS_PATH
+    settings = json.loads(path.read_text(encoding="utf-8"))
+    (group,) = [g for g in settings["hooks"]["PreToolUse"] if g["matcher"] == GUARD_MATCHER]
+    (hook,) = group["hooks"]
+    assert (hook["shell"], hook["onFailure"]) == ("bash", "block")
+    return hook["command"]
+
+
+def _run_generated(
+    cwd: Path, payload: str, path: str | None = None
+) -> subprocess.CompletedProcess[str]:
+    assert BASH is not None, "Git Bash was not found next to git"
+    print(f"bash: {BASH}")
+    if os.name == "nt":
+        py = shutil.which("py")
+        assert py is not None, "the py launcher is not on PATH"
+        version = subprocess.run(  # nosec B603 - a fixed launcher query
+            [py, "-3.14", "--version"], capture_output=True, text=True, check=False, timeout=60
+        )
+        print(f"py: {py} -3.14 -> {version.stdout.strip()} {version.stderr.strip()}")
+        assert version.returncode == 0, version.stderr
+    return _run_guard(cwd, payload, path, argv=[BASH, "-c", _generated_guard_command()])
+
+
+@needs_bash
+@pytest.mark.parametrize(("command", "code"), [("git stash", 2), ("ls", 0)])
+def test_generated_guard_command_run_by_bash_exits_with_the_guard_answer(
+    tmp_path: Path, command: str, code: int
+) -> None:
+    done = _run_generated(tmp_path, _bash(command, tmp_path))
+
+    print(f"{command} -> exit {done.returncode}")
+    assert done.returncode == code, done.stderr
+    assert ("discard-guard" in done.stderr) == (code == 2)
+
+
+@needs_bash
+def test_generated_guard_command_run_by_bash_names_a_missing_python(tmp_path: Path) -> None:
+    empty = tmp_path / "empty"
+    empty.mkdir()
+
+    done = _run_generated(tmp_path, _bash("ls", tmp_path), str(empty))
+
+    print(f"no Python on PATH -> exit {done.returncode}: {done.stderr.strip()}")
+    assert done.returncode != 0
+    assert "no Python found" in done.stderr
