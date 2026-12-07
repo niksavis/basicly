@@ -59,9 +59,8 @@ def _status(ledger: Path, record: str, when: datetime, status: str) -> None:
     _at(ledger, record, when, "status", {"status": status})
 
 
-def _landing(ledger: Path, record: str, when: datetime, status: str = "ci-verified") -> None:
-    body = {"status": status, "lane": "lane", "head": "0" * 40, "run": "run"}
-    _at(ledger, record, when, "artifact", {"artifact": "landing-verification", "body": body})
+def _resolved(ledger: Path, record: str, when: datetime, value: str = "completed") -> None:
+    _at(ledger, record, when, "field", {"name": "close_resolution", "value": value})
 
 
 def _ready(ledger: Path, record: str, when: datetime) -> None:
@@ -72,20 +71,19 @@ def _day(report: dict, day: datetime) -> dict:
     return next(row for row in report["days"] if row["day"] == day.date().isoformat())
 
 
-def test_flow_counts_only_landed_closes_and_takes_the_median_lead_from_the_first_start(
+def test_flow_counts_closes_resolved_completed_and_takes_the_median_lead_from_the_first_start(
     tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
     ledger = tmp_path / "ledger"
-    landed, claimed, unstarted, unlanded, late = (
-        _record(ledger, capsys, name) for name in ("landed", "claimed", "no start", "no", "late")
+    completed, claimed, unstarted, cancelled, unresolved = (
+        _record(ledger, capsys, name) for name in ("done", "claimed", "no start", "no", "old")
     )
-    for record in (landed, claimed, unlanded, late):
+    for record in (completed, claimed, cancelled, unresolved):
         _status(ledger, record, DAY + timedelta(hours=8), "in_progress")
-    for record in (landed, claimed, unstarted):
-        _landing(ledger, record, DAY + timedelta(hours=9))
-    _landing(ledger, late, DAY + timedelta(hours=11))
-    _landing(ledger, unlanded, DAY + timedelta(hours=9), status="pending")
-    for record in (landed, claimed, unstarted, unlanded, late):
+    for record in (completed, claimed, unstarted):
+        _resolved(ledger, record, DAY + timedelta(hours=10))
+    _resolved(ledger, cancelled, DAY + timedelta(hours=10), value="cancelled")
+    for record in (completed, claimed, unstarted, cancelled, unresolved):
         _status(ledger, record, DAY + timedelta(hours=10), "closed")
     starts = {claimed: DAY + timedelta(hours=4)}
 
@@ -95,7 +93,7 @@ def test_flow_counts_only_landed_closes_and_takes_the_median_lead_from_the_first
     assert _day(report, DAY) == {
         "day": "2026-11-30",
         "delivered": 3,
-        "records": sorted([landed, claimed, unstarted]),
+        "records": sorted([completed, claimed, unstarted]),
         "median_lead_hours": 4.0,
         "without_start": 1,
     }
@@ -141,7 +139,7 @@ def test_flow_command_prints_its_schema_and_refuses_a_window_below_one_day(
     record = _record(ledger, capsys, "today")
     now = datetime.now(UTC)
     _status(ledger, record, now - timedelta(minutes=30), "in_progress")
-    _landing(ledger, record, now - timedelta(minutes=20))
+    _resolved(ledger, record, now - timedelta(minutes=20))
     _status(ledger, record, now - timedelta(minutes=10), "closed")
     capsys.readouterr()
 

@@ -427,7 +427,7 @@ python3 .basicly/kit/tracker/cli.py stats .basicly/ledger
 ### flow
 
 The flow of the last 7 UTC days, today last; `--days N` sets another count. Each day gives the
-records delivered: closed after a `ci-verified` landing artifact. It also gives their median lead
+records delivered: closed with resolution `completed`. It also gives their median lead
 time in hours, from the first claim to the close. A delivered record with no claim is counted in
 `without_start` and left out of the median. `oldest_waiting` names the oldest open record that
 `mark-ready` marked, and its age in hours.
