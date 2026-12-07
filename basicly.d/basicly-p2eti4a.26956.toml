@@ -1,0 +1,5 @@
+# The module-size waiver on `.scripts/wired_or_deleted.py` named `basicly-kr7t`, which the
+# light-goal triage closed. The file now measures 3,537 tokens, under the 4,000-token cap,
+# so it needs neither a waiver nor a frozen entry; the waiver goes.
+[ratchet.module_size]
+count_delta = -1
