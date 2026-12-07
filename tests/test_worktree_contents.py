@@ -287,3 +287,29 @@ def test_cleanup_preserves_actual_tool_cache_outputs(safety_repo: Path, producer
     worktree.cleanup(session.name, repo_root=safety_repo)
 
     assert not session.path.exists()
+
+
+@pytest.mark.parametrize("force", [False, True])
+def test_cleanup_of_a_worktree_with_a_symlink_to_an_outside_folder_keeps_the_target(
+    safety_repo: Path, force: bool
+) -> None:
+    session = worktree.create("linked", repo_root=safety_repo)
+    outside = safety_repo.parent / "outside-folder"
+    (outside / "nested").mkdir(parents=True)
+    (outside / "keep.txt").write_text("keep", encoding="utf-8")
+    (outside / "nested" / "deep.txt").write_text("deep", encoding="utf-8")
+    link = session.path / "linked-folder"
+    try:
+        link.symlink_to(outside, target_is_directory=True)
+    except OSError:
+        pytest.skip("symlinks not available on this platform")
+
+    if force:
+        worktree.cleanup("linked", force=True, repo_root=safety_repo)
+        assert not session.path.exists()
+    else:
+        with pytest.raises(SystemExit, match="uncommitted changes"):
+            worktree.cleanup("linked", repo_root=safety_repo)
+
+    assert (outside / "keep.txt").read_text(encoding="utf-8") == "keep"
+    assert (outside / "nested" / "deep.txt").read_text(encoding="utf-8") == "deep"
