@@ -28,6 +28,5 @@
 rebaseline_reason = "one regression test each in two test modules at 0 tokens of headroom, and the remedy-carrying branch in merge.py"
 
 [ratchet.module_size.rebaselined]
-"src/basicly/merge.py" = 202
 "tests/test_commit.py" = 365
 "tests/test_merge.py" = 356

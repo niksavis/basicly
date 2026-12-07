@@ -35,8 +35,8 @@ DG_ADVICE = (
 )
 DG_FORCE_ADVICE = (
     "a force-push rewrites a pushed branch and stays with the owner; no approval prefix "
-    "passes it. After a rebase, push the new head to a new branch instead: basicly worktree "
-    "merge NAME --bead ID --delivery pr pushes it to a pr/ branch, proves CI there and merges. "
+    "passes it. After a rebase, push the new head to a new branch instead and open a pull "
+    "request from it. "
     "The owner runs a force-push himself, outside an agent session, in his own terminal "
     "or with ! <command> in his window."
 )

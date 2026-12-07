@@ -72,9 +72,7 @@ def records_guard_roots() -> tuple[Path, ...]:
 def refuse_records_in_ci(path: Path | str) -> None:
     target = Path(path).resolve()
     if any(target.is_relative_to(root / ".basicly") for root in records_guard_roots()):
-        raise RecordsInCIError(
-            "CI never reads tracker records; run this check in the local landing verify"
-        )
+        raise RecordsInCIError("CI never reads tracker records; run this check locally, outside CI")
 
 
 LOG_GLOB = ledger_files.LOG_GLOB

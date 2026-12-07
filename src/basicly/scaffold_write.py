@@ -2,12 +2,11 @@ from __future__ import annotations
 
 import hashlib
 import json
-import sys
 from collections.abc import Collection
 from dataclasses import dataclass
 from pathlib import Path
 
-from . import __version__, ci_records
+from . import __version__
 from .config import load_project_paths
 from .scaffolds import CONSUMER_CI_WORKFLOW, VSCODE_TASKS_JSON, prepare_ci_runtime, repin
 
@@ -101,31 +100,10 @@ def _backup(path: Path, existing: str) -> Path:
     return backup
 
 
-def ci_refusals(label: str, migrated: str) -> list[str]:
-    return [
-        f"{label}:{number}: {reason}; CI never reads tracker records, so install changes "
-        f"nothing; fix: {ci_records.FIX}, then rerun basicly install"
-        for number, reason in ci_records.violations(migrated)
-    ]
-
-
-def ci_workflow_refusals(repo_root: Path) -> list[str]:
-    path = repo_root / CI_WORKFLOW_LABEL
-    if not path.is_file():
-        return []
-    text = path.read_text(encoding="utf-8")
-    return ci_refusals(CI_WORKFLOW_LABEL, ci_records.migrate(prepare_ci_runtime(repin(text)[0]))[0])
-
-
 def _keep(one: Scaffold, existing: str, *, dry_run: bool) -> bool:
     repinned, moved = repin(existing)
-    migrated: list[str] = []
     if one.content == CONSUMER_CI_WORKFLOW:
-        repinned, migrated = ci_records.migrate(prepare_ci_runtime(repinned))
-        if refusals := ci_refusals(one.label, repinned):
-            for refusal in refusals:
-                print(refusal, file=sys.stderr)
-            return False
+        repinned = prepare_ci_runtime(repinned)
     if repinned == existing:
         if existing == one.content and not dry_run:
             _remember(one.record, one.label, one.content)
@@ -140,8 +118,6 @@ def _keep(one: Scaffold, existing: str, *, dry_run: bool) -> bool:
         one.path.write_text(repinned, encoding="utf-8")
         if repinned == one.content:
             _remember(one.record, one.label, one.content)
-    for change in migrated:
-        print(f"{'Would migrate' if dry_run else 'Migrated'} {one.label}: {change}")
     print(
         f"{'Would re-pin' if dry_run else 'Re-pinned'} {moved} basicly "
         f"reference(s) in {one.label} to v{__version__}; your previous copy "

@@ -299,22 +299,6 @@ def grant_rework_allowance(repo_root: Path, issue_id: str, gate: str) -> int:
     return rework_charged(repo_root, issue_id, gate)
 
 
-def _unreliable_gate_marker(gate: str) -> str:
-    return f"{MARKER} gate-unreliable gate={gate}"
-
-
-def unreliable_gate_events(repo_root: Path, issue_id: str, gate: str) -> int:
-    marker = _unreliable_gate_marker(gate)
-    return sum(1 for text in _comment_texts(repo_root, issue_id) if _marker_matches(text, marker))
-
-
-def record_unreliable_gate(repo_root: Path, issue_id: str, gate: str, detail: str = "") -> int:
-
-    suffix = f" {detail}" if detail else ""
-    _add_comment(repo_root, issue_id, f"{_unreliable_gate_marker(gate)}{suffix}")
-    return unreliable_gate_events(repo_root, issue_id, gate)
-
-
 REWORK_ESCALATION_KIND = "escalation"
 _REWORK_ESCALATION_RE = re.compile(r"^rework cap reached on gate (?P<gate>\S+):")
 
@@ -328,15 +312,7 @@ def gate_from_rework_escalation(question: str) -> str | None:
     return match.group("gate") if match else None
 
 
-MAX_UNRELIABLE_GATE_EVENTS = 3
 _UNRELIABLE_ESCALATION_RE = re.compile(r"^gate (?P<gate>\S+) is unreliable:")
-
-
-def unreliable_gate_escalation_question(gate: str) -> str:
-    return (
-        f"gate {gate} is unreliable: it failed and then passed unchanged "
-        f"{MAX_UNRELIABLE_GATE_EVENTS} times; fix the flake, or land anyway?"
-    )
 
 
 def gate_from_unreliable_escalation(question: str) -> str | None:
@@ -528,115 +504,6 @@ def spend_convergence_refund(repo_root: Path, issue_id: str, gate: str) -> bool:
         return False
     grant_rework_allowance(repo_root, issue_id, gate)
     _add_comment(repo_root, issue_id, marker)
-    return True
-
-
-SHARED_TRACKER_GATE_SIGNATURES: tuple[tuple[tuple[str, ...], str], ...] = (
-    (
-        ("completed at an estimate of", "above working_set_max"),
-        "the working-set ceiling asserts over every completed lane in the shared "
-        "tracker, so one lane's scope declaration fails it inside every sibling "
-        "landing of the same pass",
-    ),
-    (
-        ("failed at an estimate of", "admits it"),
-        "the working-set ceiling's upper half asserts over every failed lane in the "
-        "shared tracker, so one lane's record fails it inside every sibling landing "
-        "of the same pass",
-    ),
-)
-
-
-@dataclass(frozen=True)
-class SharedGateFailure:
-    culprits: tuple[str, ...]
-    reason: str
-
-
-def shared_tracker_gate_failure(output: str, issue_id: str) -> SharedGateFailure | None:
-
-    prefix, _, _ = issue_id.partition("-")
-    if not prefix or prefix == issue_id:
-        return None
-    bead_id = re.compile(rf"\b{re.escape(prefix)}-[A-Za-z0-9]+(?:\.\d+)*\b")
-    culprits: list[str] = []
-    reasons: list[str] = []
-    for line in output.splitlines():
-        for substrings, reason in SHARED_TRACKER_GATE_SIGNATURES:
-            if not all(s in line for s in substrings):
-                continue
-            named = bead_id.findall(line)
-            if issue_id in named:
-                return None
-            culprits += [bead for bead in named if bead not in culprits]
-            if reason not in reasons:
-                reasons.append(reason)
-    if not culprits:
-        return None
-    return SharedGateFailure(tuple(culprits), "; ".join(reasons))
-
-
-SHARED_GATE_MARKER = f"{MARKER} gate-shared-tracker"
-GATE_INVALIDATED_MARKER = f"{MARKER} gate-invalidated"
-
-
-def shared_gate_events(repo_root: Path, issue_id: str, gate: str) -> int:
-    marker = f"{SHARED_GATE_MARKER} gate={gate}"
-    return sum(1 for text in _comment_texts(repo_root, issue_id) if _marker_matches(text, marker))
-
-
-def record_shared_gate_failure(
-    repo_root: Path,
-    issue_id: str,
-    gate: str,
-    culprits: Sequence[str],
-    detail: str = "",
-) -> int:
-
-    suffix = f" {detail}" if detail else ""
-    _add_comment(
-        repo_root,
-        issue_id,
-        f"{SHARED_GATE_MARKER} gate={gate} culprits={','.join(culprits)}{suffix}",
-    )
-    body = f"{GATE_INVALIDATED_MARKER} gate={gate} lanes={issue_id}"
-    for culprit in culprits:
-        if not any(_marker_matches(text, body) for text in _comment_texts(repo_root, culprit)):
-            _add_comment(repo_root, culprit, body)
-    return shared_gate_events(repo_root, issue_id, gate)
-
-
-_SHARED_GATE_ESCALATION_RE = re.compile(r"^gate (?P<gate>\S+) failed on another lane's record:")
-
-
-def shared_gate_escalation_question(gate: str, culprits: Sequence[str]) -> str:
-
-    return (
-        f"gate {gate} failed on another lane's record: {', '.join(culprits)} "
-        "invalidated it in the shared tracker, not this lane's diff; fix that lane's "
-        "record, or reconcile the constant it fails against, then advance again"
-    )
-
-
-def gate_from_shared_gate_escalation(question: str) -> str | None:
-    match = _SHARED_GATE_ESCALATION_RE.match(question.strip())
-    return match.group("gate") if match else None
-
-
-def _gate_override_marker(gate: str) -> str:
-    return f"{MARKER} gate-override-spent gate={gate}"
-
-
-def gate_override_spent(repo_root: Path, issue_id: str, gate: str) -> bool:
-    marker = _gate_override_marker(gate)
-    return any(_marker_matches(text, marker) for text in _comment_texts(repo_root, issue_id))
-
-
-def spend_gate_override(repo_root: Path, issue_id: str, gate: str) -> bool:
-
-    if gate_override_spent(repo_root, issue_id, gate):
-        return False
-    _add_comment(repo_root, issue_id, _gate_override_marker(gate))
     return True
 
 

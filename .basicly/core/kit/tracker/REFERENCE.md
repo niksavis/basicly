@@ -197,8 +197,9 @@ Move one or more records to `closed`. The reason is the permanent record of what
 python3 .basicly/kit/tracker/cli.py close .basicly/ledger acme-a1b2 --reason "Shipped the importer fix; the round-trip test passes"
 ```
 
-A task, bug or chore that landed with `basicly worktree merge --mode ci` closes in one call by
-its landing evidence. The record must carry the landing-verification artifact for the commit,
+A task, bug or chore that carries a landing-verification artifact closes in one call by its
+landing evidence. basicly no longer writes that artifact, so a record merged through a pull
+request is confirmed and closed with `--reason`. The record must carry the artifact for the commit,
 and `--tests` maps each acceptance criterion to a test file in that commit, or to `null`,
 which opens a follow-up record that asks for a test or a recorded run. `--superseded-by` closes a record that another record or a
 release tag replaced, as cancelled.

@@ -87,10 +87,6 @@ def _config_at(root: Path, revision: str) -> str:
     return done.stdout or "" if done.returncode == 0 else ""
 
 
-def pin_at(root: Path, revision: str) -> tuple[int, ...]:
-    return pinned(_config_at(root, revision))
-
-
 def prepare(root: Path, revision: str) -> str | None:
     config = _config_at(root, revision)
     needed = pinned(config)

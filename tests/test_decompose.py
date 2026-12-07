@@ -1059,23 +1059,6 @@ def test_completing_a_scope_for_the_merge_gate_does_not_move_the_ceiling(
     assert _ceiling_violations(tmp_path, 16_000) != []
 
 
-def test_a_violation_of_this_gate_is_attributed_to_the_lane_it_names(
-    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
-) -> None:
-
-    _write(tmp_path, "src/a.py", 16_000)
-    body = decompose._child_body(_child("t", "src/a.py"))
-    _install(monkeypatch, _FakeBrShow({"b-1": ("task", body)}))
-    _export(tmp_path, {"id": "b-1", "issue_type": "task", "description": body})
-    _record_run_tokens(tmp_path, "b-1", 1_000, scope_tokens=4_000)
-
-    violation = _ceiling_violations(tmp_path, 8_000)[0]
-
-    attributed = policy.shared_tracker_gate_failure(violation, "b-2")
-    assert attributed is not None and attributed.culprits == ("b-1",)
-    assert policy.shared_tracker_gate_failure(violation, "b-1") is None
-
-
 def test_a_decider_dispatch_is_not_evidence_about_how_big_a_lane_can_be(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:

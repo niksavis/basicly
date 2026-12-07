@@ -1964,14 +1964,13 @@ sequenceDiagram
   end
 ```
 
-**Two serial landing implementations exist, and they are not the same thing.**
+**One serial landing implementation remains; the merge-queue function was removed (basicly-p2eti4a.86947).**
 
 | Implementation | Used by | What it adds |
 | --- | --- | --- |
 | the supervisor's own landing loop | the multi-lane pass | carried lanes, pre-emption, pause on a non-bounce failure |
-| the merge-queue function | epic fan-in over child worktrees, and one CLI verb | snapshots every lane's branch head up front, so a branch that grows a commit mid-pass is refused as stale rather than landed unexamined |
 
-Both order by the same stable topological sort.
+It orders by a stable topological sort.
 
 ### 27.3 Declared scope is verified at the landing
 
@@ -3516,10 +3515,9 @@ does: the whole suite passed under parallel execution while more than a thousand
 external initialisations were driven against the same host [measured 2026-08-01 against the
 pinned version; not re-derivable, because it was a one-off adversarial run against a host state
 that no longer exists]. The requirement stays
-because it is a property wanted from the owned store, not a bug report about a dependency, and
-because the containment if the contention returns already exists — a lock-acquisition failure
-matches a dependency-defect signature, routes to the unreliable-verify verdict, and is charged
-to no lane's rework budget. **A requirement whose incident stopped reproducing is not a
+because it is a property wanted from the owned store, not a bug report about a dependency. A
+contended lock waits, then gives up with an error that names the held lock file, and the lock
+of one ledger never contends with another ledger's lock. **A requirement whose incident stopped reproducing is not a
 requirement that stopped being wanted.**
 
 ### 32.10 The per-event size cap, and honest truncation
@@ -3662,7 +3660,7 @@ item tracks are named in its note.
 | Kind | Producer | Consumer that can refuse | Required fields |
 | --- | --- | --- | --- |
 | implementation-plan | DECOMPOSE | the BUILD fan-out | schema version, feature, tasks, groups |
-| change-summary | the BUILD landing, every field engine-derived | entry to VERIFY | schema version, issue, why, commit, changed count + digest, self-check |
+| change-summary | none since the landing core was removed (basicly-p2eti4a.86947); unwired | none | schema version, issue, why, commit, changed count + digest, self-check |
 | release-record | SHIP, by the curator | none. SHIP has already merged, so there is nothing left to refuse | schema version, issue, claims, unsupported, post-ship action |
 | classification | none. CLASSIFY writes a different, unvalidated marker | none | schema version, issue, level, depth, rule, reason, selects |
 | change-shape | none | none | schema version, issue, call tree, file tree, new public functions |
@@ -3759,7 +3757,7 @@ it in a tier.
 
 <!-- docs-claims:begin layering-contract -->
 
-The 66 tiers hold 182 modules and group into 9 bands. Every band may import every band below
+The 65 tiers hold 169 modules and group into 9 bands. Every band may import every band below
 it, and nothing above it. Every count here is derived from `.importlinter`. The band
 *boundaries* are not: 9 bands over the tier stack is an editorial reading the contract does not
 carry, so they are declared in `.scripts/docs_claim_layers.py` and the counts are derived
@@ -3768,14 +3766,14 @@ against them.
 ```mermaid
 flowchart TB
   b1["1 · entry — 1 module<br/>cli"]
-  b2["2 · drivers — 8<br/>supervise · loop · release · usage_report"]
-  b3["3 · loop mechanics — 58<br/>merge · decompose · policy · verify · decisions · plan_gate"]
-  b4["4 · configuration and isolation — 3<br/>config · worktree"]
+  b2["2 · drivers — 7<br/>supervise · loop · release · usage_report"]
+  b3["3 · loop mechanics — 50<br/>merge · decompose · policy · verify · decisions · plan_gate"]
+  b4["4 · configuration and isolation — 2<br/>config · worktree"]
   b5["5 · agent runtime — 12<br/>runner · lane_log · lane_split · context_window · claude_settings"]
   b6["6 · projection — 17<br/>loader · planner · renderers · skills · agents · hooks · permissions"]
-  b7["7 · records and telemetry — 19<br/>run_record · artifact_record · lens_review · spend_calibration"]
+  b7["7 · records and telemetry — 18<br/>run_record · artifact_record · lens_review · spend_calibration"]
   b8["8 · tracker seam — 11<br/>owned_store · mirror · dispatch_phase"]
-  b9["9 · leaf data and pure helpers — 53<br/>integrity · schema · redact · roles · read_cost · ui · stemmer"]
+  b9["9 · leaf data and pure helpers — 51<br/>integrity · schema · redact · roles · read_cost · ui · stemmer"]
 
   b1 --> b2 --> b3 --> b4 --> b5 --> b6 --> b7 --> b8 --> b9
   b3 -.->|"declared exemption:<br/>policy imports decisions"| b3

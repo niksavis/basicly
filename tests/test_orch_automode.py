@@ -250,13 +250,6 @@ def test_the_tag_guard_refuses_a_commit_that_is_not_on_origin_main(lane_repo: Pa
     assert not passes(lane_repo, guards("Release Tags", {"commit": off_main}))
 
 
-def test_the_landing_guard_refuses_a_lane_that_changes_a_guarded_path(lane_repo: Path) -> None:
-    lane_commit(lane_repo, "src/app.py")
-    assert passes(lane_repo, guards("Lane Landing", {"lane": "lane-x"}))
-    lane_commit(lane_repo, ".github/workflows/ci.yml")
-    assert not passes(lane_repo, guards("Lane Landing", {"lane": "lane-x"}))
-
-
 def test_a_deny_rule_that_blocks_a_generated_command_is_a_conflict(tmp_path: Path) -> None:
     project = tmp_path / "ws" / "app" / ".claude"
     project.mkdir(parents=True)

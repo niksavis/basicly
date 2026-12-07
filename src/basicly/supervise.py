@@ -21,7 +21,6 @@ from . import (
     decisions,
     decompose,
     health,
-    integration_record,
     label_source,
     lane_log,
     loop,
@@ -1553,7 +1552,7 @@ def _dispatch_lane(  # noqa: PLR0913 — one parameter per independent lane inpu
     refused = provider_limit.refusal(spec.usage_format, result.stdout)
     detail = _finished_detail(result, refused, needs, verdict)
     resolution = result.model_resolution
-    outcome = LaneOutcome(
+    return LaneOutcome(
         issue_id=lane.issue_id,
         runner_name=spec.name,
         result=result,
@@ -1569,17 +1568,6 @@ def _dispatch_lane(  # noqa: PLR0913 — one parameter per independent lane inpu
         provider_refusal=refused.said if refused is not None else "",
         spend=runner.extract_usage(spec, result),
     )
-    if _is_green(outcome):
-        integration_record.record(
-            repo_root,
-            lane.issue_id,
-            "implementation-completed",
-            "runner reported completion; landing checks pending",
-        )
-        integration_record.enqueue(
-            repo_root, lane.issue_id, "runner returned; waiting for serial landing"
-        )
-    return outcome
 
 
 DISPATCH_GATE = "dispatch"
@@ -1669,9 +1657,6 @@ def route_outcomes(
 
     pass_outcomes = _carried_outcomes(repo_root, session, carried, outcomes) + outcomes
     ordered = _landing_order(repo_root, pass_outcomes)
-    for outcome in ordered:
-        if _is_green(outcome) or outcome.salvaged:
-            integration_record.enqueue(repo_root, outcome.issue_id, "ready for serial integration")
     return _land_in_order(repo_root, session, ordered, beat)
 
 
@@ -1691,12 +1676,6 @@ def _land_in_order(
             beat()
         lands = _is_green(outcome) or outcome.salvaged
         if landing_blocked and lands:
-            integration_record.record(
-                repo_root,
-                outcome.issue_id,
-                "waiting",
-                "landing paused after an earlier failure this pass",
-            )
             routed.append(
                 RoutedOutcome(
                     outcome.issue_id,
@@ -1707,8 +1686,6 @@ def _land_in_order(
             continue
         before = merge.head_sha(repo_root) if lands else ""
         try:
-            if lands:
-                integration_record.record(repo_root, outcome.issue_id, "started")
             one = _route_one(repo_root, session, outcome, landed, collisions)
         except merge.TrackerCommitRefusedError as exc:
             one = RoutedOutcome(
@@ -1718,13 +1695,6 @@ def _land_in_order(
             )
         except (RuntimeError, OSError, ValueError) as exc:
             one = RoutedOutcome(outcome.issue_id, "error", f"routing failed: {exc}")
-        if lands:
-            integration_record.record(
-                repo_root,
-                outcome.issue_id,
-                "completed" if one.progressed else "waiting",
-                one.detail or one.route,
-            )
         routed.append(one)
         if one.progressed:
             landed.append((outcome.issue_id, merge.changed_paths(repo_root, before)))

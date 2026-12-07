@@ -229,8 +229,8 @@ The person sitting of 2026-11-18 is complete for the core probes (P6 on three ve
 
 ## 14. Where it is built
 
-- The kit is built in a basicly lane from `basicly worktree create` and lands through `basicly worktree merge`.
-- Landing waits for P11 and for a passing landing verify on main.
+- The kit is built in a basicly lane from `basicly worktree create` and lands by pull request.
+- The pull request merges after P11, once CI is green on its head.
 - The kit's tests use an injected clock and no real sleeps. The landing check records the kit tests' wall time against the normal CI budget.
 
 ## 15. The orchestrator on every vendor

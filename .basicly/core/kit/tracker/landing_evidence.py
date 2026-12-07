@@ -71,13 +71,13 @@ def gather(
         full = run(["rev-parse", "--verify", f"{commit}^{{commit}}"], root).strip()
     except LandingEvidenceError:
         raise LandingEvidenceError(
-            f"{commit!r} names no commit in this repository; pass the merge commit that "
-            "basicly worktree merge printed"
+            f"{commit!r} names no commit in this repository; pass the commit that the "
+            "pull request merge made on the default branch"
         ) from None
     if not _verified(artifact, full):
         raise LandingEvidenceError(
-            f"the record has no {ARTIFACT} artifact for {full[:12]}: land it with "
-            "basicly worktree merge --mode ci, which proves CI on the exact head, then close it"
+            f"the record has no {ARTIFACT} artifact for {full[:12]}, and basicly no longer "
+            "writes one; confirm the record and close it with --reason instead"
         )
     run(["merge-base", "--is-ancestor", full, "origin/HEAD"], root)
     mapped = _mapped(tests, criteria)

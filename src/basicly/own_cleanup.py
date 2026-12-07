@@ -7,7 +7,7 @@ from collections.abc import Mapping
 from dataclasses import dataclass, field
 from pathlib import Path
 
-from . import landing_lock, lane_owner, loop_state, own_backups, tracker, worktree
+from . import lane_owner, loop_state, own_backups, tracker, worktree
 from .checkout import git
 
 REMOTE = "origin"
@@ -150,9 +150,6 @@ def clean(path: Path) -> str:
 
 
 def live(ctx: Context, lane: worktree.Session) -> str:
-    held = landing_lock.holder(ctx.main)
-    if held is not None and held.lane == lane.name:
-        return f"a live session works in it: the landing lock names it for {held.record}"
     target = lane.path.resolve()
     if lane.path.exists():
         code, lock = _out(["rev-parse", "--git-path", "locked"], lane.path)

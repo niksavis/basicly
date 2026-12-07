@@ -92,13 +92,6 @@ def test_a_verified_ship_checkpoint_needs_no_additional_confirmation(
     assert not captured.err
 
 
-class _GrantedBr(_FakeBr):
-    def __call__(self, repo_root: Path, args: list[str], *, _check: bool = True) -> _Proc:
-        if args[:2] == ["gate", "list"]:
-            return _Proc(json.dumps({"results": []}))
-        return super().__call__(repo_root, args, _check=_check)
-
-
 def test_a_legacy_grant_does_not_override_missing_verification(
     monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:
@@ -263,44 +256,6 @@ def test_policy_rework_allow_retry_is_the_operators_direct_lever(
     assert "Granted one further attempt" in out
     assert "may retry" in out
     assert "forgiven" in out
-
-
-def _escalate_unreliable(gate: str = "merge") -> decisions.DecisionItem:
-    return decisions.enqueue(
-        Path(),
-        "basicly-x",
-        policy.REWORK_ESCALATION_KIND,
-        policy.unreliable_gate_escalation_question(gate),
-    )
-
-
-def test_answering_land_anyway_says_what_the_next_landing_will_do(
-    capsys: pytest.CaptureFixture[str],
-) -> None:
-
-    item = _escalate_unreliable()
-
-    assert cli.main(["loop", "answer", item.decision_id, "land anyway", "--by", "niksa"]) == 0
-    assert "will skip gate 'merge', once" in capsys.readouterr().out
-
-
-def test_answering_fix_the_flake_promises_no_override(capsys: pytest.CaptureFixture[str]) -> None:
-    item = _escalate_unreliable()
-
-    assert cli.main(["loop", "answer", item.decision_id, "fix the flake", "--by", "niksa"]) == 0
-    assert "skip gate" not in capsys.readouterr().out
-
-
-def test_a_delegated_land_anyway_is_told_it_authorises_nothing(
-    capsys: pytest.CaptureFixture[str],
-) -> None:
-    item = _escalate_unreliable()
-    by = f"{decisions.DECIDER_BY_PREFIX}claude"
-
-    assert cli.main(["loop", "answer", item.decision_id, "land anyway", "--by", by]) == 0
-    out = capsys.readouterr().out
-    assert "does not override gate 'merge'" in out
-    assert "will skip gate" not in out
 
 
 def test_land_anyway_on_the_rework_escalation_promises_nothing(

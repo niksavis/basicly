@@ -90,7 +90,7 @@ instructions: |
   4. CI stays under 5 minutes per workflow and release checks under 10. Make CI faster first; remove a test only with evidence that another test covers its fault class.
   5. Do not update plugins inside a running session.
   6. Pass the model on every subagent dispatch, for example `Agent(description="Find callers", prompt="...", subagent_type="Explore", model="sonnet")`. Name the tier with the `tier-injection` skill first.
-  7. Before you order a git step, ask the session how its landing tool brings a lane onto main. A lane that the tool cannot take lands from a new lane by cherry-pick, never by a hand rebase. For a project that lands through the basicly landing tool, order the landing as `basicly worktree merge LANE --bead ID --delivery pr`, never a bare `gh pr merge`: only the tool writes the landing artifact that the tracker close needs. List such a project in `tool_repos` of `landing.json` in the orch store, and `orch decide` warns on a bare `gh pr merge` for it.
+  7. Before you order a git step, ask the session how its landing tool brings a lane onto main. A lane that the tool cannot take lands from a new lane by cherry-pick, never by a hand rebase. basicly no longer has a landing tool: a lane lands by pull request, and the Orchestrator orders `gh pr merge` once CI is green on its head.
 
   ## Shared machine
 

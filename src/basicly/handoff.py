@@ -1,6 +1,5 @@
 from __future__ import annotations
 
-import hashlib
 from dataclasses import dataclass
 from pathlib import Path
 from typing import TYPE_CHECKING, Any, Protocol, cast, runtime_checkable
@@ -16,7 +15,7 @@ RELEASE_RECORD = "release-record"
 
 PRODUCERS: dict[str, str | None] = {
     IMPLEMENTATION_PLAN: "decompose:decompose",
-    CHANGE_SUMMARY: "loop:_record_change_summary",
+    CHANGE_SUMMARY: None,
     RELEASE_RECORD: "curate:record",
     "classification": None,
     "change-shape": None,
@@ -153,38 +152,4 @@ def plan_payload(result: RecordedDecomposition) -> dict:
             for child in result.children
         ],
         "groups": [list(group) for group in result.groups],
-    }
-
-
-@dataclass(frozen=True)
-class SelfCheck:
-    status: str
-    detail: str
-    passed: bool
-
-
-def _changed_facts(changed: tuple[str, ...]) -> tuple[int, str]:
-
-    paths = sorted(set(changed))
-    return len(paths), hashlib.sha256("\n".join(paths).encode("utf-8")).hexdigest()
-
-
-def summary_payload(
-    issue_id: str, why: str, built: tuple[str, tuple[str, ...]], self_check: SelfCheck
-) -> dict:
-
-    commit, changed = built
-    count, digest = _changed_facts(changed)
-    return {
-        "schema_version": SCHEMA_VERSION,
-        "issue": issue_id,
-        "why": why,
-        "commit": commit,
-        "changed_count": count,
-        "changed_digest": digest,
-        "self_check": {
-            "status": self_check.status,
-            "passed": self_check.passed,
-            "detail": self_check.detail,
-        },
     }

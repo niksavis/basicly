@@ -17,7 +17,6 @@ from basicly import (
     merge,
     policy,
     tracker,
-    verify,
 )
 from tests import flipped_tracker
 from tests.committed_ledger import committed_ledger
@@ -67,11 +66,6 @@ def test_r1_no_write_is_rejected_on_a_clock_comparison(tmp_path: Path) -> None:
         f"at {later:.0f}",
         f"at {earlier:.0f}",
     ]
-
-
-def test_r1_the_signature_does_not_forgive_a_fixture_quoting_the_phrase() -> None:
-
-    assert verify._defect_reason("assert 'another writer holds' in out") is None
 
 
 @pytest.mark.parametrize(
@@ -282,22 +276,25 @@ _R8_LOCK_TIMEOUT = (
 )
 
 
-def test_r8_a_contended_write_lock_does_not_spend_the_lanes_rework_budget(
-    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+def test_r8_a_contended_lock_waits_then_says_so_and_stays_scoped_to_its_ledger(
+    tmp_path: Path,
 ) -> None:
+    repo = flipped_tracker.flipped_repo(tmp_path)
+    events = tracker.kit(repo).events
+    ledger = tracker.ledger_dir(repo)
+    other = tmp_path / "other-ledger"
+    waits: list[float] = []
 
-    contended = verify.VerifyReport(
-        "full", (verify.CheckResult("pytest", "fail", 1, output=_R8_LOCK_TIMEOUT),)
-    )
-    monkeypatch.setattr(verify, "run_verify", lambda *_a, **_k: contended)
+    with events.LedgerLock(ledger):
+        contender = events.LedgerLock(ledger, timeout_s=0.2, poll_s=0.05, sleep=waits.append)
+        with pytest.raises(events.LockUnavailableError) as refused:
+            contender.acquire()
+        with events.LedgerLock(other, timeout_s=0.2) as unrelated:
+            assert unrelated.held
 
-    clock = merge._Landing(tmp_path, "basicly-x")
-    result = merge._verify_for_landing("lane", tmp_path, "full", clock)
-
-    assert result is not None
-    assert result.status == merge.VERIFY_UNRELIABLE
-    assert result.unreliable is True
-    assert "one lock" in result.detail
+    assert waits
+    assert "another writer holds" in str(refused.value)
+    assert str(ledger) in str(refused.value)
 
 
 def test_r9_a_publish_that_would_shrink_the_export_is_refused_not_silent(

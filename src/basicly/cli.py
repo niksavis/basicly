@@ -27,8 +27,6 @@ from . import (
     catalog_profile,
     catalog_verify,
     checkout,
-    ci_landing,
-    ci_records,
     claude_settings,
     claude_user_settings,
     codex_hooks,
@@ -39,7 +37,6 @@ from . import (
     contention,
     decisions,
     decompose,
-    delivery_pr,
     dispatch_brief,
     fleet,
     grant_spend,
@@ -47,10 +44,7 @@ from . import (
     install_lane,
     installed_files,
     instruction_limits,
-    integration_record,
     kit_load,
-    landing_lock,
-    landing_recovery,
     lane_log,
     lane_owner,
     lane_split,
@@ -65,13 +59,10 @@ from . import (
     owned_write,
     permissions,
     policy,
-    process_confirmation,
     projection,
     release,
     release_checks,
-    release_delivery,
     release_report,
-    release_resume,
     retention,
     review,
     routing_evals,
@@ -88,6 +79,7 @@ from . import (
     tracker,
     tracker_agent,
     tracker_kit_verbs,
+    tracker_paths,
     tracker_query,
     tracker_write,
     ui,
@@ -108,7 +100,6 @@ from .config import (
     CHECKPOINTS,
     CONFIG_FILE,
     DEFAULT_CONFIG_TOML,
-    DELIVERY_ADAPTERS,
     LEGACY_PREFIX_KEY,
     LOCAL_CONFIG_FILE,
     MODEL_TIERS,
@@ -118,7 +109,6 @@ from .config import (
     SizingConfig,
     installed_kit_version,
     legacy_tracker_prefix,
-    load_delivery_adapter,
     load_enabled_features,
     load_policy_config,
     load_project_paths,
@@ -513,7 +503,6 @@ def cmd_check(_args: argparse.Namespace) -> int:
     for line in docstring_contradictions(repo_root):
         print(line, file=sys.stderr)
     workflow_problems = [
-        *ci_records.workflow_problems(repo_root),
         *filter(None, [tracker_agent.bootstrap_noqa_drift(repo_root)]),
     ]
     sys.stderr.write("".join(f"{problem}\n" for problem in workflow_problems))
@@ -1811,10 +1800,6 @@ def _install(args: argparse.Namespace) -> int:
     _preflight_tracker(repo_root)
     selection = frozenset(technologies) if technologies else load_technology_selection(repo_root)
     forced = scaffold_write.overwrite_set(repo_root, getattr(args, "overwrite_scaffolds", None))
-    if scaffold_write.CI_WORKFLOW_LABEL not in forced and (
-        refusals := scaffold_write.ci_workflow_refusals(repo_root)
-    ):
-        raise ValueError("\n".join(refusals))
     off, unconfigured = markdownlint.first_install(repo_root, selection, paths.core_root)
     if not dry_run:
         try:
@@ -3113,48 +3098,10 @@ def cmd_release(args: argparse.Namespace) -> int:
     if args.root and not args.autonomous:
         print("release: --root only applies with --autonomous", file=sys.stderr)
         return 1
-    try:
-        delivery = args.delivery or load_delivery_adapter(repo_root)
-    except ValueError as error:
-        ui.fail(str(error))
-        return 1
     plan = release.plan_release(repo_root, args.version, date=args.date)
     print(f"release:  {plan.current_tag} -> {plan.tag} on {plan.date}")
+    print(f"pins:     {len(plan.pins)} install pin site(s) at {plan.current_version}")
     sys.stdout.flush()
-    pr = delivery == delivery_pr.ADAPTER
-    resumed = release_resume.attempt(args, repo_root, plan) if pr else None
-    return _release_cut(args, repo_root, plan, pr=pr) if resumed is None else resumed
-
-
-def _release_cut(
-    args: argparse.Namespace, repo_root: Path, plan: release.ReleasePlan, *, pr: bool
-) -> int:
-    if args.dry_run:
-        if pr:
-            try:
-                written = [release.VERSION_FILE, release.CHANGELOG_FILE]
-                written += [site.path for site in plan.pins]
-                paths = [path.as_posix() for path in written]
-                print(f"tag:      {release_delivery.awaited(repo_root, paths)}")
-            except delivery_pr.PrDeliveryError as error:
-                print(f"refused:  {error}", file=sys.stderr)
-                return 1
-        return _release_run(args, repo_root, plan, pr=False)
-    try:
-        with landing_lock.hold(
-            repo_root,
-            lane=f"{landing_lock.RELEASE_LANE}{plan.tag}",
-            record=args.issue,
-        ):
-            return _release_run(args, repo_root, plan, pr=pr)
-    except landing_lock.LandingLockedError as error:
-        print(f"refused:  release {plan.tag} did not start: {error}", file=sys.stderr)
-        return 1
-
-
-def _release_run(
-    args: argparse.Namespace, repo_root: Path, plan: release.ReleasePlan, *, pr: bool
-) -> int:
     result = release.run_release(
         repo_root,
         plan,
@@ -3163,7 +3110,6 @@ def _release_run(
         root_issue=args.root,
         autonomous=args.autonomous,
         shipping=args.shipping,
-        **({"tag": False} if pr else {}),
     )
     if result.refused:
         for reason in result.refusals:
@@ -3171,16 +3117,6 @@ def _release_run(
         return 1
     for step in result.steps:
         print(f"step:     {step}")
-    if pr:
-        try:
-            delivered = release_delivery.deliver(
-                repo_root, release_delivery.Release(plan.tag, plan.date, args.issue)
-            )
-        except delivery_pr.PrDeliveryError as error:
-            print(f"refused:  {error}", file=sys.stderr)
-            return 1
-        for step in delivered:
-            print(f"step:     {step}")
     for line in release.install_lines(plan.version):
         print(f"install:  {line}")
     return 0
@@ -3559,7 +3495,7 @@ def _ci_refusal(args: argparse.Namespace) -> str:
         return (
             "--ci runs only as `basicly verify --mode full --ci`: CI never records a gate "
             "with --issue, repairs files with --fix or selects --affected checks. "
-            "Run those in the local landing verify."
+            "Run those locally, outside CI."
         )
     if shard := getattr(args, "shard", None):
         try:
@@ -3570,8 +3506,8 @@ def _ci_refusal(args: argparse.Namespace) -> str:
 
 
 def _verify_ci(repo_root: Path, args: argparse.Namespace) -> verify.VerifyReport:
-    os.environ[owned_store.packaged_constant("events", "RECORDS_GUARD")] = ci_records.guard_value(
-        repo_root
+    os.environ[owned_store.packaged_constant("events", "RECORDS_GUARD")] = (
+        tracker_paths.records_guard_value(repo_root)
     )
     config = load_verify_config(repo_root)
     for check in config.for_mode(args.mode):
@@ -4356,9 +4292,6 @@ def _supervise_rounds(
             limit=getattr(args, "max_passes", None),
             carried=carried,
         ):
-            for issue_id in sorted(carried):
-                integration_record.enqueue(repo_root, issue_id, "committed work awaits integration")
-                integration_record.record(repo_root, issue_id, "waiting", ended)
             say(ended)
             return 1
         routed = _supervise_pass(repo_root, state, hb=hb, carried=carried, say=say)
@@ -4852,136 +4785,13 @@ def cmd_worktree(args: argparse.Namespace) -> int:
         "list": _cmd_worktree_list,
         "bg-isolation": _cmd_worktree_bg_isolation,
         "merge": _cmd_worktree_merge,
-        "merge-queue": _cmd_worktree_merge_queue,
-        "unlock": _cmd_worktree_unlock,
     }
     return _dispatch(args, "worktree_command", handlers, group="worktree")
 
 
-def _cmd_worktree_merge(args: argparse.Namespace) -> int:
-    root = _repo_root()
-    try:
-        delivery = getattr(args, "delivery", None) or load_delivery_adapter(root)
-    except ValueError as error:
-        ui.fail(str(error))
-        return 1
-    pr = delivery == delivery_pr.ADAPTER
-    mode = ci_landing.MODE if pr else args.mode
-    close = getattr(args, "close", False)
-    if close and mode != ci_landing.MODE:
-        ui.fail("--close confirms from the landing workflows; land with --mode ci or --delivery pr")
-        return 1
-    if close and worktree.load_session(args.name, root) is None:
-        return _close_landed(root, args.bead, args.name, pr)
-    try:
-        with landing_lock.hold(
-            root, lane=args.name, record=args.bead, wait_s=args.wait * 60
-        ) as waited:
-            result = merge.merge_worktree(
-                root,
-                args.name,
-                bead=args.bead,
-                verify_mode=mode,
-                delivery=delivery,
-                queue_wait_s=waited,
-            )
-    except landing_lock.LandingLockedError as error:
-        ui.fail(str(error))
-        return 1
-    print(f"  {result.name}: {result.status.upper()} — {result.detail}")
-    ci = mode == ci_landing.MODE
-    if ci and result.merged and not pr:
-        notes = ci_landing.finish(root, args.name, args.bead)
-    else:
-        notes = ci_landing.drop_refs(root, args.name) if ci and not pr else []
-    if ci and result.merged and not notes:
-        notes = _clean_landed_lane(root, args.name)
-    for note in notes:
-        print(f"  {note}")
-    blocking = [note for note in notes if not note.startswith(LANE_ENGINE_NOTE)]
-    if close and (result.merged or result.status == merge.ALREADY_LANDED) and not blocking:
-        closed = _close_landed(root, args.bead, args.name, pr)
-        return closed if not notes else 1
-    return 0 if result.merged and not notes else 1
-
-
-def _close_landed(root: Path, record: str, lane: str, pr: bool) -> int:
-    recover = (
-        (lambda: landing_recovery.recover(root, lane, record, checkout.current_branch(root)))
-        if pr
-        else None
-    )
-    closed, said = process_confirmation.land_close(root, record, lane, recover)
-    print(f"  {record}: {said}")
-    if closed:
-        print(f"  delete what this session leaves: {own_cleanup_run.command(record)}")
-    return 0 if closed else 1
-
-
-LANE_ENGINE_NOTE = "the lane landed; this engine runs from the lane"
-
-
-def _clean_landed_lane(root: Path, name: str) -> list[str]:
-    lane = worktree.load_session(name, root)
-    if lane is not None and Path(__file__).resolve().is_relative_to(lane.path.resolve()):
-        return [
-            f"{LANE_ENGINE_NOTE}, so clean it up from the base: basicly worktree cleanup {name}"
-        ]
-    try:
-        worktree.cleanup(name, repo_root=root, missing_ok=True)
-    except SystemExit as stopped:
-        return [
-            f"the lane landed but was not cleaned up: {stopped}; "
-            f"run basicly worktree cleanup {name}"
-        ]
-    return []
-
-
-def _cmd_worktree_unlock(args: argparse.Namespace) -> int:
-    try:
-        print(landing_lock.unlock(_repo_root(), args.lane))
-    except landing_lock.LandingLockedError as error:
-        ui.fail(str(error))
-        return 1
-    return 0
-
-
-def _cmd_worktree_merge_queue(args: argparse.Namespace) -> int:
-    items: list[tuple[str, str]] = []
-    for raw in args.items:
-        name, sep, bead = raw.partition(":")
-        if not sep or not name or not bead:
-            print(f"Error: expected NAME:BEAD, got {raw!r}", file=sys.stderr)
-            return 1
-        items.append((name, bead))
-
-    root = _repo_root()
-    try:
-        with landing_lock.hold(root, lane="merge-queue", record=items[0][1], wait_s=args.wait * 60):
-            results = merge.merge_queue(root, items, verify_mode=args.mode)
-    except landing_lock.LandingLockedError as error:
-        ui.fail(str(error))
-        return 1
-    for queued in results:
-        outcome = queued.result
-        line = f"  {outcome.name}: {outcome.status.upper()} — {outcome.detail}"
-        if queued.bounced:
-            coupling = (
-                f"; coupling recorded on {', '.join(queued.couplings)}" if queued.couplings else ""
-            )
-            line += f"  [bounced back to the lane{coupling}]"
-        if not outcome.merged and not queued.deferred:
-            line += f"  [rework {queued.attempts}: {'ESCALATE' if queued.escalate else 'retry'}]"
-        print(line)
-
-    merged = sum(1 for queued in results if queued.result.merged)
-    summary = f"merge-queue: {merged}/{len(items)} merged"
-    bounced = sum(1 for queued in results if queued.bounced)
-    deferred = sum(1 for queued in results if queued.deferred)
-    if bounced or deferred:
-        summary += f" ({bounced} bounced, {deferred} deferred)"
-    print(summary)
-    return 0 if merged == len(items) else 1
+def _cmd_worktree_merge(_args: argparse.Namespace) -> int:
+    ui.fail(merge.LANDING_ROUTE)
+    return 1
 
 
 def _cmd_worktree_create(args: argparse.Namespace) -> int:
@@ -5027,12 +4837,7 @@ def _bind_provisioned_worktree(repo_root: Path, issue_id: str, session: worktree
 
 def _cmd_worktree_cleanup(args: argparse.Namespace) -> int:
     root = _repo_root()
-    lane = worktree.load_session(args.name, root)
-    base = lane.base if lane is not None else checkout.current_branch(root)
-    swept = bool(delivery_pr.branches(root, args.name))
-    worktree.cleanup(args.name, force=args.force, repo_root=root, missing_ok=swept)
-    for note in delivery_pr.sweep(root, args.name, base):
-        print(f"  {note}")
+    worktree.cleanup(args.name, force=args.force, repo_root=root)
     return 0
 
 
@@ -5282,53 +5087,10 @@ def _add_worktree_parser(subparsers: argparse._SubParsersAction) -> None:
         help="Consent to writing the change to the committed .claude/settings.json",
     )
     wt_merge = worktree_sub.add_parser(
-        "merge", help="Merge a finished worktree back to its base (rebase, re-verify, --no-ff)"
+        "merge", help="Removed: push the branch and open a pull request instead"
     )
     wt_merge.add_argument("name")
-    wt_merge.add_argument("--bead", required=True, help="Bead id for the merge commit message")
-    wt_merge.add_argument(
-        "--mode",
-        choices=(*VERIFY_MODES, ci_landing.MODE),
-        default="full",
-        help="Verify mode to re-run before merge; ci proves the lane on GitHub runners",
-    )
-    wt_merge.add_argument(
-        "--delivery",
-        choices=DELIVERY_ADAPTERS,
-        default=None,
-        help="lander merges here and pushes the base; pr opens a pull request, waits for "
-        "every landing workflow on its exact head and lets GitHub merge it (implies --mode ci); "
-        "default: [delivery] adapter in basicly.toml, else lander",
-    )
-    wt_merge.add_argument(
-        "--wait",
-        type=float,
-        default=0.0,
-        metavar="MINUTES",
-        help="Wait up to this long for another landing to release the landing lock",
-    )
-    wt_merge.add_argument(
-        "--close",
-        action="store_true",
-        help="After the landing, confirm the record from the landing workflows and close it; "
-        "run it again to resume after an interruption",
-    )
-    wt_unlock = worktree_sub.add_parser(
-        "unlock", help="Remove a stale landing lock held by the named lane"
-    )
-    wt_unlock.add_argument("--lane", required=True)
-    wt_queue = worktree_sub.add_parser(
-        "merge-queue", help="Merge several worktrees serially in the given (topological) order"
-    )
-    wt_queue.add_argument("items", nargs="+", metavar="NAME:BEAD", help="e.g. feat-x:basicly-onb.5")
-    wt_queue.add_argument("--mode", choices=VERIFY_MODES, default="full")
-    wt_queue.add_argument(
-        "--wait",
-        type=float,
-        default=0.0,
-        metavar="MINUTES",
-        help="Wait up to this long for another landing to release the landing lock",
-    )
+    wt_merge.add_argument("rest", nargs=argparse.REMAINDER, help=argparse.SUPPRESS)
 
 
 def _add_verify_parser(subparsers: argparse._SubParsersAction) -> None:
@@ -5487,14 +5249,6 @@ def _add_release_parser(subparsers: argparse._SubParsersAction) -> None:
         metavar="ISSUE",
         help="Node whose required gates must be green for --autonomous "
         "(default: --root; an open epic's own verify gate is never green, kjc5.39)",
-    )
-    release_parser.add_argument(
-        "--delivery",
-        choices=DELIVERY_ADAPTERS,
-        default=None,
-        help="lander stops at the local tag; pr delivers the release commit through a pull "
-        "request, tags GitHub's merge commit and pushes the tag; "
-        "default: [delivery] adapter in basicly.toml, else lander",
     )
 
 

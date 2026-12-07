@@ -6,7 +6,7 @@ import pytest
 
 from basicly import artifact_record, handoff, plan_gate, tracker
 from tests.test_artifact_record import record_marker
-from tests.test_handoff import decomposition, fake_br, spec, summary
+from tests.test_handoff import decomposition, fake_br, spec
 
 __all__ = ["fake_br", "spec"]
 
@@ -60,13 +60,3 @@ def test_every_violation_is_reported_at_once(work_repo: Path) -> None:
     artifact_record.write(work_repo, "proj-feat", handoff.IMPLEMENTATION_PLAN, payload)
     verdict = handoff.entry_verdict(work_repo, "proj-feat", handoff.IMPLEMENTATION_PLAN)
     assert len(verdict.violations) == 2
-
-
-def test_a_hand_corrupted_change_summary_is_refused_naming_the_failing_field(
-    work_repo: Path,
-) -> None:
-    payload = summary()
-    payload["self_check"]["passed"] = "yes"
-    artifact_record.write(work_repo, "proj-i", handoff.CHANGE_SUMMARY, payload)
-    verdict = handoff.entry_verdict(work_repo, "proj-i", handoff.CHANGE_SUMMARY)
-    assert not verdict.admitted and "passed" in verdict.reason
