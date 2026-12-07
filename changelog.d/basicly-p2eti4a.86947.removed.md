@@ -1,1 +1,0 @@
-- Removed the landing core: `worktree merge` refuses and names the pull request route; `worktree merge-queue`, `worktree unlock`, `release --delivery`, the pre-push ledger-lock refusal and the `basicly check` workflow lint are gone. Delete `[delivery]` and `[landing]` from `basicly.toml`. `basicly release` tags locally (basicly-p2eti4a.86947).
