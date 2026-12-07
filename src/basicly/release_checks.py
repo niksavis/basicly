@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import json
 import sys
+import tempfile
 import time
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass
@@ -14,6 +15,7 @@ from basicly.hook_runtime import load
 LIVE_LEDGER = "pytest-live-ledger"
 WORKERS = "4"
 TAG_GLOB = "v[0-9]*"
+TUTORIAL_WALK = Path(".scripts/tutorial_walk.py")
 RESULTS = "basicly-release-checks"
 COMMAND = "uv run basicly release-checks"
 AGAIN = f"run {COMMAND}, then release again"
@@ -82,6 +84,33 @@ def _timed(check: VerifyCheck, root: Path, run: Run) -> tuple[bool, str]:
     return code == 0, f"{'pass' if code == 0 else 'FAIL'} in {seconds:.1f} s"
 
 
+def tutorial_walk(root: Path, run: Run) -> tuple[bool, str]:
+    script = root / TUTORIAL_WALK
+    if not script.is_file():
+        return True, f"tutorial walk: not run, no {TUTORIAL_WALK.as_posix()} in this repository"
+    started = time.perf_counter()
+    with tempfile.TemporaryDirectory(prefix="release-checks-wheel-") as folder:
+        if run(["uv", "build", "--wheel", "--out-dir", folder], root) != 0:
+            return False, "tutorial walk: FAIL, uv build --wheel failed"
+        wheels = sorted(Path(folder).glob("*.whl"))
+        if len(wheels) != 1:
+            return False, f"tutorial walk: FAIL, uv build made {len(wheels)} wheels, not 1"
+        code = run([sys.executable, str(script), "--wheel", str(wheels[0])], root)
+    seconds = time.perf_counter() - started
+    return code == 0, f"tutorial walk: {'pass' if code == 0 else 'FAIL'} in {seconds:.1f} s"
+
+
+def _live_ledger(root: Path, checks: Sequence[VerifyCheck], run: Run) -> tuple[bool, str]:
+    live = next((check for check in checks if check.name == LIVE_LEDGER), None)
+    if live is None:
+        return True, f"live-ledger tests: not declared, no {LIVE_LEDGER} check in the config"
+    wanted, reason = live_ledger_reason(root, live)
+    if not wanted:
+        return True, f"live-ledger tests: skipped, {reason}"
+    ok, said = _timed(live, root, run)
+    return ok, f"live-ledger tests: run, {reason}: {said}"
+
+
 def run_checks(root: Path, run: Run = execute) -> Outcome:
     checks = load_verify_config(root).checks
     lines: list[str] = []
@@ -96,17 +125,10 @@ def run_checks(root: Path, run: Run = execute) -> Outcome:
         if check.local_only and check.name != LIVE_LEDGER and runs_pytest(check)
     ]:
         lines.append(f"pytest checks: not run, CI runs them: {', '.join(skipped)}")
-    live = next((check for check in checks if check.name == LIVE_LEDGER), None)
-    if live is None:
-        lines.append(f"live-ledger tests: not declared, no {LIVE_LEDGER} check in the config")
-        return Outcome(tuple(lines), passed)
-    wanted, reason = live_ledger_reason(root, live)
-    if not wanted:
-        lines.append(f"live-ledger tests: skipped, {reason}")
-        return Outcome(tuple(lines), passed)
-    ok, said = _timed(live, root, run)
-    lines.append(f"live-ledger tests: run, {reason}: {said}")
-    return Outcome(tuple(lines), passed and ok)
+    for ok, said in (_live_ledger(root, checks, run), tutorial_walk(root, run)):
+        passed = passed and ok
+        lines.append(said)
+    return Outcome(tuple(lines), passed)
 
 
 def declared(root: Path) -> bool:

@@ -47,7 +47,8 @@ def test_release_checks_run_the_record_checks_and_the_live_ledger_tests_only_on_
 
     assert outcome.passed
     assert outcome.lines[0].startswith("record check ledger-fsck: pass in ")
-    assert len(outcome.lines) == 2 and outcome.lines[1].startswith(said)
+    assert len(outcome.lines) == 3 and outcome.lines[1].startswith(said)
+    assert outcome.lines[2].startswith("tutorial walk: not run, no .scripts/tutorial_walk.py")
     assert ran[0] == ["true"]
     live = [argv for argv in ran if "live_ledger" in argv]
     assert live == (
@@ -76,6 +77,50 @@ def test_release_checks_run_no_pytest_check_but_the_live_ledger_tests_on_four_wo
 
     assert "pytest checks: not run, CI runs them: pytest-records" in outcome.lines
     assert ran == [["uv", "run", "pytest", "-n", "4", "-m", "live_ledger"]]
+
+
+def _walking(code: int, wheels: int = 1):
+    ran: list[list[str]] = []
+
+    def run(argv, _cwd: Path) -> int:
+        ran.append(list(argv))
+        if argv[:3] == ["uv", "build", "--wheel"]:
+            for index in range(wheels):
+                (Path(argv[-1]) / f"basicly-{index}-py3-none-any.whl").write_text("", "utf-8")
+            return 0
+        return code
+
+    return ran, run
+
+
+@pytest.mark.parametrize(("code", "passed"), [(0, True), (1, False)])
+def test_release_checks_build_the_wheel_and_fail_when_the_tutorial_walk_fails(
+    repo: Path, code: int, passed: bool
+) -> None:
+    script = repo / release_checks.TUTORIAL_WALK
+    script.parent.mkdir(parents=True, exist_ok=True)
+    script.write_text("", encoding="utf-8")
+    ran, run = _walking(code)
+
+    outcome = release_checks.run_checks(repo, run)
+
+    assert outcome.passed is passed
+    assert outcome.lines[-1].startswith(f"tutorial walk: {'pass' if passed else 'FAIL'} in ")
+    walk = ran[-1]
+    assert walk[1:3] == [str(script), "--wheel"]
+    assert walk[3].endswith("basicly-0-py3-none-any.whl")
+
+
+def test_release_checks_refuse_a_build_that_makes_no_single_wheel(repo: Path) -> None:
+    script = repo / release_checks.TUTORIAL_WALK
+    script.parent.mkdir(parents=True, exist_ok=True)
+    script.write_text("", encoding="utf-8")
+    _, run = _walking(0, wheels=0)
+
+    outcome = release_checks.run_checks(repo, run)
+
+    assert not outcome.passed
+    assert outcome.lines[-1] == "tutorial walk: FAIL, uv build made 0 wheels, not 1"
 
 
 def _declare(repo: Path) -> None:

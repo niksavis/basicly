@@ -1,0 +1,1 @@
+- `basicly release-checks` builds the wheel and runs the tutorial walk when the repository has `.scripts/tutorial_walk.py`, and fails when the walk fails. A stale tutorial now stops the cut before the tag, not in the tag workflow (basicly-sxxxzpb).
