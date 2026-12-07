@@ -5215,8 +5215,8 @@ def _add_release_parser(subparsers: argparse._SubParsersAction) -> None:
     )
     subparsers.add_parser(
         "release-checks",
-        help="Run the record checks alone, and the live-ledger tests when their inputs "
-        "changed since the last release tag",
+        help="Run the record checks alone, the live-ledger tests when their inputs "
+        "changed since the last release tag, and the tutorial walk on a built wheel",
     )
     release_parser = subparsers.add_parser(
         "release",
