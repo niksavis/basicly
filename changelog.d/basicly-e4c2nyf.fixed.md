@@ -1,0 +1,1 @@
+- The first-loop tutorial delivers the change by a pull request and `gh pr merge`, as basicly no longer lands a branch. v0.63.0 was tagged but not published, because its tutorial walk still expected a landed lane; v0.63.1 is the first release with the E6-S2a changes.
