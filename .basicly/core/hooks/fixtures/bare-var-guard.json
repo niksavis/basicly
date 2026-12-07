@@ -59,7 +59,7 @@
     "payload": {
       "tool_name": "Bash",
       "tool_input": {
-        "command": "B=/repo; R=\"uv run --project $B --directory /tmp/s basicly tracker write --\"; $R update wpc-1"
+        "command": "B=/repo; R=\"uv run --project $B --directory ../scratch basicly tracker write --\"; $R update wpc-1"
       },
       "cwd": "."
     },
@@ -70,7 +70,7 @@
     "payload": {
       "tool_name": "Bash",
       "tool_input": {
-        "command": "S=/tmp/s; G=\"git -C $S/consumer -c user.email=t@example.invalid\"; $G commit -qam \"attr\""
+        "command": "S=../scratch; G=\"git -C $S/consumer -c user.email=t@example.invalid\"; $G commit -qam \"attr\""
       },
       "cwd": "."
     },
@@ -81,7 +81,7 @@
     "payload": {
       "tool_name": "Bash",
       "tool_input": {
-        "command": "C=/tmp/s/consumer; G=\"git -C $C -c user.name=t\"; $G merge -q --no-edit agent-b"
+        "command": "C=../scratch/consumer; G=\"git -C $C -c user.name=t\"; $G merge -q --no-edit agent-b"
       },
       "cwd": "."
     },

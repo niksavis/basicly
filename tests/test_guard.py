@@ -142,6 +142,19 @@ def test_table_default_tools_are_the_runtime_default_for_an_empty_matcher() -> N
         assert (tool in guard.DEFAULT_WRITE_TOOLS) == expected, tool
 
 
+MACHINE_PATH = re.compile(r"(?<![\w.])/(?:tmp|home|Users|var/folders)/")
+
+
+def test_hook_fixtures_carry_no_posix_home_or_temp_path() -> None:
+    found = [
+        f"{path.name}:{number}"
+        for path in sorted((HOOKS / "fixtures").glob("*.json"))
+        for number, line in enumerate(path.read_text(encoding="utf-8").splitlines(), 1)
+        if MACHINE_PATH.search(line)
+    ]
+    assert found == []
+
+
 def test_table_every_check_has_block_and_allow_fixtures() -> None:
     for check in guard.PRE_CHECKS + guard.POST_CHECKS:
         expects = {fixture["expect"] for fixture in _fixtures(check.check_id)}
