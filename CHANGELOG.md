@@ -6,7 +6,7 @@ to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
-This release makes the release itself harder to break. `basicly release` refuses a cut until `uv run basicly release-checks` passed on the exact HEAD, when the repository declares `local_only` record checks (basicly-nzwp9cn). `release-checks` now builds the wheel and runs the tutorial walk, so a stale tutorial stops the cut before the tag, not in the tag workflow as it did for v0.63.0 (basicly-sxxxzpb). `basicly cleanup --backups` now also lists a bundle whose branch was delivered by a merge commit (basicly-fo6sga5). A broken release-checks result now gives a named refusal instead of a crash (basicly-gflqjnn).
+This release makes the release itself harder to break. `basicly release` refuses a cut until `uv run basicly release-checks` passed on the exact HEAD, when the repository declares `local_only` record checks (basicly-nzwp9cn). `release-checks` now builds the wheel and runs the tutorial walk, so a stale tutorial stops the cut before the tag, not in the tag workflow as it did for v0.63.0 (basicly-sxxxzpb). `basicly cleanup --backups` now also lists a bundle whose branch was delivered by a merge commit (basicly-fo6sga5). A broken release-checks result now gives a named refusal instead of a crash (basicly-gflqjnn). The vendored hook fixtures no longer hold machine paths, so a consumer portability lint passes after install (basicly-7wwi4m5).
 
 ## v0.64.0 - 2026-12-07
 
