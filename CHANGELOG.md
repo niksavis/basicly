@@ -6,6 +6,26 @@ to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## v0.65.0 - 2026-12-07
+
+Delta: v0.64.0..v0.65.0
+
+This release makes the release itself harder to break. `basicly release` refuses a cut until `uv run basicly release-checks` passed on the exact HEAD, when the repository declares `local_only` record checks (basicly-nzwp9cn). `release-checks` now builds the wheel and runs the tutorial walk, so a stale tutorial stops the cut before the tag, not in the tag workflow as it did for v0.63.0 (basicly-sxxxzpb). `basicly cleanup --backups` now also lists a bundle whose branch was delivered by a merge commit (basicly-fo6sga5). A broken release-checks result now gives a named refusal instead of a crash (basicly-gflqjnn). The vendored hook fixtures no longer hold machine paths, so a consumer portability lint passes after install (basicly-7wwi4m5).
+
+### Changed
+
+- `basicly release` refuses a cut when the repository declares `local_only` record checks and no passing `uv run basicly release-checks` run is recorded for the exact HEAD; `release-checks` records its result for HEAD on a clean tree (basicly-nzwp9cn).
+
+- `basicly release-checks` builds the wheel and runs the tutorial walk when the repository has `.scripts/tutorial_walk.py`, and fails when the walk fails. A stale tutorial now stops the cut before the tag, not in the tag workflow (basicly-sxxxzpb).
+
+### Fixed
+
+- The vendored hook fixtures no longer hold POSIX temp or home folder paths, so a consumer portability lint passes after `basicly install`; a test keeps them out (basicly-7wwi4m5).
+
+- `basicly cleanup --backups` now lists a bundle whose branch was delivered by a merge commit, when every own commit on the branch (merges excluded) names the record; a fast-forward or unmerged branch stays unlisted, and nothing is deleted (basicly-fo6sga5).
+
+- `basicly release` refuses by name, with `uv run basicly release-checks` as the repair, when the recorded release-checks result is not readable JSON, instead of crashing. `basicly release-checks` on a dirty tree names the first changed path (basicly-gflqjnn).
+
 ## v0.64.0 - 2026-12-07
 
 Delta: v0.63.1..v0.64.0

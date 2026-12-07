@@ -1,1 +1,0 @@
-- The vendored hook fixtures no longer hold POSIX temp or home folder paths, so a consumer portability lint passes after `basicly install`; a test keeps them out (basicly-7wwi4m5).
