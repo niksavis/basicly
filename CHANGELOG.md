@@ -6,6 +6,20 @@ to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## v0.63.1 - 2026-12-07
+
+Delta: v0.63.0..v0.63.1
+
+This release publishes the changes of v0.63.0, which was tagged but never published: its release workflow failed in the tutorial walk, because the first-loop tutorial still expected basicly to land a branch. Read the v0.63.0 section below for the landing core removal and the `basicly.toml` sections to delete. The first-loop tutorial now delivers the change by a pull request and `gh pr merge` (basicly-e4c2nyf). `basicly tracker verdict` and `basicly tracker merge` let a second reviewer record a verdict on the exact diff of a pull request, and merge it only on that verdict with green CI (basicly-p2eti4a.19433).
+
+### Added
+
+- Added `basicly tracker verdict` and `basicly tracker merge`: a reviewer other than the record's holder records a verdict on the sha256 of the pull request's exact diff, and `merge` runs `gh pr merge --merge --match-head-commit` only on a passing verdict for that diff with green CI on the head, then writes a decision comment (basicly-p2eti4a.19433).
+
+### Fixed
+
+- The first-loop tutorial delivers the change by a pull request and `gh pr merge`, as basicly no longer lands a branch. v0.63.0 was tagged but not published, because its tutorial walk still expected a landed lane; v0.63.1 is the first release with the E6-S2a changes. (basicly-e4c2nyf)
+
 ## v0.63.0 - 2026-12-07
 
 Delta: v0.62.0..v0.63.0
