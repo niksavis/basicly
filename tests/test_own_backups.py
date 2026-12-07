@@ -11,6 +11,7 @@ from tests.own_cleanup_fixture import (
     RECORD,
     branch_exists,
     cleanup,
+    commit,
     install_ledger,
     land,
     make_lane,
@@ -92,3 +93,60 @@ def test_backups_deletes_only_the_bundle_of_a_merged_copy(main, tmp_path, monkey
     cleanup(main, home, backups=True)
     assert not merged.exists()
     assert newer.exists()
+
+
+def _deliver_by_merge_commit(main: Path, name: str) -> None:
+    git(["merge", "-q", "--no-ff", f"harness/{name}", "-m", "Merge pull request #9"], cwd=main)
+    git(["push", "-q", "origin", "main"], cwd=main)
+
+
+def _listed(main: Path, tmp_path: Path, bundle: Path) -> list[str]:
+    lines = cleanup(main, tmp_path / "home", backups=True, dry_run=True)
+    return [line for line in lines if line.startswith(f"backup {bundle.name}")]
+
+
+def test_backups_lists_the_bundle_of_a_lane_delivered_by_a_merge_commit(main, tmp_path):
+    lane_of_record(main, "feat-4")
+    _deliver_by_merge_commit(main, "feat-4")
+    bundle = _bundle(main, tmp_path / "home", "feat-4")
+
+    listed = _listed(main, tmp_path, bundle)
+
+    assert len(listed) == 1 and listed[0].endswith(": delete")
+
+
+def test_backups_lists_a_merge_delivered_lane_that_merged_main_into_itself(main, tmp_path):
+    path, _ = lane_of_record(main, "feat-6")
+    commit(main, "other.txt")
+    git(["push", "-q", "origin", "main"], cwd=main)
+    message = "Merge remote-tracking branch 'origin/main' into harness/feat-6"
+    git(["merge", "-q", "--no-ff", "main", "-m", message], cwd=path)
+    _deliver_by_merge_commit(main, "feat-6")
+    bundle = _bundle(main, tmp_path / "home", "feat-6")
+
+    listed = _listed(main, tmp_path, bundle)
+
+    assert len(listed) == 1 and listed[0].endswith(": delete")
+
+
+def test_backups_does_not_list_a_merge_delivered_lane_of_another_record(main, tmp_path):
+    lane_of_record(main, "feat-5", "basicly-other")
+    _deliver_by_merge_commit(main, "feat-5")
+
+    assert _listed(main, tmp_path, _bundle(main, tmp_path / "home", "feat-5")) == []
+
+
+def test_backups_does_not_list_a_lane_merged_by_fast_forward(main, tmp_path):
+    lane_of_record(main, "feat-7")
+    git(["merge", "-q", "--ff-only", "harness/feat-7"], cwd=main)
+    git(["push", "-q", "origin", "main"], cwd=main)
+
+    assert _listed(main, tmp_path, _bundle(main, tmp_path / "home", "feat-7")) == []
+
+
+def test_backups_does_not_list_a_merge_delivered_lane_with_later_unmerged_work(main, tmp_path):
+    path, _ = lane_of_record(main, "feat-8")
+    _deliver_by_merge_commit(main, "feat-8")
+    git(["commit", "-q", "--allow-empty", "-m", f"feat: more ({RECORD})"], cwd=path)
+
+    assert _listed(main, tmp_path, _bundle(main, tmp_path / "home", "feat-8")) == []

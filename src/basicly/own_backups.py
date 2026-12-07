@@ -40,12 +40,26 @@ def _of_record(subjects: list[str], record: str) -> bool:
     return any(subject.endswith(f"({record})") for subject in subjects)
 
 
-def is_merged_copy(main: Path, change: Change, ref: str) -> bool:
-    cherry = git(["cherry", change.upstream, ref], cwd=main, check=False)
+def _merge_base(main: Path, upstream: str, ref: str) -> str:
+    if git(["merge-base", "--is-ancestor", ref, upstream], cwd=main, check=False).returncode:
+        return ""
+    span = ["rev-list", "--ancestry-path", "--merges", "--reverse", f"{ref}..{upstream}"]
+    merges = git(span, cwd=main, check=False).stdout.split()
+    return f"{merges[0]}^1" if merges else ""
+
+
+def _cherry_merged(main: Path, upstream: str, ref: str) -> bool:
+    cherry = git(["cherry", upstream, ref], cwd=main, check=False)
     marks = [line.split(" ", 1)[0] for line in cherry.stdout.splitlines()]
-    if cherry.returncode != 0 or not marks or "+" in marks:
+    return cherry.returncode == 0 and bool(marks) and "+" not in marks
+
+
+def is_merged_copy(main: Path, change: Change, ref: str) -> bool:
+    base = _merge_base(main, change.upstream, ref)
+    if not base and not _cherry_merged(main, change.upstream, ref):
         return False
-    listed = git(["log", "--format=%s", f"{change.upstream}..{ref}"], cwd=main, check=False)
+    span = f"{base or change.upstream}..{ref}"
+    listed = git(["log", "--no-merges", "--format=%s", span], cwd=main, check=False)
     subjects = listed.stdout.splitlines()
     return (
         listed.returncode == 0
