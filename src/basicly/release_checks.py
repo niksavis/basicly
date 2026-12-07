@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import json
 import sys
 import time
 from collections.abc import Callable, Sequence
@@ -13,6 +14,9 @@ from basicly.hook_runtime import load
 LIVE_LEDGER = "pytest-live-ledger"
 WORKERS = "4"
 TAG_GLOB = "v[0-9]*"
+RESULTS = "basicly-release-checks"
+COMMAND = "uv run basicly release-checks"
+AGAIN = f"run {COMMAND}, then release again"
 
 Run = Callable[[Sequence[str], Path], int]
 
@@ -103,3 +107,39 @@ def run_checks(root: Path, run: Run = execute) -> Outcome:
     ok, said = _timed(live, root, run)
     lines.append(f"live-ledger tests: run, {reason}: {said}")
     return Outcome(tuple(lines), passed and ok)
+
+
+def declared(root: Path) -> bool:
+    return any(check.local_only for check in load_verify_config(root).checks)
+
+
+def _result_path(root: Path, head: str) -> Path | None:
+    found = _git(root, "rev-parse", "--absolute-git-dir")
+    return Path(found.strip()) / RESULTS / f"{head}.json" if found else None
+
+
+def _clean_head(root: Path) -> str:
+    head, status = _git(root, "rev-parse", "HEAD"), _git(root, "status", "--porcelain")
+    return head.strip() if head and status == "" else ""
+
+
+def record(root: Path, outcome: Outcome) -> str:
+    head = _clean_head(root)
+    path = _result_path(root, head) if head else None
+    if path is None:
+        return "release-checks: not recorded, the working tree is not clean or has no commit"
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(json.dumps({"head": head, "passed": outcome.passed}), encoding="utf-8")
+    return f"release-checks: recorded for {head[:12]}"
+
+
+def refusal(root: Path) -> str | None:
+    if not declared(root):
+        return None
+    head = (_git(root, "rev-parse", "HEAD") or "").strip()
+    path = _result_path(root, head) if head else None
+    if path is None or not path.is_file():
+        return f"no release-checks run is recorded for HEAD {head[:12]}; {AGAIN}"
+    if not json.loads(path.read_text(encoding="utf-8")).get("passed"):
+        return f"release-checks failed on HEAD {head[:12]}; fix the cause, then {AGAIN}"
+    return None

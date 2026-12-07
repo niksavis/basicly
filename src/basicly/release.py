@@ -16,6 +16,7 @@ from . import (
     macos_gate,
     merge,
     policy,
+    release_checks,
     release_history,
     release_preview,
     shipped_core,
@@ -451,6 +452,8 @@ def blocking_reasons(repo_root: Path, plan: ReleasePlan, *, issue_id: str) -> tu
         reasons.append(macos)
     if (proof := consumer_proof.open_issue_refusal(repo_root)) is not None:
         reasons.append(proof)
+    if (checked := release_checks.refusal(repo_root)) is not None:
+        reasons.append(checked)
     return tuple(reasons)
 
 

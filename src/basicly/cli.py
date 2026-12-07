@@ -3150,7 +3150,7 @@ def cmd_consumer_proof(args: argparse.Namespace) -> int:
 
 def cmd_release_checks(_args: argparse.Namespace) -> int:
     outcome = release_checks.run_checks(_repo_root())
-    for line in outcome.lines:
+    for line in (*outcome.lines, release_checks.record(_repo_root(), outcome)):
         print(line)
     print(f"release-checks: {'PASS' if outcome.passed else 'FAIL'}")
     return 0 if outcome.passed else 1
