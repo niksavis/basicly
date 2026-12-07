@@ -121,3 +121,65 @@ def test_release_checks_refuse_a_build_that_makes_no_single_wheel(repo: Path) ->
 
     assert not outcome.passed
     assert outcome.lines[-1] == "tutorial walk: FAIL, uv build made 0 wheels, not 1"
+
+
+def _declare(repo: Path) -> None:
+    config = repo / "basicly.toml"
+    before = config.read_text(encoding="utf-8") if config.exists() else ""
+    config.write_text(
+        before + '\n[[verify.checks]]\nname = "ledger-fsck"\ncommand = ["true"]\n'
+        'modes = ["full"]\nlocal_only = true\n',
+        encoding="utf-8",
+    )
+    _git(repo, "add", "-A")
+    _git(repo, "commit", "-m", "chore: declare a record check")
+
+
+def test_a_cut_without_a_release_checks_run_on_head_is_refused(repo: Path) -> None:
+    _declare(repo)
+
+    refused = release_checks.refusal(repo)
+
+    assert refused is not None
+    assert "no release-checks run is recorded for HEAD" in refused
+    assert "uv run basicly release-checks" in refused
+
+
+@pytest.mark.parametrize(("code", "passed"), [(0, True), (1, False)])
+def test_a_cut_proceeds_only_after_release_checks_passed_on_head(
+    repo: Path, code: int, passed: bool
+) -> None:
+    _declare(repo)
+    outcome = release_checks.run_checks(repo, lambda _argv, _cwd: code)
+
+    said = release_checks.record(repo, outcome)
+
+    assert said.startswith("release-checks: recorded for ")
+    refused = release_checks.refusal(repo)
+    assert (refused is None) is passed
+    if not passed:
+        assert "release-checks failed on HEAD" in str(refused)
+
+
+def test_a_release_checks_pass_on_an_older_head_does_not_cover_a_new_commit(repo: Path) -> None:
+    _declare(repo)
+    release_checks.record(repo, release_checks.run_checks(repo, lambda _argv, _cwd: 0))
+    (repo / "later.txt").write_text("x\n", encoding="utf-8")
+    _git(repo, "add", "-A")
+    _git(repo, "commit", "-m", "fix: a later change")
+
+    assert "no release-checks run is recorded" in str(release_checks.refusal(repo))
+
+
+def test_release_checks_on_a_dirty_tree_records_nothing(repo: Path) -> None:
+    _declare(repo)
+    (repo / "dirty.txt").write_text("x\n", encoding="utf-8")
+
+    said = release_checks.record(repo, release_checks.run_checks(repo, lambda _argv, _cwd: 0))
+
+    assert "not recorded" in said
+    assert release_checks.refusal(repo) is not None
+
+
+def test_a_repository_without_record_checks_is_not_refused(repo: Path) -> None:
+    assert release_checks.refusal(repo) is None
