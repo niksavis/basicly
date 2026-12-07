@@ -58,6 +58,12 @@ jobs:
           tests/test_lefthook_config.py tests/test_lefthook_migration.py
           tests/test_verify_progress.py
           -n 4 -q
+      - name: Run the generated Claude guard command through Git Bash
+        if: runner.os == 'Windows'
+        shell: bash
+        run: |
+          py -0p
+          uv run pytest tests/test_claude_settings_guard.py -k generated -v -s
       - name: Build and exercise the wheel as a consumer
         if: runner.os != 'Windows'
         shell: bash
