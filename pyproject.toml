@@ -180,7 +180,6 @@ waiver_count = 1
 "tests/test_decompose.py" = 28885
 "tests/test_docs_claims.py" = 4031
 "tests/test_hooks.py" = 6430
-"tests/test_integration_loop.py" = 11040
 "tests/test_kit_tracker_events.py" = 11536
 "tests/test_kit_tracker_fsck.py" = 8267
 "tests/test_kit_tracker_ids.py" = 5855

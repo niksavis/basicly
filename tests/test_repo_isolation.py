@@ -9,11 +9,7 @@ from pathlib import Path
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 
-_LANDING_TEST = "test_three_lanes_each_adding_a_check_and_a_ratchet_entry_all_land"
-INCIDENT_SITES = (
-    "tests/test_hooks.py::test_check_ignores_a_hook_edit_in_a_sibling_worktree",
-    f"tests/test_landing_anchors.py::{_LANDING_TEST}",
-)
+INCIDENT_SITES = ("tests/test_hooks.py::test_check_ignores_a_hook_edit_in_a_sibling_worktree",)
 
 
 def _git(cwd: Path, *args: str, env: dict[str, str] | None = None) -> str:

@@ -6,7 +6,7 @@ from pathlib import Path
 
 import pytest
 
-from basicly import loop, loop_state, merge, policy, runner, supervise, tracker, worktree
+from basicly import loop, loop_state, merge, policy, supervise, tracker, worktree
 from tests import flipped_tracker
 from tests.tracker_process_fixture import recorded_review
 
@@ -51,17 +51,6 @@ def _seed_tracker(repo: Path) -> None:
 
     flipped_tracker.flipped_repo(repo)
     flipped_tracker.seed(repo, _ROOT, title="the fixture root", issue_type="epic")
-
-
-def _tracker(cwd: Path, *args: str) -> None:
-
-    tracker.write(cwd, list(args))
-
-
-def _commit(cwd: Path, path: str, body: str, message: str) -> None:
-    (cwd / path).write_text(body, encoding="utf-8")
-    _git(cwd, "add", "--", path)
-    _git(cwd, "commit", "-m", message)
 
 
 def _create_bead(repo: Path, title: str, *, issue_type: str = "task", parent: str = _ROOT) -> str:
@@ -135,64 +124,6 @@ def _to_build(repo: Path, issue_id: str) -> loop.AdvanceResult:
     assert policy.checkpoint_approved(repo, issue_id, "classify")
     assert policy.active_grant(repo, issue_id) is None
     return loop.advance(repo, issue_id)
-
-
-def _green(issue_id: str) -> supervise.LaneOutcome:
-
-    return supervise.LaneOutcome(
-        issue_id=issue_id,
-        runner_name="fixture",
-        result=runner.RunResult(runner="fixture", command=(), executed=True, returncode=0),
-        needs_fact=None,
-        occupancy=None,
-        overrun=False,
-        detail="fixture dispatch",
-    )
-
-
-def test_a_landing_cancels_the_lane_it_broke_and_tells_it_why(harness_repo: Path) -> None:
-
-    repo = harness_repo
-    root = _create_bead(repo, "the collision root", issue_type="epic")
-    first = _create_bead(repo, "lane that lands first", parent=root)
-    second = _create_bead(repo, "lane that gets cancelled", parent=root)
-
-    for name, child in (("first", first), ("second", second)):
-        _to_build(repo, child)
-        state = loop_state.read_node_state(repo, child)
-        assert state.worktree is not None
-        session = worktree.load_session(state.worktree.name, repo)
-        assert session is not None
-        _commit(
-            Path(session.worktree_path),
-            "shared.txt",
-            f"the {name} lane wrote this\n",
-            f"feat: lane {name} ({child})",
-        )
-
-    session_state = supervise.derive_session(repo, root)
-    routed = supervise.route_outcomes(repo, session_state, (_green(first), _green(second)))
-
-    assert [r.route for r in routed] == ["shipped", "re-dispatch"], [r.detail for r in routed]
-    assert first in routed[1].detail
-    assert (repo / "shared.txt").read_text(encoding="utf-8") == "the first lane wrote this\n"
-    merges = [
-        line
-        for line in _git(repo, "log", "--format=%s", "--first-parent", "main").splitlines()
-        if line.startswith("chore(worktree):")
-    ]
-    assert len(merges) == 1
-
-    blocking = {
-        str(dep["id"])
-        for dep in _show(repo, second).get("dependencies") or []
-        if dep.get("dependency_type") == "blocks"
-    }
-    assert blocking == set(), f"{second} was gated instead of re-dispatched: {blocking}"
-
-    bundle = supervise.build_bundle(repo, second, known_ids=frozenset({root, first, second}))
-    assert [info.kind for info in bundle.folded] == ["coupling"]
-    assert first in bundle.prompt
 
 
 def test_a_missed_coupling_teaches_the_graph_without_gating_the_bounced_lane(

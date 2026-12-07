@@ -60,22 +60,16 @@ def test_refuses_a_lane_with_uncommitted_work(main, tmp_path):
     assert (path / "draft.txt").exists()
 
 
-@pytest.mark.parametrize("source", ["store", "landing"])
 @pytest.mark.usefixtures("ledger")
-def test_refuses_a_lane_a_live_session_works_in(main, tmp_path, source):
+def test_refuses_a_lane_a_live_session_works_in(main, tmp_path):
     path, head = make_lane(main, "lane")
     land(main, head)
     env = dict(ENV)
-    if source == "store":
-        sessions = tmp_path / "store" / "sessions"
-        sessions.mkdir(parents=True)
-        text = f'{{"name": "peer", "cwd": "{path.as_posix()}", "pid": {os.getpid()}}}'
-        (sessions / "peer.json").write_text(text, encoding="utf-8")
-        env["ORCH_STATE_ROOT"] = str(tmp_path / "store")
-    else:
-        lock = main / ".basicly" / "usage" / "landing.lock"
-        lock.parent.mkdir(parents=True)
-        lock.write_text('{"lane": "lane", "record": "basicly-x"}', encoding="utf-8")
+    sessions = tmp_path / "store" / "sessions"
+    sessions.mkdir(parents=True)
+    text = f'{{"name": "peer", "cwd": "{path.as_posix()}", "pid": {os.getpid()}}}'
+    (sessions / "peer.json").write_text(text, encoding="utf-8")
+    env["ORCH_STATE_ROOT"] = str(tmp_path / "store")
     assert "a live session works in it" in verdict(
         cleanup(main, tmp_path / "home", env=env), "lane"
     )

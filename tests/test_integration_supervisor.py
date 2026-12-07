@@ -6,7 +6,7 @@ from pathlib import Path
 
 import pytest
 
-from basicly import loop, loop_state, merge, policy, runner, supervise, tracker, worktree
+from basicly import loop_state, merge, policy, supervise, tracker, worktree
 from tests import flipped_tracker
 from tests.tracker_process_fixture import recorded_review
 
@@ -56,12 +56,6 @@ def _seed_tracker(repo: Path) -> None:
 def _tracker(cwd: Path, *args: str) -> None:
 
     tracker.write(cwd, list(args))
-
-
-def _commit(cwd: Path, path: str, body: str, message: str) -> None:
-    (cwd / path).write_text(body, encoding="utf-8")
-    _git(cwd, "add", "--", path)
-    _git(cwd, "commit", "-m", message)
 
 
 def _create_bead(repo: Path, title: str, *, issue_type: str = "task", parent: str = _ROOT) -> str:
@@ -124,101 +118,6 @@ def _seed_repo(tmp_path: Path, runner_config: str) -> Path:
 def harness_repo(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
     monkeypatch.setattr(worktree, "install_worktree_hooks", lambda _wt: "hooks: stubbed")
     return _seed_repo(tmp_path, _MANUAL_RUNNER_CONFIG)
-
-
-def _to_build(repo: Path, issue_id: str) -> loop.AdvanceResult:
-    intake = loop.advance(repo, issue_id, inputs=loop.Inputs(work_type="task"))
-    assert intake.action == "classified", intake.detail
-    assert intake.to_phase == "classify"
-    assert intake.checkpoint is None
-    assert policy.checkpoint_approved(repo, issue_id, "classify")
-    assert policy.active_grant(repo, issue_id) is None
-    return loop.advance(repo, issue_id)
-
-
-def _green(issue_id: str) -> supervise.LaneOutcome:
-
-    return supervise.LaneOutcome(
-        issue_id=issue_id,
-        runner_name="fixture",
-        result=runner.RunResult(runner="fixture", command=(), executed=True, returncode=0),
-        needs_fact=None,
-        occupancy=None,
-        overrun=False,
-        detail="fixture dispatch",
-    )
-
-
-def test_a_supervisor_pass_lands_two_lanes_in_dependency_order(harness_repo: Path) -> None:
-
-    repo = harness_repo
-    root = _create_bead(repo, "the session root", issue_type="epic")
-    first = _create_bead(repo, "the earlier lane", parent=root)
-    second = _create_bead(repo, "the later lane", parent=root)
-    _tracker(repo, "dep", "add", second, first, "-t", "blocks")
-    _review(repo, second)
-
-    trees = {}
-    for name, child in (("first", first), ("second", second)):
-        _to_build(repo, child)
-        state = loop_state.read_node_state(repo, child)
-        assert state.worktree is not None
-        session = worktree.load_session(state.worktree.name, repo)
-        assert session is not None
-        trees[name] = Path(session.worktree_path)
-        _commit(trees[name], f"{name}.txt", "done\n", f"feat: the {name} lane ({child})")
-
-    session_state = supervise.derive_session(repo, root)
-    assert {cid for cid, _ in session_state.children} == {first, second}
-    assert {lane.issue_id for lane in session_state.adopted} == {first, second}
-
-    routed = supervise.route_outcomes(repo, session_state, (_green(second), _green(first)))
-    assert [r.issue_id for r in routed] == [first, second]
-    assert [r.route for r in routed] == ["shipped", "shipped"], [r.detail for r in routed]
-
-    assert (repo / "first.txt").exists()
-    assert (repo / "second.txt").exists()
-    subjects = _git(repo, "log", "--format=%s", "--first-parent", "main").splitlines()
-    merges = [s for s in subjects if s.startswith("chore(worktree):")]
-    assert len(merges) == 2
-
-    for child in (first, second):
-        assert _show(repo, child)["status"] == "closed"
-        assert not any("grant level=" in row["text"] for row in tracker.read_comments(repo, child))
-        assert loop_state.read_node_state(repo, child).gates.required_passed == ("verify",)
-
-
-def test_a_landing_pass_invents_no_coupling_from_the_shared_tracker(harness_repo: Path) -> None:
-
-    repo = harness_repo
-    root = _create_bead(repo, "the coupling root", issue_type="epic")
-    first = _create_bead(repo, "lane alpha", parent=root)
-    second = _create_bead(repo, "lane beta", parent=root)
-
-    for name, child in (("alpha", first), ("beta", second)):
-        _to_build(repo, child)
-        state = loop_state.read_node_state(repo, child)
-        assert state.worktree is not None
-        session = worktree.load_session(state.worktree.name, repo)
-        assert session is not None
-        _commit(
-            Path(session.worktree_path),
-            f"{name}.txt",
-            "done\n",
-            f"feat: lane {name} ({child})",
-        )
-
-    session_state = supervise.derive_session(repo, root)
-    routed = supervise.route_outcomes(repo, session_state, (_green(first), _green(second)))
-    assert [r.route for r in routed] == ["shipped", "shipped"], [r.detail for r in routed]
-
-    for child in (first, second):
-        blocking = {
-            str(dep["id"])
-            for dep in _show(repo, child).get("dependencies") or []
-            if dep.get("dependency_type") == "blocks"
-        }
-        assert blocking == set(), f"{child} gained an invented coupling: {blocking}"
 
 
 def test_a_pass_attributes_the_coupling_the_same_way_whichever_lane_bounced(

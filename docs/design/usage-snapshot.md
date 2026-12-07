@@ -126,9 +126,8 @@ The tools write the same notes by themselves:
 | Moment | Caller | `by=` |
 | --- | --- | --- |
 | a vault claim lands | the tracker kit (`vault_cli.py`) | `claim` |
-| the landing tool merges a lane | `basicly worktree merge` (`merge.py`) | `landing` |
 
-Both call `orch_state/note.py` in the orch kit with `pace="start"` or `pace="done"`. The note is written only when all of these hold: an orchestrator store and a session id exist, the repository has `.basicly-tracker.toml` (vault mode, so the note never changes tracked ledger files), and a fresh snapshot exists. Each tracker call has a 15-second limit. Any error skips the note and never changes the result of the claim or the landing. A consumer without the engine gets the claim note; it writes the done note with `orch pace note RECORD done`.
+The claim calls `orch_state/note.py` in the orch kit with `pace="start"` or `pace="done"`. The note is written only when all of these hold: an orchestrator store and a session id exist, the repository has `.basicly-tracker.toml` (vault mode, so the note never changes tracked ledger files), and a fresh snapshot exists. Each tracker call has a 15-second limit. Any error skips the note and never changes the result of the claim. A consumer without the engine gets the claim note; it writes the done note with `orch pace note RECORD done`.
 
 An `Orchestrator context:` line shows the tokens that the live Orchestrator session read on its last turn, from the transcript that the session hook names. Above 150000 tokens it advises a handover. It says `unknown` after a compaction until the next turn, and when no transcript can be read (record `basicly-f3o1ler`).
 

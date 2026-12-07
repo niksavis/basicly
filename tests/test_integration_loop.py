@@ -17,7 +17,6 @@ from basicly import (
     policy,
     run_record,
     runner,
-    supervise,
     tracker,
     worktree,
 )
@@ -77,16 +76,6 @@ usage_format = "claude-stream-json"
 def _git(cwd: Path, *args: str) -> str:
     proc = subprocess.run(["git", *args], cwd=cwd, check=True, capture_output=True, text=True)
     return proc.stdout
-
-
-def _is_merged(repo: Path, branch: str) -> bool:
-    probe = subprocess.run(
-        ["git", "merge-base", "--is-ancestor", branch, "main"],
-        cwd=repo,
-        check=False,
-        capture_output=True,
-    )
-    return probe.returncode == 0
 
 
 _ROOT = "fx-1"
@@ -216,72 +205,6 @@ def _to_build(repo: Path, issue_id: str, *, execution: str = "session") -> loop.
     return loop.advance(repo, issue_id, inputs=loop.Inputs(execution=execution))
 
 
-def test_a_leaf_lands_records_its_gate_and_closes(standin_repo: Path) -> None:
-    repo = standin_repo
-    issue = _create_bead(repo, "add the greeting")
-
-    provisioned = _to_build(repo, issue)
-    assert provisioned.blocked
-    assert provisioned.needs_input == "implementation"
-    assert _dispatches(repo, issue) == []
-    state = loop_state.read_node_state(repo, issue)
-    assert state.phase == "build"
-    assert state.worktree is not None
-    session = worktree.load_session(state.worktree.name, repo)
-    assert session is not None
-    branch = session.branch
-    tree = Path(session.worktree_path)
-    assert tree.is_dir()
-
-    _commit(tree, "app.txt", "start\ngreeting\n", f"feat: add the greeting ({issue})")
-
-    landed = loop.advance(repo, issue)
-    assert landed.action == "merged", landed.detail
-    assert landed.to_phase == "verify"
-
-    assert (repo / "app.txt").read_text(encoding="utf-8") == "start\ngreeting\n"
-    assert _git(repo, "log", "-1", "--format=%s", "main").strip().startswith("chore(worktree):")
-    assert _is_merged(repo, branch)
-
-    gates = loop_state.read_node_state(repo, issue).gates
-    assert gates.required_passed == ("verify",)
-    assert gates.can_advance
-
-    authorized = loop.advance(repo, issue)
-    assert authorized.action == "shipped", authorized.detail
-    assert loop_state.read_node_state(repo, issue).phase == "ship"
-    shipped = loop.advance(repo, issue)
-    assert shipped.action == "tore-down", shipped.detail
-    assert shipped.to_phase == "done"
-
-    assert _status(repo, issue) == "closed"
-    assert worktree.load_session(state.worktree.name, repo) is None
-    assert not tree.exists()
-    assert _git(repo, "status", "--porcelain").strip() == ""
-
-
-def test_native_ceremony_ships_without_a_confirmation_retry(harness_repo: Path) -> None:
-    repo = harness_repo
-    issue = _create_bead(repo, "complete the authorized task")
-    _to_build(repo, issue)
-    state = loop_state.read_node_state(repo, issue)
-    assert state.worktree is not None
-    session = worktree.load_session(state.worktree.name, repo)
-    assert session is not None
-    tree = Path(session.worktree_path)
-    _commit(tree, "app.txt", "authorized\n", f"feat: complete the task ({issue})")
-
-    completed = loop.run_ceremony(repo, issue)
-
-    assert completed.challenge is None
-    assert completed.refused is None
-    assert not completed.blocked
-    assert _status(repo, issue) == "closed"
-    assert (repo / "app.txt").read_text() == "authorized\n"
-    assert policy.active_grant(repo, issue) is None
-    assert not tree.exists()
-
-
 def test_ship_refuses_a_leaf_whose_branch_never_merged(harness_repo: Path) -> None:
     repo = harness_repo
     issue = _create_bead(repo, "strand the work")
@@ -317,101 +240,6 @@ def test_ship_refuses_a_leaf_whose_branch_never_merged(harness_repo: Path) -> No
     assert "not merged" in refused.detail
     assert _status(repo, issue) != "closed"
     assert Path(session.worktree_path).is_dir()
-
-
-def test_a_red_verify_check_keeps_the_branch_unmerged(harness_repo: Path) -> None:
-    repo = harness_repo
-    issue = _create_bead(repo, "land a red change")
-
-    _to_build(repo, issue)
-    state = loop_state.read_node_state(repo, issue)
-    assert state.worktree is not None
-    session = worktree.load_session(state.worktree.name, repo)
-    assert session is not None
-    tree = Path(session.worktree_path)
-    _commit(tree, SENTINEL, "red\n", f"feat: land a red change ({issue})")
-
-    blocked = loop.advance(repo, issue)
-    assert blocked.blocked, blocked.detail
-    assert blocked.landing is not None
-    assert blocked.landing.status == "verify-failed"
-    assert policy.rework_attempts(repo, issue, merge.MERGE_GATE) == 1
-    assert not (repo / SENTINEL).exists()
-    assert not _is_merged(repo, session.branch)
-
-
-def test_landing_blocks_instead_of_reworking_an_uncommitted_worktree(harness_repo: Path) -> None:
-    repo = harness_repo
-    issue = _create_bead(repo, "forget to commit")
-
-    _to_build(repo, issue)
-    state = loop_state.read_node_state(repo, issue)
-    assert state.worktree is not None
-    session = worktree.load_session(state.worktree.name, repo)
-    assert session is not None
-    (Path(session.worktree_path) / "app.txt").write_text("uncommitted\n", encoding="utf-8")
-
-    blocked = loop.advance(repo, issue)
-    assert blocked.landing is not None
-    assert blocked.landing.status == "not-ready"
-    assert policy.rework_attempts(repo, issue, merge.MERGE_GATE) == 0
-
-
-def test_a_lane_runs_its_sub_tasks_in_sequence_then_integrates(harness_repo: Path) -> None:
-    repo = harness_repo
-    lane = _create_bead(repo, "build the parser package")
-
-    _to_build(repo, lane)
-    state = loop_state.read_node_state(repo, lane)
-    assert state.worktree is not None
-    session = worktree.load_session(state.worktree.name, repo)
-    assert session is not None
-    tree = Path(session.worktree_path)
-
-    plan = (
-        ChildSpec(
-            "tokenize the input",
-            ("Given input when tokenized then tokens",),
-            ("app.txt",),
-            **_GATED,
-        ),
-        ChildSpec(
-            "parse the tokens", ("Given tokens when parsed then a tree",), ("app.txt",), **_GATED
-        ),
-    )
-    recorded = loop.advance(repo, lane, inputs=loop.Inputs(children=plan))
-    assert recorded.blocked
-    assert "2 lane sub-task(s)" in recorded.detail
-
-    by_title = _subtasks_by_title(repo, lane)
-    assert len(by_title) == 2
-    subtasks = [by_title[spec.title] for spec in plan]
-
-    _review(repo, lane)
-    for index, subtask in enumerate(subtasks, start=1):
-        _review(repo, subtask)
-        dispatched = loop.advance(repo, lane)
-        assert dispatched.blocked, dispatched.detail
-        assert subtask in dispatched.detail
-        assert dispatched.from_phase == "build"
-
-        _commit(tree, f"part{index}.txt", "done\n", f"feat: sub-task {index} ({subtask})")
-
-        stepped = loop.advance(repo, lane)
-        assert stepped.action == "sub-task", stepped.detail
-        assert stepped.progressed
-        assert not stepped.advanced
-        assert _status(repo, subtask) == "closed"
-
-    integrated = loop.advance(repo, lane)
-    assert integrated.action == "merged", integrated.detail
-    assert integrated.to_phase == "verify"
-    assert (repo / "part1.txt").exists()
-    assert (repo / "part2.txt").exists()
-
-    gates = loop_state.read_node_state(repo, lane).gates
-    assert gates.required_passed == ("verify",)
-    assert gates.can_advance
 
 
 def test_a_sub_task_is_not_closed_by_a_sibling_whose_id_extends_it(
@@ -494,46 +322,6 @@ def _merge_commits(repo: Path) -> list[str]:
     return [subject for subject in subjects if subject.startswith("chore(worktree):")]
 
 
-def test_a_dispatched_agent_cli_commits_and_the_loop_lands_it(standin_repo: Path) -> None:
-
-    repo = standin_repo
-    issue = _create_bead(repo, "let the agent do the work")
-
-    dispatched = _to_build(repo, issue, execution="worker")
-    assert dispatched.blocked
-    assert "advance again to land it" in dispatched.detail, dispatched.detail
-
-    state = loop_state.read_node_state(repo, issue)
-    assert state.worktree is not None
-    session = worktree.load_session(state.worktree.name, repo)
-    assert session is not None
-    tree = Path(session.worktree_path)
-    assert (tree / f"{issue}.txt").read_text(encoding="utf-8") == f"work for {issue}\n"
-    assert _git(tree, "log", "-1", "--format=%s").strip() == f"feat: stand-in work ({issue})"
-    assert not _is_merged(repo, session.branch)
-
-    landed = loop.advance(repo, issue)
-    assert landed.action == "merged", landed.detail
-    assert landed.to_phase == "verify"
-    assert (repo / f"{issue}.txt").read_text(encoding="utf-8") == f"work for {issue}\n"
-    assert _is_merged(repo, session.branch)
-    assert loop_state.read_node_state(repo, issue).gates.required_passed == ("verify",)
-
-    records = _dispatches(repo, issue)
-    assert len(records) == 1, records
-    assert records[0]["agent"] == "standin"
-    assert records[0]["outcome"] == run_record.EXECUTED
-    assert records[0]["returncode"] == 0
-    assert records[0]["estimated"] is False
-    assert records[0]["tokens"] == standin_agent.DEFAULT_OCCUPANCY
-
-    authorized = loop.advance(repo, issue)
-    assert authorized.action == "shipped", authorized.detail
-    shipped = loop.advance(repo, issue)
-    assert shipped.action == "tore-down", shipped.detail
-    assert _status(repo, issue) == "closed"
-
-
 def test_a_dispatched_agent_that_exits_non_zero_blocks_and_lands_nothing(
     standin_repo: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -584,92 +372,3 @@ def test_a_dispatched_agent_that_cannot_resolve_a_fact_surfaces_it(
     assert not (tree / needs_input.SENTINEL_FILE).exists()
     assert _git(tree, "log", "--format=%s", f"main..{session.branch}").strip() == ""
     assert _merge_commits(repo) == []
-
-
-def test_a_supervisor_pass_runs_two_agent_processes_and_lands_both(
-    standin_repo: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
-
-    repo = standin_repo
-    _set_modes(monkeypatch, default=standin_agent.IDLE)
-    root = _create_bead(repo, "the concurrent root", issue_type="epic")
-    first = _create_bead(repo, "lane one", parent=root)
-    second = _create_bead(repo, "lane two", parent=root)
-    for child in (first, second):
-        provisioned = _to_build(repo, child, execution="worker")
-        assert provisioned.blocked, provisioned.detail
-
-    assert policy.active_grant(repo, root) is None
-
-    _set_modes(monkeypatch, default=standin_agent.COMMIT)
-    session_state = supervise.derive_session(repo, root)
-    outcomes = supervise.dispatch_lanes(repo, session_state)
-
-    assert {outcome.issue_id for outcome in outcomes} == {first, second}
-    for outcome in outcomes:
-        assert outcome.result is not None, outcome.detail
-        said = f"{outcome.detail}; stdout: {outcome.result.stdout[-2000:]}"
-        said += f"; stderr: {outcome.result.stderr[-2000:]}"
-        assert outcome.result.executed, said
-        assert outcome.result.returncode == 0, said
-        assert outcome.detail == "finished; ready to land"
-        assert outcome.result.command[0] == Path(sys.executable).as_posix()
-
-    routed = supervise.route_outcomes(repo, session_state, outcomes)
-    assert {r.issue_id for r in routed} == {first, second}
-    assert [r.route for r in routed] == ["shipped", "shipped"], [r.detail for r in routed]
-
-    for child in (first, second):
-        assert _status(repo, child) == "closed"
-        assert not any("grant level=" in row["text"] for row in tracker.read_comments(repo, child))
-        assert (repo / f"{child}.txt").read_text(encoding="utf-8") == f"work for {child}\n"
-        assert loop_state.read_node_state(repo, child).gates.required_passed == ("verify",)
-        assert [record["outcome"] for record in _dispatches(repo, child)] == [
-            run_record.EXECUTED,
-            run_record.EXECUTED,
-        ]
-    assert len(_merge_commits(repo)) == 2
-
-
-def test_a_parked_supervised_mini_loop_preserves_worker_and_ship_guards(
-    standin_repo: Path,
-) -> None:
-    repo = standin_repo
-    lane = _create_bead(repo, "resume a parked lane")
-    _to_build(repo, lane)
-    plan = (
-        ChildSpec(
-            "finish the parked task",
-            ("Given the parked task when resumed then its committed work lands",),
-            ("*.txt",),
-            **_GATED,
-        ),
-    )
-    recorded = loop.advance(repo, lane, inputs=loop.Inputs(children=plan))
-    assert recorded.blocked, recorded.detail
-    subtasks = _subtasks_by_title(repo, lane)
-    subtask = subtasks[plan[0].title]
-    _review(repo, lane)
-    _review(repo, subtask)
-
-    owner_waits = loop.advance(repo, lane)
-    assert owner_waits.blocked, owner_waits.detail
-    assert _dispatches(repo, subtask) == []
-    assert _status(repo, subtask) == "in_progress"
-
-    session = supervise.derive_session(repo, _ROOT)
-    routed = supervise.advance_parked(repo, session)
-
-    assert _status(repo, subtask) == "closed", [item.detail for item in routed]
-    assert (repo / f"{subtask}.txt").read_text(encoding="utf-8") == f"work for {subtask}\n"
-    assert (repo / "app.txt").read_text(encoding="utf-8") == "start\n"
-    assert [item["outcome"] for item in _dispatches(repo, subtask)] == [run_record.EXECUTED]
-    assert [item.route for item in routed] == ["shipped"], [item.detail for item in routed]
-    assert _status(repo, lane) == "closed"
-    assert _dispatches(repo, lane)[-1]["outcome"] == run_record.FAILED
-    archived = [
-        entry["path"]
-        for manifest in (repo / ".git" / "basicly-preserved").glob("*/manifest.json")
-        for entry in json.loads(manifest.read_text(encoding="utf-8"))["files"]
-    ]
-    assert ".basicly/usage/run-records.json" in archived

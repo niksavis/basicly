@@ -18,7 +18,7 @@ runner = importlib.import_module("runner")
 
 NOW = datetime(2026, 11, 30, 16, 0, tzinfo=UTC)
 SESSION = {"ORCH_SESSION_ID": "s1", "CLAUDE_CODE_SESSION_ID": "s1"}
-ACTION = "basicly worktree merge lane --bead basicly-1 --delivery pr --close"
+ACTION = "gh pr merge 140 -R niksavis/basicly --merge --match-head-commit abc"
 DECIDE = ["decide", "--item", "push", "--repo", "niksavis/basicly", "--action", ACTION]
 DECIDE += ["--rule", "The orchestrator decides.", "--rule-date", "2026-11-19"]
 DECIDE += ["--reason", "r", "--condition", "c", "--proof", "p", "--if-proof-fails", "f"]
