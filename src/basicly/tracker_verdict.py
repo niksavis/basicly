@@ -65,11 +65,11 @@ def _comment(repo_root: Path, record: str, text: str) -> None:
 
 
 def _rules(repo_root: Path) -> Any:
-    return owned_store.kit(repo_root, KIT_MODULE)
+    return tracker.kit(repo_root, KIT_MODULE)
 
 
 def _writer(repo_root: Path) -> str:
-    return str(owned_store.kit(repo_root, "writers").writer_class(os.environ))
+    return str(tracker.kit(repo_root, "writers").writer_class(os.environ))
 
 
 def verdict(repo_root: Path, record: str, pr: str, given: str, notes: str) -> dict[str, Any]:
