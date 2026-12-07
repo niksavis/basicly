@@ -59,7 +59,7 @@
     "payload": {
       "tool_name": "Bash",
       "tool_input": {
-        "command": ".basicly/bin/lefthook run commit-msg /home/user/.cache/msg.txt"
+        "command": ".basicly/bin/lefthook run commit-msg .git/msg.txt"
       },
       "cwd": "."
     },
