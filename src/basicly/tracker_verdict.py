@@ -64,16 +64,16 @@ def _comment(repo_root: Path, record: str, text: str) -> None:
     tracker.write(repo_root, ["comments", "add", record, text])
 
 
-def _rules(repo_root: Path) -> Any:
-    return tracker.kit(repo_root, KIT_MODULE)
+def _rules() -> Any:
+    return owned_store.packaged_kit(KIT_MODULE)
 
 
-def _writer(repo_root: Path) -> str:
-    return str(tracker.kit(repo_root, "writers").writer_class(os.environ))
+def _writer() -> str:
+    return str(owned_store.packaged_kit("writers").writer_class(os.environ))
 
 
 def verdict(repo_root: Path, record: str, pr: str, given: str, notes: str) -> dict[str, Any]:
-    rules = _rules(repo_root)
+    rules = _rules()
     head, diff_sha256, _ = pinned_change(rules, pr)
     entry = rules.verdict_entry({
         "verdict": given,
@@ -81,7 +81,7 @@ def verdict(repo_root: Path, record: str, pr: str, given: str, notes: str) -> di
         "head": head,
         "diff_sha256": diff_sha256,
         "reviewer": tracker.holder_name(repo_root),
-        "writer": _writer(repo_root),
+        "writer": _writer(),
         "notes": notes,
     })
     _comment(repo_root, record, rules.comment_text(rules.VERDICT_TAG, entry))
@@ -89,7 +89,7 @@ def verdict(repo_root: Path, record: str, pr: str, given: str, notes: str) -> di
 
 
 def merge(repo_root: Path, record: str, pr: str) -> dict[str, Any]:
-    rules = _rules(repo_root)
+    rules = _rules()
     head, diff_sha256, commits = pinned_change(rules, pr)
     shown = _record(repo_root, record)
     runs = json.loads(

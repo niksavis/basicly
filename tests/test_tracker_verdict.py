@@ -34,9 +34,9 @@ class World:
         self.pull(HEAD_A, "new")
         for marker in MARKERS:
             monkeypatch.delenv(marker, raising=False)
-        monkeypatch.setattr(tracker_verdict, "_rules", lambda _root: _kit("verdict_merge"))
+        monkeypatch.setattr(tracker_verdict, "_rules", lambda: _kit("verdict_merge"))
         monkeypatch.setattr(
-            tracker_verdict, "_writer", lambda _root: _kit("writers").writer_class(os.environ)
+            tracker_verdict, "_writer", lambda: _kit("writers").writer_class(os.environ)
         )
         monkeypatch.setattr(tracker_verdict, "gh", self.gh)
         monkeypatch.setattr(tracker_verdict, "git_diff", lambda _pr, _view: self.diff)
