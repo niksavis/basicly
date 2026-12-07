@@ -6,6 +6,8 @@ to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+This release makes every agent hook start fast with plain Python and makes the always-on instructions light. Claude Code, Codex and Copilot now run their tool-call checks in one process, `guard.py`, read from one rule table, so a tool call starts no uv and no Lefthook process (basicly-p2eti4a.10962, basicly-p2eti4a.60488, basicly-p2eti4a.29294, basicly-p2eti4a.24969). Git hooks start their checks the same way; run `basicly hooks-build` after the upgrade (basicly-88qw3cu, basicly-o5hwiel). The shared core of AGENTS.md is now about 4 KB, and `basicly check` fails above its size limits (basicly-p2eti4a.82183). Tracker reads no longer wait on the network, and `basicly tracker ready` answers in about half the time (basicly-p2eti4a.32686, basicly-n7o5ixk). The import from other trackers and the `basicly board` command are removed; 0.61.0 is the last version with them (basicly-8vyhd4a, basicly-p2eti4a.42308).
+
 ## v0.61.0 - 2026-12-04
 
 Delta: v0.60.0..v0.61.0
