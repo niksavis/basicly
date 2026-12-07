@@ -18,7 +18,7 @@ from basicly.config import (
     load_sizing_config,
 )
 from basicly.decompose import ChildSpec
-from tests import fake_tracker, flipped_tracker
+from tests import fake_tracker, flipped_tracker, historical_scope
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 
@@ -776,7 +776,7 @@ def _lane_estimates(repo_root: Path, outcome: str) -> dict[str, int]:
     estimates: dict[str, int] = {}
     for bead_id, history in run_record.dispatch_history(repo_root).items():
         task_class, scope = beads.get(bead_id, ("task", ()))
-        scope_tokens = read_cost.scope_read_cost(repo_root, scope)
+        scope_tokens = historical_scope.scope_tokens(repo_root, scope)
         if scope_tokens <= 0:
             continue
         estimate = _lane_estimate(scope_tokens, task_class)
@@ -854,7 +854,9 @@ def _recorded_lane_sizes(
             ):
                 raise ValueError(f"{key}: invalid measured scope_tokens {scope_tokens!r}")
             if scope_tokens is None or scope_tokens == 0:
-                scope_tokens = read_cost.scope_read_cost(repo_root, beads.get(bead, ("", ()))[1])
+                scope_tokens = historical_scope.scope_tokens(
+                    repo_root, beads.get(bead, ("", ()))[1]
+                )
                 source = "current-source-proxy" if scope_tokens > 0 else "unmeasured"
             estimate = _lane_estimate(scope_tokens, task_class) if scope_tokens > 0 else None
             samples.append(_RecordedLaneSize(key, str(outcome), estimate, source, class_source))

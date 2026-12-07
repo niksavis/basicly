@@ -11,7 +11,7 @@ import pytest
 
 from basicly import runner, session
 from basicly.checkout import COLOUR_ENV_FORCING, GIT_ENV_KEPT
-from tests import ledger_guard
+from tests import ledger_guard, live_state
 from tests.capability_fixtures import DIR_ENV, capability_file
 from tests.committed_ledger import committed_ledger
 
@@ -72,6 +72,17 @@ def _no_ambient_home(tmp_path_factory: pytest.TempPathFactory) -> Iterator[None]
             os.environ.pop(name, None)
         else:
             os.environ[name] = value
+
+
+@pytest.fixture(autouse=True)
+def _vault_state_for_the_live_ledger_only(
+    request: pytest.FixtureRequest, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    if request.node.get_closest_marker("live_ledger"):
+        monkeypatch.setenv(live_state.STATE_VARIABLE, str(live_state.LIVE_STATE_ROOT))
+        return
+    for name in (live_state.STATE_VARIABLE, "XDG_STATE_HOME"):
+        monkeypatch.delenv(name, raising=False)
 
 
 @pytest.fixture(autouse=True)
