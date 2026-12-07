@@ -1,1 +1,0 @@
-- `sync --vault` now fetches the vault head when its queue is empty, so after each clone syncs, each clone sees the other clones' writes without a separate `fetch --vault`.

@@ -1,1 +1,0 @@
-- The always-on instructions are now a light core of about 4 KB: Never, Ask first, Done, Work and Checks that run, plus a project block. `basicly check` fails when the shared core exceeds 4,096 bytes, a project block 2,048 bytes or a rendered file 6,144 bytes; a consumer with a larger local block must shorten it on upgrade.

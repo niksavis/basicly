@@ -1,1 +1,0 @@
-- A tracker read no longer waits on the network. When the vault view is stale, `basicly tracker ready` answers from it and prints the view's age to stderr once the last fetch is over 30 s old. A write still fetches first. The new `basicly tracker sync` fetches now and fails by name when the vault is unreachable.

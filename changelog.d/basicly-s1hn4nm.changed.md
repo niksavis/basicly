@@ -1,1 +1,0 @@
-- Tests now prove that two clones can create, claim, note and close records in one file vault at the same time with no lost write and no merge conflict, and that a second holder who claims the same record is refused by the first holder's name.

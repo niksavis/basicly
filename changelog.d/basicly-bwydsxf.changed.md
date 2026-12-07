@@ -1,1 +1,0 @@
-- The release-process skill now fits on one page: notes, green main, dry run, cut, confirm and report. The basicly tag workflow reuses the full checks that quality-gates passed on the tagged commit, so a release page publishes in about 2 minutes instead of about 5 (basicly-bwydsxf).

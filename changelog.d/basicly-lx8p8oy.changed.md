@@ -1,1 +1,0 @@
-- Every Claude hook now runs through `guard.py` with plain Python: tier-injection and the write-path headroom note at PreToolUse, tool-usage and token redaction at PostToolUse, and the opt-in session brief at UserPromptSubmit. A fresh clone answers its first tool call without uv, Lefthook or any setup step.
