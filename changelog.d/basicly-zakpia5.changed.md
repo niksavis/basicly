@@ -1,1 +1,0 @@
-- The tracker kit's edge and provenance key names now live in a new kit module, `ledger_keys.py`, so the legacy import module can be removed. The stored values are unchanged, and existing ledgers read and pass fsck as before.

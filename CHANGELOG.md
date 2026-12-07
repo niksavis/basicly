@@ -6,7 +6,71 @@ to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## v0.62.0 - 2026-12-07
+
+Delta: v0.61.0..v0.62.0
+
 This release makes every agent hook start fast with plain Python and makes the always-on instructions light. Claude Code, Codex and Copilot now run their tool-call checks in one process, `guard.py`, read from one rule table, so a tool call starts no uv and no Lefthook process (basicly-p2eti4a.10962, basicly-p2eti4a.60488, basicly-p2eti4a.29294, basicly-p2eti4a.24969). Git hooks start their checks the same way; run `basicly hooks-build` after the upgrade (basicly-88qw3cu, basicly-o5hwiel). The shared core of AGENTS.md is now about 4 KB, and `basicly check` fails above its size limits (basicly-p2eti4a.82183). Tracker reads no longer wait on the network, and `basicly tracker ready` answers in about half the time (basicly-p2eti4a.32686, basicly-n7o5ixk). The import from other trackers and the `basicly board` command are removed; 0.61.0 is the last version with them (basicly-8vyhd4a, basicly-p2eti4a.42308).
+
+### Added
+
+- A new Claude Code session can start with the quoted prompts of the last unfinished session of the same clone. It is off by default; switch it on with `config .basicly/ledger set session_brief true`, then run `basicly hooks-build`. The prompts stay on your machine for 7 days, with secrets masked. (basicly-gtb19bg.43991)
+
+### Changed
+
+- `.claude/CLAUDE.md` now holds only `@../AGENTS.md`, so Claude loads the core once, and basicly no longer renders `.github/copilot-instructions.md`, because Copilot reads `AGENTS.md`. Copilot code review inside an IDE reads only that file, so it loses the core rules. (basicly-44twugc)
+
+- Claude session start now runs `guard.py claude start`: it prints the ready count, the top 3 ready records and a pointer to `basicly session start` in under 300 ms from the stored ready answer, and refreshes the vault in the background. The handover, blocked records, grants and decisions stay in `basicly session start`. (basicly-6sr35wk)
+
+- Git hooks now start `git_checks.py` with plain Python through `.basicly/core/hooks/run-python.sh`, and Lefthook runs the checks the same way, so the hook runner starts no uv process on a commit or a push. Run `basicly hooks-build` after the upgrade. (basicly-88qw3cu)
+
+- The release-process skill now fits on one page: notes, green main, dry run, cut, confirm and report. The basicly tag workflow reuses the full checks that quality-gates passed on the tagged commit, so a release page publishes in about 2 minutes instead of about 5 (basicly-bwydsxf).
+
+- Every Claude hook now runs through `guard.py` with plain Python: tier-injection and the write-path headroom note at PreToolUse, tool-usage and token redaction at PostToolUse, and the opt-in session brief at UserPromptSubmit. A fresh clone answers its first tool call without uv, Lefthook or any setup step. (basicly-lx8p8oy)
+
+- `basicly tracker ready` answers in about 0.45 s instead of about 1.0 s on a warm vault view. It stores its result beside the view and reuses it until the view or the tracker kit changes. The output is the same, byte for byte. (basicly-n7o5ixk)
+
+- `basicly hooks-build` now moves the unread `*.old` files in `.git/hooks` to `.git/hooks/basicly-backup/` and prints each name. A Git hook launcher starts no uv process: with an old-shape `.basicly/lefthook.yml` or no `run-python.sh` it refuses the commit and names `basicly hooks-build`. (basicly-o5hwiel)
+
+- Claude Code now runs the ten tool-call checks in one Python process, `guard.py`, on PreToolUse for Bash, Edit, Write, MultiEdit, NotebookEdit, Read and Grep. The Lefthook runtime group runs only the other checks, so a Bash call starts no uv and no Lefthook process. Run `basicly hooks-build` to update `.claude/settings.json`. (basicly-p2eti4a.10962)
+
+- The guard and the Claude deny list now read one rule table for force-push, discard and credential rules, a new `guard-parity` check fails when Claude, Codex or Copilot allows what another refuses, and Claude's PowerShell tool now runs the credential-read and local-test guards. (basicly-p2eti4a.24969)
+
+- Copilot now runs every tool-call check that fits its tools through `guard.py` and sees each refusal reason. Its three hook files in `.github/hooks/` become one, `basicly.json`. Copilot denies every tool call when `python3` (Windows: `py -3.14`) is missing or older than 3.14; install Python 3.14 (basicly-p2eti4a.29294).
+
+- A tracker read no longer waits on the network. When the vault view is stale, `basicly tracker ready` answers from it and prints the view's age to stderr once the last fetch is over 30 s old. A write still fetches first. The new `basicly tracker sync` fetches now and fails by name when the vault is unreachable. (basicly-p2eti4a.32686)
+
+- Codex now runs every tool-call check that fits its tools (10 instead of 3) through `guard.py`, called with `python3` on Linux and `py -3.14` on Windows in place of the encoded PowerShell launcher. After you upgrade, trust the changed project hooks once with `/hooks` in Codex; until then no basicly hook runs there (basicly-p2eti4a.60488).
+
+- The always-on instructions are now a light core of about 4 KB: Never, Ask first, Done, Work and Checks that run, plus a project block. `basicly check` fails when the shared core exceeds 4,096 bytes, a project block 2,048 bytes or a rendered file 6,144 bytes; a consumer with a larger local block must shorten it on upgrade. (basicly-p2eti4a.82183)
+
+- The `repair-in-place` skill now carries the mistake-proofing rules, and the `cli-tools` skill carries the rule to count a scripted replacement, so they stay available when the always-loaded instructions shrink. (basicly-p2eti4a.87294)
+
+- Tests now prove that two clones can create, claim, note and close records in one file vault at the same time with no lost write and no merge conflict, and that a second holder who claims the same record is refused by the first holder's name. (basicly-s1hn4nm)
+
+- `basicly install` now sets the tracker id prefix when the ledger has none: from the origin repository name when a remote exists, else from the folder name. It writes the prefix to the committed ledger, so create, ready and close work right after install in every clone. A prefix that is already set is kept. (basicly-wofc7fs)
+
+- The tracker kit's edge and provenance key names now live in a new kit module, `ledger_keys.py`, so the legacy import module can be removed. The stored values are unchanged, and existing ledgers read and pass fsck as before. (basicly-zakpia5)
+
+### Removed
+
+- Removed the import from other trackers: the kit and engine `import` commands, the beads, br and beans readers, the install import offer, the `--import`, `--mirror` and `--end-mirror` init flags, ledger `sync DIR`, the board mirror notice, `migrate --from beads|br|beans`, and the shadow differential audit. Version 0.61.0 is the last version with them. (basicly-8vyhd4a)
+
+- The ten per-check guard scripts that no hook ran any more are removed from the core; `guard.py` runs those checks for Claude Code, Codex and Copilot, and their refusal cases are now guard fixtures. (basicly-p2eti4a.24969.61513)
+
+- The `basicly board` command is gone, with its cockpit page, the board snapshot schema and the `board-schema` and `board-foreign` checks; `basicly loop session --json` no longer prints `grant_level`. The tracker web view stays: run `basicly tracker serve` (basicly-p2eti4a.42308).
+
+### Fixed
+
+- When two branches write the same comment or claim and merge, `basicly-tracker resolve` now repairs the ledger and keeps both writers. `compact` and `fsck` print that command. Before, no command repaired it. (basicly-bi81emt.14)
+
+- `sync --vault` now fetches the vault head when its queue is empty, so after each clone syncs, each clone sees the other clones' writes without a separate `fetch --vault`. (basicly-hvjgw6j)
+
+- The session brief no longer drops the newest earlier session when two sessions saved their prompts in the same second. A session that follows another now counts as the newer one, whatever the folder order. (basicly-lgs71nx)
+
+- Tracker writes from released engines 0.61.0 and earlier work again with the current kit. The kit keeps the edge and provenance key names those engines read, as attributes only, until no supported engine reads them. (basicly-q14ze7o)
+
+- An offline `sync --vault` now exits 1 with one error that names the events still queued: with an empty queue it reports that it could not fetch the vault head, and an urgent sync that passes its deadline names the queued count. (basicly-z8ol47o)
 
 ## v0.61.0 - 2026-12-04
 

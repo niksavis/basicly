@@ -1,1 +1,0 @@
-- `basicly install` now sets the tracker id prefix when the ledger has none: from the origin repository name when a remote exists, else from the folder name. It writes the prefix to the committed ledger, so create, ready and close work right after install in every clone. A prefix that is already set is kept.

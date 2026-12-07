@@ -1,1 +1,0 @@
-- The `repair-in-place` skill now carries the mistake-proofing rules, and the `cli-tools` skill carries the rule to count a scripted replacement, so they stay available when the always-loaded instructions shrink.

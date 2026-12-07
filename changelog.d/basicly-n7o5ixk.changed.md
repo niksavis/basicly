@@ -1,1 +1,0 @@
-- `basicly tracker ready` answers in about 0.45 s instead of about 1.0 s on a warm vault view. It stores its result beside the view and reuses it until the view or the tracker kit changes. The output is the same, byte for byte.

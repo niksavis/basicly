@@ -1,1 +1,0 @@
-- `.claude/CLAUDE.md` now holds only `@../AGENTS.md`, so Claude loads the core once, and basicly no longer renders `.github/copilot-instructions.md`, because Copilot reads `AGENTS.md`. Copilot code review inside an IDE reads only that file, so it loses the core rules.

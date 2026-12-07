@@ -1,1 +1,0 @@
-- An offline `sync --vault` now exits 1 with one error that names the events still queued: with an empty queue it reports that it could not fetch the vault head, and an urgent sync that passes its deadline names the queued count.
