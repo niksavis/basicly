@@ -158,7 +158,7 @@ hooks:
     stage: commit-msg
     pass_filenames: true
   - id: pre-push-script
-    description: "Run the fast checks for the pushed files before a push (the full checks under CI), and refuse a push that would race a landing."
+    description: "Run the fast checks for the pushed files before a push (the full checks under CI)."
     script: pre-push.py
     stage: pre-push
     always_run: true

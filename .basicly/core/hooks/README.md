@@ -56,7 +56,7 @@ module docstring, and gated by `.scripts/docs_claims.py`.
 | `commit-msg-script` | `commit-msg` | `git` | [`commit-msg.py`](commit-msg.py) | Validate conventional commit message format. |
 | `tracker-commit-msg-script` | `commit-msg` | `git` | [`tracker-commit-msg.py`](tracker-commit-msg.py) | Validate that a commit message references an issue id the tracker holds. |
 | `tracker-claim-script` | `commit-msg` | `git` | [`tracker-claim.py`](tracker-claim.py) | Refuse a commit that changes files outside the ledger unless the committer holds a named record in progress. In a repository with no record, a commit with only the files that `basicly install` wrote passes. |
-| `pre-push-script` | `pre-push` | `git` | [`pre-push.py`](pre-push.py) | Run the fast checks for the pushed files before a push (the full checks under CI), and refuse a push that would race a landing. |
+| `pre-push-script` | `pre-push` | `git` | [`pre-push.py`](pre-push.py) | Run the fast checks for the pushed files before a push (the full checks under CI). |
 | `protect-generated` | `pretooluse` | `claude` | [`guard.py`](guard.py) | Block agent edits to basicly-generated files (Claude Code PreToolUse hook). |
 | `unsplit-loop-guard` | `pretooluse` | `claude` | [`guard.py`](guard.py) | Refuse a for-loop over an unsplit scalar (Claude Code PreToolUse hook, basicly-m2g3). |
 | `pipe-status-guard` | `pretooluse` | `claude` | [`guard.py`](guard.py) | Refuse reading a pipeline's exit status when a filter ends it (PreToolUse, xkqxp9). |

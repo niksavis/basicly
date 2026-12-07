@@ -23,39 +23,6 @@ def load(name: str) -> ModuleType:
     return module
 
 
-@pytest.mark.parametrize("result", [0, 1, 2, 125])
-def test_engine_failure_is_final_and_only_unavailable_engine_falls_back(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, result: int
-) -> None:
-    hook = load("pre-push")
-    monkeypatch.setenv("CI", "true")
-    calls: list[str] = []
-    (tmp_path / "basicly.toml").write_text("[verify]\ncache = true\n")
-    monkeypatch.setattr(hook, "project_root", lambda: tmp_path)
-    monkeypatch.setattr(hook, "ledger_write_in_flight", lambda _: False)
-    monkeypatch.setattr(hook, "cache_savings", lambda _: 10)
-    monkeypatch.setattr(
-        hook.subprocess, "run", lambda *a, **_kw: subprocess.CompletedProcess(a[0], result)
-    )
-    monkeypatch.setattr(hook, "run_checks", lambda *_a: calls.append("native") or 0)
-    assert hook.main() == (0 if result == 125 else result)
-    assert calls == (["native"] if result == 125 else [])
-
-
-@pytest.mark.parametrize("enabled", [False, True])
-def test_no_profitable_cache_does_not_start_engine(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, enabled: bool
-) -> None:
-    hook = load("pre-push")
-    monkeypatch.setenv("CI", "true")
-    (tmp_path / "basicly.toml").write_text(f"[verify]\ncache={str(enabled).lower()}\n")
-    monkeypatch.setattr(hook, "project_root", lambda: tmp_path)
-    monkeypatch.setattr(hook, "ledger_write_in_flight", lambda _: False)
-    monkeypatch.setattr(hook.subprocess, "run", lambda *_a, **_kw: pytest.fail("started engine"))
-    monkeypatch.setattr(hook, "run_checks", lambda *_a: 0)
-    assert hook.main() == 0
-
-
 @pytest.mark.parametrize(
     "overhead, durations, expected",
     [
@@ -136,3 +103,34 @@ def test_engine_overrides_cannot_change_native_push_checks(
     monkeypatch.setattr(config, "load_verify_config", lambda _: settings)
     monkeypatch.setattr(verify, "run_verify", lambda *_a: pytest.fail("ran changed inventory"))
     assert engine.main() == 125
+
+
+@pytest.mark.parametrize("result", [0, 1, 2, 125])
+def test_engine_failure_is_final_and_only_unavailable_engine_falls_back(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, result: int
+) -> None:
+    hook = load("pre-push")
+    monkeypatch.setenv("CI", "true")
+    calls: list[str] = []
+    (tmp_path / "basicly.toml").write_text("[verify]\ncache = true\n")
+    monkeypatch.setattr(hook, "project_root", lambda: tmp_path)
+    monkeypatch.setattr(hook, "cache_savings", lambda _: 10)
+    monkeypatch.setattr(
+        hook.subprocess, "run", lambda *a, **_kw: subprocess.CompletedProcess(a[0], result)
+    )
+    monkeypatch.setattr(hook, "run_checks", lambda *_a: calls.append("native") or 0)
+    assert hook.main() == (0 if result == 125 else result)
+    assert calls == (["native"] if result == 125 else [])
+
+
+@pytest.mark.parametrize("enabled", [False, True])
+def test_no_profitable_cache_does_not_start_engine(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, enabled: bool
+) -> None:
+    hook = load("pre-push")
+    monkeypatch.setenv("CI", "true")
+    (tmp_path / "basicly.toml").write_text(f"[verify]\ncache={str(enabled).lower()}\n")
+    monkeypatch.setattr(hook, "project_root", lambda: tmp_path)
+    monkeypatch.setattr(hook.subprocess, "run", lambda *_a, **_kw: pytest.fail("started engine"))
+    monkeypatch.setattr(hook, "run_checks", lambda *_a: 0)
+    assert hook.main() == 0

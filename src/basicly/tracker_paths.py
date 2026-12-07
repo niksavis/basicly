@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import importlib.util
+import os
 from pathlib import Path
 from types import ModuleType
 
@@ -36,3 +37,8 @@ def ledger_dir(repo_root: Path) -> Path:
 
 def is_ledger_path(path: str) -> bool:
     return path.startswith(f"{LEDGER_DIR_NAME.as_posix()}/")
+
+
+def records_guard_value(repo_root: Path) -> str:
+    roots = dict.fromkeys(str(path.resolve()) for path in (repo_root, tracker_root(repo_root)))
+    return os.pathsep.join(roots)

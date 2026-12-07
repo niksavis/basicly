@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING
 
-from basicly import cli, scaffold_write
+from basicly import scaffold_write
 from basicly.scaffolds import (
     CONSUMER_CI_WORKFLOW,
     DIST_SOURCE,
@@ -78,76 +78,6 @@ OLD_SCAFFOLD = (
     .replace(" --mode full --ci\n", " --mode full\n")
     .replace('"${msg_file}" || failed=1\n', '"${msg_file}" || failed=1\n' + RECORD_HOOK, 1)
 )
-
-
-def test_an_upgrade_migrates_the_0_46_3_steps_that_read_records(
-    tmp_path: Path, capsys: pytest.CaptureFixture[str]
-) -> None:
-    workflow = tmp_path / ".github" / "workflows" / "basicly-gates.yml"
-    workflow.parent.mkdir(parents=True)
-    workflow.write_text(OLD_SCAFFOLD, encoding="utf-8")
-
-    assert scaffold_write.write_one(tmp_path, scaffold_write.CI_WORKFLOW_LABEL) is True
-
-    said = capsys.readouterr().out
-    assert workflow.read_text(encoding="utf-8") == CONSUMER_CI_WORKFLOW
-    assert (
-        workflow.with_suffix(workflow.suffix + BACKUP).read_text(encoding="utf-8") == OLD_SCAFFOLD
-    )
-    assert (
-        "Migrated .github/workflows/basicly-gates.yml: removed the tracker-commit-msg.py step"
-        in said
-    )
-    assert "Migrated .github/workflows/basicly-gates.yml: added --ci to verify --mode full" in said
-
-
-def test_a_migration_keeps_the_consumer_own_steps_and_a_second_run_changes_nothing(
-    tmp_path: Path, capsys: pytest.CaptureFixture[str]
-) -> None:
-    workflow = tmp_path / ".github" / "workflows" / "basicly-gates.yml"
-    workflow.parent.mkdir(parents=True)
-    workflow.write_text(OLD_SCAFFOLD + "\n# my own step\n", encoding="utf-8")
-
-    scaffold_write.write_one(tmp_path, scaffold_write.CI_WORKFLOW_LABEL)
-    capsys.readouterr()
-    scaffold_write.write_one(tmp_path, scaffold_write.CI_WORKFLOW_LABEL)
-
-    assert workflow.read_text(encoding="utf-8") == CONSUMER_CI_WORKFLOW + "\n# my own step\n"
-    assert "left unchanged" in capsys.readouterr().out
-
-
-def test_a_dry_run_migration_writes_nothing(
-    tmp_path: Path, capsys: pytest.CaptureFixture[str]
-) -> None:
-    workflow = tmp_path / ".github" / "workflows" / "basicly-gates.yml"
-    workflow.parent.mkdir(parents=True)
-    workflow.write_text(OLD_SCAFFOLD, encoding="utf-8")
-
-    scaffold_write.write_one(tmp_path, scaffold_write.CI_WORKFLOW_LABEL, dry_run=True)
-
-    assert workflow.read_text(encoding="utf-8") == OLD_SCAFFOLD
-    assert "Would migrate" in capsys.readouterr().out
-
-
-def test_install_refuses_a_workflow_that_reads_records_in_a_shape_it_cannot_migrate(
-    tmp_path: Path, capsys: pytest.CaptureFixture[str]
-) -> None:
-    workflow = tmp_path / ".github" / "workflows" / "basicly-gates.yml"
-    workflow.parent.mkdir(parents=True)
-    odd = OLD_SCAFFOLD.replace(
-        '"${msg_file}" || failed=1\n' + RECORD_HOOK,
-        '"${msg_file}" || failed=1\n' + RECORD_HOOK.replace("|| failed=1", "|| exit 1"),
-    )
-    workflow.write_text(odd, encoding="utf-8")
-
-    assert cli._scaffold_consumer_files(tmp_path, force=frozenset()) is False
-
-    err = capsys.readouterr().err
-    assert workflow.read_text(encoding="utf-8") == odd
-    assert not workflow.with_suffix(workflow.suffix + BACKUP).exists()
-    assert ".github/workflows/basicly-gates.yml:" in err
-    assert "runs the record-existence hook" in err
-    assert "fix: remove the line" in err
 
 
 def test_the_overwrite_flag_still_replaces_a_workflow_that_refuses_migration(
@@ -263,23 +193,3 @@ def test_upgrade_adds_runtime_setup_without_replacing_consumer_ci_steps(tmp_path
     assert workflow.with_suffix(".yml.basicly-bak").read_text(encoding="utf-8") == original
     scaffold_write.write_one(tmp_path, scaffold_write.CI_WORKFLOW_LABEL)
     assert workflow.read_text(encoding="utf-8") == updated
-
-
-def test_install_refuses_before_any_write_when_the_workflow_cannot_be_migrated(
-    tmp_path: Path, capsys: pytest.CaptureFixture[str], monkeypatch: pytest.MonkeyPatch
-) -> None:
-    workflow = tmp_path / ".github" / "workflows" / "basicly-gates.yml"
-    workflow.parent.mkdir(parents=True)
-    workflow.write_text("        run: uvx basicly tracker ready\n", encoding="utf-8")
-    monkeypatch.chdir(tmp_path)
-
-    code = cli.main(["install"])
-
-    err = capsys.readouterr().err
-    assert code == 1
-    assert sorted(p.relative_to(tmp_path).as_posix() for p in tmp_path.rglob("*")) == [
-        ".github",
-        ".github/workflows",
-        ".github/workflows/basicly-gates.yml",
-    ]
-    assert ".github/workflows/basicly-gates.yml:1: runs a tracker command" in err

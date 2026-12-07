@@ -27,7 +27,6 @@ from . import (
     catalog_profile,
     catalog_verify,
     checkout,
-    ci_records,
     claude_settings,
     claude_user_settings,
     codex_hooks,
@@ -80,6 +79,7 @@ from . import (
     tracker,
     tracker_agent,
     tracker_kit_verbs,
+    tracker_paths,
     tracker_query,
     tracker_write,
     ui,
@@ -503,7 +503,6 @@ def cmd_check(_args: argparse.Namespace) -> int:
     for line in docstring_contradictions(repo_root):
         print(line, file=sys.stderr)
     workflow_problems = [
-        *ci_records.workflow_problems(repo_root),
         *filter(None, [tracker_agent.bootstrap_noqa_drift(repo_root)]),
     ]
     sys.stderr.write("".join(f"{problem}\n" for problem in workflow_problems))
@@ -1801,10 +1800,6 @@ def _install(args: argparse.Namespace) -> int:
     _preflight_tracker(repo_root)
     selection = frozenset(technologies) if technologies else load_technology_selection(repo_root)
     forced = scaffold_write.overwrite_set(repo_root, getattr(args, "overwrite_scaffolds", None))
-    if scaffold_write.CI_WORKFLOW_LABEL not in forced and (
-        refusals := scaffold_write.ci_workflow_refusals(repo_root)
-    ):
-        raise ValueError("\n".join(refusals))
     off, unconfigured = markdownlint.first_install(repo_root, selection, paths.core_root)
     if not dry_run:
         try:
@@ -3500,7 +3495,7 @@ def _ci_refusal(args: argparse.Namespace) -> str:
         return (
             "--ci runs only as `basicly verify --mode full --ci`: CI never records a gate "
             "with --issue, repairs files with --fix or selects --affected checks. "
-            "Run those in the local landing verify."
+            "Run those locally, outside CI."
         )
     if shard := getattr(args, "shard", None):
         try:
@@ -3511,8 +3506,8 @@ def _ci_refusal(args: argparse.Namespace) -> str:
 
 
 def _verify_ci(repo_root: Path, args: argparse.Namespace) -> verify.VerifyReport:
-    os.environ[owned_store.packaged_constant("events", "RECORDS_GUARD")] = ci_records.guard_value(
-        repo_root
+    os.environ[owned_store.packaged_constant("events", "RECORDS_GUARD")] = (
+        tracker_paths.records_guard_value(repo_root)
     )
     config = load_verify_config(repo_root)
     for check in config.for_mode(args.mode):

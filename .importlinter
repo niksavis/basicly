@@ -79,7 +79,7 @@ layers =
     verify_log | install_lane | installed_files
     lefthook_config | lefthook_binary
     lefthook_artifacts
-    automode_trust | base_lock | macos_gate | catalog_routing | catalog_source | catalog_profile | checkout | ci_records | copilot_tools | dropin | integrity | lane_owner | needs_input | plan_record | legacy_hooks | projection | read_cost | redact | review | roles | scaffolds | schema | session | tracker_usage | tree_schema | ui | usage | verify_artifact | verify_cache | write_preflight
+    automode_trust | base_lock | macos_gate | catalog_routing | catalog_source | catalog_profile | checkout | copilot_tools | dropin | integrity | lane_owner | needs_input | plan_record | legacy_hooks | projection | read_cost | redact | review | roles | scaffolds | schema | session | tracker_usage | tree_schema | ui | usage | verify_artifact | verify_cache | write_preflight
     tracker_paths
     verify_receipt
     affected
