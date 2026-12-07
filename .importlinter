@@ -27,7 +27,7 @@ layers =
     loop | release
     release_preview | consumer_proof | release_checks
     claude_user_settings
-    catalog_lint | contention | cost_rollup | curate | health | own_cleanup_run | scaffold_write | tracker_query | tracker_write | user_skills
+    catalog_lint | contention | cost_rollup | curate | health | own_cleanup_run | scaffold_write | tracker_query | tracker_verdict | tracker_write | user_skills
     tracker_board_json
     commit | merge | own_cleanup
     own_backups
