@@ -1,5 +1,3 @@
-# module-size-waiver: cost(basicly-kr7t): one BASELINE and one traversal serve all four
-
 from __future__ import annotations
 
 import argparse
