@@ -1,0 +1,1 @@
+- `basicly cleanup --backups` now lists a bundle whose branch was delivered by a merge commit, when every own commit on the branch (merges excluded) names the record; a fast-forward or unmerged branch stays unlisted, and nothing is deleted (basicly-fo6sga5).
