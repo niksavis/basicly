@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 from types import SimpleNamespace
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Any, cast
 
 from basicly import cli, loop, merge
 
@@ -25,4 +25,4 @@ def test_the_loop_land_step_refuses_with_the_same_route(monkeypatch: pytest.Monk
     monkeypatch.setattr(loop, "_scope_block", lambda *_a: None)
     monkeypatch.setattr(loop, "_blocked", lambda _ctx, reason, **_k: reason)
 
-    assert loop._verify_and_land(SimpleNamespace(), "lane") == merge.LANDING_ROUTE
+    assert loop._verify_and_land(cast("Any", SimpleNamespace()), "lane") == merge.LANDING_ROUTE
