@@ -1,9 +1,9 @@
 from __future__ import annotations
 
+import hashlib
 import importlib.util
 import json
 import os
-import subprocess  # nosec B404
 import sys
 from pathlib import Path
 from typing import Any
@@ -39,6 +39,7 @@ class World:
             tracker_verdict, "_writer", lambda _root: _kit("writers").writer_class(os.environ)
         )
         monkeypatch.setattr(tracker_verdict, "gh", self.gh)
+        monkeypatch.setattr(tracker_verdict, "git_diff", lambda _pr, _view: self.diff)
         monkeypatch.setattr(tracker_verdict, "_record", self.record)
         monkeypatch.setattr(tracker_verdict, "_comment", self.comment)
         monkeypatch.setattr(tracker_verdict.tracker, "holder_name", lambda _root: self.reviewer)
@@ -49,9 +50,12 @@ class World:
     def gh(self, *argv: str) -> str:
         self.calls.append(list(argv))
         if argv[:2] == ("pr", "view"):
-            return json.dumps({"headRefOid": self.head, "commits": self.commits})
-        if argv[:2] == ("pr", "diff"):
-            return self.diff
+            return json.dumps({
+                "headRefOid": self.head,
+                "baseRefOid": "c" * 40,
+                "baseRefName": "main",
+                "commits": self.commits,
+            })
         if argv[:2] == ("run", "list"):
             return json.dumps(self.runs)
         return ""
@@ -96,38 +100,43 @@ def world(monkeypatch: pytest.MonkeyPatch) -> World:
     return World(monkeypatch)
 
 
-def _patch_id(line: str) -> str:
-    done = subprocess.run(  # nosec B603 B607
-        ["git", "patch-id", "--stable"],
-        input=DIFF.format(line),
-        capture_output=True,
-        text=True,
-        check=False,
-        env={key: value for key, value in os.environ.items() if not key.startswith("GIT_")},
-    )
-    return done.stdout.split()[0]
+def _sha(line: str) -> str:
+    return hashlib.sha256(DIFF.format(line).encode("utf-8")).hexdigest()
 
 
-def test_a_verdict_carries_the_patch_id_of_the_pull_request_diff(world: World) -> None:
+def test_a_verdict_carries_the_diff_sha256_of_the_pull_request(world: World) -> None:
     world.verdict("PASS")
 
     (entry,) = world.entries("[verdict] ")
-    assert (entry["patch_id"], entry["head"], entry["reviewer"]) == (
-        _patch_id("new"),
+    assert (entry["diff_sha256"], entry["head"], entry["reviewer"]) == (
+        _sha("new"),
         HEAD_A,
         "reviewer",
     )
 
 
-def test_a_verdict_on_an_older_patch_id_refuses_the_merge(world: World) -> None:
+def test_a_verdict_on_an_older_diff_sha256_refuses_the_merge(world: World) -> None:
     world.verdict("PASS")
     world.pull(HEAD_B, "newer")
 
     with pytest.raises(ValueError, match="verdict is void") as refused:
         world.merge()
 
-    assert _patch_id("new") in str(refused.value)
-    assert _patch_id("newer") in str(refused.value)
+    assert _sha("new") in str(refused.value)
+    assert _sha("newer") in str(refused.value)
+    assert not world.merged()
+
+
+def test_a_whitespace_only_indentation_change_after_the_verdict_refuses_the_merge(
+    world: World,
+) -> None:
+    world.verdict("PASS")
+    world.pull(HEAD_B, "    new")
+
+    with pytest.raises(ValueError, match="verdict is void"):
+        world.merge()
+
+    assert _sha("new") != _sha("    new")
     assert not world.merged()
 
 
@@ -140,7 +149,7 @@ def test_the_merge_writes_a_decision_entry_with_each_field(world: World) -> None
     assert decision == {
         "pr": "7",
         "head": HEAD_A,
-        "patch_id": _patch_id("new"),
+        "diff_sha256": _sha("new"),
         "verdict": "PASS+NOTES",
         "notes": "rename one test",
         "reviewer": "reviewer",

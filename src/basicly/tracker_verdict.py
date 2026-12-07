@@ -2,12 +2,10 @@ from __future__ import annotations
 
 import json
 import os
-import shutil
-import subprocess  # nosec B404
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
-from . import owned_store, tracker, ui
+from . import checkout, gh_cli, owned_store, tracker, ui
 
 if TYPE_CHECKING:
     import argparse
@@ -19,36 +17,38 @@ class GhError(RuntimeError):
     pass
 
 
-def _run(tool: str, argv: list[str], stdin: str | None = None) -> str:
-    found = shutil.which(tool)
-    if found is None:
-        raise GhError(f"{tool} is not on PATH")
-    done = subprocess.run(  # noqa: S603  # nosec B603
-        [found, *argv], input=stdin, capture_output=True, text=True, encoding="utf-8", check=False
-    )
-    if done.returncode != 0:
-        raise GhError(f"{tool} {' '.join(argv[:2])} failed: {done.stderr.strip()}")
-    return done.stdout
-
-
 def gh(*argv: str) -> str:
-    return _run("gh", list(argv))
+    out = gh_cli.run(list(argv))
+    if out is None:
+        raise GhError(f"gh {' '.join(argv[:2])} failed; check gh auth status and the pull request")
+    return out
 
 
-def patch_id(diff: str) -> str:
-    found = _run("git", ["patch-id", "--stable"], stdin=diff).split()
-    if not found:
-        raise GhError("git patch-id found no change in the pull request diff")
-    return found[0]
+def _view(pr: str) -> dict[str, Any]:
+    fields = "headRefOid,baseRefOid,baseRefName,commits"
+    return dict(json.loads(gh("pr", "view", pr, "--json", fields)))
 
 
-def pinned_change(pr: str) -> tuple[str, str, list[dict[str, Any]]]:
-    before = json.loads(gh("pr", "view", pr, "--json", "headRefOid,commits"))
-    patch = patch_id(gh("pr", "diff", pr))
-    after = json.loads(gh("pr", "view", pr, "--json", "headRefOid,commits"))
+def git_diff(pr: str, view: dict[str, Any]) -> str:
+    base = str(view["baseRefName"])
+    checkout.run([
+        "git",
+        "fetch",
+        "--no-tags",
+        "origin",
+        f"refs/heads/{base}",
+        f"refs/pull/{pr}/head",
+    ])
+    return checkout.run(["git", "diff", f"{view['baseRefOid']}...{view['headRefOid']}"]).stdout
+
+
+def pinned_change(rules: Any, pr: str) -> tuple[str, str, list[dict[str, Any]]]:
+    before = _view(pr)
+    fingerprint = rules.fingerprint(git_diff(pr, before))
+    after = _view(pr)
     if after["headRefOid"] != before["headRefOid"]:
-        raise GhError(f"pull request {pr} moved while its patch-id was read; run it again")
-    return before["headRefOid"], patch, list(after.get("commits") or [])
+        raise GhError(f"pull request {pr} moved while its diff was read; run it again")
+    return before["headRefOid"], fingerprint, list(after.get("commits") or [])
 
 
 def _record(repo_root: Path, record: str) -> dict[str, Any]:
@@ -74,12 +74,12 @@ def _writer(repo_root: Path) -> str:
 
 def verdict(repo_root: Path, record: str, pr: str, given: str, notes: str) -> dict[str, Any]:
     rules = _rules(repo_root)
-    head, patch, _ = pinned_change(pr)
+    head, diff_sha256, _ = pinned_change(rules, pr)
     entry = rules.verdict_entry({
         "verdict": given,
         "pr": pr,
         "head": head,
-        "patch_id": patch,
+        "diff_sha256": diff_sha256,
         "reviewer": tracker.holder_name(repo_root),
         "writer": _writer(repo_root),
         "notes": notes,
@@ -90,13 +90,13 @@ def verdict(repo_root: Path, record: str, pr: str, given: str, notes: str) -> di
 
 def merge(repo_root: Path, record: str, pr: str) -> dict[str, Any]:
     rules = _rules(repo_root)
-    head, patch, commits = pinned_change(pr)
+    head, diff_sha256, commits = pinned_change(rules, pr)
     shown = _record(repo_root, record)
     runs = json.loads(
         gh("run", "list", "--commit", head, "--json", "databaseId,name,status,conclusion")
     )
     decision = rules.decide(
-        rules.Change(pr, head, patch, commits, runs),
+        rules.Change(pr, head, diff_sha256, commits, runs),
         shown.get("comment_log") or [],
         str((shown.get("holder") or {}).get("name", "")),
     )
@@ -128,7 +128,9 @@ HANDLERS = {"verdict": cmd_verdict, "merge": cmd_merge}
 
 
 def add_parsers(tracker_sub: Any) -> None:
-    given = tracker_sub.add_parser("verdict", help="Record a verdict on a pull request's patch-id")
+    given = tracker_sub.add_parser(
+        "verdict", help="Record a verdict on the sha256 of a pull request's diff"
+    )
     given.add_argument("record", help="The record id")
     given.add_argument("--pr", required=True, help="The pull request number")
     given.add_argument("--verdict", required=True, help="PASS, PASS+NOTES or FAIL")

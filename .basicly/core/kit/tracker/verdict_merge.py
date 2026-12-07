@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import hashlib
 import json
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
@@ -16,7 +17,13 @@ class RefusedError(ValueError):
     pass
 
 
-ENTRY_KEYS = ("verdict", "pr", "head", "patch_id", "reviewer", "writer", "notes")
+def fingerprint(diff: str) -> str:
+    if not diff.strip():
+        raise RefusedError("the pull request diff is empty; there is no change to judge")
+    return hashlib.sha256(diff.encode("utf-8")).hexdigest()
+
+
+ENTRY_KEYS = ("verdict", "pr", "head", "diff_sha256", "reviewer", "writer", "notes")
 
 
 def verdict_entry(given: Mapping[str, str]) -> dict[str, str]:
@@ -72,31 +79,31 @@ def _green(head: str, runs: Sequence[Mapping[str, Any]]) -> list[str]:
 class Change:
     pr: str
     head: str
-    patch_id: str
+    diff_sha256: str
     commits: Sequence[Mapping[str, Any]]
     runs: Sequence[Mapping[str, Any]]
 
 
 def decide(change: Change, log: Sequence[Mapping[str, Any]], builder: str) -> dict[str, Any]:
-    pr, head, patch_id = change.pr, change.head, change.patch_id
+    pr, head, diff_sha256 = change.pr, change.head, change.diff_sha256
     verdicts = tagged(log, VERDICT_TAG)
     if not verdicts:
         raise RefusedError("the record holds no verdict; run verdict first")
     verdict = verdicts[-1]
-    if verdict.get("patch_id") != patch_id:
+    if verdict.get("diff_sha256") != diff_sha256:
         raise RefusedError(
-            f"the verdict is on patch-id {verdict.get('patch_id')}, but head {head[:12]} has "
-            f"patch-id {patch_id}; the verdict is void, ask for a new one"
+            f"the verdict is on diff sha256 {verdict.get('diff_sha256')}, but head {head[:12]} "
+            f"has diff sha256 {diff_sha256}; the verdict is void, ask for a new one"
         )
     if verdict.get("verdict") not in MERGEABLE:
-        raise RefusedError(f"the verdict on patch-id {patch_id} is {verdict.get('verdict')}")
+        raise RefusedError(f"the verdict on diff sha256 {diff_sha256} is {verdict.get('verdict')}")
     reviewer = str(verdict.get("reviewer", ""))
     _independent(reviewer, builder, change.commits)
     command = ["gh", "pr", "merge", pr, "--merge", "--match-head-commit", head]
     return {
         "pr": pr,
         "head": head,
-        "patch_id": patch_id,
+        "diff_sha256": diff_sha256,
         "verdict": verdict.get("verdict"),
         "notes": verdict.get("notes", ""),
         "reviewer": reviewer,
