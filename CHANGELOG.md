@@ -6,6 +6,8 @@ to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+This release publishes the changes of v0.63.0, which was tagged but never published: its release workflow failed in the tutorial walk, because the first-loop tutorial still expected basicly to land a branch. Read the v0.63.0 section below for the landing core removal and the `basicly.toml` sections to delete. The first-loop tutorial now delivers the change by a pull request and `gh pr merge` (basicly-e4c2nyf). `basicly tracker verdict` and `basicly tracker merge` let a second reviewer record a verdict on the exact diff of a pull request, and merge it only on that verdict with green CI (basicly-p2eti4a.19433).
+
 ## v0.63.0 - 2026-12-07
 
 Delta: v0.62.0..v0.63.0
