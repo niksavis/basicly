@@ -1,1 +1,0 @@
-- `basicly hooks-build` now moves the unread `*.old` files in `.git/hooks` to `.git/hooks/basicly-backup/` and prints each name. A Git hook launcher starts no uv process: with an old-shape `.basicly/lefthook.yml` or no `run-python.sh` it refuses the commit and names `basicly hooks-build`.
