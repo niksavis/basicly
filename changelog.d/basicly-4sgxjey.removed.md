@@ -1,1 +1,0 @@
-- The tracker kit no longer offers `close --landed`; confirm a merged record and close it with `--reason`. The flow view counts records closed as completed. `basicly cleanup --backups` lists only lanes and bundles whose commits are all on upstream, and `basicly usage release` no longer prints landing lines.

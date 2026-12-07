@@ -6,7 +6,15 @@ to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## v0.64.0 - 2026-12-07
+
+Delta: v0.63.1..v0.64.0
+
 This release retires the last readers of the landing artifact that basicly no longer writes (basicly-4sgxjey). The tracker kit no longer offers `close --landed`: confirm a merged record with `confirm --evidence` and close it with `--reason`. The flow view counts records closed as completed. `basicly cleanup --backups` lists only lanes and bundles whose commits are all on upstream and deletes nothing. `basicly usage release` no longer prints landing lines.
+
+### Removed
+
+- The tracker kit no longer offers `close --landed`; confirm a merged record and close it with `--reason`. The flow view counts records closed as completed. `basicly cleanup --backups` lists only lanes and bundles whose commits are all on upstream, and `basicly usage release` no longer prints landing lines. (basicly-4sgxjey)
 
 ## v0.63.1 - 2026-12-07
 
