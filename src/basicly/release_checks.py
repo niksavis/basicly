@@ -140,16 +140,25 @@ def _result_path(root: Path, head: str) -> Path | None:
     return Path(found.strip()) / RESULTS / f"{head}.json" if found else None
 
 
-def _clean_head(root: Path) -> str:
-    head, status = _git(root, "rev-parse", "HEAD"), _git(root, "status", "--porcelain")
-    return head.strip() if head and status == "" else ""
+def _unrecorded(head: str | None, status: str | None) -> str:
+    if not head:
+        return "release-checks: not recorded, the repository has no commit"
+    changed = [line[3:] for line in (status or "").splitlines() if line.strip()]
+    if status is None or not changed:
+        return "release-checks: not recorded, git cannot read the working tree status"
+    extra = f" (and {len(changed) - 1} more)" if len(changed) > 1 else ""
+    return (
+        f"release-checks: not recorded, the working tree has changes: {changed[0]}{extra}; "
+        f"commit them, then run {COMMAND} again"
+    )
 
 
 def record(root: Path, outcome: Outcome) -> str:
-    head = _clean_head(root)
-    path = _result_path(root, head) if head else None
-    if path is None:
-        return "release-checks: not recorded, the working tree is not clean or has no commit"
+    head, status = _git(root, "rev-parse", "HEAD"), _git(root, "status", "--porcelain")
+    path = _result_path(root, head.strip()) if head and status == "" else None
+    if head is None or path is None:
+        return _unrecorded(head, status)
+    head = head.strip()
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(json.dumps({"head": head, "passed": outcome.passed}), encoding="utf-8")
     return f"release-checks: recorded for {head[:12]}"
@@ -162,6 +171,15 @@ def refusal(root: Path) -> str | None:
     path = _result_path(root, head) if head else None
     if path is None or not path.is_file():
         return f"no release-checks run is recorded for HEAD {head[:12]}; {AGAIN}"
-    if not json.loads(path.read_text(encoding="utf-8")).get("passed"):
+    try:
+        saved = json.loads(path.read_text(encoding="utf-8"))
+    except OSError, UnicodeDecodeError, json.JSONDecodeError:
+        saved = None
+    if not isinstance(saved, dict) or not isinstance(saved.get("passed"), bool):
+        return (
+            f"the release-checks result for HEAD {head[:12]} "
+            f"({RESULTS}/{head}.json in the git folder) is unreadable; {AGAIN}"
+        )
+    if not saved["passed"]:
         return f"release-checks failed on HEAD {head[:12]}; fix the cause, then {AGAIN}"
     return None
