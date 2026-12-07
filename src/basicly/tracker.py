@@ -132,8 +132,7 @@ def confirmation_evidence(repo_root: Path, record: str) -> tuple[dict[str, Any],
     return report, closing
 
 
-def landing_of(repo_root: Path, record: str) -> tuple[str, object] | str:
-
+def open_refusal(repo_root: Path, record: str) -> str:
     events = kit(repo_root, "events")
     found, quarantine = events.read_events(present_ledger(repo_root))
     if quarantine:
@@ -141,7 +140,8 @@ def landing_of(repo_root: Path, record: str) -> tuple[str, object] | str:
     state = events.fold(found).records.get(record)
     if state is None:
         return f"closing requires existing record {record}"
-    return str(state.status or ""), state.artifacts.get("landing-verification")
+    status = str(state.status or "")
+    return "" if status == "closed" else f"{record} is {status}, not closed"
 
 
 def readiness(

@@ -60,7 +60,7 @@ def add_parser(subparsers: argparse._SubParsersAction) -> None:
     parser.add_argument(
         "--backups",
         action="store_true",
-        help="With --dry-run: also list own older lane versions and backups of the merged --record",
+        help="With --dry-run: also list own lanes and backups whose commits --record merged",
     )
     parser.add_argument(
         "--end", action="store_true", help="The session ends: also remove its own scratch folders"
@@ -72,7 +72,7 @@ def command(record: str) -> str:
 
 
 def line(item: Item) -> str:
-    chosen = "delete an older version of the merged change" if item.older else "delete"
+    chosen = "delete a merged copy of the change" if item.older else "delete"
     verdict = item.refusal or ("discard after a bundle" if item.bundle else chosen)
     head = f" at {item.head[:12]}" if item.head else ""
     return f"{item.kind} {item.name}{head}: {verdict}"

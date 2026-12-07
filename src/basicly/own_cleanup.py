@@ -186,9 +186,7 @@ def lane_item(ctx: Context, lane: worktree.Session) -> Item:
 
 
 def _older(ctx: Context, lane: worktree.Session) -> bool:
-    return ctx.change is not None and own_backups.is_older_version(
-        ctx.main, ctx.change, lane.name, lane.branch
-    )
+    return ctx.change is not None and own_backups.is_merged_copy(ctx.main, ctx.change, lane.branch)
 
 
 def backup_items(ctx: Context) -> list[Item]:

@@ -4,9 +4,10 @@ from pathlib import Path
 
 import pytest
 
-from basicly import own_cleanup_run, tracker
+from basicly import lane_owner, own_cleanup_run, tracker
 from basicly.checkout import git
 from tests.own_cleanup_fixture import (
+    ENV,
     RECORD,
     branch_exists,
     cleanup,
@@ -30,9 +31,7 @@ def main(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
     repo = make_repo(tmp_path)
     _, head = lane_of_record(repo, "feat-2")
     land(repo, head)
-    landed = git(["rev-parse", "HEAD"], cwd=repo).stdout.strip()
-    landing = {"status": "ci-verified", "lane": "feat-2", "head": landed}
-    monkeypatch.setattr(tracker, "landing_of", lambda _root, _id: ("closed", landing))
+    monkeypatch.setattr(tracker, "open_refusal", lambda _root, _id: "")
     return repo
 
 
@@ -43,30 +42,53 @@ def test_backups_refuses_to_delete_and_changes_nothing(main, tmp_path):
     assert path.exists() and branch_exists(main, "feat")
 
 
-def test_backups_lists_only_older_versions_of_the_merged_record(main, tmp_path):
-    lane_of_record(main, "feat")
+def test_backups_lists_a_fully_merged_lane_of_the_record(main, tmp_path):
+    lines = cleanup(main, tmp_path / "home", backups=True, dry_run=True)
+    assert verdict(lines, "feat-2").endswith(": delete")
+
+
+def test_backups_does_not_list_a_newer_unmerged_attempt_or_another_record(main, tmp_path):
     lane_of_record(main, "feat-3")
     lane_of_record(main, "feat-1", "basicly-other")
     lines = cleanup(main, tmp_path / "home", backups=True, dry_run=True)
-    assert verdict(lines, "feat").endswith("delete an older version of the merged change")
     assert "not merged" in verdict(lines, "feat-3")
     assert "not merged" in verdict(lines, "feat-1")
 
 
+def test_backups_refuses_a_record_that_upstream_does_not_hold(main, tmp_path):
+    with pytest.raises(SystemExit, match=r"holds no commit whose subject ends with"):
+        cleanup_other(main, tmp_path / "home")
+
+
+def cleanup_other(main: Path, home: Path) -> list[str]:
+    lines: list[str] = []
+    options = own_cleanup_run.Options(
+        True, "basicly-other", [], home, False, home.parent / "temp", True
+    )
+    own_cleanup_run.run(main, {"BASICLY_TRACKER_SESSION": "session-own"}, options, lines.append)
+    return lines
+
+
 def test_backups_keeps_everything_of_an_open_record(main, tmp_path, monkeypatch):
-    monkeypatch.setattr(tracker, "landing_of", lambda _root, _id: ("open", None))
+    monkeypatch.setattr(tracker, "open_refusal", lambda _root, _id: f"{_id} is open, not closed")
     with pytest.raises(SystemExit, match="is open, not closed"):
         cleanup(main, tmp_path / "home", backups=True, dry_run=True)
 
 
-def test_backups_deletes_the_older_version_and_its_own_bundle(main, tmp_path, monkeypatch):
+def _bundle(main: Path, home: Path, name: str) -> Path:
+    head = git(["rev-parse", f"harness/{name}"], cwd=main).stdout.strip()
+    target = home / ".local/share/basicly/bundles/repo" / f"harness-{name}-{head[:12]}.bundle"
+    target.parent.mkdir(parents=True, exist_ok=True)
+    git(["bundle", "create", str(target), f"harness/{name}"], cwd=main)
+    lane_owner.record(target, ENV)
+    return target
+
+
+def test_backups_deletes_only_the_bundle_of_a_merged_copy(main, tmp_path, monkeypatch):
     monkeypatch.setattr(own_cleanup_run, "BACKUP_DELETES", True)
     home = tmp_path / "home"
-    lane_of_record(main, "feat")
-    cleanup(main, home, discard=("feat",))
-    bundles = home / ".local/share/basicly/bundles/repo"
-    assert len(list(bundles.glob("*.bundle"))) == 1
-    path, _ = lane_of_record(main, "feat-1")
+    lane_of_record(main, "feat-3")
+    merged, newer = _bundle(main, home, "feat-2"), _bundle(main, home, "feat-3")
     cleanup(main, home, backups=True)
-    assert not path.exists() and not branch_exists(main, "feat-1")
-    assert list(bundles.iterdir()) == []
+    assert not merged.exists()
+    assert newer.exists()
