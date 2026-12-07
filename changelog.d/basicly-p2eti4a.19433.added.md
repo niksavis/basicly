@@ -1,1 +1,0 @@
-- Added `basicly tracker verdict` and `basicly tracker merge`: a reviewer other than the record's holder records a verdict on the sha256 of the pull request's exact diff, and `merge` runs `gh pr merge --merge --match-head-commit` only on a passing verdict for that diff with green CI on the head, then writes a decision comment (basicly-p2eti4a.19433).
