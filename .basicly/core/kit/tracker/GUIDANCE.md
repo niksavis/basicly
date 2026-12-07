@@ -238,13 +238,10 @@ Keep the card and confirmation linked. Record conversations when facts or decisi
    Use `confirm --evidence` to record each exact argv, its observed result and exit code 0.
    Close as completed only after every criterion is confirmed, with the delivered outcome
    in `--reason`. A comment alone does not satisfy completion confirmation.
-4. **Close by landing:** a `task`, `bug` or `chore` that landed with
-   a landing-verification artifact for its commit closes in one call with
-   `close ID --reason TEXT --landed COMMIT --tests JSON`. The record must carry the
-   landing-verification artifact for that commit, and `--tests` maps each criterion to a test
-   file in that commit or to `null`. A `null` opens a follow-up record that asks for a test
-   or a recorded run, and its parent cannot close while that follow-up is open. `close ID --superseded-by RECORD-OR-TAG` closes a
-   replaced record as cancelled.
+4. **Replaced records:** `close ID --superseded-by RECORD-OR-TAG` closes a replaced record
+   as cancelled. The close by landing evidence (`close --landed`) is retired; confirm a
+   merged record and close it with `--reason`. A parent cannot close while a follow-up
+   record that an earlier landing close opened is still open.
 
 Read `show` first. Its `comment_log` gives each comment's `seq`; its `process` report gives
 stored review and confirmation evidence. For an explicit `task`, `bug` or `chore`,

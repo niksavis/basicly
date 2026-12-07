@@ -207,9 +207,6 @@ def close_with(
         raise TrackerCommandError("close names no record")
     resolution = ending.resolution
     extra: dict[str, object] = {}
-    if ending.landed:
-        state = _require(ledger, records[0])
-        extra[closing.landing.FIELD] = closing.evidence(state, ending.landed, ending.tests)
     if ending.superseded_by:
         folded = events.fold(events.read_events(ledger)[0]).records
         extra[closing.SUPERSEDED_FIELD] = closing.superseded(folded, ending.superseded_by)
