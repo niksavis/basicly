@@ -19,7 +19,7 @@ field: every skill root advertises its first body paragraph instead.
 | Skill | Invocation | Technologies | Description |
 | --- | --- | --- | --- |
 | `agent-mail` | `model` | any | Lets local coding agents exchange messages and take locks through a shared mailbox folder. Use for a Codex session and another session that cannot message each other directly. |
-| `best-practices-audit` | `model` | any | Audits skills, instructions, hooks, agents and permissions against the newest vendor docs. Use after a Claude Code release, or when asked if the harness still follows Anthropic guidance. |
+| `best-practices-audit` | `model` | any | Audits skills, instructions, hooks, agents and permissions against the newest vendor docs, and prunes instruction prose that a check could enforce. Use after a Claude Code release, or when asked if the harness still follows Anthropic guidance. |
 | `blast-radius` | `model` | any | Finds what a written change can break outside its diff, names the one fact it is safe because of, and proves that fact by running real code. Use after the diff exists, when a task asks what a change could break or for its blast radius. |
 | `catalog-authoring` | `model` | any | Authors catalog sources in YAML (fragments, output styles, skill.yaml) and projects them. Use before editing a generated file such as SKILL.md, CLAUDE.md or AGENTS.md, or when adding a fragment or output style. |
 | `cli-tools` | `model` | any | Picks the shell tool and its flags: rg, fd, jq, yq, curl, shellcheck, sd, ast-grep, typos, git, uv or tmux. Use to find files that mention a word, list files, read a JSON or YAML field, call an HTTP endpoint or replace text. |
