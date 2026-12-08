@@ -18,7 +18,7 @@ Write one comment for each decision, in this order:
 - **Evidence.** A pointer that someone can open: a commit id, a pull request number, `file:line`, a CI run id or a file path. Never a paragraph.
 - **Result.** The outcome: `tests pass`, `reverted`, `open` or `inconclusive`.
 
-Write a comment at a decision point: a fork you chose, a unit you finished with its check, a revert with its cause, a blocker or a gate you fixed. Do not write one for each command.
+Write a comment at a decision point: a fork you chose, a unit you finished with its check, a revert with its cause, a gate failure you fixed. Do not write one for each command.
 
 ## Start of a run
 

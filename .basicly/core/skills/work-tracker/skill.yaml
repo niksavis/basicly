@@ -3,16 +3,19 @@
 # (MIT, LICENSE.txt). Modified by basicly 2026-12-08: plain English, the trail kept in record comments.
 schema_version: 1
 token_cost:
-  listing: 48
+  listing: 46
 name: work-tracker
 invocation: model
 metadata:
   source: cursor/plugins pstack/skills/show-me-your-work
   source-commit: fed69df5f88e94d4915417e88d6f7c37759625b6
   source-license: MIT, Copyright (c) 2026 Lauren Tan
-description: "Reads, files, claims and closes records in the work tracker and notes each decision on them. Use to plan work, check what is ready, file a bug, or claim a record before work starts."
+  modified-by: basicly 2026-12-08
+description: "Reads, files, claims and closes records in the work tracker and notes each decision. Use to plan work, check what is ready, file a bug, or claim a record before work starts."
 instructions: |
   # Work Tracker
+
+  > Parts adapted from cursor/plugins pstack at fed69df5f88e94d4915417e88d6f7c37759625b6 (MIT, Copyright (c) 2026 Lauren Tan, see `LICENSE.txt`).
 
   Before implementation after a clone or pull, establish persistent tracker memory:
 
