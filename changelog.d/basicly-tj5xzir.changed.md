@@ -1,0 +1,1 @@
+- `basicly check` counts fragments that require an enabled feature, such as the orchestration rules, in their own 10240-byte budget instead of the 4096-byte shared core, so a workspace with orchestration enabled passes while those rules stay always-on and word for word. Consumers without the feature see no change.

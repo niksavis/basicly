@@ -668,7 +668,14 @@ lines and skips a `CLAUDE.md` above 4 MiB. GitHub removed its 4000-character lim
 2026 and documents no size for the file today. Codex enforces `project_doc_max_bytes`,
 32768 by default and configurable, and it counts **bytes** — so the codex cap counts bytes
 and the other two count characters. **A cap breach requires source restructuring, never
-a raised limit or a weakened check.** Route specialist procedures through existing skills
+a raised limit or a weakened check.** One named exception exists, the feature budget. A
+fragment that requires a feature, such as `orchestration`, renders only when the consumer
+enables that feature, and it counts in its own budget of 10240 bytes, apart from the
+4096-byte shared core and the 2048-byte project block. The rendered-file limit grows by the
+feature bytes in use and by nothing else. A consumer without the feature sees no change. A
+council of 3 voters chose this on 2026-12-08 (basicly-tj5xzir: feature-budget 2, keep-limit 1,
+side-file 0), so that the orchestration rules stay always-on and word for word. The feature
+cap is a hard failure, and the exception covers no other text. Route specialist procedures through existing skills
 with explicit triggers shared by all targets; scoped rules alone do not reduce Codex input.
 Account for every prior instruction and test decisions as well as size.
 

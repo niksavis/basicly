@@ -292,7 +292,7 @@ def _load_context(repo_root: Path, paths: ProjectPaths) -> tuple[list[Any], list
 
 
 def _budget_warnings(
-    targets: list[Target], item: PlannedOutput, content: str, repo_root: Path
+    targets: list[Target], item: PlannedOutput, content: str, repo_root: Path, feature: str
 ) -> list[str]:
 
     out: list[str] = []
@@ -301,15 +301,19 @@ def _budget_warnings(
             continue
         where = item.output_path.relative_to(repo_root)
         measured = target.measure(content)
-        if target.max_size_warning and measured > target.max_size_warning:
-            out.append(
-                f"Warning: {where} exceeds {target.max_size_warning} "
-                f"{target.max_size_unit} ({measured})"
-            )
+        size_limit = target.max_size_warning + target.measure(feature)
+        if target.max_size_warning and measured > size_limit:
+            out.append(f"Warning: {where} exceeds {size_limit} {target.max_size_unit} ({measured})")
         lines = content.count("\n") + 1
         if target.max_lines_warning and lines > target.max_lines_warning:
             out.append(f"Warning: {where} exceeds {target.max_lines_warning} lines ({lines})")
     return out
+
+
+def _feature_text(repo_root: Path, paths: ProjectPaths, item: PlannedOutput) -> str:
+    return instruction_limits.feature_text(
+        item, lambda one: _render_planned(repo_root, paths, one), __version__
+    )
 
 
 def _render_planned(repo_root: Path, paths: ProjectPaths, planned: PlannedOutput) -> str:
@@ -438,7 +442,9 @@ def cmd_build(args: argparse.Namespace) -> int:
         if changed:
             changed_count += 1
             ui.say(f"Wrote {item.output_path.relative_to(repo_root)}", style="ok")
-        for line in _budget_warnings(targets, item, content, repo_root):
+        for line in _budget_warnings(
+            targets, item, content, repo_root, _feature_text(repo_root, paths, item)
+        ):
             print(line, file=sys.stderr)
 
     manifest = _build_manifest(rendered, planned, existing_manifest, bool(args.target))
@@ -520,7 +526,9 @@ def cmd_check(_args: argparse.Namespace) -> int:
 
     for item in planned:
         content = _render_planned(repo_root, paths, item)
-        for line in _budget_warnings(targets, item, content, repo_root):
+        for line in _budget_warnings(
+            targets, item, content, repo_root, _feature_text(repo_root, paths, item)
+        ):
             print(line, file=sys.stderr)
         rel_path = item.output_path.relative_to(repo_root).as_posix()
         expected_hash = sha256_of_text(content)

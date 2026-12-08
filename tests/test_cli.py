@@ -923,6 +923,31 @@ def test_cli_check_reports_the_always_on_budget_overrun_build_reports(work_repo:
     assert f"AGENTS.md exceeds {agents_bytes - 1} bytes ({agents_bytes})" in result.stderr
 
 
+def _enable_orchestration(work_repo: Path) -> None:
+    config = work_repo / "basicly.toml"
+    text = config.read_text(encoding="utf-8")
+    if re.search(r"^\[orchestration\]", text, flags=re.MULTILINE):
+        text = re.sub(r"^enabled = false$", "enabled = true", text, count=1, flags=re.MULTILINE)
+    else:
+        text += "\n[orchestration]\nenabled = true\n"
+    config.write_text(text, encoding="utf-8")
+
+
+def test_cli_check_size_warning_counts_the_enabled_feature_text_on_top(work_repo: Path) -> None:
+    _enable_orchestration(work_repo)
+    run_basicly(work_repo, "build")
+    quiet = run_basicly(work_repo, "check")
+    _set_codex_size_cap(work_repo, 1)
+
+    loud = run_basicly(work_repo, "check")
+
+    assert "AGENTS.md exceeds" not in quiet.stderr
+    found = re.search(r"AGENTS\.md exceeds (\d+) bytes \((\d+)\)", loud.stderr)
+    assert found is not None
+    limit, size = int(found.group(1)), int(found.group(2))
+    assert 1 < limit < size
+
+
 def _add_multibyte_fragment(work_repo: Path) -> None:
     target = work_repo / ".basicly-local" / "fragments" / "user" / "project"
     target.mkdir(parents=True, exist_ok=True)

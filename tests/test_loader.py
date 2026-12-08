@@ -50,6 +50,15 @@ def test_unknown_category(tmp_path: Path) -> None:
         load_fragments(tmp_path, {"claude"})
 
 
+def test_a_fragment_that_requires_an_unknown_feature_is_refused(tmp_path: Path) -> None:
+    _wf(
+        tmp_path / "bad.fragment.yaml",
+        "id: bad\ndescription: x\ncategory: design\napplies_to: [all]\nrequires: [anything]",
+    )
+    with pytest.raises(ValidationError, match="requires must list features from: orchestration"):
+        load_fragments(tmp_path, {"claude"})
+
+
 def test_an_unknown_phase_is_refused_with_the_allowed_phases(tmp_path: Path) -> None:
     _wf(
         tmp_path / "bad.fragment.yaml",
