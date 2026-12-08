@@ -1,0 +1,1 @@
+- `plain-english` adds the document modes (tutorial, how-to, reference, explanation), more sentence rules and a list of AI writing patterns to remove, adapted from pstack unslop and technical-writing (MIT, Copyright (c) 2026 Lauren Tan).
