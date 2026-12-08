@@ -28,7 +28,7 @@ role topology is tracked separately by .7 and .10.
 | retention-probe | 2615 | 2615 | Retain specialized instruction-retention probe; no mandatory use in ordinary tasks. |
 | root-cause | 3444 | 3444 | Retain focused diagnosis procedure with observed causes; no automatic specialist dispatch. |
 | session-finish | 4463 | 4628 | Retain handover procedure; make loop use conditional and preserve user-requested live services. |
-| skill-creator | 17121 | 3106 | Split authoring, task evaluation and improvement/tuning. Keep existing evaluator scripts and specialist reference entry links. |
+| skill-creator | 17121 | 3106 | Split authoring, task evaluation and improvement/tuning. Rewritten clean-room in basicly-r83o2ld with its own trigger and benchmark scripts. |
 | test-discipline | 3974 | 3974 | Retain cohesive isolation/regression/control rules; no empty reference layer. |
 | tier-injection | 3977 | 3977 | Retain specialized host dispatch binding capability when delegation is justified; it does not mandate delegation. |
 | validate-as-consumer | 2262 | 2442 | Retain short whole-task consumer procedure; distinguish independent findings from owner repair and avoid automatic phase ceremony. |
