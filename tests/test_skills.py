@@ -110,9 +110,7 @@ def test_with_no_selection_a_technology_skill_follows_its_marker_file(tmp_path: 
 
     sync_skills(tmp_path, roots)
     assert _projected(roots[0]) == ["tool-git"]
-    assert (roots[0] / "python" / "SKILL.md", "excluded by technology selection") not in (
-        check_synced_skills(tmp_path, roots)
-    )
+    assert check_synced_skills(tmp_path, roots) == []
 
     (tmp_path / "pyproject.toml").write_text("[project]\nname = 'x'\n", encoding="utf-8")
     (tmp_path / "package.json").write_text("{}\n", encoding="utf-8")
