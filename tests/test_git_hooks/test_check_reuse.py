@@ -2,11 +2,14 @@ from __future__ import annotations
 
 import importlib.util
 import json
+import os
 import subprocess  # nosec B404
 import sys
 from pathlib import Path
 
 import pytest
+
+from tests import kit_modules
 
 COUNT = (
     "import sys; from pathlib import Path; p = Path(sys.argv[1]); "
@@ -26,6 +29,34 @@ def _runner():
 
 def _git(repo: Path, *args: str) -> None:
     subprocess.run(["git", *args], cwd=repo, check=True, capture_output=True)  # nosec B603 B607
+
+
+def _pre_push(repo: Path, monkeypatch: pytest.MonkeyPatch):
+    path = Path(__file__).resolve().parents[2] / ".basicly" / "core" / "hooks" / "pre-push.py"
+    hook = kit_modules.load(path, "pre_push_reuse_test")
+    monkeypatch.setattr(hook, "project_root", lambda: repo)
+    return hook
+
+
+def _commit(repo: Path, value: int) -> str:
+    (repo / "app.py").write_text(f"VALUE = {value}\n", encoding="utf-8")
+    _git(repo, "add", "-A")
+    _git(repo, "-c", "user.name=t", "-c", "user.email=t@example.invalid", "commit", "-qm", "c")
+    clean = {name: value for name, value in os.environ.items() if not name.startswith("GIT_")}
+    done = subprocess.run(  # nosec B603 B607
+        ["git", "rev-parse", "HEAD"],
+        cwd=repo,
+        check=True,
+        capture_output=True,
+        text=True,
+        env=clean,
+    )
+    return done.stdout.strip()
+
+
+def _push(hook, monkeypatch: pytest.MonkeyPatch, local: str, remote: str) -> int:
+    monkeypatch.setenv("BASICLY_PUSH_REFS", f"refs/heads/main {local} refs/heads/main {remote}\n")
+    return hook.main()
 
 
 @pytest.fixture
@@ -149,4 +180,65 @@ def test_a_check_is_reused_while_its_declared_inputs_are_unchanged(
     (repo / "app.py").write_text("VALUE = 2\n", encoding="utf-8")
     _git(repo, "add", "app.py")
     assert _runner().run_checks(repo, "fast") == 0
+    assert _runs(counter) == 2
+
+
+@pytest.mark.parametrize("inputs", ["", "*.py"])
+def test_a_push_runs_a_check_that_passed_only_before_the_push(
+    repo: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch, inputs: str
+) -> None:
+    counter = tmp_path / "runs"
+    _configure(repo, counter, inputs=inputs)
+    first = _commit(repo, 1)
+    second = _commit(repo, 2)
+    assert _runner().run_checks(repo, "fast", scope_to_diff=True) == 0
+
+    assert _push(_pre_push(repo, monkeypatch), monkeypatch, second, first) == 0
+
+    assert _runs(counter) == 2
+
+
+def test_a_push_of_the_same_range_reuses_its_own_pass(
+    repo: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    counter = tmp_path / "runs"
+    _configure(repo, counter)
+    first = _commit(repo, 1)
+    second = _commit(repo, 2)
+    hook = _pre_push(repo, monkeypatch)
+
+    assert _push(hook, monkeypatch, second, first) == 0
+    assert _push(hook, monkeypatch, second, first) == 0
+
+    assert _runs(counter) == 1
+
+
+def test_a_push_of_another_range_to_the_same_tree_runs_again(
+    repo: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    counter = tmp_path / "runs"
+    _configure(repo, counter)
+    first = _commit(repo, 1)
+    second = _commit(repo, 2)
+    third = _commit(repo, 3)
+    hook = _pre_push(repo, monkeypatch)
+
+    assert _push(hook, monkeypatch, third, second) == 0
+    assert _push(hook, monkeypatch, third, first) == 0
+
+    assert _runs(counter) == 2
+
+
+def test_a_new_branch_without_a_base_is_never_reused(
+    repo: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    counter = tmp_path / "runs"
+    _configure(repo, counter)
+    _commit(repo, 1)
+    second = _commit(repo, 2)
+    hook = _pre_push(repo, monkeypatch)
+
+    assert _push(hook, monkeypatch, second, "0" * 40) == 0
+    assert _push(hook, monkeypatch, second, "0" * 40) == 0
+
     assert _runs(counter) == 2
