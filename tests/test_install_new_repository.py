@@ -112,5 +112,5 @@ def test_an_interrupted_first_install_completes_on_the_next_run(
 
     assert done.returncode == 0, done.stdout + done.stderr
     later = json.loads((repo / ".markdownlint-cli2.jsonc").read_text("utf-8"))["ignores"]
-    assert ".claude/skills/node/**" in set(later) - set(first)
+    assert ".claude/skills/cli-tools/**" in set(later) - set(first)
     assert ".claude/agents/mine.md" not in later
