@@ -228,7 +228,9 @@ def test_the_committed_style_says_what_to_write_not_how_a_screen_draws_it() -> N
     prose = " ".join(body.split())
     assert "Put code, copied output or one command in a code block." in prose
     assert "compares at most 2 attributes of it" in prose
-    position = body.index("Tables compare, lists explain.")
+    position = body.index(
+        "Tables compare, lists hold separate items, a short paragraph explains connected ideas."
+    )
     assert body.index("## Format") < position < body.index("## Evidence")
 
 
