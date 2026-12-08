@@ -1,1 +1,1 @@
-- **Shorter skill descriptions.** 22 descriptions keep their triggers and drop mechanics. A default install's Codex listing drops from 8996 to 7739 characters, 139 over the 7600 budget, and routing rank-1 rises from 90.0% to 92.9% (basicly-uw6i7ek).
+- **Shorter skill descriptions.** 21 descriptions keep their triggers and drop mechanics. A default install's Codex listing drops from 8996 to 7454 characters, under the 7600 budget (basicly-uw6i7ek).
