@@ -135,7 +135,7 @@ python skill only after you select python.
 
 Some skills are opt-in: they ship in the catalog, but an install projects them
 only when `basicly.toml` lists them by name. The opt-in skills are agent-mail,
-harness-client, repair-in-place and retention-probe:
+harness-client, repair-in-place, retention-probe and skill-creator:
 
 ```toml
 [catalog]

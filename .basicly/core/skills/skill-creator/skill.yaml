@@ -10,6 +10,7 @@ token_cost:
   listing: 50
 name: skill-creator
 invocation: model
+opt_in: true
 license: Apache-2.0
 metadata:
   source: anthropics/skills skills/skill-creator

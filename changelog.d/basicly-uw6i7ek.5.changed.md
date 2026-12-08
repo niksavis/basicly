@@ -1,0 +1,1 @@
+- **skill-creator is opt-in.** It recorded no use in 28 days of sessions, so an install projects it only when `[catalog] skills` in `basicly.toml` lists it (basicly-uw6i7ek).
