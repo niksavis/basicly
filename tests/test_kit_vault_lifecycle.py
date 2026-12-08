@@ -5,6 +5,7 @@ import os
 import shlex
 import subprocess
 import sys
+import time
 from pathlib import Path
 from typing import Any
 
@@ -215,9 +216,20 @@ def test_a_vault_ledger_alias_preserves_the_native_protocol_report_and_exit(
     assert native.returncode == alias.returncode == 3, (native.stdout, alias.stdout)
     original, forwarded = _report(native), _report(alias)
     assert set(original) == set(forwarded)
-    original.pop("timing", None)
-    forwarded.pop("timing", None)
-    assert original == forwarded
+    assert _without_timing(original) == _without_timing(forwarded)
+
+
+def _without_timing(report: dict[str, Any]) -> dict[str, Any]:
+    return {key: value for key, value in report.items() if key not in {"timing", "slow"}}
+
+
+def test_the_alias_comparison_ignores_every_field_the_claim_clock_writes() -> None:
+    report: dict[str, Any] = {"record": "acme-1", "timing": {"claim_s": 0.0}}
+
+    cli.claim_timing.add_total(report, time.monotonic() - 1.0)
+
+    assert report["slow"] == ["other_s"]
+    assert _without_timing(report) == {"record": "acme-1"}
 
 
 @pytest.mark.parametrize("form", ["native-comment", "ledger-update"])
