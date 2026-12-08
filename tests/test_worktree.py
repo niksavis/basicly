@@ -464,6 +464,29 @@ def test_provision_deps_selects_commands_by_manifest(
     assert calls == [["uv", "sync"]]
 
 
+def test_provision_deps_removes_a_uv_lock_the_project_does_not_track(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    def fake_uv(_args: list[str], cwd: Path, **_kw: object) -> None:
+        (cwd / "uv.lock").write_text("version = 1\n", encoding="utf-8")
+
+    monkeypatch.setattr(worktree, "run", fake_uv)
+
+    untracked = tmp_path / "untracked"
+    untracked.mkdir()
+    (untracked / "pyproject.toml").write_text("[project]\n", encoding="utf-8")
+    notes = real_provision_deps(untracked)
+    assert not (untracked / "uv.lock").exists()
+    assert notes == [".venv: uv sync (removed the uv.lock it wrote; the project tracks none)"]
+
+    tracked = tmp_path / "tracked"
+    tracked.mkdir()
+    (tracked / "pyproject.toml").write_text("[project]\n", encoding="utf-8")
+    (tracked / "uv.lock").write_text("", encoding="utf-8")
+    assert real_provision_deps(tracked) == [".venv: uv sync"]
+    assert (tracked / "uv.lock").exists()
+
+
 def _node_project(root: Path, lock: str) -> Path:
     root.mkdir(parents=True, exist_ok=True)
     (root / "package.json").write_text("{}\n", encoding="utf-8")

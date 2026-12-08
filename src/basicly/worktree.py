@@ -126,9 +126,15 @@ def provision_node_modules(worktree: Path, donors: Sequence[Path]) -> str:
 def provision_deps(worktree: Path, donors: Sequence[Path] = ()) -> list[str]:
 
     notes: list[str] = []
-    if (worktree / "pyproject.toml").exists() or (worktree / "uv.lock").exists():
+    lock = worktree / "uv.lock"
+    if (worktree / "pyproject.toml").exists() or lock.exists():
+        tracked = lock.exists()
         run(["uv", "sync"], cwd=worktree)
-        notes.append(".venv: uv sync")
+        if not tracked and lock.exists():
+            lock.unlink()
+            notes.append(".venv: uv sync (removed the uv.lock it wrote; the project tracks none)")
+        else:
+            notes.append(".venv: uv sync")
     if (worktree / "package.json").exists():
         notes.append(provision_node_modules(worktree, donors))
     return notes
