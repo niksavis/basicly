@@ -24,8 +24,7 @@ instructions: |
 
   - **One word, one meaning.** A synonym reads as a second thing.
   - **Active voice.** "The gate refused the commit", not "the commit was refused".
-  - **Short sentences.** 20 words or fewer for an instruction, 25 or fewer for a description.
-  - **One idea per sentence.** Do not join two facts with a dash, a colon or a semicolon.
+  - **One fact in each short sentence.** Split a sentence that carries two facts into two sentences, instead of joining them with a dash, a colon or a semicolon. Keep a longer sentence when it carries one fact that needs its words. A hard word limit makes the text choppy.
   - **Keep `a`, `an`, `the` and `that`.** Without them the reader reads the sentence twice.
   - **Three nouns together at most.** "the cost of a lane", not "lane token cost floor".
   - **No idiom, slang or metaphor**, unless this repository defines the term. Idiom does not survive translation.
