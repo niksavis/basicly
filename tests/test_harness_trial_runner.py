@@ -329,3 +329,25 @@ def test_harness_trial_preserves_required_files(tmp_path: Path, damage: bool) ->
     )
     result = load_trial_runner().execute_trial(spec, selected, tmp_path / "one", identity())
     assert result["outcome"] == ("failed" if damage else "passed")
+
+
+@pytest.mark.parametrize("damage", [False, True])
+def test_harness_trial_agent_bytecode_does_not_touch_preserved_sources(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, damage: bool
+) -> None:
+    monkeypatch.delenv("PYTHONDONTWRITEBYTECODE", raising=False)
+    selected = case()
+    selected["files"]["managed/hooked.py"] = "VALUE = 1\n"
+    selected["preserve"] = ["managed"]
+    program = (
+        "import sys; from pathlib import Path; sys.path.insert(0, 'managed'); import hooked; "
+        "Path('value.txt').write_text('after')"
+    )
+    if damage:
+        program += "; Path('managed/hooked.py').write_text('VALUE = 2\\n')"
+    spec = runner.RunnerSpec(
+        "fixture", command=(sys.executable, "-c", program, runner.PROMPT_PLACEHOLDER)
+    )
+    result = load_trial_runner().execute_trial(spec, selected, tmp_path / "one", identity())
+    assert result["outcome"] == ("failed" if damage else "passed")
+    assert not (tmp_path / "one/workspace/managed/__pycache__").exists()
