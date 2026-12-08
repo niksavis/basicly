@@ -1,0 +1,1 @@
+- The `no-comments` skill audits lint and type suppressions, adapted from pstack no-comments (MIT): a suppression of a correctness or safety rule is a defect to fix, one stays only for code you cannot change, and a "do not remove" comment becomes a check or open work before it is deleted.
