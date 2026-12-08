@@ -1,0 +1,1 @@
+- The `root-cause` skill adds the pstack legitimate-state test, rival causes ruled out by runtime evidence, a search for every place with the same fault, and a fix contract for the owner who fixes (adapted from cursor/plugins pstack, MIT).
