@@ -1,6 +1,6 @@
 ---
 name: no-comments
-description: 'Keeps prose comments and docstrings out of code: where a fact goes instead and which tool directives stay. Use when writing a comment or docstring, or when the no-comments gate refuses a commit.'
+description: 'Keeps prose comments and docstrings out of code: where a fact goes instead and which tool directives stay. Use when writing, keeping or deleting a comment, docstring or suppression, or when the no-comments gate refuses a commit.'
 metadata:
   source: cursor/plugins pstack/skills/no-comments
   source-commit: fed69df5f88e94d4915417e88d6f7c37759625b6
