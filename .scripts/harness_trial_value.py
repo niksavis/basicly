@@ -2,6 +2,8 @@ from __future__ import annotations
 
 import hashlib
 import os
+import shutil
+import subprocess  # nosec B404 # Fixed Git argv for the trial pin check.
 from collections.abc import Callable, Iterable, Mapping
 from pathlib import Path
 from typing import Any
@@ -107,3 +109,27 @@ def hidden_score(
         "outcomes": [result["outcome"] for result in results],
         "stderr": [str(result.get("stderr", ""))[-500:] for result in results],
     }
+
+
+def pinned_basicly(environ: Mapping[str, str] = os.environ) -> None:
+    expect = environ.get("TRIAL_EXPECT_BASICLY")
+    if not expect:
+        return
+    found = shutil.which("basicly", path=environ.get("PATH"))
+    if found != expect:
+        raise ValueError(f"basicly on the arm PATH is {found}, not {expect}")
+    tree, _, commit = environ.get("TRIAL_EXPECT_TREE", "").partition("@")
+    git = ["git", "-C", tree]
+    clean = {key: text for key, text in os.environ.items() if not key.startswith("GIT_")}
+    head = subprocess.run(
+        [*git, "rev-parse", "HEAD"], capture_output=True, text=True, check=False, env=clean
+    )
+    dirty = subprocess.run(
+        [*git, "status", "--porcelain", "--untracked-files=no", "--", "src"],
+        capture_output=True,
+        text=True,
+        check=False,
+        env=clean,
+    )
+    if not commit or not head.stdout.startswith(commit) or dirty.stdout.strip():
+        raise ValueError(f"the pinned basicly tree moved from {commit or 'an unnamed commit'}")
