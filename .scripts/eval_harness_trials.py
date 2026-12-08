@@ -12,6 +12,7 @@ from typing import Any
 
 from harness_trial_arms import VALUE_MODES, select_setup
 from harness_trial_models import EFFORT_LEVELS, make_spec, validate_environment
+from harness_trial_permissions import require_permission_parity
 from harness_trial_protocols import configuration_inputs
 from harness_trial_results import summarize
 from harness_trial_runner import execute_trial, schedule, validate_paths
@@ -193,6 +194,7 @@ def run_batch(args: argparse.Namespace) -> list[dict[str, Any]]:
     controls = {
         name: arm_controls(value) for (name, _, _, _), value in zip(loaded, args.arm, strict=True)
     }
+    require_permission_parity(controls)
     modes = {name: mode for name, _, _, mode in loaded}
     value_comparison = any(mode != "guidance" for mode in modes.values())
     fixture_bytes = args.cases.read_bytes()
