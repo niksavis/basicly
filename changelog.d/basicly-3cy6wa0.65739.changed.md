@@ -1,0 +1,1 @@
+- The session-finish skill gains reflect steps, adapted from pstack reflect (MIT): read the session for lasting lessons, keep only those that change a future agent's work, send enforceable ones to the tracker, and wait for approval before a skill edit. (basicly-3cy6wa0.65739)
