@@ -1,0 +1,1 @@
+- The test-discipline skill now covers a failing regression test before a fix, a behavior pin before a refactor, and operations that are safe to run again. The text is adapted from pstack (cursor/plugins at fed69df5, MIT, Copyright (c) 2026 Lauren Tan), and the skill ships its LICENSE.txt.
