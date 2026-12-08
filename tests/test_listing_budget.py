@@ -85,3 +85,20 @@ def test_the_claude_code_remedy_still_offers_disable_model_invocation(tmp_path: 
 
     assert claude.startswith("Claude Code skill listing")
     assert "set disable-model-invocation on a skill that only a person starts" in claude
+
+
+def test_the_listing_counts_only_the_technology_skills_the_install_projects(
+    tmp_path: Path,
+) -> None:
+    for index in range(10):
+        _skill(tmp_path, f"filler-{index:02d}", "x" * 120)
+    _skill(tmp_path, "wsl", "y" * 6000, "technologies: [wsl]\n")
+    (tmp_path / "basicly.toml").write_text(
+        '[catalog]\ntechnologies = ["python"]\n', encoding="utf-8"
+    )
+
+    assert listing_budget.listing_budget_warnings(tmp_path) == []
+
+    (tmp_path / "basicly.toml").write_text('[catalog]\ntechnologies = ["wsl"]\n', encoding="utf-8")
+
+    assert listing_budget.listing_budget_warnings(tmp_path) != []
