@@ -6,7 +6,7 @@ Use this mode for "interrogate", "adversarial review", "challenge this", "stress
 
 ## Frame
 
-The scope is what the user names. Otherwise it is the branch diff from its merge base with the base branch, with the uncommitted changes. State the intent in your own words, from the user's message, the commits and the pull request description. Ask the user when the intent is unclear.
+The scope is what the principal names. Otherwise it is the branch diff from its merge base with the base branch, with the uncommitted changes. State the intent in your own words, from the principal's message, the commits and the pull request description. Ask the principal when the intent is unclear.
 
 ## Fan out
 
