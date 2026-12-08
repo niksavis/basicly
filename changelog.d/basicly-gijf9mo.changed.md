@@ -1,0 +1,1 @@
+- The swarm brief now carries the pstack MIT notice and pin for the recheck rules it adapts.
