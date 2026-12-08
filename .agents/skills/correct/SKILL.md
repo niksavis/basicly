@@ -42,8 +42,10 @@ Read recent commits, reverts, review verdicts, failed gates, lessons (`orch less
 Record each lesson with what enforces it:
 
 ```sh
-orch lesson add --what "WHAT HAPPENED" --requirement "THE RULE" --enforcement "THE CHECK THAT REFUSES IT" --record RECORD-ID
+orch lesson add --scope local --what "WHAT HAPPENED" --requirement "THE RULE" --enforcement "THE CHECK THAT REFUSES IT" --record RECORD-ID
 ```
+
+Give `--scope basicly` when the fix changes a file that basicly install writes, and `--scope local` otherwise.
 
 When the principal corrects a mistake, fix it and record the lesson. When the rule was already there and nothing enforces it, the correction is a repeat. Fix it at the highest level in the same change. Drop a rule once its mistake can no longer happen.
 

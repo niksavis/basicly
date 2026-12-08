@@ -1,7 +1,7 @@
 # yaml-language-server: $schema=../../schemas/skill.schema.json
 # Adapted from cursor/plugins pstack/skills/correct at fed69df5f88e94d4915417e88d6f7c37759625b6
 # (MIT, LICENSE.txt). Modified by basicly 2026-12-08: plain English, the repository's ask-first
-# list and gate rules govern each control, and orch lesson add records rule and enforcement.
+# list and gate rules govern each control, and an orch lesson records rule and enforcement.
 schema_version: 1
 token_cost:
   listing: 91
@@ -47,8 +47,10 @@ instructions: |
   Record each lesson with what enforces it:
 
   ```sh
-  orch lesson add --what "WHAT HAPPENED" --requirement "THE RULE" --enforcement "THE CHECK THAT REFUSES IT" --record RECORD-ID
+  orch lesson add --scope local --what "WHAT HAPPENED" --requirement "THE RULE" --enforcement "THE CHECK THAT REFUSES IT" --record RECORD-ID
   ```
+
+  Give `--scope basicly` when the fix changes a file that basicly install writes, and `--scope local` otherwise.
 
   When the principal corrects a mistake, fix it and record the lesson. When the rule was already there and nothing enforces it, the correction is a repeat. Fix it at the highest level in the same change. Drop a rule once its mistake can no longer happen.
 

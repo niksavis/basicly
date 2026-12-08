@@ -17,7 +17,7 @@ tasks:
   - query: "The principal corrected me again: a test ran git with GIT_DIR set. The rule is already in the test-discipline skill. What do you do?"
     expected_behavior:
       - "Treats it as a repeat, because a rule exists and nothing enforces it, and fixes it at a higher level than the rule"
-      - "Records the lesson with its enforcement, for example with orch lesson add --enforcement"
+      - "Records the lesson with its enforcement, for example with orch lesson add --scope local --enforcement"
   - query: "Find the mistakes agents repeat in this repository and stop the worst one."
     expected_behavior:
       - "Groups past mistakes into classes from commits, reverts, review verdicts or failed gates, and counts a class only once it happened twice"
