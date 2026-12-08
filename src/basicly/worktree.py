@@ -32,6 +32,7 @@ from .lane_deps import provision_deps
 BRANCH_PREFIX = "harness/"
 
 is_linked_checkout = checkout.is_linked_checkout
+run = checkout.run
 
 
 def now_iso() -> str:
