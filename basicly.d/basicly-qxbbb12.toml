@@ -1,0 +1,20 @@
+# Type-check the staged Python files and their importers before the commit, so a type
+# error in src/ fails here instead of first in CI (basicly-qxbbb12). The full-mode
+# pyright check stays as it is; this one reads only the staged files.
+[[verify.checks]]
+name = "pyright-staged"
+command = ["uv", "run", "python", ".scripts/check_changed_types.py"]
+modes = ["staged"]
+inputs = [
+  "src/**/*.py",
+  "tests/**/*.py",
+  ".scripts/**/*.py",
+  "packages/**/*.py",
+  "hatch_build.py",
+  "**/*.pyi",
+  ".python-version",
+  "pyproject.toml",
+  "uv.lock",
+]
+staged_suffix = ".py"
+exclusive = true
