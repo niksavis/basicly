@@ -6,6 +6,14 @@ to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+This release adopts the verification skills of pstack (cursor/plugins at fed69df5, MIT, Copyright (c) 2026 Lauren Tan) into the catalog, adapted to basicly and each with its MIT notice and pin. Four skills are new, nine existing skills gain rules, and catalog lint now measures the Codex skill listing the way Codex does (basicly-2k3ql5a). Each adapted rule keeps a test, gate or hook change ask-first.
+
+- New skills: `correct` stops a mistake that agents repeat, at the highest level that works (basicly-3cy6wa0.30810); `create-verification-skill` writes a project verify skill and proves it once (basicly-3cy6wa0.37278); `maintain-verification-skill` audits that skill against the current app (basicly-3cy6wa0.31186); `blast-radius` proves the one fact a change is safe because of (basicly-c9xv45g).
+- Diagnosis and planning: `root-cause` adds the legitimate-state test and a fix contract (basicly-3cy6wa0.15086); `decompose-plan` orders children so each ends in a checkable state and moves every caller before an old internal API is deleted (basicly-3cy6wa0.67537); `falsify-first` checks a number the agent produced (basicly-3cy6wa0.50273).
+- Proof and review: `validate-as-consumer` checks the real artifact and lands only verified pull requests (basicly-3cy6wa0.33814); `test-discipline` puts the failing regression test before the fix (basicly-3cy6wa0.40332); `swarm` gains an interrogate mode and an inconclusive verdict (basicly-3cy6wa0.68335); `skill-creator` gains a controlled experiment for a skill change (basicly-3cy6wa0.16734); `hill-climb` gains a metric climb (basicly-3cy6wa0.47026).
+- Code and records: `python` adds types that refuse bad states (basicly-3cy6wa0.26332); `work-tracker` adds a decision trail of record comments that are never edited (basicly-3cy6wa0.17338).
+- Fixes: the pre-push hook no longer reuses a check pass for a pushed range it has not checked (basicly-ll7omim); council voters write their own vote files (basicly-o0n60ts); `orch decide` refuses an action whose command is not on PATH (basicly-sog5i3o).
+
 ## v0.65.0 - 2026-12-07
 
 Delta: v0.64.0..v0.65.0
