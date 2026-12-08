@@ -1,1 +1,0 @@
-- The pre-push hook no longer reuses a check pass from an earlier commit or another push for a pushed range it has not checked. The reuse key now carries the pushed range, so a check that scans the pushed commits runs on every new range, and a new branch with no base on the remote never reuses.

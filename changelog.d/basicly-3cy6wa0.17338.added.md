@@ -1,1 +1,0 @@
-- The `work-tracker` skill gains a decision-trail reference, adapted from pstack show-me-your-work (MIT): a long or unattended run writes one comment for each decision on its record, with why, evidence and result, never edits one, and checks the trail against the run before it hands back.

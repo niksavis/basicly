@@ -1,1 +1,0 @@
-- The release-process skill and its procedure now say the same thing about `basicly usage release`: it prints each record's dispatches, agent time and tokens since the previous tag (basicly-ib89fri).

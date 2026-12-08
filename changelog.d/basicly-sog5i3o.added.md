@@ -1,1 +1,0 @@
-- `orch decide` refuses an action line whose first word is not a command on PATH, probes `basicly`, `orch` and `gh` subcommands with `--help` in the checkout of `--repo`, and refuses a merge revert that does not name the kept parent's full id. `orch approve --diff-file FILE --sha256 HEX` takes an exact diff whose text holds angle brackets.
