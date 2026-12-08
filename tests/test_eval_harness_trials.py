@@ -346,3 +346,60 @@ def test_codex_comparisons_support_reviewed_current_models(
     spec = load_driver(monkeypatch).make_spec("codex", model, effort)
     assert spec.model == model
     assert spec.command[-2:] == ("-c", f'model_reasoning_effort="{effort}"')
+
+
+def test_eval_harness_trials_applies_arm_arguments_and_environment_to_the_dispatch_only(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    module = load_driver(monkeypatch)
+    args = arguments(tmp_path)
+    args.dry_run = False
+    (tmp_path / "snapshot.json").write_text(
+        json.dumps({
+            "files": {},
+            "arguments": ["--marker"],
+            "environment": {"TRIAL_MARK": "on", "TRIAL_UNSET": None},
+        })
+    )
+    monkeypatch.setenv("TRIAL_UNSET", "inherited")
+    monkeypatch.delenv("TRIAL_MARK", raising=False)
+    spec = runner.RunnerSpec(
+        "fixture",
+        command=(
+            sys.executable,
+            "-c",
+            "import os, sys; from pathlib import Path; "
+            "assert sys.argv[-1] == '--marker', sys.argv; "
+            "assert os.environ['TRIAL_MARK'] == 'on'; assert 'TRIAL_UNSET' not in os.environ; "
+            "Path('value.txt').write_text('after')",
+            runner.PROMPT_PLACEHOLDER,
+        ),
+    )
+    monkeypatch.setattr(module, "make_spec", lambda *_: spec)
+    reports = module.run_batch(args)
+    assert [report["outcome"] for report in reports] == ["passed"] * 6
+    experiment = json.loads((args.output / "experiment.json").read_text())
+    assert experiment["arm_controls"]["before"]["arguments"] == ["--marker"]
+    assert module.os.environ["TRIAL_UNSET"] == "inherited"
+    assert "TRIAL_MARK" not in module.os.environ
+
+
+@pytest.mark.parametrize(
+    ("payload", "message"),
+    [
+        ({"files": {}, "arguments": ["--model=other"]}, "pinned settings: --model"),
+        ({"files": {}, "arguments": ["--effort", "max"]}, "pinned settings: --effort"),
+        ({"files": {}, "environment": {"CLAUDE_CODE_EFFORT_LEVEL": "max"}}, "pinned settings"),
+        ({"files": {}, "environment": {"lower": "x"}}, "variable names"),
+        ({"files": {}, "arguments": "--tools Bash"}, "list of strings"),
+        ({"mode": "plain", "files": {}, "arguments": ["--tools", "Bash"]}, "value arms"),
+    ],
+)
+def test_eval_harness_trials_refuses_arm_controls_that_change_the_pinned_comparison(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, payload: dict[str, Any], message: str
+) -> None:
+    module = load_driver(monkeypatch)
+    snapshot = tmp_path / "controls.json"
+    snapshot.write_text(json.dumps(payload))
+    with pytest.raises(ValueError, match=message):
+        module.arm_controls(f"arm={snapshot}")

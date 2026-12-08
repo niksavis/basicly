@@ -5,6 +5,7 @@ import hashlib
 import json
 import os
 import platform
+import re
 import shutil
 from pathlib import Path
 from typing import Any
@@ -140,6 +141,36 @@ def validate_trial_location(output: Path) -> None:
             )
 
 
+PINNED_ARGUMENTS = frozenset({"--model", "--effort", "--advisor", "-p", "--print"})
+PINNED_ENVIRONMENT = frozenset({
+    "ANTHROPIC_MODEL",
+    "CLAUDE_CODE_EFFORT_LEVEL",
+    "CLAUDE_CODE_DISABLE_ADVISOR_TOOL",
+    "CODEX_HOME",
+})
+
+
+def arm_controls(value: str) -> dict[str, Any]:
+    payload = json.loads(Path(value.partition("=")[2]).read_bytes())
+    arguments = payload.get("arguments", [])
+    if not isinstance(arguments, list) or any(not isinstance(arg, str) for arg in arguments):
+        raise ValueError("arm arguments must be a list of strings")
+    pinned = sorted({arg.partition("=")[0] for arg in arguments} & PINNED_ARGUMENTS)
+    if pinned:
+        raise ValueError(f"arm arguments cannot change pinned settings: {', '.join(pinned)}")
+    environment = payload.get("environment", {})
+    if not isinstance(environment, dict) or any(
+        not re.fullmatch(r"[A-Z_][A-Z0-9_]*", name) or not (text is None or isinstance(text, str))
+        for name, text in environment.items()
+    ):
+        raise ValueError("arm environment must map variable names to text or null")
+    if pinned := sorted(set(environment) & PINNED_ENVIRONMENT):
+        raise ValueError(f"arm environment cannot change pinned settings: {', '.join(pinned)}")
+    if (arguments or environment) and payload.get("mode", "guidance") != "guidance":
+        raise ValueError("value arms cannot add arguments or environment")
+    return {"arguments": arguments, "environment": environment}
+
+
 def load_arms(values: list[str], family: str) -> list[tuple[str, dict[str, str], str, str]]:
     if family not in {"codex", "claude"}:
         raise ValueError("value comparisons require a native Codex or Claude family")
@@ -159,6 +190,9 @@ def run_batch(args: argparse.Namespace) -> list[dict[str, Any]]:
     validate_trial_location(args.output)
     loaded = load_arms(args.arm, args.family)
     arms = {name: files for name, files, _, _ in loaded}
+    controls = {
+        name: arm_controls(value) for (name, _, _, _), value in zip(loaded, args.arm, strict=True)
+    }
     modes = {name: mode for name, _, _, mode in loaded}
     value_comparison = any(mode != "guidance" for mode in modes.values())
     fixture_bytes = args.cases.read_bytes()
@@ -188,6 +222,7 @@ def run_batch(args: argparse.Namespace) -> list[dict[str, Any]]:
         if value_comparison
         else "guidance snapshot comparison; not a whole-harness speed claim",
         "arm_modes": modes,
+        "arm_controls": controls,
         "stopping_limits": {"timeout_s": args.timeout, "repetitions": args.repetitions},
         "family": args.family,
         "model": args.model,
@@ -211,6 +246,8 @@ def run_batch(args: argparse.Namespace) -> list[dict[str, Any]]:
             **select_setup(by_id[case_id], modes[arm]),
             "arm_mode": modes[arm],
             "guidance_files": arms[arm],
+            "arm_arguments": controls[arm]["arguments"],
+            "arm_environment": controls[arm]["environment"],
             "configuration_files": [str(path) for path in configuration_files],
         }
         identifier = f"trial-{index:04d}"

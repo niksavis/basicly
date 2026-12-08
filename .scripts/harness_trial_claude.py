@@ -137,6 +137,45 @@ def native_events(
     return raw, events, native
 
 
+def request_shape(session: str | None, sessions: Path | None = None) -> dict[str, Any]:
+    _, events, native = native_events(session, sessions)
+    shapes = {
+        event.get("shapeHash"): event.get("shape")
+        for event in native
+        if event.get("type") == "api-request-shape"
+    }
+    first = next(
+        (event for event in native if event.get("type") == "api-request"),
+        None,
+    )
+    shape = shapes.get(first.get("shapeHash")) if first else None
+    if not isinstance(shape, dict):
+        raise ValueError("native Claude request shape is unavailable")
+    tools = shape.get("tools", [])
+    if not isinstance(tools, list) or any(not isinstance(tool, dict) for tool in tools):
+        raise ValueError("malformed native Claude tool list")
+    commands = [
+        block.get("input", {}).get("command", "")
+        for event in events
+        if event.get("type") == "assistant"
+        for block in (event.get("message", {}).get("content") or [])
+        if isinstance(block, dict)
+        and block.get("type") == "tool_use"
+        and isinstance(block.get("input"), dict)
+    ]
+    return {
+        "tools": [str(tool.get("name")) for tool in tools],
+        "system_chars": len(text_blocks(shape.get("system", []))),
+        "tools_chars": len(json.dumps(tools, sort_keys=True)),
+        "tool_calls": len(commands),
+        "nested_agent_calls": sum(
+            bool(re.search(r"(?:^|[\s;&|(])claude\s+(?:-p|--print)\b", command))
+            for command in commands
+            if isinstance(command, str)
+        ),
+    }
+
+
 def loading_evidence(
     workspace: Path,
     session: str | None,

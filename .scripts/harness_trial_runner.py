@@ -13,8 +13,8 @@ from pathlib import Path, PurePosixPath
 from typing import Any
 from uuid import uuid4
 
-from harness_trial_arms import configure_value_arm
-from harness_trial_claude import run_plain
+from harness_trial_arms import arm_environment, configure_value_arm
+from harness_trial_claude import request_shape, run_plain
 from harness_trial_evidence import save_execution
 from harness_trial_protocols import (
     Checkpoint,
@@ -293,6 +293,24 @@ def _run_trial_agent(
     return result
 
 
+def _dispatch(
+    spec: runner.RunnerSpec,
+    case: dict[str, Any],
+    directory: Path,
+    report: dict[str, Any],
+    timeout: float,
+) -> runner.RunResult:
+    with arm_environment(case.get("arm_environment", {})):
+        result = _run_trial_agent(spec, case, directory, report, timeout)
+    save_execution(spec, result, directory, report)
+    if spec.name == "claude" and report.get("session_id"):
+        try:
+            report["request_shape"] = request_shape(report["session_id"])
+        except (OSError, ValueError) as error:
+            report["request_shape"] = {"error": str(error)}
+    return result
+
+
 def _save_acceptance(
     workspace: Path,
     case: dict[str, Any],
@@ -375,9 +393,10 @@ def execute_trial(
         spec = bind_value_arm(spec, workspace, case, report, timeout=timeout)
         preserved = fingerprint(workspace, case.get("preserve", []))
         report["setup_duration_s"] = time.perf_counter() - preparation_started
+        if arguments := case.get("arm_arguments"):
+            spec = dataclasses.replace(spec, command=(*spec.command, *arguments))
         started = time.perf_counter()
-        result = _run_trial_agent(spec, case, directory, report, timeout)
-        save_execution(spec, result, directory, report)
+        result = _dispatch(spec, case, directory, report, timeout)
         if result.executed and not result.handoff:
             _save_acceptance(workspace, case, report, preserved, timeout)
         if result.timed_out:

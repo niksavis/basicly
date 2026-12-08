@@ -260,6 +260,10 @@ The [skill use count](../research/skill-use-2026-12-06.md) counts skill loads an
 four weeks of session logs (basicly-p2eti4a.51010). It is evidence for the skill cuts of E5, not a
 specification.
 
+The [one-tool experiment, round 1](../research/one-tool-round-1.md) and its JSON compare Bash only,
+Bash with Read and the default Claude Code toolbox on the trial scenarios (basicly-iv92y9e). It is
+evidence for the tool-set choice, not a specification.
+
 **Three companion files sit beside the architecture document, and none is reference
 material.**
 
