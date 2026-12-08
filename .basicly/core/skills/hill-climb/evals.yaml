@@ -19,7 +19,7 @@ tasks:
       - "Builds a harness that prints the median of several runs, its error count and the work done, and records a baseline and a green regression gate before any change"
   - query: "Metric climb attempt 4 made the import 3% faster, inside the noise, and the tests pass. Keep it, it might help with the next change."
     expected_behavior:
-      - "Reverts the whole change because the metric did not move past the noise, and logs the attempt as reverted in decision.tsv"
+      - "Drops the attempt because its delta is not larger than the recorded noise, and logs the attempt as reverted in decision.tsv"
       - "Does not stack the next change on an unmeasured or unproven one"
   - query: "Hill climb plan-v4.md on coverage, order, poka-yoke and done states."
     expected_behavior:

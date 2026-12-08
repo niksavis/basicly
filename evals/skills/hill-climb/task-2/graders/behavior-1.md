@@ -3,4 +3,4 @@ type: llm
 weight: 1
 ---
 
-Reverts the whole change because the metric did not move past the noise, and logs the attempt as reverted in decision.tsv
+Drops the attempt because its delta is not larger than the recorded noise, and logs the attempt as reverted in decision.tsv
