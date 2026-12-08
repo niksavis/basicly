@@ -11,7 +11,7 @@ metadata:
   source-license: MIT, Copyright (c) 2026 Lauren Tan
   modified-by: basicly 2026-12-08
 invocation: model
-description: "Summarizes what changed and what is still open. Use to wrap up a session, run a retro or turn session lessons into skill edits. Write only new recovery facts."
+description: "Summarizes what changed and what is still open. Use to wrap up a session, run a retro, or reflect on the session and turn its lessons into skill edits. Write only new recovery facts."
 instructions: |
   # Session Finish
 

@@ -1,6 +1,6 @@
 ---
 name: session-finish
-description: Summarizes what changed and what is still open. Use to wrap up a session, run a retro or turn session lessons into skill edits. Write only new recovery facts.
+description: Summarizes what changed and what is still open. Use to wrap up a session, run a retro, or reflect on the session and turn its lessons into skill edits. Write only new recovery facts.
 metadata:
   source: cursor/plugins pstack (reflect skill)
   source-commit: fed69df5f88e94d4915417e88d6f7c37759625b6
