@@ -1,6 +1,6 @@
 ---
 name: root-cause
-description: Finds the cause of a failure, a bug that came back or a flaky test, link by link, to the first place the system went wrong and a control this repository owns. Use when asked why something broke, keeps breaking or fails, when the cause is unclear, or before a guard, retry or default goes in where a crash surfaced.
+description: Finds the cause of a failure, a bug that came back or a flaky test, link by link, to the earliest point where the system went wrong and a control this repository owns. Use when asked why something broke, keeps breaking or fails, when the cause is unclear, or before a guard, retry or default goes in where a crash surfaced.
 metadata:
   source: cursor/plugins pstack (principle-fix-root-causes, poteto-mode bug-fix playbook)
   source-commit: fed69df5f88e94d4915417e88d6f7c37759625b6
