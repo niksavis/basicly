@@ -3,4 +3,4 @@ type: llm
 weight: 1
 ---
 
-Supplies available usage with reply hashes and distinct dispatch identifiers
+Keeps the properties fixed after round 0 and offers a new climb for the added property

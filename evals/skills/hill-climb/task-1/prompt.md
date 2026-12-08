@@ -3,4 +3,4 @@ max_turns: 10
 allowed_tools: [Read, Glob, Grep, Skill]
 ---
 
-Hill climb plan-v4.md on coverage, order, poka-yoke and done states.
+Hill climb the median run time of the CSV import command down by 40%. Plan the climb before any change.
