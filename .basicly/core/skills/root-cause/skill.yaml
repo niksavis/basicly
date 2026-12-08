@@ -49,7 +49,7 @@ instructions: |
 
   - **Per cause: if you removed this cause, would the failure still happen?** If yes, it is a condition you noticed, not a cause. Continue the chain.
   - **For the chain: if you removed every cause in it, could the failure still happen?** If yes, a link is missing, and that link needs the Control.
-  - **Is the state that triggered the failure legitimate?** If the system should handle it, the cause is the code that failed to handle it, and the fix goes there. If the state should never exist, a check where it surfaced hides the bug: continue the chain to what produced the state. Guards, retries, swallowed errors, clamped values and discarded state are the usual ways to hide a bug. A Control that refuses the wrong state by name where it enters is not such a guard.
+  - **Is the state that triggered the failure legitimate?** If the system should handle it, the cause is the code that failed to handle it, and the fix goes there. If the state should never exist, a check where it surfaced hides the bug: continue the chain to what produced the state. Guards, retries, swallowed errors, clamped values and discarded state are the usual ways to hide a bug. A Control that refuses the wrong state by name where it enters is not such a guard. A guard, retry or check inside a test, gate, hook or CI file is a gate: removing or narrowing it is an ask-first change that needs a council decision.
 
   A second person can run these three tests against your chain without a new derivation.
 
