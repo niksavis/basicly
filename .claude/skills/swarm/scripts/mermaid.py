@@ -48,7 +48,7 @@ def council_diagram(
         lines.append(f'  q --> v{index}["{label(voter)}: {label(state)}"]')
         target = f"o{options.index(vote)}" if vote is not None else "nr"
         lines.append(f"  v{index} --> {target}")
-    decision = f"decision: {winner}" if winner else "decision: none, the user decides"
+    decision = f"decision: {winner}" if winner else "decision: none, the principal decides"
     lines.append(f'  d["{label(decision)}"]')
     if winner:
         lines.append(f"  o{options.index(winner)} ==> d")

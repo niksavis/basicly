@@ -170,7 +170,7 @@ def cmd_tally(args: argparse.Namespace) -> int:
     )
     print_shown(council_diagram(args.dir, votes, options, winner))
     if winner is None:
-        print("\ndecision: none; no option has a majority of all voters, so the user decides")
+        print("\ndecision: none; no option has a majority of all voters, so the principal decides")
         return 2
     print(f"\ndecision: {winner}")
     for report in reports:
@@ -212,7 +212,7 @@ def cmd_climb_init(args: argparse.Namespace) -> int:
 def decide(state: dict) -> str:
     rounds = state["rounds"]
     if rounds and rounds[-1].get("past_stop"):
-        return "stop: this round ran past the stop rule; run another only when the user asks"
+        return "stop: this round ran past the stop rule; run another only when the principal asks"
     if len(rounds) >= CLEAN_ROUNDS and all(r["important"] == 0 for r in rounds[-CLEAN_ROUNDS:]):
         return f"stop: {CLEAN_ROUNDS} rounds in a row with no important finding"
     if len(rounds) >= 2:
@@ -240,7 +240,7 @@ def _round_refusal(state: dict, args: argparse.Namespace, lenses: list[str]) -> 
     if stopped and not args.past_stop:
         return (
             f"the climb has stopped ({decide(state)}); "
-            "add --past-stop only when the user asked for another round"
+            "add --past-stop only when the principal asked for another round"
         )
     if args.past_stop and not stopped:
         return "--past-stop is only for a round after a stop; this climb has not stopped"
