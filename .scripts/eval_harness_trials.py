@@ -12,6 +12,7 @@ from typing import Any
 
 from harness_trial_arms import VALUE_MODES, select_setup
 from harness_trial_models import EFFORT_LEVELS, make_spec, validate_environment
+from harness_trial_permissions import require_permission_parity
 from harness_trial_protocols import configuration_inputs
 from harness_trial_results import summarize
 from harness_trial_runner import execute_trial, schedule, validate_paths
@@ -169,39 +170,6 @@ def arm_controls(value: str) -> dict[str, Any]:
     if (arguments or environment) and payload.get("mode", "guidance") != "guidance":
         raise ValueError("value arms cannot add arguments or environment")
     return {"arguments": arguments, "environment": environment}
-
-
-PERMISSION_FLAGS = frozenset({
-    "--permission-mode",
-    "--permission-prompts",
-    "--allowed-tools",
-    "--allowedTools",
-    "--disallowed-tools",
-    "--disallowedTools",
-    "--dangerously-skip-permissions",
-    "--allow-dangerously-skip-permissions",
-})
-SWITCH_FLAGS = frozenset({"--dangerously-skip-permissions", "--allow-dangerously-skip-permissions"})
-
-
-def permission_flags(arguments: list[str]) -> list[tuple[str, str]]:
-    found = []
-    for index, argument in enumerate(arguments):
-        name, equals, text = argument.partition("=")
-        if name not in PERMISSION_FLAGS:
-            continue
-        if not equals and name not in SWITCH_FLAGS:
-            following = arguments[index + 1 : index + 2]
-            text = following[0] if following and not following[0].startswith("-") else ""
-        found.append((name.replace("Tools", "-tools").lower(), text))
-    return sorted(found)
-
-
-def require_permission_parity(controls: dict[str, dict[str, Any]]) -> None:
-    seen = {name: permission_flags(control["arguments"]) for name, control in controls.items()}
-    if len({tuple(flags) for flags in seen.values()}) > 1:
-        detail = "; ".join(f"{name}: {flags or 'none'}" for name, flags in seen.items())
-        raise ValueError(f"arms must use the same permission flags ({detail})")
 
 
 def load_arms(values: list[str], family: str) -> list[tuple[str, dict[str, str], str, str]]:
