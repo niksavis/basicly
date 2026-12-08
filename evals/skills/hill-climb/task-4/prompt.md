@@ -3,4 +3,4 @@ max_turns: 10
 allowed_tools: [Read, Glob, Grep, Skill]
 ---
 
-Record climb round 2; one of the three reviewers did not reply.
+Round 3 of the climb showed no property rising by a full point; run one more round anyway.

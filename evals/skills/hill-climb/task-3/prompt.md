@@ -3,4 +3,4 @@ max_turns: 10
 allowed_tools: [Read, Glob, Grep, Skill]
 ---
 
-Hill climb the README, and add a new property for tone in round 2.
+Hill climb plan-v4.md on coverage, order, poka-yoke and done states.
