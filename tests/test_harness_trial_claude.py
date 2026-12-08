@@ -284,3 +284,36 @@ def test_claude_plain_run_needs_no_tracker_and_reports_a_timeout(
     assert result.stdout.strip() == "the brief"
     assert result.timed_out is bool(seconds)
     assert result.returncode == (None if seconds else 0)
+
+
+def test_claude_request_shape_reports_the_first_request_tools_and_nested_agents(
+    tmp_path: Path,
+) -> None:
+    sessions = tmp_path / "sessions"
+    path, rows, _ = native_trace(tmp_path / "workspace", sessions, loaded=False)
+    rows[1]["shape"]["tools"] = [{"name": "Bash", "input_schema": {}}]
+    rows.append({
+        "type": "assistant",
+        "message": {
+            "content": [
+                {"type": "tool_use", "name": "Bash", "input": {"command": "ls"}},
+                {"type": "tool_use", "name": "Bash", "input": {"command": "cd x && claude -p hi"}},
+                {"type": "text", "text": "claude -p is not a call"},
+            ]
+        },
+    })
+    path.write_text("\n".join(json.dumps(row) for row in rows))
+    shape = module().request_shape(SESSION, sessions)
+    assert shape["tools"] == ["Bash"]
+    assert shape["system_chars"] == len("Host prompt")
+    assert shape["tools_chars"] == len(json.dumps(rows[1]["shape"]["tools"], sort_keys=True))
+    assert (shape["tool_calls"], shape["nested_agent_calls"]) == (2, 1)
+
+
+def test_claude_request_shape_refuses_a_trace_without_a_request(tmp_path: Path) -> None:
+    sessions = tmp_path / "sessions"
+    path, rows, _ = native_trace(tmp_path / "workspace", sessions, loaded=False)
+    rows[3]["shapeHash"] = "missing"
+    path.write_text("\n".join(json.dumps(row) for row in rows))
+    with pytest.raises(ValueError, match="request shape"):
+        module().request_shape(SESSION, sessions)

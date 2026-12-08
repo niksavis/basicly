@@ -151,3 +151,19 @@ Run the normal Git commit through the installed hooks during acceptance.
 Apply that same finish step to every arm.
 This measures prepared work under that finish protocol.
 It does not measure autonomous task intake or publication.
+
+## Compare tool sets
+
+A guidance snapshot can also carry `arguments` and `environment`.
+The evaluator adds the arguments to the agent command of that arm only.
+It sets each environment variable for that arm's dispatch, and removes a variable whose value is `null`.
+All arms still run in one interleaved batch with the same model, effort, task and graders.
+The evaluator refuses arguments and variables that change the pinned model, effort or advisor.
+
+```json
+{"files": {}, "arguments": ["--tools", "Bash"], "environment": {"CLAUDE_CODE_SESSION_ID": null}}
+```
+
+For Claude, each attempt records `request_shape` from the native trace.
+It holds the tool names of the first request, the size of the system prompt and the tool schemas, the tool call count and the count of nested `claude -p` calls.
+A nested call spends tokens that the parent usage does not report.

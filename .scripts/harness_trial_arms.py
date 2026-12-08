@@ -6,6 +6,8 @@ import json
 import os
 import re
 import tomllib
+from collections.abc import Iterator, Mapping
+from contextlib import contextmanager
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 from uuid import UUID
@@ -16,6 +18,24 @@ if TYPE_CHECKING:
     from basicly import runner
 
 VALUE_MODES = frozenset({"plain", "gates-only", "full-basicly"})
+
+
+@contextmanager
+def arm_environment(changes: Mapping[str, str | None]) -> Iterator[None]:
+    saved = {name: os.environ.get(name) for name in changes}
+    try:
+        for name, value in changes.items():
+            if value is None:
+                os.environ.pop(name, None)
+            else:
+                os.environ[name] = value
+        yield
+    finally:
+        for name, value in saved.items():
+            if value is None:
+                os.environ.pop(name, None)
+            else:
+                os.environ[name] = value
 
 
 def select_setup(case: dict[str, Any], mode: str) -> dict[str, Any]:
