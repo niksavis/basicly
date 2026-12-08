@@ -191,6 +191,7 @@ def lint_catalog(repo_root: Path) -> list[str]:
 
     violations.extend(_check_technology_vocabulary(repo_root))
     violations.extend(_technology_selection_violations(repo_root))
+    violations.extend(_opt_in_skill_violations(repo_root))
 
     violations.extend(_check_skill_spec(repo_root))
 
@@ -349,6 +350,17 @@ def skill_warnings(repo_root: Path) -> list[str]:
                 for match in _DEEP_REF_RE.findall(instructions)
             )
     return warnings
+
+
+def _opt_in_skill_violations(repo_root: Path) -> list[str]:
+    try:
+        definitions = skill_source.discover_skills(repo_root)
+        opted = config.load_opt_in_skills(repo_root)
+    except ValidationError:
+        return []
+    except ValueError as exc:
+        return [f"{config.CONFIG_FILE}: {exc}"]
+    return skills.opt_in_violations(opted, definitions)
 
 
 def _technology_selection_violations(repo_root: Path) -> list[str]:

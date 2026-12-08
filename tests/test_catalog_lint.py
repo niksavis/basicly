@@ -144,6 +144,18 @@ def test_an_unknown_technology_selection_fails_the_lint_as_it_fails_the_install(
     )
 
 
+def test_an_unknown_opt_in_skill_name_fails_the_lint(tmp_path: Path) -> None:
+    root = _catalog(tmp_path)
+    (root / "basicly.toml").write_text('[catalog]\nskills = ["agent-mial"]\n', encoding="utf-8")
+
+    violations = lint_catalog(root)
+
+    assert any(
+        v.startswith("basicly.toml: [catalog] skills names 'agent-mial', which is not an opt-in")
+        for v in violations
+    )
+
+
 def test_flags_unknown_technology_in_hooks_manifest(tmp_path: Path) -> None:
     root = _catalog(tmp_path)
     hooks = root / ".basicly/core/hooks"

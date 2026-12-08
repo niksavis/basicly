@@ -348,7 +348,13 @@ CONFIG_SCHEMA: dict[str, Table] = {
         keys=frozenset({"core_fragments", "overlay_fragments", "targets", "templates", "manifest"})
     ),
     "catalog": Table(
-        keys=frozenset({"technologies", "profile", "rank1_floor", "rank1_floor_high_water"})
+        keys=frozenset({
+            "technologies",
+            "skills",
+            "profile",
+            "rank1_floor",
+            "rank1_floor_high_water",
+        })
     ),
     "worktree": Table(
         keys=frozenset({"base_branch", "concurrency", "append_only_paths"}),
@@ -1121,6 +1127,18 @@ def load_enabled_features(repo_root: Path) -> frozenset[str]:
     if not isinstance(enabled, bool):
         raise ValueError("[orchestration] enabled must be true or false")
     return frozenset({"orchestration"}) if enabled else frozenset()
+
+
+def load_opt_in_skills(repo_root: Path) -> frozenset[str]:
+
+    data = _validated_documents(repo_root).get(CONFIG_FILE) or {}
+    section = data.get("catalog", {})
+    if not isinstance(section, dict) or "skills" not in section:
+        return frozenset()
+    raw = section["skills"]
+    if not isinstance(raw, list) or not all(isinstance(item, str) for item in raw):
+        raise ValueError("[catalog] skills must be a list of skill names")
+    return frozenset(item.strip() for item in raw if item.strip())
 
 
 def load_technology_selection(repo_root: Path) -> frozenset[str] | None:
