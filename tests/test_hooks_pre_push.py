@@ -261,32 +261,36 @@ def test_a_local_push_runs_fast_checks_for_the_pushed_files_only(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     repo, first, second = _repository(tmp_path)
-    calls: list[tuple[str, list[str] | None]] = []
+    calls: list[tuple[str, list[str] | None, str | None]] = []
+    refs = f"refs/heads/main {second} refs/heads/main {first}\n"
     monkeypatch.delenv("CI", raising=False)
     monkeypatch.setattr(hook, "project_root", lambda: repo)
     monkeypatch.setattr(
-        hook, "run_checks", lambda _root, mode, changed: calls.append((mode, changed)) or 0
+        hook,
+        "run_checks",
+        lambda _root, mode, changed, pushed: calls.append((mode, changed, pushed)) or 0,
     )
-    monkeypatch.setattr(
-        hook.sys, "stdin", io.StringIO(f"refs/heads/main {second} refs/heads/main {first}\n")
-    )
+    monkeypatch.setattr(hook.sys, "stdin", io.StringIO(refs))
 
     assert hook.main() == 0
-    assert calls == [("fast", ["tool.py"])]
+    assert calls == [("fast", ["tool.py"], refs)]
 
 
 def test_the_pushed_refs_arrive_through_the_environment_first(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     repo, first, second = _repository(tmp_path)
-    calls: list[list[str] | None] = []
+    calls: list[tuple[list[str] | None, str | None]] = []
+    refs = f"refs/heads/main {second} refs/heads/main {first}\n"
     monkeypatch.delenv("CI", raising=False)
-    monkeypatch.setenv("BASICLY_PUSH_REFS", f"refs/heads/main {second} refs/heads/main {first}\n")
+    monkeypatch.setenv("BASICLY_PUSH_REFS", refs)
     monkeypatch.setattr(hook, "project_root", lambda: repo)
     monkeypatch.setattr(
-        hook, "run_checks", lambda _root, _mode, changed: calls.append(changed) or 0
+        hook,
+        "run_checks",
+        lambda _root, _mode, changed, pushed: calls.append((changed, pushed)) or 0,
     )
     monkeypatch.setattr(hook.sys, "stdin", io.StringIO(""))
 
     assert hook.main() == 0
-    assert calls == [["tool.py"]]
+    assert calls == [(["tool.py"], refs)]
