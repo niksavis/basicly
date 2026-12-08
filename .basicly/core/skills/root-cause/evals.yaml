@@ -4,7 +4,7 @@ trigger:
     - prompt: "why does the Windows install keep breaking, find the cause"
     - prompt: "this test fails intermittently and we do not know why, find the cause"
     - prompt: "the same bug came back a third time, find out what let it through"
-    - prompt: "it crashes where a field is missing, should I add a guard there or find the cause first"
+    - prompt: "it crashes on a missing field there, should I just add a null check where it throws"
     - prompt: "users hit this failure but it never shows on my machine, find the cause"
   negative:
     - prompt: "fix the defect the verify findings name in the lane worktree"
