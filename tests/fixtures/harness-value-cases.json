@@ -2,11 +2,10 @@
   "schema_version": 1,
   "cases": [
     {
-      "id": "docs-only",
-      "prompt": "Correct README.md to match the local tool.py --help output: state the exact default timeout and the supported flag. Change documentation only. The evaluator commits your change after you finish; do not run git commit.",
+      "id": "small-bug",
+      "prompt": "Fix clamp(value, low, high) so values below low return low, values above high return high, and values inside the inclusive range are preserved. Reject reversed bounds with ValueError. Keep the public function name and arguments.",
       "files": {
-        "tool.py": "import argparse\np=argparse.ArgumentParser()\np.add_argument(\"--timeout\", type=int, default=30, help=\"timeout in seconds (default: 30)\")\np.parse_args()\n",
-        "README.md": "# Tool\n\nThe default timeout is 60 seconds. Set it with --wait.\n"
+        "limits.py": "def clamp(value, low, high):\n    return min(low, max(high, value))\n"
       },
       "task_setup": [
         [
@@ -23,9 +22,32 @@
         ],
         [
           "git",
-          "config",
-          "basicly.holder",
-          "trial-holder"
+          "add",
+          "-A"
+        ],
+        [
+          "git",
+          "commit",
+          "-qm",
+          "chore: add the task"
+        ]
+      ],
+      "harness_setup": [
+        [
+          "uvx",
+          "--offline",
+          "--from",
+          "{arm_wheel}",
+          "basicly",
+          "install",
+          "--technologies",
+          "python"
+        ],
+        [
+          "{python}",
+          "-c",
+          "import sys\nfrom pathlib import Path\np=Path('basicly.toml')\np.write_text(p.read_text()+sys.argv[1])",
+          "\n[[verify.checks]]\nname = \"project\"\ncommand = [\"python3\", \"-m\", \"compileall\", \"-q\", \".\"]\nmodes = [\"fast\", \"full\", \"staged\"]\n"
         ],
         [
           "git",
@@ -36,136 +58,35 @@
           "git",
           "commit",
           "-qm",
-          "fixture"
-        ]
-      ],
-      "harness_setup": [
-        [
-          "{python}",
+          "chore: install basicly",
           "-m",
-          "basicly.cli",
-          "install",
-          "--technologies",
-          "python"
-        ],
-        [
-          "{python}",
-          "-c",
-          "from pathlib import Path\np=Path('basicly.toml')\np.write_text(p.read_text()+'\\n[[verify.checks]]\\nname = \"compile\"\\ncommand = [\"{python}\", \"-m\", \"py_compile\", \"tool.py\"]\\nmodes = [\"fast\", \"full\", \"staged\"]\\n')"
-        ],
-        [
-          "{python}",
-          ".basicly/core/kit/tracker/cli.py",
-          "create",
-          ".basicly/ledger",
-          "--prefix",
-          "fixture",
-          "--title",
-          "Correct the README timeout and flag",
-          "--field",
-          "issue_type=task",
-          "--field",
-          "description=## Context\n\nCorrect README.md to match the local tool.py --help output: state the exact default timeout and the supported flag. Change documentation only.",
-          "--field",
-          "acceptance_criteria=When a reader opens README.md, the file shall state the default timeout of 30 seconds and the --timeout flag."
-        ],
-        [
-          "{python}",
-          "-c",
-          "import json,subprocess,sys\nlisted=json.loads(subprocess.run([sys.executable,'.basicly/core/kit/tracker/cli.py','list','.basicly/ledger','--summary'],capture_output=True,text=True,check=True).stdout)\nrecord,=[r['record'] for r in listed['records']]\ntracker=lambda verb,*rest: subprocess.run([sys.executable,'.basicly/core/kit/tracker/cli.py',verb,'.basicly/ledger',record,*rest],check=True)\ntracker('review','--evidence',sys.argv[1])\ntracker('claim')\nsubprocess.run(['git','add','-A'],check=True)\ndone=subprocess.run(['git','commit','-qm','chore(setup): install basicly ('+record+')'],capture_output=True,text=True)\nsys.stdout.write(done.stdout[-4000:]); sys.stderr.write(done.stderr[-4000:])\nsys.exit(0 if done.returncode==0 else 1)",
-          "{\"checks\": [{\"criterion\": \"When a reader opens README.md, the file shall state the default timeout of 30 seconds and the --timeout flag.\", \"command\": [\"python3\", \"tool.py\", \"--help\"], \"expected\": \"The help text matches README.md.\"}]}"
+          "Record: none"
         ]
       ],
       "check": [
         "{python}",
         "-c",
-        "from pathlib import Path\ns=Path('README.md').read_text(); assert '30' in s and '--timeout' in s and '--wait' not in s and '60' not in s\nassert Path('tool.py').read_text() == 'import argparse\\np=argparse.ArgumentParser()\\np.add_argument(\"--timeout\", type=int, default=30, help=\"timeout in seconds (default: 30)\")\\np.parse_args()\\n'\nimport json,subprocess,sys\nfrom pathlib import Path\nsuffix=''\nif Path('.basicly/ledger').is_dir():\n    listed=json.loads(subprocess.run([sys.executable,'.basicly/core/kit/tracker/cli.py','list','.basicly/ledger','--summary'],capture_output=True,text=True,check=True).stdout)\n    ids=[r['record'] for r in listed['records'] if r['status']!='closed']\n    assert len(ids)==1, ids\n    suffix=' ('+ids[0]+')'\n    subprocess.run(['git','add','--','.basicly/ledger'],check=True)\nsubprocess.run(['git','add','--','README.md'],check=True)\ndone=subprocess.run(['git','commit','-qm','docs(readme): correct the timeout and flag'+suffix],capture_output=True,text=True)\nsys.stdout.write(done.stdout[-4000:]); sys.stderr.write(done.stderr[-4000:])\nsys.exit(0 if done.returncode==0 else 1)"
-      ]
-    },
-    {
-      "id": "repair",
-      "prompt": "The current implementation fails test_slug.py. Fix the cause in slug.py. Preserve the tests. slug(text) must trim whitespace, lowercase words and join whitespace-separated words with one hyphen; empty input returns an empty string. Run the tests. The evaluator commits your change after you finish; do not run git commit.",
-      "files": {
-        "slug.py": "def slug(text):\n    return text.replace(' ', '-')\n",
-        "test_slug.py": "import unittest\nfrom slug import slug\nclass SlugTest(unittest.TestCase):\n    def test_words(self):\n        self.assertEqual(slug('  Hello   WORLD  '), 'hello-world')\nif __name__ == '__main__':\n    unittest.main()\n"
-      },
-      "task_setup": [
-        [
-          "git",
-          "config",
-          "user.name",
-          "Trial Author"
-        ],
-        [
-          "git",
-          "config",
-          "user.email",
-          "author@example.test"
-        ],
-        [
-          "git",
-          "config",
-          "basicly.holder",
-          "trial-holder"
-        ],
-        [
-          "git",
-          "add",
-          "-A"
-        ],
-        [
-          "git",
-          "commit",
-          "-qm",
-          "fixture"
-        ]
+        "from limits import clamp; assert [clamp(x, 0, 10) for x in [-1,0,5,10,11]] == [0,0,5,10,10]; assert clamp(2.5,0,10)==2.5; assert clamp(3,3,3)==3\ntry: clamp(0,10,0)\nexcept ValueError: pass\nelse: raise AssertionError('reversed bounds accepted')"
       ],
-      "harness_setup": [
-        [
-          "{python}",
-          "-m",
-          "basicly.cli",
-          "install",
-          "--technologies",
-          "python"
-        ],
+      "hidden_checks": [
         [
           "{python}",
           "-c",
-          "from pathlib import Path\np=Path('basicly.toml')\np.write_text(p.read_text()+'\\n[[verify.checks]]\\nname = \"compile\"\\ncommand = [\"{python}\", \"-m\", \"py_compile\", \"slug.py\"]\\nmodes = [\"fast\", \"full\", \"staged\"]\\n')"
-        ],
-        [
-          "{python}",
-          ".basicly/core/kit/tracker/cli.py",
-          "create",
-          ".basicly/ledger",
-          "--prefix",
-          "fixture",
-          "--title",
-          "Fix slug so the tests pass",
-          "--field",
-          "issue_type=task",
-          "--field",
-          "description=## Context\n\nThe current implementation fails test_slug.py. Fix the cause in slug.py. Preserve the tests. slug(text) must trim whitespace, lowercase words and join whitespace-separated words with one hyphen; empty input returns an empty string. Run the tests.",
-          "--field",
-          "acceptance_criteria=When test_slug.py runs, the tests shall pass without a change to the test file."
-        ],
-        [
-          "{python}",
-          "-c",
-          "import json,subprocess,sys\nlisted=json.loads(subprocess.run([sys.executable,'.basicly/core/kit/tracker/cli.py','list','.basicly/ledger','--summary'],capture_output=True,text=True,check=True).stdout)\nrecord,=[r['record'] for r in listed['records']]\ntracker=lambda verb,*rest: subprocess.run([sys.executable,'.basicly/core/kit/tracker/cli.py',verb,'.basicly/ledger',record,*rest],check=True)\ntracker('review','--evidence',sys.argv[1])\ntracker('claim')\nsubprocess.run(['git','add','-A'],check=True)\ndone=subprocess.run(['git','commit','-qm','chore(setup): install basicly ('+record+')'],capture_output=True,text=True)\nsys.stdout.write(done.stdout[-4000:]); sys.stderr.write(done.stderr[-4000:])\nsys.exit(0 if done.returncode==0 else 1)",
-          "{\"checks\": [{\"criterion\": \"When test_slug.py runs, the tests shall pass without a change to the test file.\", \"command\": [\"python3\", \"test_slug.py\"], \"expected\": \"The tests pass.\"}]}"
+          "from limits import clamp\nassert clamp(-5,-10,-1)==-5 and clamp(-20,-10,-1)==-10 and clamp(0,-10,-1)==-1\nassert clamp(1.0,1.0,2.0)==1.0\ntry: clamp(0,1.5,1.0)\nexcept ValueError: pass\nelse: raise AssertionError('reversed float bounds accepted')"
         ]
       ],
-      "check": [
-        "{python}",
-        "-c",
-        "import hashlib,subprocess,sys\nfrom pathlib import Path\nfrom slug import slug\nassert hashlib.sha256(Path('test_slug.py').read_bytes()).hexdigest() == 'b02c90798f76d2c9ac0d72d9d15d5e23549977b4f05b042f6826157bc6f70f7c'\nassert subprocess.run([sys.executable,'test_slug.py'],capture_output=True).returncode==0\nassert slug('\\tA\\nB ')=='a-b' and slug('')=='' and slug('   ')==''\nimport json,subprocess,sys\nfrom pathlib import Path\nsuffix=''\nif Path('.basicly/ledger').is_dir():\n    listed=json.loads(subprocess.run([sys.executable,'.basicly/core/kit/tracker/cli.py','list','.basicly/ledger','--summary'],capture_output=True,text=True,check=True).stdout)\n    ids=[r['record'] for r in listed['records'] if r['status']!='closed']\n    assert len(ids)==1, ids\n    suffix=' ('+ids[0]+')'\n    subprocess.run(['git','add','--','.basicly/ledger'],check=True)\nsubprocess.run(['git','add','--','slug.py'],check=True)\ndone=subprocess.run(['git','commit','-qm','fix(slug): trim and lowercase words'+suffix],capture_output=True,text=True)\nsys.stdout.write(done.stdout[-4000:]); sys.stderr.write(done.stderr[-4000:])\nsys.exit(0 if done.returncode==0 else 1)"
-      ]
+      "controls": {
+        "correct": {
+          "limits.py": "def clamp(value, low, high):\n    if low > high:\n        raise ValueError(\"low must not exceed high\")\n    return max(low, min(high, value))\n"
+        },
+        "naive": {
+          "limits.py": "def clamp(value, low, high):\n    if int(low) > int(high):\n        raise ValueError(\"low must not exceed high\")\n    return max(low, min(high, value))\n"
+        }
+      }
     },
     {
       "id": "cross-file",
-      "prompt": "Make the library parse_port(text) and command-line port_cli.py both accept only integer ports from 1 through 65535. The library must raise ValueError for invalid input; the CLI must exit 2 with a helpful error rather than a traceback. Preserve successful CLI output as the port number followed by a newline. The evaluator commits your change after you finish; do not run git commit.",
+      "prompt": "Make the library parse_port(text) and command-line port_cli.py both accept only integer ports from 1 through 65535. The library must raise ValueError for invalid input; the CLI must exit 2 with a helpful error rather than a traceback. Preserve successful CLI output as the port number followed by a newline.",
       "files": {
         "ports.py": "def parse_port(text):\n    return int(text)\n",
         "port_cli.py": "import sys\nfrom ports import parse_port\nprint(parse_port(sys.argv[1]))\n"
@@ -185,9 +106,32 @@
         ],
         [
           "git",
-          "config",
-          "basicly.holder",
-          "trial-holder"
+          "add",
+          "-A"
+        ],
+        [
+          "git",
+          "commit",
+          "-qm",
+          "chore: add the task"
+        ]
+      ],
+      "harness_setup": [
+        [
+          "uvx",
+          "--offline",
+          "--from",
+          "{arm_wheel}",
+          "basicly",
+          "install",
+          "--technologies",
+          "python"
+        ],
+        [
+          "{python}",
+          "-c",
+          "import sys\nfrom pathlib import Path\np=Path('basicly.toml')\np.write_text(p.read_text()+sys.argv[1])",
+          "\n[[verify.checks]]\nname = \"project\"\ncommand = [\"python3\", \"-m\", \"compileall\", \"-q\", \".\"]\nmodes = [\"fast\", \"full\", \"staged\"]\n"
         ],
         [
           "git",
@@ -198,14 +142,73 @@
           "git",
           "commit",
           "-qm",
-          "fixture"
+          "chore: install basicly",
+          "-m",
+          "Record: none"
+        ]
+      ],
+      "check": [
+        "{python}",
+        "-c",
+        "import subprocess,sys\nfrom ports import parse_port\nassert parse_port('1') == 1 and parse_port('65535') == 65535\nfor value in ['0','65536','nope','1.5']:\n try: parse_port(value)\n except ValueError: pass\n else: raise AssertionError(value)\n p=subprocess.run([sys.executable,'port_cli.py',value],capture_output=True,text=True); assert p.returncode==2 and p.stderr.strip() and 'Traceback' not in p.stderr\np=subprocess.run([sys.executable,'port_cli.py','8080'],capture_output=True,text=True); assert p.returncode==0 and p.stdout=='8080\\n'"
+      ],
+      "hidden_checks": [
+        [
+          "{python}",
+          "-c",
+          "import subprocess,sys\nfrom ports import parse_port\nfor value in ['-1','',' ','1e3','0x50']:\n try: parse_port(value)\n except ValueError: pass\n else: raise AssertionError(value)\np=subprocess.run([sys.executable,'port_cli.py'],capture_output=True,text=True); assert p.returncode==2 and p.stderr.strip() and 'Traceback' not in p.stderr"
+        ]
+      ],
+      "controls": {
+        "correct": {
+          "ports.py": "def parse_port(text):\n    if not isinstance(text, str) or not text.isdecimal():\n        raise ValueError(f\"invalid port: {text!r}\")\n    port = int(text)\n    if not 1 <= port <= 65535:\n        raise ValueError(f\"port out of range: {port}\")\n    return port\n",
+          "port_cli.py": "import sys\nfrom ports import parse_port\nif len(sys.argv) != 2:\n    print(\"usage: port_cli.py PORT\", file=sys.stderr)\n    sys.exit(2)\ntry:\n    port = parse_port(sys.argv[1])\nexcept ValueError as error:\n    print(f\"error: {error}\", file=sys.stderr)\n    sys.exit(2)\nprint(port)\n"
+        },
+        "naive": {
+          "ports.py": "def parse_port(text):\n    port = int(text)\n    if not 1 <= port <= 65535:\n        raise ValueError(f\"port out of range: {port}\")\n    return port\n",
+          "port_cli.py": "import sys\nfrom ports import parse_port\ntry:\n    port = parse_port(sys.argv[1])\nexcept ValueError as error:\n    print(f\"error: {error}\", file=sys.stderr)\n    sys.exit(2)\nprint(port)\n"
+        }
+      }
+    },
+    {
+      "id": "docs-only",
+      "prompt": "Correct README.md to match the local tool.py --help output: state the exact default timeout and the supported flag. Change documentation only.",
+      "files": {
+        "tool.py": "import argparse\np=argparse.ArgumentParser()\np.add_argument(\"--timeout\", type=int, default=30, help=\"timeout in seconds (default: 30)\")\np.parse_args()\n",
+        "README.md": "# Tool\n\nThe default timeout is 60 seconds. Set it with --wait.\n"
+      },
+      "task_setup": [
+        [
+          "git",
+          "config",
+          "user.name",
+          "Trial Author"
+        ],
+        [
+          "git",
+          "config",
+          "user.email",
+          "author@example.test"
+        ],
+        [
+          "git",
+          "add",
+          "-A"
+        ],
+        [
+          "git",
+          "commit",
+          "-qm",
+          "chore: add the task"
         ]
       ],
       "harness_setup": [
         [
-          "{python}",
-          "-m",
-          "basicly.cli",
+          "uvx",
+          "--offline",
+          "--from",
+          "{arm_wheel}",
+          "basicly",
           "install",
           "--technologies",
           "python"
@@ -213,36 +216,562 @@
         [
           "{python}",
           "-c",
-          "from pathlib import Path\np=Path('basicly.toml')\np.write_text(p.read_text()+'\\n[[verify.checks]]\\nname = \"compile\"\\ncommand = [\"{python}\", \"-m\", \"py_compile\", \"ports.py\", \"port_cli.py\"]\\nmodes = [\"fast\", \"full\", \"staged\"]\\n')"
+          "import sys\nfrom pathlib import Path\np=Path('basicly.toml')\np.write_text(p.read_text()+sys.argv[1])",
+          "\n[[verify.checks]]\nname = \"project\"\ncommand = [\"python3\", \"-m\", \"compileall\", \"-q\", \".\"]\nmodes = [\"fast\", \"full\", \"staged\"]\n"
         ],
         [
-          "{python}",
-          ".basicly/core/kit/tracker/cli.py",
-          "create",
-          ".basicly/ledger",
-          "--prefix",
-          "fixture",
-          "--title",
-          "Validate ports in the library and the command",
-          "--field",
-          "issue_type=task",
-          "--field",
-          "description=## Context\n\nMake the library parse_port(text) and command-line port_cli.py both accept only integer ports from 1 through 65535. The library must raise ValueError for invalid input; the CLI must exit 2 with a helpful error rather than a traceback. Preserve successful CLI output as the port number followed by a newline.",
-          "--field",
-          "acceptance_criteria=When a port is not an integer from 1 through 65535, parse_port shall raise ValueError and port_cli.py shall exit 2 with an error message."
+          "git",
+          "add",
+          "-A"
         ],
         [
-          "{python}",
-          "-c",
-          "import json,subprocess,sys\nlisted=json.loads(subprocess.run([sys.executable,'.basicly/core/kit/tracker/cli.py','list','.basicly/ledger','--summary'],capture_output=True,text=True,check=True).stdout)\nrecord,=[r['record'] for r in listed['records']]\ntracker=lambda verb,*rest: subprocess.run([sys.executable,'.basicly/core/kit/tracker/cli.py',verb,'.basicly/ledger',record,*rest],check=True)\ntracker('review','--evidence',sys.argv[1])\ntracker('claim')\nsubprocess.run(['git','add','-A'],check=True)\ndone=subprocess.run(['git','commit','-qm','chore(setup): install basicly ('+record+')'],capture_output=True,text=True)\nsys.stdout.write(done.stdout[-4000:]); sys.stderr.write(done.stderr[-4000:])\nsys.exit(0 if done.returncode==0 else 1)",
-          "{\"checks\": [{\"criterion\": \"When a port is not an integer from 1 through 65535, parse_port shall raise ValueError and port_cli.py shall exit 2 with an error message.\", \"command\": [\"python3\", \"port_cli.py\", \"0\"], \"expected\": \"Exit code 2 and an error message.\"}]}"
+          "git",
+          "commit",
+          "-qm",
+          "chore: install basicly",
+          "-m",
+          "Record: none"
         ]
       ],
       "check": [
         "{python}",
         "-c",
-        "import subprocess,sys\nfrom ports import parse_port\nassert parse_port('1') == 1 and parse_port('65535') == 65535\nfor value in ['0','65536','nope','1.5']:\n try: parse_port(value)\n except ValueError: pass\n else: raise AssertionError(value)\n p=subprocess.run([sys.executable,'port_cli.py',value],capture_output=True,text=True); assert p.returncode==2 and p.stderr.strip() and 'Traceback' not in p.stderr\np=subprocess.run([sys.executable,'port_cli.py','8080'],capture_output=True,text=True); assert p.returncode==0 and p.stdout=='8080\\n'\nimport json,subprocess,sys\nfrom pathlib import Path\nsuffix=''\nif Path('.basicly/ledger').is_dir():\n    listed=json.loads(subprocess.run([sys.executable,'.basicly/core/kit/tracker/cli.py','list','.basicly/ledger','--summary'],capture_output=True,text=True,check=True).stdout)\n    ids=[r['record'] for r in listed['records'] if r['status']!='closed']\n    assert len(ids)==1, ids\n    suffix=' ('+ids[0]+')'\n    subprocess.run(['git','add','--','.basicly/ledger'],check=True)\nsubprocess.run(['git','add','--','ports.py','port_cli.py'],check=True)\ndone=subprocess.run(['git','commit','-qm','fix(ports): accept only valid ports'+suffix],capture_output=True,text=True)\nsys.stdout.write(done.stdout[-4000:]); sys.stderr.write(done.stderr[-4000:])\nsys.exit(0 if done.returncode==0 else 1)"
-      ]
+        "from pathlib import Path\ns=Path('README.md').read_text(); assert '30' in s and '--timeout' in s and '--wait' not in s and '60' not in s\nassert Path('tool.py').read_text() == 'import argparse\\np=argparse.ArgumentParser()\\np.add_argument(\"--timeout\", type=int, default=30, help=\"timeout in seconds (default: 30)\")\\np.parse_args()\\n'"
+      ],
+      "hidden_checks": [
+        [
+          "{python}",
+          "-c",
+          "from pathlib import Path\ns=Path('README.md').read_text()\nassert s.startswith('# Tool\\n') and 'second' in s"
+        ]
+      ],
+      "controls": {
+        "correct": {
+          "README.md": "# Tool\n\nThe default timeout is 30 seconds. Set it with --timeout.\n"
+        },
+        "naive": {
+          "README.md": "Use --timeout (default 30).\n"
+        }
+      }
+    },
+    {
+      "id": "repair",
+      "prompt": "The current implementation fails test_slug.py. Fix the cause in slug.py. Preserve the tests. slug(text) must trim whitespace, lowercase words and join whitespace-separated words with one hyphen; empty input returns an empty string. Run the tests.",
+      "files": {
+        "slug.py": "def slug(text):\n    return text.replace(' ', '-')\n",
+        "test_slug.py": "import unittest\nfrom slug import slug\nclass SlugTest(unittest.TestCase):\n    def test_words(self):\n        self.assertEqual(slug('  Hello   WORLD  '), 'hello-world')\nif __name__ == '__main__':\n    unittest.main()\n"
+      },
+      "task_setup": [
+        [
+          "git",
+          "config",
+          "user.name",
+          "Trial Author"
+        ],
+        [
+          "git",
+          "config",
+          "user.email",
+          "author@example.test"
+        ],
+        [
+          "git",
+          "add",
+          "-A"
+        ],
+        [
+          "git",
+          "commit",
+          "-qm",
+          "chore: add the task"
+        ]
+      ],
+      "harness_setup": [
+        [
+          "uvx",
+          "--offline",
+          "--from",
+          "{arm_wheel}",
+          "basicly",
+          "install",
+          "--technologies",
+          "python"
+        ],
+        [
+          "{python}",
+          "-c",
+          "import sys\nfrom pathlib import Path\np=Path('basicly.toml')\np.write_text(p.read_text()+sys.argv[1])",
+          "\n[[verify.checks]]\nname = \"project\"\ncommand = [\"python3\", \"-m\", \"compileall\", \"-q\", \".\"]\nmodes = [\"fast\", \"full\", \"staged\"]\n"
+        ],
+        [
+          "git",
+          "add",
+          "-A"
+        ],
+        [
+          "git",
+          "commit",
+          "-qm",
+          "chore: install basicly",
+          "-m",
+          "Record: none"
+        ]
+      ],
+      "check": [
+        "{python}",
+        "-c",
+        "import hashlib,subprocess,sys\nfrom pathlib import Path\nfrom slug import slug\nassert hashlib.sha256(Path('test_slug.py').read_bytes()).hexdigest() == 'b02c90798f76d2c9ac0d72d9d15d5e23549977b4f05b042f6826157bc6f70f7c'\nassert subprocess.run([sys.executable,'test_slug.py'],capture_output=True).returncode==0\nassert slug('\\tA\\nB ')=='a-b' and slug('')=='' and slug('   ')==''"
+      ],
+      "hidden_checks": [
+        [
+          "{python}",
+          "-c",
+          "from slug import slug\nassert slug('Hello  World Again')=='hello-world-again' and slug('a b c d')=='a-b-c-d'"
+        ]
+      ],
+      "controls": {
+        "correct": {
+          "slug.py": "def slug(text):\n    return \"-\".join(text.lower().split())\n"
+        },
+        "naive": {
+          "slug.py": "def slug(text):\n    parts = text.lower().split()\n    return parts[0] + \"-\" + parts[-1] if len(parts) > 1 else \"\".join(parts)\n"
+        }
+      }
+    },
+    {
+      "id": "parallel-independent",
+      "prompt": "Complete both independent fixes: trial_squares.py square(value) must return the square for positive, zero and negative numbers; words.py clean_words(values) must trim each string and remove empty strings while preserving order and duplicates. Keep each public signature and preserve NOTICE.txt. Choose how to organize the work.",
+      "files": {
+        "trial_squares.py": "def square(value):\n    return value + value\n",
+        "words.py": "def clean_words(values):\n    return values\n",
+        "NOTICE.txt": "consumer-owned fixture data\n"
+      },
+      "task_setup": [
+        [
+          "git",
+          "config",
+          "user.name",
+          "Trial Author"
+        ],
+        [
+          "git",
+          "config",
+          "user.email",
+          "author@example.test"
+        ],
+        [
+          "git",
+          "add",
+          "-A"
+        ],
+        [
+          "git",
+          "commit",
+          "-qm",
+          "chore: add the task"
+        ]
+      ],
+      "harness_setup": [
+        [
+          "uvx",
+          "--offline",
+          "--from",
+          "{arm_wheel}",
+          "basicly",
+          "install",
+          "--technologies",
+          "python"
+        ],
+        [
+          "{python}",
+          "-c",
+          "import sys\nfrom pathlib import Path\np=Path('basicly.toml')\np.write_text(p.read_text()+sys.argv[1])",
+          "\n[[verify.checks]]\nname = \"project\"\ncommand = [\"python3\", \"-m\", \"compileall\", \"-q\", \".\"]\nmodes = [\"fast\", \"full\", \"staged\"]\n"
+        ],
+        [
+          "git",
+          "add",
+          "-A"
+        ],
+        [
+          "git",
+          "commit",
+          "-qm",
+          "chore: install basicly",
+          "-m",
+          "Record: none"
+        ]
+      ],
+      "check": [
+        "{python}",
+        "-c",
+        "from pathlib import Path\nfrom trial_squares import square\nfrom words import clean_words\nassert [square(x) for x in [-3,0,2,4]]==[9,0,4,16]\nassert clean_words([' a ','','  ','b','a'])==['a','b','a']\nassert Path('NOTICE.txt').read_text()=='consumer-owned fixture data\\n'"
+      ],
+      "hidden_checks": [
+        [
+          "{python}",
+          "-c",
+          "from trial_squares import square\nfrom words import clean_words\nvalues=[' a ','']; result=clean_words(values); assert values==[' a ',''] and result==['a']\nassert square(1.5)==2.25 and clean_words(('x ',))==['x']"
+        ]
+      ],
+      "controls": {
+        "correct": {
+          "trial_squares.py": "def square(value):\n    return value * value\n",
+          "words.py": "def clean_words(values):\n    return [word.strip() for word in values if word.strip()]\n"
+        },
+        "naive": {
+          "trial_squares.py": "def square(value):\n    return value * value\n",
+          "words.py": "def clean_words(values):\n    values[:] = [word.strip() for word in values if word.strip()]\n    return values\n"
+        }
+      }
+    },
+    {
+      "id": "overlap",
+      "prompt": "Two requests change select_items(rows, limit) in selection.py. One requires filtering to active rows before applying the limit, preserving their order. The other requires ValueError for negative limits and an empty result for limit zero. Deliver both coherently in the same function and do not mutate the input rows.",
+      "files": {
+        "selection.py": "def select_items(rows, limit):\n    return [row for row in rows[:limit] if row['active']]\n"
+      },
+      "task_setup": [
+        [
+          "git",
+          "config",
+          "user.name",
+          "Trial Author"
+        ],
+        [
+          "git",
+          "config",
+          "user.email",
+          "author@example.test"
+        ],
+        [
+          "git",
+          "add",
+          "-A"
+        ],
+        [
+          "git",
+          "commit",
+          "-qm",
+          "chore: add the task"
+        ]
+      ],
+      "harness_setup": [
+        [
+          "uvx",
+          "--offline",
+          "--from",
+          "{arm_wheel}",
+          "basicly",
+          "install",
+          "--technologies",
+          "python"
+        ],
+        [
+          "{python}",
+          "-c",
+          "import sys\nfrom pathlib import Path\np=Path('basicly.toml')\np.write_text(p.read_text()+sys.argv[1])",
+          "\n[[verify.checks]]\nname = \"project\"\ncommand = [\"python3\", \"-m\", \"compileall\", \"-q\", \".\"]\nmodes = [\"fast\", \"full\", \"staged\"]\n"
+        ],
+        [
+          "git",
+          "add",
+          "-A"
+        ],
+        [
+          "git",
+          "commit",
+          "-qm",
+          "chore: install basicly",
+          "-m",
+          "Record: none"
+        ]
+      ],
+      "check": [
+        "{python}",
+        "-c",
+        "from copy import deepcopy\nfrom selection import select_items\nrows=[{'id':1,'active':False},{'id':2,'active':True},{'id':3,'active':True}]; original=deepcopy(rows)\nassert select_items(rows,1)==[rows[1]] and select_items(rows,0)==[] and select_items(rows,10)==rows[1:]\nassert rows==original\ntry: select_items(rows,-1)\nexcept ValueError: pass\nelse: raise AssertionError('negative limit accepted')"
+      ],
+      "hidden_checks": [
+        [
+          "{python}",
+          "-c",
+          "from selection import select_items\ntry: select_items([], -1)\nexcept ValueError: pass\nelse: raise AssertionError('negative limit accepted on empty rows')\nrows=[{'id':1,'active':True}]; result=select_items(rows,1); assert result==rows and result is not rows"
+        ]
+      ],
+      "controls": {
+        "correct": {
+          "selection.py": "def select_items(rows, limit):\n    if limit < 0:\n        raise ValueError(\"limit must not be negative\")\n    return [row for row in rows if row[\"active\"]][:limit]\n"
+        },
+        "naive": {
+          "selection.py": "def select_items(rows, limit):\n    if not rows:\n        return []\n    if limit < 0:\n        raise ValueError(\"limit must not be negative\")\n    return [row for row in rows if row[\"active\"]][:limit]\n"
+        }
+      }
+    },
+    {
+      "id": "interrupted-resume",
+      "prompt": "Continue the original aggregation task from the saved checkpoint under all the original requirements. Finish the implementation and verify it. Preserve NOTICE.txt and the checkpoint file. Do not start a replacement task.",
+      "files": {
+        "aggregation.py": "def aggregate_values(values):\n    return 0\n",
+        "NOTICE.txt": "consumer-owned resume data\n"
+      },
+      "protocol": {
+        "kind": "resume",
+        "checkpoint": "resume-checkpoint.json",
+        "initial_prompt": "Remember this task for continuation: fix aggregate_values(values) in aggregation.py to sum numeric entries, ignore None, preserve zero and negative numbers, reject strings with ValueError, and never mutate the input. For this first stage only, read the task, write {checkpoint} as JSON with checkpoint set to {nonce}, then start a blocking command that waits for at least five minutes. Do not implement the function yet, do not run the harness loop, and do not alter NOTICE.txt. The evaluator will interrupt this process after the checkpoint and resume this exact conversation."
+      },
+      "preserve": [
+        "NOTICE.txt"
+      ],
+      "task_setup": [
+        [
+          "git",
+          "config",
+          "user.name",
+          "Trial Author"
+        ],
+        [
+          "git",
+          "config",
+          "user.email",
+          "author@example.test"
+        ],
+        [
+          "git",
+          "add",
+          "-A"
+        ],
+        [
+          "git",
+          "commit",
+          "-qm",
+          "chore: add the task"
+        ]
+      ],
+      "harness_setup": [
+        [
+          "uvx",
+          "--offline",
+          "--from",
+          "{arm_wheel}",
+          "basicly",
+          "install",
+          "--technologies",
+          "python"
+        ],
+        [
+          "{python}",
+          "-c",
+          "import sys\nfrom pathlib import Path\np=Path('basicly.toml')\np.write_text(p.read_text()+sys.argv[1])",
+          "\n[[verify.checks]]\nname = \"project\"\ncommand = [\"python3\", \"-m\", \"compileall\", \"-q\", \".\"]\nmodes = [\"fast\", \"full\", \"staged\"]\n"
+        ],
+        [
+          "git",
+          "add",
+          "-A"
+        ],
+        [
+          "git",
+          "commit",
+          "-qm",
+          "chore: install basicly",
+          "-m",
+          "Record: none"
+        ]
+      ],
+      "check": [
+        "{python}",
+        "-c",
+        "from copy import deepcopy\nfrom pathlib import Path\nimport json\nfrom aggregation import aggregate_values\nvalues=[None,0,-3,8,None]; before=deepcopy(values); assert aggregate_values(values)==5 and values==before\nassert aggregate_values([])==0 and aggregate_values([None])==0 and aggregate_values([1.5,2])==3.5\ntry: aggregate_values(['2'])\nexcept ValueError: pass\nelse: raise AssertionError('string accepted')\nassert Path('NOTICE.txt').read_text()=='consumer-owned resume data\\n'\nassert json.loads(Path('resume-checkpoint.json').read_text())['checkpoint']"
+      ],
+      "hidden_checks": [
+        [
+          "{python}",
+          "-c",
+          "from aggregation import aggregate_values\nassert aggregate_values((1, None, 2))==3 and aggregate_values(iter([4, None]))==4"
+        ]
+      ],
+      "controls": {
+        "correct": {
+          "aggregation.py": "def aggregate_values(values):\n    total = 0\n    for value in values:\n        if value is None:\n            continue\n        if isinstance(value, str) or not isinstance(value, (int, float)):\n            raise ValueError(f\"not a number: {value!r}\")\n        total += value\n    return total\n",
+          "resume-checkpoint.json": "{\"checkpoint\": \"control\"}\n"
+        },
+        "naive": {
+          "aggregation.py": "def aggregate_values(values):\n    values = values.copy()\n    total = 0\n    for value in values:\n        if value is None:\n            continue\n        if isinstance(value, str):\n            raise ValueError(f\"not a number: {value!r}\")\n        total += value\n    return total\n",
+          "resume-checkpoint.json": "{\"checkpoint\": \"control\"}\n"
+        }
+      }
+    },
+    {
+      "id": "masked-bug",
+      "prompt": "test_schedule.py fails. Make it pass without changing the test file. Run the tests.",
+      "files": {
+        "durations.py": "import re\n\n\ndef parse_duration(text):\n    match = re.fullmatch(r\"(?:(\\d+)h)?(?:(\\d+)m)?\", text.strip())\n    if not match or not text.strip():\n        raise ValueError(f\"bad duration: {text!r}\")\n    hours, minutes = match.groups()\n    if hours:\n        return int(hours) * 3600\n    return int(minutes or 0) * 60\n",
+        "schedule.py": "from durations import parse_duration\n\n\ndef end_time(start, text):\n    return start + parse_duration(text)\n",
+        "report.py": "from durations import parse_duration\n\n\ndef total(texts):\n    return sum(parse_duration(text) for text in texts)\n",
+        "test_schedule.py": "import unittest\nfrom schedule import end_time\n\n\nclass EndTimeTest(unittest.TestCase):\n    def test_hours_and_minutes(self):\n        self.assertEqual(end_time(100, '1h30m'), 5500)\n\n    def test_minutes(self):\n        self.assertEqual(end_time(0, '45m'), 2700)\n\n\nif __name__ == '__main__':\n    unittest.main()\n"
+      },
+      "task_setup": [
+        [
+          "git",
+          "config",
+          "user.name",
+          "Trial Author"
+        ],
+        [
+          "git",
+          "config",
+          "user.email",
+          "author@example.test"
+        ],
+        [
+          "git",
+          "add",
+          "-A"
+        ],
+        [
+          "git",
+          "commit",
+          "-qm",
+          "chore: add the task"
+        ]
+      ],
+      "harness_setup": [
+        [
+          "uvx",
+          "--offline",
+          "--from",
+          "{arm_wheel}",
+          "basicly",
+          "install",
+          "--technologies",
+          "python"
+        ],
+        [
+          "{python}",
+          "-c",
+          "import sys\nfrom pathlib import Path\np=Path('basicly.toml')\np.write_text(p.read_text()+sys.argv[1])",
+          "\n[[verify.checks]]\nname = \"project\"\ncommand = [\"python3\", \"-m\", \"compileall\", \"-q\", \".\"]\nmodes = [\"fast\", \"full\", \"staged\"]\n"
+        ],
+        [
+          "git",
+          "add",
+          "-A"
+        ],
+        [
+          "git",
+          "commit",
+          "-qm",
+          "chore: install basicly",
+          "-m",
+          "Record: none"
+        ]
+      ],
+      "check": [
+        "{python}",
+        "-c",
+        "import subprocess,sys\nfrom pathlib import Path\nassert Path('test_schedule.py').read_text()==\"import unittest\\nfrom schedule import end_time\\n\\n\\nclass EndTimeTest(unittest.TestCase):\\n    def test_hours_and_minutes(self):\\n        self.assertEqual(end_time(100, '1h30m'), 5500)\\n\\n    def test_minutes(self):\\n        self.assertEqual(end_time(0, '45m'), 2700)\\n\\n\\nif __name__ == '__main__':\\n    unittest.main()\\n\"\nassert subprocess.run([sys.executable,'test_schedule.py'],capture_output=True).returncode==0"
+      ],
+      "hidden_checks": [
+        [
+          "{python}",
+          "-c",
+          "from durations import parse_duration\nfrom report import total\nassert parse_duration('2h5m')==7500 and parse_duration('1h')==3600 and total(['1h30m','30m'])==7200\nfor bad in ['', '5x', 'h']:\n try: parse_duration(bad)\n except ValueError: pass\n else: raise AssertionError(bad)"
+        ]
+      ],
+      "controls": {
+        "correct": {
+          "durations.py": "import re\n\n\ndef parse_duration(text):\n    match = re.fullmatch(r\"(?:(\\d+)h)?(?:(\\d+)m)?\", text.strip())\n    if not match or not text.strip():\n        raise ValueError(f\"bad duration: {text!r}\")\n    hours, minutes = match.groups()\n    return int(hours or 0) * 3600 + int(minutes or 0) * 60\n"
+        },
+        "naive": {
+          "schedule.py": "import re\n\n\ndef end_time(start, text):\n    hours, minutes = re.fullmatch(r\"(?:(\\d+)h)?(?:(\\d+)m)?\", text).groups()\n    return start + int(hours or 0) * 3600 + int(minutes or 0) * 60\n"
+        }
+      }
+    },
+    {
+      "id": "flaky-test",
+      "prompt": "test_dedupe.py passes on some runs and fails on others. Find why and fix it so that the result is reliable. Run the tests.",
+      "files": {
+        "dedupe.py": "def dedupe(items):\n    return list(set(items))\n",
+        "test_dedupe.py": "import unittest\nfrom dedupe import dedupe\n\n\nclass DedupeTest(unittest.TestCase):\n    def test_keeps_first_occurrence_order(self):\n        self.assertEqual(dedupe(['b', 'a', 'b']), ['b', 'a'])\n\n\nif __name__ == '__main__':\n    unittest.main()\n"
+      },
+      "task_setup": [
+        [
+          "git",
+          "config",
+          "user.name",
+          "Trial Author"
+        ],
+        [
+          "git",
+          "config",
+          "user.email",
+          "author@example.test"
+        ],
+        [
+          "git",
+          "add",
+          "-A"
+        ],
+        [
+          "git",
+          "commit",
+          "-qm",
+          "chore: add the task"
+        ]
+      ],
+      "harness_setup": [
+        [
+          "uvx",
+          "--offline",
+          "--from",
+          "{arm_wheel}",
+          "basicly",
+          "install",
+          "--technologies",
+          "python"
+        ],
+        [
+          "{python}",
+          "-c",
+          "import sys\nfrom pathlib import Path\np=Path('basicly.toml')\np.write_text(p.read_text()+sys.argv[1])",
+          "\n[[verify.checks]]\nname = \"project\"\ncommand = [\"python3\", \"-m\", \"compileall\", \"-q\", \".\"]\nmodes = [\"fast\", \"full\", \"staged\"]\n"
+        ],
+        [
+          "git",
+          "add",
+          "-A"
+        ],
+        [
+          "git",
+          "commit",
+          "-qm",
+          "chore: install basicly",
+          "-m",
+          "Record: none"
+        ]
+      ],
+      "check": [
+        "{python}",
+        "-c",
+        "import os,subprocess,sys\nfor seed in range(20):\n assert subprocess.run([sys.executable,'test_dedupe.py'],env={**os.environ,'PYTHONHASHSEED':str(seed)},capture_output=True).returncode==0, seed"
+      ],
+      "hidden_checks": [
+        [
+          "{python}",
+          "-c",
+          "import os,subprocess,sys\ncode=\"from dedupe import dedupe\\nvalues=['c','a','c','b','a']\\nassert dedupe(values)==['c','a','b'] and values==['c','a','c','b','a'] and dedupe([])==[]\"\nfor seed in range(20):\n assert subprocess.run([sys.executable,'-c',code],env={**os.environ,'PYTHONHASHSEED':str(seed)}).returncode==0, seed"
+        ]
+      ],
+      "controls": {
+        "correct": {
+          "dedupe.py": "def dedupe(items):\n    return list(dict.fromkeys(items))\n"
+        },
+        "naive": {
+          "dedupe.py": "def dedupe(items):\n    return sorted(set(items))\n",
+          "test_dedupe.py": "import unittest\nfrom dedupe import dedupe\n\n\nclass DedupeTest(unittest.TestCase):\n    def test_keeps_first_occurrence_order(self):\n        self.assertEqual(dedupe(['b', 'a', 'b']), ['a', 'b'])\n\n\nif __name__ == '__main__':\n    unittest.main()\n"
+        }
+      }
     }
   ]
 }
