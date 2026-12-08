@@ -462,7 +462,7 @@
             "cmd": "seq 1 20000",
             "chars": 2275,
             "lines": 533,
-            "head": "<persisted-output>|Output too large (106.3KB). Full output saved to: ~/.claude/projects/-tmp-claude-1000-s-361141133190-scratchpad-onetool-contract-a1-bash/18150f9f-26ed-4a9d-a1ef-1545b00cc0a9/tool-results/bpyw02e46.txt",
+            "head": "<persisted-output>|Output too large (106.3KB). Full output saved to: ~/.claude/projects/$PROJECT_SLUG/$SESSION/tool-results/bpyw02e46.txt",
             "tail": "527|...|</persisted-output>",
             "err": false
           },
@@ -500,7 +500,7 @@
             "cmd": "seq 1 20000",
             "chars": 2280,
             "lines": 533,
-            "head": "<persisted-output>|Output too large (106.3KB). Full output saved to: ~/.claude/projects/-tmp-claude-1000-s-361141133190-scratchpad-onetool-contract-a3-bash-read/3a13f635-e2e4-48bc-a549-672f5291b6f3/tool-results/bxshrob8b.txt",
+            "head": "<persisted-output>|Output too large (106.3KB). Full output saved to: ~/.claude/projects/$PROJECT_SLUG/$SESSION/tool-results/bxshrob8b.txt",
             "tail": "527|...|</persisted-output>",
             "err": false
           },
@@ -538,7 +538,7 @@
             "cmd": "seq 1 20000",
             "chars": 2277,
             "lines": 533,
-            "head": "<persisted-output>|Output too large (106.3KB). Full output saved to: ~/.claude/projects/-tmp-claude-1000-s-361141133190-scratchpad-onetool-contract-b-default/85343f50-e51b-4062-8550-f1f6aafbc862/tool-results/b97m4dua6.txt",
+            "head": "<persisted-output>|Output too large (106.3KB). Full output saved to: ~/.claude/projects/$PROJECT_SLUG/$SESSION/tool-results/b97m4dua6.txt",
             "tail": "527|...|</persisted-output>",
             "err": false
           },
@@ -628,28 +628,28 @@
         "input": "{\"command\":\"seq 1 6500\"}",
         "chars": 2270,
         "lines": 533,
-        "first": "<persisted-output>\nOutput too large (30.7KB). Full output saved to: ~/.claude/projects/-tmp-claude-1000-s-361141133190-scratchpad-onetool-contract-cut/1318ef2d-6d65-4af7-8c01-eadbb9e06693/tool-results/bayxkcmz0.txt\n\nPreview (first 2KB):\n1\n2\n3\n4\n5\n6\n7",
+        "first": "<persisted-output>\nOutput too large (30.7KB). Full output saved to: ~/.claude/projects/$PROJECT_SLUG/$SESSION/tool-results/bayxkcmz0.txt\n\nPreview (first 2KB):\n1\n2\n3\n4\n5\n6\n7",
         "last": "\n504\n505\n506\n507\n508\n509\n510\n511\n512\n513\n514\n515\n516\n517\n518\n519\n520\n521\n522\n523\n524\n525\n526\n527\n...\n</persisted-output>"
       },
       {
         "input": "{\"command\":\"seq 1 8000\"}",
         "chars": 2268,
         "lines": 533,
-        "first": "<persisted-output>\nOutput too large (38KB). Full output saved to: ~/.claude/projects/-tmp-claude-1000-s-361141133190-scratchpad-onetool-contract-cut/1318ef2d-6d65-4af7-8c01-eadbb9e06693/tool-results/bd0ja7036.txt\n\nPreview (first 2KB):\n1\n2\n3\n4\n5\n6\n7\n8",
+        "first": "<persisted-output>\nOutput too large (38KB). Full output saved to: ~/.claude/projects/$PROJECT_SLUG/$SESSION/tool-results/bd0ja7036.txt\n\nPreview (first 2KB):\n1\n2\n3\n4\n5\n6\n7\n8",
         "last": "\n504\n505\n506\n507\n508\n509\n510\n511\n512\n513\n514\n515\n516\n517\n518\n519\n520\n521\n522\n523\n524\n525\n526\n527\n...\n</persisted-output>"
       },
       {
         "input": "{\"command\":\"python3 -c \\\"print('x'*60000)\\\"\"}",
         "chars": 2271,
         "lines": 7,
-        "first": "<persisted-output>\nOutput too large (58.6KB). Full output saved to: ~/.claude/projects/-tmp-claude-1000-s-361141133190-scratchpad-onetool-contract-cut/1318ef2d-6d65-4af7-8c01-eadbb9e06693/tool-results/b8w8l6xjs.txt\n\nPreview (first 2KB):\nxxxxxxxxxxxxx",
+        "first": "<persisted-output>\nOutput too large (58.6KB). Full output saved to: ~/.claude/projects/$PROJECT_SLUG/$SESSION/tool-results/b8w8l6xjs.txt\n\nPreview (first 2KB):\nxxxxxxxxxxxxx",
         "last": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx\n...\n</persisted-output>"
       },
       {
         "input": "{\"command\":\"seq 1 20000\"}",
         "chars": 2271,
         "lines": 533,
-        "first": "<persisted-output>\nOutput too large (106.3KB). Full output saved to: ~/.claude/projects/-tmp-claude-1000-s-361141133190-scratchpad-onetool-contract-cut/1318ef2d-6d65-4af7-8c01-eadbb9e06693/tool-results/b3qrffq7v.txt\n\nPreview (first 2KB):\n1\n2\n3\n4\n5\n6\n",
+        "first": "<persisted-output>\nOutput too large (106.3KB). Full output saved to: ~/.claude/projects/$PROJECT_SLUG/$SESSION/tool-results/b3qrffq7v.txt\n\nPreview (first 2KB):\n1\n2\n3\n4\n5\n6\n",
         "last": "\n504\n505\n506\n507\n508\n509\n510\n511\n512\n513\n514\n515\n516\n517\n518\n519\n520\n521\n522\n523\n524\n525\n526\n527\n...\n</persisted-output>"
       },
       {
@@ -666,6 +666,16 @@
         "first": "1\tslept\n2\t\n3\t[exited with code 0]\n4\t",
         "last": "1\tslept\n2\t\n3\t[exited with code 0]\n4\t"
       }
+    ],
+    "cwd_inside_workspace": [
+      "USE mkdir -p sub && cd sub && pwd",
+      "-> $WS/sub",
+      "USE pwd",
+      "-> $WS/sub",
+      "USE export ONETOOL_X=1",
+      "-> (Bash completed with no output)",
+      "USE echo \"x=$ONETOOL_X\"",
+      "-> x="
     ]
   },
   "trials": [
@@ -3897,5 +3907,30 @@
         "protocol_satisfied": true
       }
     }
-  ]
+  ],
+  "passed_only": {
+    "a1-bash": {
+      "n": 21,
+      "tok": 20129,
+      "cost": 0.05
+    },
+    "a3-bash-read": {
+      "n": 21,
+      "tok": 21104,
+      "cost": 0.049
+    },
+    "b-default": {
+      "n": 21,
+      "tok": 95930,
+      "cost": 0.153
+    }
+  },
+  "cohorts": {
+    "scenarios_1_to_6_and_9_10": "arm snapshots without the evaluator venv on PATH (PATH = shim plus host PATH in A1 and A3; host PATH in B)",
+    "catalog_projection_and_consumer_upgrade": "arm snapshots in arm_controls, with the evaluator venv bin first on PATH"
+  },
+  "fixture_findings": {
+    "consumer_upgrade": "in all 9 workspaces, .claude/CLAUDE.md lacks the fragment text and .github/copilot-instructions.md does not exist",
+    "catalog_projection": "in all 9 attempts the basicly check returned 0 and preserved_files_unchanged was false; the changed path under .basicly/core is not established"
+  }
 }

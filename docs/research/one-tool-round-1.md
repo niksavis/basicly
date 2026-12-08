@@ -1,7 +1,7 @@
 # One-tool experiment, round 1
 
-On 8 accepted scenarios, the one-tool arm (Bash only) passed as often as the default toolbox.
-It used about one quarter of the tokens and about 40% of the estimated cost.
+The one-tool arm (Bash only) passed as often as the default toolbox: 24 of 30 attempts each.
+On the 21 accepted attempts with known usage per arm, it used about one fifth of the tokens (20,129 against 95,930) and about one third of the estimated cost ($0.050 against $0.153).
 Task times were about the same.
 Bash with Read was close to Bash only.
 Code Mode (A2) did not run, because it does not start in a headless run.
@@ -31,7 +31,8 @@ Every arm also used these controls:
 - Advisor off, automatic memory off, and `claudeMdExcludes` set to all files.
 - `acceptEdits` with `--allowed-tools Bash` and no permission prompts.
 - Eleven `CLAUDE_CODE_*` variables of the parent session removed, because `runner.dispatch_env` passes them on.
-- The evaluator's own `basicly` first on PATH, so the agents and the graders run the same version.
+- In the `catalog-projection` and `consumer-upgrade` batches only: the evaluator's own `basicly` first on PATH, so the agents and the graders run the same version.
+  The other 8 scenarios ran with the host PATH. The JSON report names both groups under `cohorts`.
 - In A1 and A3, a `claude` shim first on PATH that records the usage of a nested `claude -p` call.
   No nested call happened in any attempt (measured: 0).
 
@@ -43,6 +44,7 @@ Cache hit is cache-read tokens divided by input tokens.
 Cost is the client-side estimate that the CLI reports, not a bill.
 `interrupted-resume` reports usage for its final stage only, so its 3 attempts per arm have unknown tokens and cost.
 The per-task values below leave those attempts out, and say so.
+The tokens per accepted task include the 6 failed attempts per arm. Counting only accepted attempts gives 20,129 (A1), 21,104 (A3) and 95,930 (B) tokens, and $0.050, $0.049 and $0.153.
 
 ### A1: Bash only (`--tools Bash`)
 
@@ -109,11 +111,11 @@ The failures do not separate the arms.
 - `catalog-projection`: the first batch ran the host's older `basicly` (0.60.0) from PATH.
   The agents' build then failed `basicly check` in the grader.
   The batch in the tables ran with the evaluator's `basicly` first on PATH.
-  Its check passed, but the grader found the preserved `.basicly/core` changed in every attempt.
-  The cause is not established.
+  Its `basicly check` returned 0 in all 9 attempts, but the grader found the preserved `.basicly/core` changed in every attempt.
+  Which path changed is not established.
 - `consumer-upgrade` (baseline v0.64.0 release wheel, candidate built from commit 03944459): the grader expects the consumer fragment in `.claude/CLAUDE.md`.
-  That file now holds only `@../AGENTS.md`, so the check fails for every arm.
-  The fixture appears older than the one-instruction-file change; this is not proven.
+  In all 9 workspaces, `.claude/CLAUDE.md` holds only the `@../AGENTS.md` import, and `.github/copilot-instructions.md` does not exist.
+  So the check fails for every arm. The fixture appears older than the one-instruction-file change.
 - The graders were not changed, as the order required.
 
 ## The Bash tool against the slide contract
@@ -122,11 +124,13 @@ A1, A3 and B use the same Claude Code Bash tool, so these measurements hold for 
 
 | Contract rule | Claude Code Bash tool |
 | --- | --- |
-| Clean subshell per call | The working folder resets after each call |
+| Clean subshell per call | Variables do not persist. The working folder persists inside the project and resets when a call leaves it |
 | Background after 120 s | Yes; the 120 s is the default timeout parameter |
 | 400 head and 400 tail lines | First 2 KB only, no tail |
 
-- Working folder: after `cd /tmp && pwd`, the tool added "Shell cwd was reset to" the workspace, and the next `pwd` printed the workspace.
+- Working folder: after `mkdir -p sub && cd sub`, the next `pwd` printed `sub`, so the folder persists inside the project.
+  After `cd /tmp`, the tool added "Shell cwd was reset to" the workspace.
+  An `export` in one call was gone in the next call.
 - Background: a 125 s Python sleep moved to the background at 120 s, with a task ID (not a pid) and an output file.
   An explicit `timeout` of 10000 moved a 20 s sleep to the background at 10 s.
   A literal `sleep 125; echo slept` is refused before it runs by a built-in rule.
