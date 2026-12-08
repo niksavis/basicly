@@ -1,1 +1,0 @@
-- The hill-climb skill has a metric climb for code with one measured number: a frozen harness, a baseline, one subagent change per attempt kept only past the noise with the tests green, and a decision log, adapted from the pstack hillclimb playbook (MIT).

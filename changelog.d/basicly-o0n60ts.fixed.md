@@ -1,1 +1,0 @@
-- Council voters now write their own vote file `DIR/STANCE.md` with an agent type that can write, and swarm collect keeps a vote file the agent wrote unless `--replace` is given, so a council no longer counts written votes as not run. The orchestration, council and swarm texts name the human the principal.

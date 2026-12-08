@@ -1,1 +1,0 @@
-- **falsify-first checks a number the agent produced.** It names the limiter, rules out errors, unrun work and untuned sides, keeps runs, spread and limiter with the number, and tests a shared premise after two failed fixes. Adapted from three pstack skills (MIT, Copyright (c) 2026 Lauren Tan). (basicly-3cy6wa0.50273)

@@ -1,1 +1,0 @@
-- **catalog lint follows the install's technology selection.** The listing budget counts only the skills the install projects, and an unknown `[catalog] technologies` value fails the lint with the error the install stops on (basicly-uw6i7ek).

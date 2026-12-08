@@ -1,1 +1,0 @@
-- Added the `blast-radius` skill, adapted from pstack (MIT): after a change is written, it names the one fact the change is safe because of and proves it by running real code on a five-step proof ladder (basicly-c9xv45g).

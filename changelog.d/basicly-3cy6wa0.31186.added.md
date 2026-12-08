@@ -1,1 +1,0 @@
-- A new skill, maintain-verification-skill, audits a project-local verify skill and its feature map against the current app, with one source reader per feature, a live drive of every feature and at most one pull request of proven corrections, adapted from pstack (MIT).

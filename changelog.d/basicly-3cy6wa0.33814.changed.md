@@ -1,1 +1,0 @@
-- The validate-as-consumer skill now checks the real artifact, builds a rerunnable check, lands only verified pull requests with a patch-id check of old verdicts, and proves visual parity by image diff, adapted from pstack (MIT).

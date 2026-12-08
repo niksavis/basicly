@@ -6,6 +6,10 @@ to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## v0.66.0 - 2026-12-08
+
+Delta: v0.65.0..v0.66.0
+
 This release adopts the verification skills of pstack (cursor/plugins at fed69df5, MIT, Copyright (c) 2026 Lauren Tan) into the catalog, adapted to basicly and each with its MIT notice and pin. Four skills are new, nine existing skills gain rules, and catalog lint now measures the Codex skill listing the way Codex does (basicly-2k3ql5a). Each adapted rule keeps a test, gate or hook change ask-first.
 
 - New skills: `correct` stops a mistake that agents repeat, at the highest level that works (basicly-3cy6wa0.30810); `create-verification-skill` writes a project verify skill and proves it once (basicly-3cy6wa0.37278); `maintain-verification-skill` audits that skill against the current app (basicly-3cy6wa0.31186); `blast-radius` proves the one fact a change is safe because of (basicly-c9xv45g).
@@ -13,6 +17,54 @@ This release adopts the verification skills of pstack (cursor/plugins at fed69df
 - Proof and review: `validate-as-consumer` checks the real artifact and lands only verified pull requests (basicly-3cy6wa0.33814); `test-discipline` puts the failing regression test before the fix (basicly-3cy6wa0.40332); `swarm` gains an interrogate mode and an inconclusive verdict (basicly-3cy6wa0.68335); `skill-creator` gains a controlled experiment for a skill change (basicly-3cy6wa0.16734); `hill-climb` gains a metric climb (basicly-3cy6wa0.47026).
 - Code and records: `python` adds types that refuse bad states (basicly-3cy6wa0.26332); `work-tracker` adds a decision trail of record comments that are never edited (basicly-3cy6wa0.17338).
 - Fixes: the pre-push hook no longer reuses a check pass for a pushed range it has not checked (basicly-ll7omim); council voters write their own vote files (basicly-o0n60ts); `orch decide` refuses an action whose command is not on PATH (basicly-sog5i3o); catalog lint counts only the skills the install projects (basicly-uw6i7ek).
+
+### Added
+
+- The `work-tracker` skill gains a decision-trail reference, adapted from pstack show-me-your-work (MIT): a long or unattended run writes one comment for each decision on its record, with why, evidence and result, never edits one, and checks the trail against the run before it hands back. (basicly-3cy6wa0.17338)
+
+- A new skill, correct, makes a mistake that agents keep repeating impossible: architecture, then types, then a lint that names the fix, then a test, rules last, each check proven on a real past mistake, adapted from pstack (MIT). (basicly-3cy6wa0.30810)
+
+- A new skill, maintain-verification-skill, audits a project-local verify skill and its feature map against the current app, with one source reader per feature, a live drive of every feature and at most one pull request of proven corrections, adapted from pstack (MIT). (basicly-3cy6wa0.31186)
+
+- **create-verification-skill writes a project verify skill.** It reads the repository, writes Launch, Doctor, Drive, Evidence and Cleanup steps and a feature map, and proves the result by running it once. Adapted from pstack create-verification-skill (MIT, Copyright (c) 2026 Lauren Tan). (basicly-3cy6wa0.37278)
+
+- The hill-climb skill has a metric climb for code with one measured number: a frozen harness, a baseline, one subagent change per attempt kept only past the noise with the tests green, and a decision log, adapted from the pstack hillclimb playbook (MIT). (basicly-3cy6wa0.47026)
+
+- Added the `blast-radius` skill, adapted from pstack (MIT): after a change is written, it names the one fact the change is safe because of and proves it by running real code on a five-step proof ladder (basicly-c9xv45g).
+
+- `orch decide` refuses an action line whose first word is not a command on PATH, probes `basicly`, `orch` and `gh` subcommands with `--help` in the checkout of `--repo`, and refuses a merge revert that does not name the kept parent's full id. `orch approve --diff-file FILE --sha256 HEX` takes an exact diff whose text holds angle brackets. (basicly-sog5i3o)
+
+### Changed
+
+- **catalog lint measures the Codex skill listing as Codex does.** It checks 8000 characters in the Codex line format with the absolute skill path, less 400 for Codex's own skills, and 2% of the window in tokens, citing the Codex source (basicly-2k3ql5a).
+
+- The `root-cause` skill adds the pstack legitimate-state test, rival causes ruled out by runtime evidence, a search for every place with the same fault, and a fix contract for the owner who fixes (adapted from cursor/plugins pstack, MIT). (basicly-3cy6wa0.15086)
+
+- The skill-creator skill has a controlled-experiment reference for deciding whether a skill change helps: blinded candidates, a preregistered control arm, deterministic checks before a blind judge, repeated trials and a transcript check, adapted from the pstack eval playbook (MIT). (basicly-3cy6wa0.16734)
+
+- The `python` skill adds pstack type rules: a type per meaning, external data parsed where it enters, illegal states made unwritable, every variant handled with `assert_never`, and types derived from the schema that owns the shape (adapted from cursor/plugins pstack, MIT). (basicly-3cy6wa0.26332)
+
+- The validate-as-consumer skill now checks the real artifact, builds a rerunnable check, lands only verified pull requests with a patch-id check of old verdicts, and proves visual parity by image diff, adapted from pstack (MIT). (basicly-3cy6wa0.33814)
+
+- The test-discipline skill now covers a failing regression test before a fix, a behavior pin before a refactor, and operations that are safe to run again. The text is adapted from pstack (cursor/plugins at fed69df5, MIT, Copyright (c) 2026 Lauren Tan), and the skill ships its LICENSE.txt. (basicly-3cy6wa0.40332)
+
+- **falsify-first checks a number the agent produced.** It names the limiter, rules out errors, unrun work and untuned sides, keeps runs, spread and limiter with the number, and tests a shared premise after two failed fixes. Adapted from three pstack skills (MIT, Copyright (c) 2026 Lauren Tan). (basicly-3cy6wa0.50273)
+
+- The `decompose-plan` skill orders children so each ends in a state you can check, cuts a sweep into checked units, and plans moving every caller and deleting an old internal API in the same wave (adapted from cursor/plugins pstack, MIT). (basicly-3cy6wa0.67537)
+
+- The swarm skill gains an interrogate mode, a playbook for large work, and an inconclusive verdict: `swarm.py check` exits 1 on it, and a brief names the commit SHAs and the measurement method, adapted from pstack (MIT). (basicly-3cy6wa0.68335)
+
+- The swarm brief now carries the pstack MIT notice and pin for the recheck rules it adapts. (basicly-gijf9mo)
+
+### Fixed
+
+- The release-process skill and its procedure now say the same thing about `basicly usage release`: it prints each record's dispatches, agent time and tokens since the previous tag (basicly-ib89fri).
+
+- The pre-push hook no longer reuses a check pass from an earlier commit or another push for a pushed range it has not checked. The reuse key now carries the pushed range, so a check that scans the pushed commits runs on every new range, and a new branch with no base on the remote never reuses. (basicly-ll7omim)
+
+- Council voters now write their own vote file `DIR/STANCE.md` with an agent type that can write, and swarm collect keeps a vote file the agent wrote unless `--replace` is given, so a council no longer counts written votes as not run. The orchestration, council and swarm texts name the human the principal. (basicly-o0n60ts)
+
+- **catalog lint follows the install's technology selection.** The listing budget counts only the skills the install projects, and an unknown `[catalog] technologies` value fails the lint with the error the install stops on (basicly-uw6i7ek).
 
 ## v0.65.0 - 2026-12-07
 
