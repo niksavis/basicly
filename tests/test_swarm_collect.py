@@ -58,3 +58,30 @@ def test_an_output_without_reply_text_leaves_the_lens_unwritten(tmp_path: Path) 
         collect.main(["--lens", "usage", "--dir", str(tmp_path / "run"), "--output", str(output)])
 
     assert not (tmp_path / "run" / "usage.md").exists()
+
+
+def test_collect_keeps_a_vote_file_the_agent_wrote_unless_replace_is_given(tmp_path: Path) -> None:
+    replies = tmp_path / "council"
+    replies.mkdir()
+    vote = replies / "user.md"
+    vote_json = '{"vote": "a", "reason": "r", "strongest_counter": "s", "findings": []}'
+    written = f"My vote.\n```json\n{vote_json}\n```\n"
+    vote.write_text(written, encoding="utf-8")
+    output = _output(tmp_path / "user.output.jsonl", "user")
+
+    assert collect.main(["--lens", "user", "--dir", str(replies), "--output", str(output)]) == 0
+    assert vote.read_text(encoding="utf-8") == written
+
+    assert (
+        collect.main([
+            "--lens",
+            "user",
+            "--dir",
+            str(replies),
+            "--output",
+            str(output),
+            "--replace",
+        ])
+        == 0
+    )
+    assert vote.read_text(encoding="utf-8") != written

@@ -153,3 +153,19 @@ def test_a_vote_that_is_not_text_does_not_count(
     _vote(tmp_path, "c", "p")
     swarm.main(["tally", "--voters", "a,b,c", "--options", "p,q", "--dir", str(tmp_path)])
     assert "a: not run (no vote field)" in capsys.readouterr().out
+
+
+def test_a_vote_with_empty_findings_counts_and_a_sentence_in_findings_is_not_run(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    _reply(tmp_path, "a", {"vote": "p", "reason": "r", "strongest_counter": "s", "findings": []})
+    _reply(
+        tmp_path,
+        "b",
+        {"vote": "p", "reason": "r", "strongest_counter": "s", "findings": ["a sentence"]},
+    )
+    _vote(tmp_path, "c", "p")
+    swarm.main(["tally", "--voters", "a,b,c", "--options", "p,q", "--dir", str(tmp_path)])
+    out = capsys.readouterr().out
+    assert "a: not run" not in out
+    assert "b: not run (findings is not a list of objects)" in out

@@ -1,6 +1,6 @@
 ---
 name: swarm
-description: Runs fresh agents on one artifact, one lens each, and merges their evidence into a verdict table. Teardown mode also fixes each finding, and interrogate mode keeps only problems a run proves. Use for an agent swarm, several reviewers, a multi-agent review, to tear down or find everything wrong with a diff, plan, design or document, or to interrogate or stress test a change or branch with adversaries that try to break it.
+description: Runs fresh agents on one artifact, one lens each, and merges their evidence into a verdict table. Teardown mode also fixes each finding, and interrogate mode keeps only problems a run proves. Use for an agent swarm, several reviewers, a multi-agent review, to tear down or find everything wrong with a diff, plan, design or document, or to interrogate a change or branch with adversaries that try to break it.
 metadata:
   source: cursor/plugins pstack (interrogate, swarm, figure-it-out)
   source-commit: fed69df5f88e94d4915417e88d6f7c37759625b6
