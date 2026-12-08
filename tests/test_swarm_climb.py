@@ -114,7 +114,7 @@ def test_a_round_after_the_stop_needs_the_past_stop_flag(tmp_path: Path) -> None
         _graded(tmp_path / f"r{index}", LENSES[index], grades, "important")
         _round(state, tmp_path / f"r{index}", LENSES[index])
     _graded(tmp_path / "r3", LENSES[2], {"x": 9, "y": 9})
-    with pytest.raises(SystemExit, match="add --past-stop only when the user asked"):
+    with pytest.raises(SystemExit, match="add --past-stop only when the principal asked"):
         _round(state, tmp_path / "r3", LENSES[2])
     assert _round(state, tmp_path / "r3", LENSES[2], "--past-stop") == 0
     after = json.loads(state.read_text(encoding="utf-8"))

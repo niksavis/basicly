@@ -61,10 +61,10 @@ def test_a_missing_vote_counts_against_every_option_and_shows_not_run_in_mermaid
     )
     out = capsys.readouterr().out
     assert "skeptic: not run (no skeptic.md); counts against every option" in out
-    assert "the user decides" in out
+    assert "the principal decides" in out
     assert 'q --> v2["skeptic: not run"]' in out
     assert "v2 --> nr" in out
-    assert 'd["decision: none, the user decides"]' in out
+    assert 'd["decision: none, the principal decides"]' in out
     assert "o0 -. no majority .-> d" in out
     assert "o1 -. no majority .-> d" in out
 
@@ -135,7 +135,7 @@ def test_a_plurality_without_a_majority_of_all_voters_decides_nothing(
     _vote(tmp_path, "c", "y")
     args = ["tally", "--voters", "a,b,c,d,e", "--options", "x,y", "--dir", str(tmp_path)]
     assert swarm.main(args) == 2
-    assert "the user decides" in capsys.readouterr().out
+    assert "the principal decides" in capsys.readouterr().out
 
 
 def test_a_tally_with_an_unlisted_reply_is_refused(tmp_path: Path) -> None:

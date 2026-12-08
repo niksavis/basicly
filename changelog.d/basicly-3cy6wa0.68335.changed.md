@@ -1,0 +1,1 @@
+- The swarm skill gains an interrogate mode, a playbook for large work, and an inconclusive verdict: `swarm.py check` exits 1 on it, and a brief names the commit SHAs and the measurement method, adapted from pstack (MIT).

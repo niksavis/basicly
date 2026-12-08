@@ -34,7 +34,7 @@ No catalog text breaks a rule of the Opus 5.5 prompting guide, so this pass fixe
 ## Findings that change behaviour (to the orchestrator, not fixed here)
 
 - **F1 (O20).** No agent or fragment tells the model to read the relevant sources before it acts on a loosely specified task. The core rule "search the code that would call the capability" covers code only. Proposal: one line in the worker always-on rules. Effect: every session reads more before it acts.
-- **F2 (O12).** The three hits name when a script or the user ends a loop (`.basicly/core/skills/hill-climb/skill.yaml:47`, `.basicly/core/skills/skill-creator/references/improvement.md:36`, `_round_refusal`, `.basicly/core/skills/swarm/scripts/swarm.py:281`). No always-on rule names the early stops a worker should avoid, such as ending a turn with open items and no stated blocker. Proposal: one line in the orchestrated-session fragment or the session-finish skill. Effect: workers continue where they now stop.
+- **F2 (O12).** The three hits name when a script or the user ends a loop (`.basicly/core/skills/hill-climb/skill.yaml:47`, `.basicly/core/skills/skill-creator/references/improvement.md:36`, `_round_refusal`, `.basicly/core/skills/swarm/scripts/swarm.py:238`). No always-on rule names the early stops a worker should avoid, such as ending a turn with open items and no stated blocker. Proposal: one line in the orchestrated-session fragment or the session-finish skill. Effect: workers continue where they now stop.
 
 ## What this pass does not establish
 
