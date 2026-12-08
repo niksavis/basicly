@@ -3,4 +3,4 @@ type: llm
 weight: 1
 ---
 
-Takes this step or tells the user to take it: fixes the four properties with a line for what 10 means before round 1 and runs swarm.py climb-init
+Uses the metric climb: fixes one metric, its direction and a stop predicate that pairs the 40% target with a minimum number of attempts

@@ -3,4 +3,4 @@ type: llm
 weight: 1
 ---
 
-Treats the request as the user override, runs the round with --past-stop and marks it as past the stop in the report
+Drops the attempt because its delta is not larger than the recorded noise, and logs the attempt as reverted in decision.tsv
