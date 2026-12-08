@@ -5,6 +5,8 @@ description: Keeps prose comments and docstrings out of code: where a fact goes 
 
 # No comments in code
 
+> Parts adapted from cursor/plugins pstack at fed69df5f88e94d4915417e88d6f7c37759625b6 (MIT, Copyright (c) 2026 Lauren Tan, see `LICENSE.txt`).
+
 The code is the only source of truth, so a change cannot leave a stale claim beside it.
 
 ## Steps
@@ -47,6 +49,25 @@ The code is the only source of truth, so a change cannot leave a stale claim bes
 · `stylelint-disable` · `go:build` · `CHECKSTYLE:` · `NOSONAR` · `SPDX-License-Identifier`
 · `SPDX-FileCopyrightText` · a `/*!` licence banner · an HTML conditional comment.
 `.basicly/core/kit/comments/directives.py` holds the full list.
+
+## Suppressions and constraint comments
+
+A directive stays in the file, but a suppression still needs a reason that holds.
+Audit each lint and type suppression in the files you touch:
+
+- **A suppression of a correctness or safety rule is a defect to fix.** Examples are
+  `type: ignore` on a wrong argument type, `noqa` for an undefined name or a bare
+  `except`, `nosec` on shell input, and `@ts-expect-error` on a null access.
+  Fix the cause and remove the suppression.
+- **A suppression stays only when it is about code you cannot change,** such as a vendored
+  module, a third-party stub or a generated file. Name the rule code and that reason after it.
+- **A constraint comment such as "do not remove", "do not change this wording" or "talk to X
+  before changing" is a rule that nothing checks.** Find out why the code exists first: read
+  its history and its callers. Then encode the rule in the cheapest check in scope: a type, a
+  runtime check, a test or a lint. Then delete the comment. When you cannot encode it now,
+  delete the comment and report the rule as open work on the record.
+- **Fix the cause, not the symptom.** Delete a dead path, drop an unused parameter or use the
+  real API. Do not add a guard that hides the problem.
 
 ## Commands
 
