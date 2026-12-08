@@ -62,7 +62,7 @@ The mode names come from `.scripts/harness_trial_arms.py`.
 | `gates-only` | Yes | No |
 | `full-basicly` | Yes | Yes |
 
-Supply all modes in the same batch.
+Supply a plain arm and at least one installed arm in the same batch.
 A value comparison requires Codex or Claude.
 Existing snapshots without a mode retain the guidance comparison behavior.
 
@@ -151,6 +151,42 @@ Run the normal Git commit through the installed hooks during acceptance.
 Apply that same finish step to every arm.
 This measures prepared work under that finish protocol.
 It does not measure autonomous task intake or publication.
+
+## Compare basicly versions
+
+A value comparison needs one plain arm and at least one installed arm.
+It can hold several installed arms of the same mode, for example two `full-basicly` arms.
+Give each installed arm its own wheel with a `wheel` field in its snapshot.
+
+```json
+{"mode": "full-basicly", "files": {}, "wheel": "/path/to/basicly.whl", "arguments": ["--tools", "default"]}
+```
+
+The evaluator replaces `{arm_wheel}` in the harness setup of that arm with the wheel path.
+It records the SHA-256 hash of each wheel in the arm controls of `experiment.json`.
+It refuses a run when a case installs the arm wheel and an installed arm has no wheel.
+A plain arm cannot name a wheel.
+
+Value arms can add arguments and environment variables, as guidance arms can.
+They cannot add permission flags or `--settings`, because the evaluator sets both.
+A `settings` object in the snapshot can set only `enabledPlugins`.
+The evaluator merges it into its own Claude settings.
+Every Claude arm excludes the user-level `CLAUDE.md` and `rules` files.
+The installed arm that loads guidance still loads the project instructions.
+When `--tools` leaves out the `Skill` tool, the evaluator does not require the skill listing.
+It records `skill_tool: false` in the arm conditions.
+
+The cases in `tests/fixtures/harness-round3-cases.json` install the arm wheel with `uvx --offline`.
+They commit the installed files with a `Record: none` trailer and claim no task.
+Their prompts do not ask the agent to commit.
+Each case has `hidden_checks` that the agent does not see.
+The evaluator runs them after the acceptance check and stores the result in `hidden`.
+Hidden checks do not change the trial outcome.
+Each case also has a correct and a naive solution under `solutions`.
+The tests prove that the correct solution passes every check.
+They prove that the naive solution passes the visible check and fails a hidden check.
+The cases leave out `catalog-projection`, `consumer-upgrade` and `permission-denial`.
+Their task files or setup put basicly files in the workspace, which the plain arm refuses.
 
 ## Compare tool sets
 

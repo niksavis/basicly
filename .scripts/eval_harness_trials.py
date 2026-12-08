@@ -16,6 +16,12 @@ from harness_trial_permissions import require_permission_parity
 from harness_trial_protocols import configuration_inputs
 from harness_trial_results import summarize
 from harness_trial_runner import execute_trial, schedule, validate_paths
+from harness_trial_value import (
+    bind_arm_wheel,
+    check_value_modes,
+    require_arm_wheels,
+    value_controls,
+)
 
 from basicly import __version__, runner
 
@@ -167,9 +173,11 @@ def arm_controls(value: str) -> dict[str, Any]:
         raise ValueError("arm environment must map variable names to text or null")
     if pinned := sorted(set(environment) & PINNED_ENVIRONMENT):
         raise ValueError(f"arm environment cannot change pinned settings: {', '.join(pinned)}")
-    if (arguments or environment) and payload.get("mode", "guidance") != "guidance":
-        raise ValueError("value arms cannot add arguments or environment")
-    return {"arguments": arguments, "environment": environment}
+    return {
+        "arguments": arguments,
+        "environment": environment,
+        **value_controls(payload, arguments),
+    }
 
 
 def load_arms(values: list[str], family: str) -> list[tuple[str, dict[str, str], str, str]]:
@@ -179,9 +187,7 @@ def load_arms(values: list[str], family: str) -> list[tuple[str, dict[str, str],
     modes = {name: mode for name, _, _, mode in loaded}
     if len(modes) != len(loaded):
         raise ValueError("duplicate arm names")
-    value_comparison = any(mode != "guidance" for mode in modes.values())
-    if value_comparison and (len(loaded) != 3 or set(modes.values()) != VALUE_MODES):
-        raise ValueError("value comparison requires plain, gates-only and full-basicly modes")
+    check_value_modes(modes, VALUE_MODES)
     return loaded
 
 
@@ -210,6 +216,7 @@ def run_batch(args: argparse.Namespace) -> list[dict[str, Any]]:
     for case in by_id.values():
         for mode in modes.values():
             select_setup(case, mode)
+    require_arm_wheels(by_id.values(), modes, controls)
     planned = schedule(requested, list(arms), args.repetitions, seed=args.seed)
     spec = make_spec(args.family, args.model, args.effort, advisor_model)
     configuration_files = getattr(args, "host_config", [])
@@ -245,7 +252,8 @@ def run_batch(args: argparse.Namespace) -> list[dict[str, Any]]:
     reports = []
     for index, (repetition, case_id, arm) in enumerate(planned):
         case = {
-            **select_setup(by_id[case_id], modes[arm]),
+            **select_setup(bind_arm_wheel(by_id[case_id], controls[arm]), modes[arm]),
+            "arm_value": controls[arm],
             "arm_mode": modes[arm],
             "guidance_files": arms[arm],
             "arm_arguments": controls[arm]["arguments"],

@@ -110,7 +110,7 @@ def test_claude_value_arm_controls_loading_without_changing_installed_gates(
     assert ("--disable-slash-commands" in selected.command) is (mode != "full-basicly")
     settings = json.loads(selected.command[selected.command.index("--settings") + 1])
     assert settings["autoMemoryEnabled"] is False
-    assert bool(settings.get("claudeMdExcludes")) is (mode != "full-basicly")
+    assert ("**" in settings["claudeMdExcludes"]) is (mode != "full-basicly")
     assert selected.command[selected.command.index("--permission-mode") + 1] == "acceptEdits"
     assert selected.command[selected.command.index("--permission-prompts") + 1] == "none"
     assert conditions["installed"] is (mode != "plain")

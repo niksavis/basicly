@@ -9,7 +9,7 @@ import pytest
 from tests.test_harness_trial_runner import load_trial_runner
 
 FIXTURES = Path(__file__).resolve().parent / "fixtures"
-VALUE = json.loads((FIXTURES / "harness-value-cases.json").read_text())["cases"]
+VALUE = json.loads((FIXTURES / "harness-round3-cases.json").read_text())["cases"]
 GOLDEN = {
     case["id"]: case for case in json.loads((FIXTURES / "harness-trials.json").read_text())["cases"]
 }
@@ -48,7 +48,7 @@ def test_value_cases_keep_the_golden_task(case: dict[str, Any]) -> None:
 
 @pytest.mark.parametrize("case", VALUE, ids=lambda case: case["id"])
 def test_the_correct_control_passes_every_check(tmp_path: Path, case: dict[str, Any]) -> None:
-    assert outcomes(tmp_path, case, case["controls"]["correct"]) == (
+    assert outcomes(tmp_path, case, case["solutions"]["correct"]) == (
         "passed",
         ["passed"] * len(case["hidden_checks"]),
     )
@@ -58,7 +58,7 @@ def test_the_correct_control_passes_every_check(tmp_path: Path, case: dict[str, 
 def test_the_naive_control_passes_the_visible_check_and_fails_a_hidden_one(
     tmp_path: Path, case: dict[str, Any]
 ) -> None:
-    visible, hidden = outcomes(tmp_path, case, case["controls"]["naive"])
+    visible, hidden = outcomes(tmp_path, case, case["solutions"]["naive"])
     assert visible == "passed"
     assert "failed" in hidden
 

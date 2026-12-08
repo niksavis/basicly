@@ -12,13 +12,20 @@ from typing import Any
 from uuid import UUID
 
 import yaml
+from harness_trial_value import user_instruction_excludes
 
 from basicly import runner
 from basicly.redact import redact_secrets
 
 
-def configure(spec: runner.RunnerSpec, mode: str) -> runner.RunnerSpec:
-    settings: dict[str, Any] = {"autoMemoryEnabled": False}
+def configure(
+    spec: runner.RunnerSpec, mode: str, extra: dict[str, Any] | None = None
+) -> runner.RunnerSpec:
+    settings: dict[str, Any] = {
+        **(extra or {}),
+        "autoMemoryEnabled": False,
+        "claudeMdExcludes": user_instruction_excludes(),
+    }
     command = (*spec.command, "--permission-mode", "acceptEdits", "--permission-prompts", "none")
     if mode != "full-basicly":
         settings["claudeMdExcludes"] = ["**"]

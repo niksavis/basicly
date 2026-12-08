@@ -298,7 +298,7 @@ def test_value_comparison_requires_separate_task_and_harness_setup(
 
 
 @pytest.mark.parametrize(
-    "modes", [["plain"], ["plain", "gates-only", "guidance"], ["plain", "plain", "full-basicly"]]
+    "modes", [["plain"], ["plain", "gates-only", "guidance"], ["full-basicly", "full-basicly"]]
 )
 def test_value_comparison_refuses_missing_conditions(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, modes: list[str]
@@ -310,7 +310,7 @@ def test_value_comparison_refuses_missing_conditions(
         path = tmp_path / f"arm-{index}.json"
         path.write_text(json.dumps({"files": {}, "mode": mode}))
         args.arm.append(f"arm-{index}={path}")
-    with pytest.raises(ValueError, match="requires plain, gates-only and full-basicly"):
+    with pytest.raises(ValueError, match="requires a plain arm, an installed arm"):
         module.run_batch(args)
     assert not args.output.exists()
 
@@ -392,7 +392,7 @@ def test_eval_harness_trials_applies_arm_arguments_and_environment_to_the_dispat
         ({"files": {}, "environment": {"CLAUDE_CODE_EFFORT_LEVEL": "max"}}, "pinned settings"),
         ({"files": {}, "environment": {"lower": "x"}}, "variable names"),
         ({"files": {}, "arguments": "--tools Bash"}, "list of strings"),
-        ({"mode": "plain", "files": {}, "arguments": ["--tools", "Bash"]}, "value arms"),
+        ({"mode": "plain", "files": {}, "arguments": ["--permission-mode", "plan"]}, "value arms"),
     ],
 )
 def test_eval_harness_trials_refuses_arm_controls_that_change_the_pinned_comparison(
