@@ -127,6 +127,12 @@ uvx --from https://github.com/niksavis/basicly/releases/download/v0.66.0/basicly
 The selection is recorded in `basicly.toml` under `[catalog] technologies`, so
 later installs keep it. Untagged sources are universal and always ship.
 
+With no selection recorded, a skill tagged with a technology ships only when the
+repository holds that technology's marker file: `pyproject.toml` for python and
+`package.json` for node. A technology with no marker file, such as wsl, ships
+only when you select it. A Python repository without `pyproject.toml` gets the
+python skill only after you select python.
+
 ## Never edit these
 
 Every file below is projected output. Change the source and rebuild; the paired

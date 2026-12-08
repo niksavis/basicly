@@ -1,0 +1,1 @@
+- **Technology skills follow the repository.** With no `[catalog] technologies` recorded, the python skill ships only beside `pyproject.toml`, node only beside `package.json`, and wsl only when selected. A Python repository without `pyproject.toml` must select python to keep the skill (basicly-uw6i7ek).
