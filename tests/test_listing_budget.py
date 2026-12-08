@@ -164,3 +164,18 @@ def test_the_listing_counts_only_the_technology_skills_the_install_projects(
     (tmp_path / "basicly.toml").write_text('[catalog]\ntechnologies = ["wsl"]\n', encoding="utf-8")
 
     assert listing_budget.listing_budget_warnings(tmp_path) != []
+
+
+def test_with_no_selection_the_listing_counts_a_technology_skill_only_with_its_marker(
+    tmp_path: Path,
+) -> None:
+    for index in range(10):
+        _skill(tmp_path, f"filler-{index:02d}", "x" * 120)
+    _skill(tmp_path, "wsl", "y" * 6000, "technologies: [wsl]\n")
+    _skill(tmp_path, "python", "z" * 6000, "technologies: [python]\n")
+
+    assert listing_budget.listing_budget_warnings(tmp_path) == []
+
+    (tmp_path / "pyproject.toml").write_text("[project]\nname = 'x'\n", encoding="utf-8")
+
+    assert listing_budget.listing_budget_warnings(tmp_path) != []

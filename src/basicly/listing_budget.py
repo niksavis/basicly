@@ -7,7 +7,7 @@ from pathlib import Path
 from . import catalog_profile, claude_settings, skill_source, skills
 from .config import load_enabled_features, load_technology_selection
 from .context_window import ADAPTER_WINDOWS, CODEX_FALLBACK_WINDOW
-from .schema import ValidationError, catalog_item_selected
+from .schema import ValidationError
 
 DISABLE_MODEL_INVOCATION = "disable-model-invocation"
 CODEX_SOURCE = "openai/codex 342ed2d7, codex-rs/ext/skills/src/render.rs"
@@ -90,7 +90,8 @@ def hosts(repo_root: Path) -> tuple[_Host, ...]:
             CODEX_CHARACTER_BUDGET - CODEX_OWN_SKILLS_RESERVE,
             "characters",
             f"{CODEX_CHARACTER_BUDGET} characters when Codex knows no context window, less "
-            f"{CODEX_OWN_SKILLS_RESERVE} kept for the skills Codex ships, "
+            f"an estimated {CODEX_OWN_SKILLS_RESERVE} kept for the skills Codex ships "
+            "(basicly's estimate, not a Codex value), "
             f"{CODEX_SOURCE}:23 and 201, called without a window at extension.rs:237",
             codex_entry,
             len,
@@ -103,7 +104,8 @@ def hosts(repo_root: Path) -> tuple[_Host, ...]:
             f"{CODEX_LINE_SOURCE}, measured with the root {repo_root.resolve().as_posix()}",
             int(CODEX_FALLBACK_WINDOW * CODEX_LISTING_FRACTION),
             "tokens",
-            f"{CODEX_LISTING_FRACTION:.0%} of the {CODEX_FALLBACK_WINDOW}-token window, "
+            f"{CODEX_LISTING_FRACTION:.0%} of basicly's fallback window of {CODEX_FALLBACK_WINDOW} "
+            "tokens (the window is not a Codex value), "
             f"{CODEX_BYTES_PER_TOKEN} bytes per token, {CODEX_SOURCE}:26 and 178-212, "
             "with the model window at extension.rs:364-368",
             codex_entry,
@@ -135,7 +137,7 @@ def listing_budget_warnings(repo_root: Path) -> list[str]:
     entries = [
         skill
         for skill in skill_source.discover_skills(repo_root)
-        if catalog_item_selected(skill.technologies, skill.requires, selection, features)
+        if skills.skill_selected(skill, repo_root, selection, features)
     ]
     if not entries:
         return []

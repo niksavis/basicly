@@ -76,6 +76,7 @@ def test_sync_and_check_skills(tmp_path: Path) -> None:
 def test_sync_skills_filters_and_prunes_by_selection(tmp_path: Path) -> None:
     _write_skill(tmp_path, "tool-uv", "tool-uv", "Python tooling.", technologies="[python]")
     _write_skill(tmp_path, "tool-git", "tool-git", "Git usage.")
+    (tmp_path / "pyproject.toml").write_text("[project]\nname = 'x'\n", encoding="utf-8")
     roots = resolve_skill_roots(tmp_path, roots=[".claude/skills"])
     excluded = roots[0] / "tool-uv" / "SKILL.md"
 
@@ -94,6 +95,33 @@ def test_sync_skills_filters_and_prunes_by_selection(tmp_path: Path) -> None:
 
     result, pruned = sync_skills(tmp_path, roots, selection=frozenset({"python"}))
     assert pruned == [] and excluded in result.written
+
+
+def _projected(root: Path) -> list[str]:
+    return sorted(entry.name for entry in root.iterdir())
+
+
+def test_with_no_selection_a_technology_skill_follows_its_marker_file(tmp_path: Path) -> None:
+    _write_skill(tmp_path, "python", "python", "Python work.", technologies="[python]")
+    _write_skill(tmp_path, "node", "node", "Node work.", technologies="[node]")
+    _write_skill(tmp_path, "wsl", "wsl", "WSL work.", technologies="[wsl]")
+    _write_skill(tmp_path, "tool-git", "tool-git", "Git usage.")
+    roots = resolve_skill_roots(tmp_path, roots=[".claude/skills"])
+
+    sync_skills(tmp_path, roots)
+    assert _projected(roots[0]) == ["tool-git"]
+    assert (roots[0] / "python" / "SKILL.md", "excluded by technology selection") not in (
+        check_synced_skills(tmp_path, roots)
+    )
+
+    (tmp_path / "pyproject.toml").write_text("[project]\nname = 'x'\n", encoding="utf-8")
+    (tmp_path / "package.json").write_text("{}\n", encoding="utf-8")
+    sync_skills(tmp_path, roots)
+    assert _projected(roots[0]) == ["node", "python", "tool-git"]
+    assert check_synced_skills(tmp_path, roots) == []
+
+    sync_skills(tmp_path, roots, selection=frozenset({"wsl"}))
+    assert _projected(roots[0]) == ["tool-git", "wsl"]
 
 
 def _write_resource(repo_root: Path, slug: str, rel: str, content: bytes) -> Path:
@@ -175,6 +203,7 @@ def test_minimal_frontmatter_is_unchanged() -> None:
 def test_deselect_prunes_whole_skill_directory(tmp_path: Path) -> None:
     _write_skill(tmp_path, "tool-uv", "tool-uv", "Python tooling.", technologies="[python]")
     _write_resource(tmp_path, "tool-uv", "references/REF.md", b"ref\n")
+    (tmp_path / "pyproject.toml").write_text("[project]\nname = 'x'\n", encoding="utf-8")
     roots = resolve_skill_roots(tmp_path, roots=[".claude/skills"])
     skill_dir = roots[0] / "tool-uv"
 
@@ -264,6 +293,7 @@ def test_check_reports_a_loose_file_at_a_projected_root(tmp_path: Path) -> None:
 
 def test_a_deselected_skill_is_not_reported_as_unmanaged(tmp_path: Path) -> None:
     _write_skill(tmp_path, "tool-uv", "tool-uv", "Python tooling.", technologies="[python]")
+    (tmp_path / "pyproject.toml").write_text("[project]\nname = 'x'\n", encoding="utf-8")
     roots = resolve_skill_roots(tmp_path, roots=[".claude/skills"])
     sync_skills(tmp_path, roots)
     excluded = roots[0] / "tool-uv" / "SKILL.md"

@@ -84,6 +84,36 @@ def skill_description(skill: SkillDefinition) -> str:
     return routing_description(skill)
 
 
+TECHNOLOGY_MARKERS: dict[str, tuple[str, ...]] = {
+    "node": ("package.json",),
+    "python": ("pyproject.toml",),
+}
+
+
+def skill_technology_selection(repo_root: Path, selection: frozenset[str] | None) -> frozenset[str]:
+    if selection is not None:
+        return selection
+    return frozenset(
+        technology
+        for technology, markers in TECHNOLOGY_MARKERS.items()
+        if any((repo_root / marker).is_file() for marker in markers)
+    )
+
+
+def skill_selected(
+    skill: SkillDefinition,
+    repo_root: Path,
+    selection: frozenset[str] | None,
+    features: frozenset[str],
+) -> bool:
+    return catalog_item_selected(
+        skill.technologies,
+        skill.requires,
+        skill_technology_selection(repo_root, selection),
+        features,
+    )
+
+
 def deselected_resources(skill: SkillDefinition, selection: frozenset[str] | None) -> set[str]:
     return {
         resource
@@ -214,9 +244,7 @@ def sync_skills(
     pruned: list[Path] = []
 
     for skill in skills:
-        selected = enabled and catalog_item_selected(
-            skill.technologies, skill.requires, selection, features
-        )
+        selected = enabled and skill_selected(skill, repo_root, selection, features)
         for root in roots:
             skill_dir = root / skill.slug
             if selected:
@@ -283,7 +311,11 @@ def check_synced_skills(
     mismatches: list[tuple[Path, str]] = []
 
     for skill in skills:
-        reason = _exclusion(skill, selection, features) if enabled else catalog_profile.EXCLUDED
+        reason = (
+            _exclusion(skill, skill_technology_selection(repo_root, selection), features)
+            if enabled
+            else catalog_profile.EXCLUDED
+        )
         for root in roots:
             skill_dir = root / skill.slug
             if reason is not None:
