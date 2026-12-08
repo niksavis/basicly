@@ -1,0 +1,1 @@
+- The `decompose-plan` skill orders children so each ends in a state you can check, cuts a sweep into checked units, and plans moving every caller and deleting an old internal API in the same wave (adapted from cursor/plugins pstack, MIT).
