@@ -1,6 +1,6 @@
 ---
 name: test-discipline
-description: Writes isolated, order-independent tests that assert what the caller sees, a failing regression test before a fix, and a behavior pin before code is restructured. Use for shared fixtures, leaked state, run order, platform differences, a regression test, a refactor or restructure that must keep what the code does, or a rerun-safe operation.
+description: 'Rules for writing and judging tests: isolated, order-independent, asserting what the caller sees, a failing regression test before a bug fix, and a behavior pin before code is restructured. Use whenever a task writes, fixes or judges a test, including a test for a bug before its fix, a refactor or restructure that must keep what the code does, or a rerun-safe operation.'
 metadata:
   source: cursor/plugins pstack (tdd, principle-test-behavior-not-implementation,
     principle-make-operations-idempotent, poteto-mode refactoring playbook)

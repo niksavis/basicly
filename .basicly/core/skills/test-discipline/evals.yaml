@@ -7,7 +7,15 @@ trigger:
     - prompt: "this test only passes when it runs first"
     - prompt: "my tests share a fixture and leak state between them"
     - prompt: "should I assert on a private helper or on what the caller sees"
-    - prompt: "write a test that fails on this bug before I fix it"
+    - prompt: |
+        This function returns None for an empty string instead of raising ValueError. Write a test that fails on this bug before I fix it.
+
+        ```python
+        def parse_price(text):
+            if not text:
+                return None
+            return float(text.strip().lstrip("$"))
+        ```
     - prompt: "I want to restructure this module without changing what it does, how do I keep it safe"
   negative:
     - prompt: "add type hints to this module"
@@ -60,7 +68,7 @@ tasks:
           return sum(int(part) for part in text.split(","))
       ```
     expected_behavior:
-      - "Writes a regression test that calls total and runs it to see it fail before changing the code"
+      - "Writes a regression test that calls total, and says to run it and see it fail before the code changes"
       - "Derives the expected value 3 from the requirement, not from the code"
   - query: |
       This setup step crashes halfway sometimes. How do I test that running it again is safe?
