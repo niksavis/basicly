@@ -1,0 +1,1 @@
+- The `best-practices-audit` skill gains a prose audit, adapted from pstack no-prose (MIT): classify each instruction claim, propose a check for what a check can enforce, keep guardrails, and prune the rest by a blinded ablation.
