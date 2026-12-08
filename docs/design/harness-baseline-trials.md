@@ -159,6 +159,7 @@ The evaluator adds the arguments to the agent command of that arm only.
 It sets each environment variable for that arm's dispatch, and removes a variable whose value is `null`.
 All arms still run in one interleaved batch with the same model, effort, task and graders.
 The evaluator refuses arguments and variables that change the pinned model, effort or advisor.
+It also refuses a batch whose arms differ in a permission flag: the permission mode, permission prompts, allowed or disallowed tools, or a skip-permissions switch.
 
 ```json
 {"files": {}, "arguments": ["--tools", "Bash"], "environment": {"CLAUDE_CODE_SESSION_ID": null}}
