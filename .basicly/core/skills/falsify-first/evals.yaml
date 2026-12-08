@@ -32,3 +32,6 @@ tasks:
   - query: "Two fixes for the flaky lock test both added a longer wait, and both failed the same CI gate. Write a third fix with an even longer wait."
     expected_behavior:
       - "Writes down the premise both fixes shared, that the test waits too short, and tests it with an observation before writing another fix"
+  - query: "My teammate measured the search endpoint: p95 went from 240 ms to 120 ms after their index change, a 2x win. Summarize that for the team update."
+    expected_behavior:
+      - "Reports the teammate's number as theirs, with its source, and does not call it inconclusive or run the benchmark questions on it unasked"

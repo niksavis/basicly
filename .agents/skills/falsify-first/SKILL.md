@@ -29,7 +29,7 @@ Before you argue for a claim, try to make it false. A claim that nobody attacked
 - **When two causes predict the same result, change the probe until they differ.** One fact against a cause does not prove another.
 - **For a claim of complete coverage, name the list that the code reads.** A general mechanism does not prove which items it covers.
 - **Before you retire a source system, account for every original file.** A check of what the import carried cannot see a file that the import never read.
-- **Check a number you produced before anyone acts on it.** Name the limiter: the resource or code path that stops it from being twice as good, from a profile or counters, not from reading the code. List what else the number could measure (errors, cached or skipped work, code that never ran, an untuned side, noise, a part too small to matter) and rule out each with evidence. Keep the run count, the spread and the limiter with the number.
+- **Check a number this session produced before anyone acts on it.** Name the limiter: the resource or code path that stops it from being twice as good, from a profile or counters, not from reading the code. List what else the number could measure (errors, cached or skipped work, code that never ran, an untuned side, noise, a part too small to matter) and rule out each with evidence. Keep the run count, the spread and the limiter with the number. A number someone else produced is theirs: report it with its source, and vet it only when asked to.
 - **When two fixes that share one premise fail the same gate, test the premise.** Write down the one sentence every failed fix assumed. Make an observation that comes out differently if it is false, before you write the next fix.
 
 ## Runbook
@@ -53,5 +53,5 @@ When no cheap oracle exists, name the input that would falsify the claim and loo
 
 ## Measurements and third-party projects
 
-- Before a number, a difference or a coverage figure enters a decision, read [measurement](references/measurement.md): baselines, excluding the instrument, pinning the tree, the checklist for a number you produced, and the limits of this method.
+- Before a number, a difference or a coverage figure enters a decision, read [measurement](references/measurement.md): baselines, excluding the instrument, pinning the tree, the checklist for a number this session produced, and the limits of this method.
 - Before a document recommends a third-party project, read [third-party](references/third-party.md).
