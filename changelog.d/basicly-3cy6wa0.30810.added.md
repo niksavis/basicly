@@ -1,0 +1,1 @@
+- A new skill, correct, makes a mistake that agents keep repeating impossible: architecture, then types, then a lint that names the fix, then a test, rules last, each check proven on a real past mistake, adapted from pstack (MIT).
