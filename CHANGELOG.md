@@ -10,7 +10,7 @@ to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 Delta: v0.65.0..v0.66.0
 
-This release adopts the verification skills of pstack (cursor/plugins at fed69df5, MIT, Copyright (c) 2026 Lauren Tan) into the catalog, adapted to basicly and each with its MIT notice and pin. Four skills are new, nine existing skills gain rules, and catalog lint now measures the Codex skill listing the way Codex does (basicly-2k3ql5a). Each adapted rule keeps a test, gate or hook change ask-first.
+This release adopts the verification skills of pstack (cursor/plugins at fed69df5, MIT, Copyright (c) 2026 Lauren Tan) into the catalog, adapted to basicly and each with its MIT notice and pin. Four skills are new, ten existing skills gain rules, and catalog lint now measures the Codex skill listing the way Codex does (basicly-2k3ql5a). Each adapted rule keeps a test, gate or hook change ask-first.
 
 - New skills: `correct` stops a mistake that agents repeat, at the highest level that works (basicly-3cy6wa0.30810); `create-verification-skill` writes a project verify skill and proves it once (basicly-3cy6wa0.37278); `maintain-verification-skill` audits that skill against the current app (basicly-3cy6wa0.31186); `blast-radius` proves the one fact a change is safe because of (basicly-c9xv45g).
 - Diagnosis and planning: `root-cause` adds the legitimate-state test and a fix contract (basicly-3cy6wa0.15086); `decompose-plan` orders children so each ends in a checkable state and moves every caller before an old internal API is deleted (basicly-3cy6wa0.67537); `falsify-first` checks a number the agent produced (basicly-3cy6wa0.50273).
