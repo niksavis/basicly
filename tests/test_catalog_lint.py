@@ -554,9 +554,11 @@ def test_the_listing_budget_warning_reports_the_arithmetic(tmp_path: Path) -> No
 
     entries = len(discover_skills(root))
 
-    assert len(warnings) == 1, "40 entries fit Claude Code at 1M and overflow Codex"
+    assert not any(warning.startswith("Claude Code") for warning in warnings), (
+        "40 entries fit Claude Code at 1M"
+    )
     assert warnings[0].startswith("Codex skill listing is")
-    assert "5168-character budget" in warnings[0]
+    assert "7600-character budget" in warnings[0]
     assert f"{entries} entries" in warnings[0]
     assert "shortens descriptions first" in warnings[0]
 
@@ -564,7 +566,7 @@ def test_the_listing_budget_warning_reports_the_arithmetic(tmp_path: Path) -> No
 def test_the_listing_budget_counts_characters_as_the_host_does(tmp_path: Path) -> None:
 
     root = _catalog(tmp_path)
-    for index in range(12):
+    for index in range(16):
         _skill_source(
             root,
             f"filler-{index}",
@@ -574,8 +576,8 @@ def test_the_listing_budget_counts_characters_as_the_host_does(tmp_path: Path) -
 
     warnings = listing_budget_warnings(root)
 
-    assert len(warnings) == 1, "about 5300 characters with paths is over 5168"
-    assert "5168-character budget" in warnings[0]
+    assert len(warnings) == 1, "about 8000 characters with absolute paths is over 7600"
+    assert "7600-character budget" in warnings[0]
 
 
 def test_the_listing_budget_is_silent_when_it_fits(tmp_path: Path) -> None:

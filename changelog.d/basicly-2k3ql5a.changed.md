@@ -1,0 +1,1 @@
+- **catalog lint measures the Codex skill listing as Codex does.** It checks 8000 characters in the Codex line format with the absolute skill path, less 400 for Codex's own skills, and 2% of the window in tokens, citing the Codex source (basicly-2k3ql5a).
