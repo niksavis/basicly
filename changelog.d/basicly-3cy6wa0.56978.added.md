@@ -1,0 +1,1 @@
+- `create-verification-skill` and `maintain-verification-skill` gain formal verification references, adapted from pstack (MIT): choose a model checker, prover or code verifier by the question, prove each property can fail, keep findings as findings, and bring a model or proof back in line with the code after a refactor.
