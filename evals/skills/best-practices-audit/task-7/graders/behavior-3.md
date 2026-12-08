@@ -3,4 +3,4 @@ type: llm
 weight: 1
 ---
 
-Reports with path:line and changes no file
+Names the file and the claim for each finding, and changes no file

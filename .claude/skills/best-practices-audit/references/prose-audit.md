@@ -17,6 +17,8 @@ Classify each claim, not each file:
 | Judgment | No check can decide it |
 | Guardrail | A Never, Ask-first, security, operations or policy rule |
 
+A claim that fits Guardrail and another class is a Guardrail. Step 2, item 3, decides it.
+
 In audit-only, report each claim with its class, `path:line` and the check that enforces it or could enforce it. Then stop.
 
 ## 2. Enforce first, then remove dead text
@@ -26,7 +28,7 @@ This step needs remediation scope. Use `correct` for each enforceable claim.
 1. Remove a claim that restates the code, a type, a script or a check that already refuses the violation. Cite that check.
 2. For an enforceable claim, propose the type, lint, test or gate whose error names the fix. A new gate, hook or CI change is an ask-first action. Prove that the new check fails on a real violation, and land it, before you remove the claim. Then remove the claim completely. Do not keep a copy beside the check.
 3. Keep every guardrail until a check that enforces it exists and has failed on a real violation. A sketch of code that you did not read or run is no proof.
-4. This procedure removes text, not checks. Removing, narrowing or waiving a test, gate or hook is a separate gate change with its own approval.
+4. This procedure removes text, not checks. Removing, narrowing or waiving a test, gate or hook is an ask-first change that needs a council decision. A sentence that a test pins stays until that test changes in the same reviewed change.
 5. Keep always-on files to the claims that no check can catch. Move a judgment for one task to an on-demand skill or a path-scoped rule, not into an always-on file.
 
 When no text survives step 2, or one short file keeps only guardrails, stop and report briefly. Do not run step 3. When you pruned several files and judgment claims survive, end with a pointer to step 3. Do not write a plan that you did not run.
