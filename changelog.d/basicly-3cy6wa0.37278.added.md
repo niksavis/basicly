@@ -1,0 +1,1 @@
+- **create-verification-skill writes a project verify skill.** It reads the repository, writes Launch, Doctor, Drive, Evidence and Cleanup steps and a feature map, and proves the result by running it once. Adapted from pstack create-verification-skill (MIT, Copyright (c) 2026 Lauren Tan). (basicly-3cy6wa0.37278)
