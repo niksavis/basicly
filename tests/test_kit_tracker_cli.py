@@ -419,3 +419,22 @@ def test_a_refusal_and_a_blocking_section_use_different_keys(
 
     assert cli.main(["show", str(ledger), "acme-zzzz"]) == cli.EXIT_REFUSED
     assert "blocking" not in _report(capsys)
+
+
+@pytest.mark.parametrize("command", ["create", "update", "child"])
+def test_every_repeated_shape_flag_is_kept_one_per_line(command: str) -> None:
+    positional = ["l"] if command == "create" else ["l", "acme-1"]
+    args = cli.arguments.parser().parse_args([
+        command,
+        *positional,
+        "--acceptance",
+        "First criterion.",
+        "--acceptance",
+        "Second criterion.",
+        "--requirements",
+        "One constraint.",
+        "--requirements",
+        "Another constraint.",
+    ])
+    assert args.acceptance == "First criterion.\nSecond criterion."
+    assert args.requirements == "One constraint.\nAnother constraint."

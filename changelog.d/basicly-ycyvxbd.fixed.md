@@ -1,0 +1,1 @@
+- The tracker `create`, `update` and `child` commands keep every repeated `--acceptance` and `--requirements` flag, one criterion per line. Before, only the last one was stored and the others were lost without a warning (basicly-ycyvxbd).
