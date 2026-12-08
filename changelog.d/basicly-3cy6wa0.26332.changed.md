@@ -1,0 +1,1 @@
+- The `python` skill adds pstack type rules: a type per meaning, external data parsed where it enters, illegal states made unwritable, every variant handled with `assert_never`, and types derived from the schema that owns the shape (adapted from cursor/plugins pstack, MIT).
