@@ -71,19 +71,18 @@ def test_a_dry_run_reports_every_step_and_writes_nothing(repo: Path) -> None:
 
 
 @pytest.mark.usefixtures("no_regen")
-def test_a_release_produces_the_version_the_changelog_and_an_annotated_tag(repo: Path) -> None:
+def test_a_release_produces_the_version_and_the_changelog_and_no_tag(repo: Path) -> None:
     plan = release.plan_release(repo, "0.6.0", date="2026-07-26")
 
     result = release.run_release(repo, plan, issue_id="fx-1")
 
-    assert not result.refused and result.tagged
+    assert not result.refused and not result.tagged
     assert release.read_version(repo) == "0.6.0"
     assert "## v0.6.0 - 2026-07-26" in (repo / "CHANGELOG.md").read_text(encoding="utf-8")
     for rel in release.pin_paths(repo):
         text = (repo / rel).read_text(encoding="utf-8")
         assert "v0.6.0" in text and f"v{CURRENT}" not in text
-    assert _git(repo, "cat-file", "-t", "v0.6.0").strip() == "tag"
-    assert "v0.6.0 (2026-07-26)" in _git(repo, "cat-file", "-p", "v0.6.0")
+    assert _git(repo, "tag", "--list", "v0.6.0").strip() == ""
     assert _git(repo, "log", "--format=%s", "-1").strip() == f"{release.COMMIT_SUBJECT} (fx-1)"
     assert "fx-1" in _git(repo, "log", "--format=%B", "-1")
     assert _git(repo, "status", "--porcelain").strip() == ""
@@ -106,11 +105,11 @@ def test_release_repins_the_committed_tracker_bootstrap_without_changing_runtime
 
     result = release.run_release(repo, plan, issue_id="fx-1")
 
-    assert not result.refused and result.tagged
+    assert not result.refused and not result.tagged
     after = launcher.read_text(encoding="utf-8")
     assert after == before.replace(CURRENT, "0.6.0")
     assert "/releases/download/v0.6.0/basicly-0.6.0-py3-none-any.whl" in after
-    assert _git(repo, "show", "v0.6.0:.basicly/tracker-bootstrap.py") == after
+    assert _git(repo, "show", "HEAD:.basicly/tracker-bootstrap.py") == after
     assert _git(repo, "status", "--porcelain").strip() == ""
 
 
@@ -271,7 +270,7 @@ def test_the_release_commit_sits_on_the_proved_commit_and_changes_only_release_f
 
     result = release.run_release(repo, plan, issue_id="fx-1")
 
-    assert not result.refused and result.tagged
+    assert not result.refused and not result.tagged
     assert _git(repo, "rev-parse", "HEAD~1").strip() == proved
     assert _git(repo, "log", "--format=%s", "-1").strip() == f"{release.COMMIT_SUBJECT} (fx-1)"
     assert _git(repo, "rev-list", "--count", f"{proved}..HEAD").strip() == "1"
@@ -344,7 +343,7 @@ def test_a_release_assembles_every_fragment_into_the_dated_section_and_deletes_t
 
     result = release.run_release(repo, plan, issue_id="fx-1")
 
-    assert not result.refused and result.tagged
+    assert not result.refused and not result.tagged
     section = _dated_section(repo, "v0.6.0")
     for entry in ("- first fixed entry", "- second fixed entry", "- an added entry"):
         assert entry in section
@@ -915,7 +914,7 @@ def test_release_commits_audited_history_and_the_complete_refreshed_inventory(
         repo, release.plan_release(repo, "0.6.0", date="2026-07-26"), issue_id="fx-1"
     )
 
-    assert result.tagged and not result.refused
+    assert not result.tagged and not result.refused
     assert release_history.read(repo) == {"v0.4.0": earlier, "v0.5.1": earlier}
     assert (repo / shipped_core.SOURCE_DIGESTS_FILE).read_text(encoding="utf-8") == (
         shipped_core.render_digests(shipped_core.build_digests(repo, "0.6.0"))

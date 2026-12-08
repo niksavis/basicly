@@ -19,6 +19,7 @@ from . import (
     release_checks,
     release_history,
     release_preview,
+    release_resume,
     shipped_core,
     verify,
     worktree,
@@ -420,16 +421,9 @@ def blocking_reasons(repo_root: Path, plan: ReleasePlan, *, issue_id: str) -> tu
     if dirty:
         extra = f" (and {len(dirty) - 1} more)" if len(dirty) > 1 else ""
         reasons.append(f"working tree is not clean: {dirty[0]}{extra}")
-    if _parse(plan.version) <= _parse(plan.current_version):
-        reasons.append(
-            f"version must move forward: {plan.version} is not greater than "
-            f"the current {plan.current_version}"
-        )
+    reasons.extend(_version_reasons(repo_root, plan))
     if not DATE_RE.match(plan.date):
         reasons.append(f"date must be YYYY-MM-DD for the changelog heading, got {plan.date!r}")
-    existing = _git(repo_root, ["tag", "--list", plan.tag]).stdout.strip()
-    if existing:
-        reasons.append(f"tag {plan.tag} already exists")
     if not (repo_root / CHANGELOG_SCRIPT).exists():
         reasons.append(f"changelog generator missing: {CHANGELOG_SCRIPT.as_posix()}")
     try:
@@ -455,6 +449,43 @@ def blocking_reasons(repo_root: Path, plan: ReleasePlan, *, issue_id: str) -> tu
     if (checked := release_checks.refusal(repo_root)) is not None:
         reasons.append(checked)
     return tuple(reasons)
+
+
+def _version_reasons(repo_root: Path, plan: ReleasePlan) -> list[str]:
+    if _resuming(repo_root, plan):
+        return release_resume.refusals(repo_root, plan.tag)
+    reasons: list[str] = []
+    if _parse(plan.version) <= _parse(plan.current_version):
+        reasons.append(
+            f"version must move forward: {plan.version} is not greater than "
+            f"the current {plan.current_version}"
+        )
+    if _git(repo_root, ["tag", "--list", plan.tag]).stdout.strip():
+        reasons.append(f"tag {plan.tag} already exists")
+    return reasons
+
+
+def _resuming(repo_root: Path, plan: ReleasePlan) -> bool:
+    return plan.version == plan.current_version and release_resume.merged_section(
+        repo_root, plan.tag
+    )
+
+
+def _resume(repo_root: Path, plan: ReleasePlan, *, dry_run: bool) -> ReleaseResult:
+    head = _git(repo_root, ["rev-parse", "HEAD"]).stdout.strip()
+    done = release_resume.tagged_head(repo_root, plan.tag)
+    steps = [
+        f"local tag {plan.tag} already on HEAD {head[:12]}"
+        if done
+        else f"tag HEAD {head[:12]}, the merged release, as {plan.tag} ('{plan.tag} ({plan.date})')"
+    ]
+    if dry_run:
+        steps.append("(dry run: nothing was written)")
+        return ReleaseResult(plan=plan, steps=tuple(steps), dry_run=True, tagged=False)
+    if not done:
+        _git(repo_root, ["tag", "-a", plan.tag, "-m", f"{plan.tag} ({plan.date})"])
+    steps.append(f"NOT pushed: run `git push origin {plan.tag}` to publish")
+    return ReleaseResult(plan=plan, steps=tuple(steps), dry_run=False, tagged=True)
 
 
 def lagging_pins(repo_root: Path, current: str) -> tuple[str, ...]:
@@ -640,6 +671,8 @@ def run_release(  # noqa: PLR0913 — mirrors the CLI surface
         return ReleaseResult(
             plan=plan, steps=(), dry_run=dry_run, tagged=False, refusals=tuple(refusals)
         )
+    if _resuming(repo_root, plan):
+        return _resume(repo_root, plan, dry_run=dry_run)
 
     try:
         history = release_history.audit(repo_root, plan.version)
@@ -667,7 +700,6 @@ def run_release(  # noqa: PLR0913 — mirrors the CLI surface
     steps.extend([
         f"upsert CHANGELOG.md section '## {plan.tag} - {plan.date}'",
         f"commit '{COMMIT_SUBJECT}' referencing {issue_id}",
-        f"annotate tag {plan.tag} with '{plan.tag} ({plan.date})'",
     ])
     if dry_run:
         try:
@@ -692,9 +724,8 @@ def run_release(  # noqa: PLR0913 — mirrors the CLI surface
     except (RuntimeError, OSError, SystemExit, release_history.HistoryError) as exc:
         _restore(repo_root)
         raise SystemExit(f"release failed and the tree was restored: {exc}") from exc
-    _git(repo_root, ["tag", "-a", plan.tag, "-m", f"{plan.tag} ({plan.date})"])
     steps.append(
-        f"NOT pushed: deliver this commit by pull request; after the merge, run "
-        f"`git push origin {plan.tag}` to publish"
+        f"NOT pushed and not tagged: deliver this commit by pull request; after the merge, "
+        f"run `basicly release {plan.version} --issue {issue_id}` on main to tag the merge commit"
     )
-    return ReleaseResult(plan=plan, steps=tuple(steps), dry_run=False, tagged=True)
+    return ReleaseResult(plan=plan, steps=tuple(steps), dry_run=False, tagged=False)

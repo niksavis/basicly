@@ -1,0 +1,1 @@
+- **`basicly release` resumes a merged release.** The cut makes no tag. After the merge, the same command on main tags the merge commit and prints the push. It names `git tag -d` for a stale local tag that origin does not hold and never runs it. `release-checks` takes the newest tag that origin publishes as its base. (basicly-sxbd313)

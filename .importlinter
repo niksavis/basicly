@@ -25,7 +25,7 @@ layers =
     grant_spend
     supervise | usage_report | release_report
     loop | release
-    release_preview | consumer_proof | release_checks
+    release_preview | consumer_proof | release_checks | release_resume
     claude_user_settings
     catalog_lint | contention | cost_rollup | curate | health | own_cleanup_run | scaffold_write | tracker_query | tracker_verdict | tracker_write | user_skills
     tracker_board_json
