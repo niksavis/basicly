@@ -26,7 +26,7 @@ Show the framing and the tradeoffs before a long run. Reversible work goes on, b
 
 Each unit is an experiment. State the hypothesis, make the smallest change, measure it against the definition of done on the real artifact, keep it when it moved forward and revert it when it did not. Verify each unit before you start the next.
 
-- Verify by looking at the artifact, never at a report about it. When a check passes too easily, suspect the check before the system.
+- Verify by looking at the artifact itself, not at a report about it. When a check passes too easily, suspect the check before the system.
 - Pair delegated work with a judge. When a worker games the gate, reset and tighten the contract. When the gate is wrong, fix the gate in its own change.
 - A verdict is **verified**, **not verified** or **inconclusive**. Inconclusive is not a pass. Do not hide a negative result.
 
