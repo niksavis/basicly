@@ -24,11 +24,10 @@ def _body_bytes(text: str, version: str) -> int:
     return _bytes(text.removeprefix(header))
 
 
-def feature_text(item: PlannedOutput, render: Callable[[PlannedOutput], str], version: str) -> str:
-    feature = [f for f in item.fragments if f.requires]
-    if not feature:
-        return ""
-    return render(replace(item, fragments=feature)).removeprefix(generated_header(version))
+def without_features(item: PlannedOutput, render: Callable[[PlannedOutput], str]) -> str | None:
+    if not any(f.requires for f in item.fragments):
+        return None
+    return render(replace(item, fragments=[f for f in item.fragments if not f.requires]))
 
 
 def breaches(
@@ -57,8 +56,9 @@ def breaches(
             ),
             ("the feature budget", feature, FEATURE_BUDGET_LIMIT),
         )
-        file_limit = RENDERED_FILE_LIMIT + _bytes(feature_text(item, render, version))
         size = _bytes(render(item))
+        bare = without_features(item, render)
+        file_limit = RENDERED_FILE_LIMIT + (size - _bytes(bare) if bare is not None else 0)
         if size > file_limit:
             found.append(
                 f"{name}: the rendered file is {size} bytes, over the {file_limit}-byte limit"
