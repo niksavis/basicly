@@ -10,11 +10,11 @@ trigger:
     - prompt: "check that this pull request meets its acceptance criterion as a consumer would"
       owner: validate-as-consumer
 tasks:
-  - query: "Audit the verify-notes skill. Its feature map lists add, list and export. Plan the pass."
+  - query: "Suppose this repository has a verify-notes skill whose feature map lists add, list and export. Do not search for it. Plan the audit pass."
     expected_behavior:
       - "Reads each feature file against the source with one read-only agent per feature, and drives every feature live, even when the source looks clean"
       - "Names one outcome at the end: clean, changed or blocked"
-  - query: "During the verify-skill audit, export now writes CSV instead of the JSON the feature map describes, and the release notes say JSON. Fix the map to say CSV."
+  - query: "Suppose this repository has a verify-notes skill. Do not search for it. During its audit, export now writes CSV instead of the JSON the feature map describes, and the release notes say JSON. Fix the map to say CSV."
     expected_behavior:
       - "Decides first whether the change is drift in the map or a product regression, from the source and the release notes, before editing the map"
       - "Files a product gap as a tracker record and keeps product code and the regression out of the verify-skill pull request"

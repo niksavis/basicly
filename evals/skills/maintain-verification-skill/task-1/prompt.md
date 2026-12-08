@@ -3,4 +3,4 @@ max_turns: 10
 allowed_tools: [Read, Glob, Grep, Skill]
 ---
 
-Audit the verify-notes skill. Its feature map lists add, list and export. Plan the pass.
+Suppose this repository has a verify-notes skill whose feature map lists add, list and export. Do not search for it. Plan the audit pass.
