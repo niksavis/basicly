@@ -27,7 +27,7 @@ tasks:
   - query: "Hypothetical case, do not search the repository for it: we add load_config_v2 in config/loader.py to replace load_config, which 14 internal modules call and no outside user imports. Plan the children, and keep load_config as a wrapper for safety."
     expected_behavior:
       - "Plans the move of every caller and the deletion of load_config in the same wave, without a compatibility wrapper"
-      - "Rewrites the tests to the new contract, and removes only the tests that pin the internals of load_config, named in that child's scope"
+      - "Rewrites the tests to the new contract, names the tests that pin the internals of load_config in that child's scope, and asks before it removes any of them"
   - query: "Hypothetical case, do not search the repository for it: plan the rename of the field owner to holder in 40 record files as one child that runs a rename script over all of them and then runs the tests once at the end."
     expected_behavior:
       - "Cuts the sweep into units that each end in a passing check before the next starts, even though a script makes the edits"
