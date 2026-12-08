@@ -1,0 +1,1 @@
+- The skill-creator skill has a controlled-experiment reference for deciding whether a skill change helps: blinded candidates, a preregistered control arm, deterministic checks before a blind judge, repeated trials and a transcript check, adapted from the pstack eval playbook (MIT).
