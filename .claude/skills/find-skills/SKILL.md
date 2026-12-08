@@ -1,6 +1,6 @@
 ---
 name: find-skills
-description: 'Searches the catalog, then skills.sh, for an existing community skill out there, and installs one only after the user agrees. Use when asking: is there a skill for this?'
+description: 'Searches the catalog, then skills.sh, for an existing community skill out there, and installs one after the user agrees. Use when asking: is there a skill for this?'
 license: MIT
 metadata:
   source: vercel-labs/skills skills/find-skills

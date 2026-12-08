@@ -4,7 +4,7 @@ token_cost:
   listing: 52
 name: no-comments
 invocation: model
-description: "Keeps prose comments and docstrings out of code: where a fact goes instead and which tool directives stay. Use when writing a comment or docstring, or when the no-comments gate refuses a commit."
+description: "Keeps prose comments and docstrings out of code, and says where a fact goes instead. Use when writing a comment or docstring, or when the no-comments gate refuses a commit."
 instructions: |
   # No comments in code
 

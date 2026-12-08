@@ -1,6 +1,6 @@
 ---
 name: work-tracker
-description: Reads, files, claims and closes records in the work tracker and notes each decision. Use to plan work, check what is ready, file a bug, or claim a record before work starts.
+description: Reads, files, claims and closes records in the work tracker and notes each decision. Use to see what is ready, file a bug, or claim a record before work starts.
 metadata:
   source: cursor/plugins pstack/skills/show-me-your-work
   source-commit: fed69df5f88e94d4915417e88d6f7c37759625b6

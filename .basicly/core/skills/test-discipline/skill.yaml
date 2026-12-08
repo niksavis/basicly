@@ -5,7 +5,7 @@
 # Modified by basicly 2026-12-08: plain English, basicly agent names, merged into these rules.
 schema_version: 1
 token_cost:
-  listing: 95
+  listing: 52
 name: test-discipline
 invocation: model
 metadata:
@@ -13,7 +13,7 @@ metadata:
   source-commit: fed69df5f88e94d4915417e88d6f7c37759625b6
   source-license: MIT, Copyright (c) 2026 Lauren Tan
   modified-by: basicly 2026-12-08
-description: "Rules for writing and judging tests: isolated, order-independent, asserting what the caller sees, a failing regression test before a bug fix, and a behavior pin before code is restructured. Use whenever a task writes, fixes or judges a test, including a test for a bug before its fix, a refactor or restructure that must keep what the code does, or a rerun-safe operation."
+description: "Rules for tests: isolated, order-independent, asserting what the caller sees, a failing test before a bug fix, and a pin before a restructure. Use whenever a task writes, fixes or judges a test."
 instructions: |
   # Test Discipline
 

@@ -1,6 +1,6 @@
 ---
 name: blast-radius
-description: Finds what a written change can break outside its diff, names the one fact it is safe because of, and proves that fact by running real code. Use after the diff exists, when a task asks what a change could break or for its blast radius.
+description: Finds what a written change can break outside its diff and proves it safe by running real code. Use when asked what a diff could break or for its blast radius.
 license: MIT
 metadata:
   source: cursor/plugins pstack/skills/blast-radius

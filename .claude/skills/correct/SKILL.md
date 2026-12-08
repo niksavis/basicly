@@ -1,6 +1,6 @@
 ---
 name: correct
-description: 'Makes a mistake that agents keep repeating impossible, at the highest level that works: architecture, types, a lint whose error names the fix, behavior checks, and written rules only for judgment calls, each proven on a real past mistake. Use when the principal corrects the same mistake again, or to find and stop repeated agent mistakes in a repository.'
+description: Makes a mistake agents keep repeating impossible, by architecture, types, a lint that names the fix, or a check. Use when the principal corrects the same mistake again, or to stop repeated agent mistakes.
 license: MIT
 metadata:
   source: cursor/plugins pstack/skills/correct

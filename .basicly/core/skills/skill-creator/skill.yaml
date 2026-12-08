@@ -7,7 +7,7 @@
 # at fed69df5f88e94d4915417e88d6f7c37759625b6 (MIT, Copyright (c) 2026 Lauren Tan, LICENSE-pstack.txt).
 schema_version: 1
 token_cost:
-  listing: 67
+  listing: 50
 name: skill-creator
 invocation: model
 license: Apache-2.0
@@ -19,7 +19,7 @@ metadata:
   adapted-source-commit: fed69df5f88e94d4915417e88d6f7c37759625b6
   adapted-source-license: MIT, Copyright (c) 2026 Lauren Tan
   adapted-by: basicly 2026-12-08
-description: "Writes or improves a skill with evals, a benchmark, graded versions and description tuning. Use when adding a new skill to the catalog, turning a workflow into a skill, comparing runs with and without a skill, or when a skill never gets picked up."
+description: "Writes or improves a skill with evals, a benchmark and graded versions. Use to add a skill, turn a workflow into a skill, compare runs with and without it, or fix a skill nobody picks up."
 instructions: |
   # Skill Creator
 

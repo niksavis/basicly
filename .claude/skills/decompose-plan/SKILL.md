@@ -1,6 +1,6 @@
 ---
 name: decompose-plan
-description: 'Splits an epic or feature into child tasks a build can check: EARS criteria, scope, dependencies and a demonstration command. Use to split work into tasks, or when the plan gate refuses a child.'
+description: 'Splits an epic or feature into child tasks a build can check: EARS criteria, scope, dependencies and a demo command. Use to split work into tasks, or when the plan gate refuses a child.'
 metadata:
   source: cursor/plugins pstack (principle-sequence-verifiable-units, principle-migrate-callers-then-delete-legacy-apis)
   source-commit: fed69df5f88e94d4915417e88d6f7c37759625b6

@@ -1,6 +1,6 @@
 ---
 name: best-practices-audit
-description: Audits skills, instructions, hooks, agents and permissions against the newest vendor docs, and prunes instruction prose that a check could enforce. Use after a Claude Code release, or when asked if the harness still follows Anthropic guidance.
+description: Audits skills, instructions, hooks and agents against the latest vendor guidance, and prunes prose a check enforces. Use after a Claude Code release, or to check the harness follows Anthropic guidance.
 metadata:
   source: cursor/plugins pstack (no-prose)
   source-commit: fed69df5f88e94d4915417e88d6f7c37759625b6

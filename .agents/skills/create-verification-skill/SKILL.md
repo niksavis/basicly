@@ -1,6 +1,6 @@
 ---
 name: create-verification-skill
-description: Writes a project-local verify-APP skill with launch, doctor, drive, evidence and cleanup steps and a feature map, proven once end to end. Use when a repository has no scripted proof of its UI, CLI or service behavior, or a race or retry needs a model check.
+description: Writes a project verify skill that launches, drives and proves the app end to end. Use when a repository has no scripted proof of its UI, CLI or service, or retry logic needs a model check.
 license: MIT
 metadata:
   source: cursor/plugins pstack (create-verification-skill, create-formal-verification-skill)

@@ -3,7 +3,7 @@
 # at fed69df5f88e94d4915417e88d6f7c37759625b6 (MIT, Copyright (c) 2026 Lauren Tan, LICENSE.txt).
 schema_version: 1
 token_cost:
-  listing: 64
+  listing: 44
 name: hill-climb
 metadata:
   source: cursor/plugins pstack (poteto-mode hillclimb and perf-issue playbooks)
@@ -11,7 +11,7 @@ metadata:
   source-license: MIT, Copyright (c) 2026 Lauren Tan
   modified-by: basicly 2026-12-08
 invocation: model
-description: "Improves a plan, design, code or skill in rounds graded by fresh reviewers until a script says stop, or code against one metric with keep-or-revert attempts. Use when asked to hill-climb, iterate to a better version or improve something in rounds."
+description: "Improves a plan, design, code or skill in rounds graded by fresh graders until a script says stop, or code against one metric. Use to hill-climb or iterate in rounds."
 instructions: |
   # Hill Climb
 

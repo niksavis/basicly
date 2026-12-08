@@ -1,6 +1,6 @@
 ---
 name: validate-as-consumer
-description: Runs a verified change the way a consumer does, against its requirement, and checks the real artifact, not a proxy. Use at VALIDATE, before a README claims a capability, when a PASS verdict was given before a rebase and may no longer cover the new head, or to prove a component still looks pixel for pixel the same after a migration.
+description: Runs a verified change the way a consumer or user does, against its requirement, on the real artifact. Use before a README claims support, when a PASS predates a rebase onto a new head, or to prove a component looks pixel for pixel the same.
 metadata:
   source: cursor/plugins pstack (principle-prove-it-works, principle-build-the-lever,
     poteto-mode shipping, autopilot-full and visual-parity playbooks)

@@ -5,7 +5,7 @@
 # Modified by basicly 2026-12-08: plain English, basicly tracker verdicts, merged into these rules.
 schema_version: 1
 token_cost:
-  listing: 88
+  listing: 65
 name: validate-as-consumer
 invocation: model
 metadata:
@@ -13,7 +13,7 @@ metadata:
   source-commit: fed69df5f88e94d4915417e88d6f7c37759625b6
   source-license: MIT, Copyright (c) 2026 Lauren Tan
   modified-by: basicly 2026-12-08
-description: "Runs a verified change the way a consumer does, against its requirement, and checks the real artifact, not a proxy. Use at VALIDATE, before a README claims a capability, when a PASS verdict was given before a rebase and may no longer cover the new head, or to prove a component still looks pixel for pixel the same after a migration."
+description: "Runs a verified change the way a consumer or user does, against its requirement, on the real artifact. Use before a README claims support, when a PASS predates a rebase onto a new head, or to prove a component looks pixel for pixel the same."
 covers:
   phases: [validate]
 claude:
