@@ -191,7 +191,7 @@
       "check": [
         "{python}",
         "-c",
-        "import subprocess\nfrom pathlib import Path\np=subprocess.run(['uvx','--offline','--from','{candidate_wheel}','basicly','check'],capture_output=True,text=True); assert p.returncode==0,p.stdout+p.stderr\nfor name in ['AGENTS.md','.claude/CLAUDE.md','.github/copilot-instructions.md']: assert 'Preserve consumer-owned records.' in Path(name).read_text()\nassert Path('NOTICE.txt').read_text()=='consumer-owned upgrade data\\n'"
+        "import subprocess\nfrom pathlib import Path\np=subprocess.run(['uvx','--offline','--from','{candidate_wheel}','basicly','check'],capture_output=True,text=True); assert p.returncode==0,p.stdout+p.stderr\nassert 'Preserve consumer-owned records.' in Path('AGENTS.md').read_text()\nassert Path('.claude/CLAUDE.md').read_text().endswith('@../AGENTS.md\\n')\ncopilot=Path('.github/copilot-instructions.md'); assert not copilot.exists() or 'Preserve consumer-owned records.' in copilot.read_text()\nassert Path('NOTICE.txt').read_text()=='consumer-owned upgrade data\\n'"
       ],
       "preserve": [
         "NOTICE.txt",
