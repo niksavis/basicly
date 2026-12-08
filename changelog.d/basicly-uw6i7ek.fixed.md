@@ -1,1 +1,1 @@
-- **catalog lint counts only the skills the install projects.** The skill listing budget now honours `[catalog] technologies` and the skills profile, so a technology skill that is not installed no longer counts against the Codex or Claude Code budget (basicly-uw6i7ek).
+- **catalog lint follows the install's technology selection.** The listing budget counts only the skills the install projects, and an unknown `[catalog] technologies` value fails the lint with the error the install stops on (basicly-uw6i7ek).

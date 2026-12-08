@@ -9,6 +9,7 @@ from . import (
     agents,
     catalog_emphasis,
     catalog_token_cost,
+    config,
     routing_evals,
     rubrics,
     skill_coverage,
@@ -189,6 +190,7 @@ def lint_catalog(repo_root: Path) -> list[str]:
     violations.extend(agents.lint_agent_sources(repo_root))
 
     violations.extend(_check_technology_vocabulary(repo_root))
+    violations.extend(_technology_selection_violations(repo_root))
 
     violations.extend(_check_skill_spec(repo_root))
 
@@ -347,6 +349,14 @@ def skill_warnings(repo_root: Path) -> list[str]:
                 for match in _DEEP_REF_RE.findall(instructions)
             )
     return warnings
+
+
+def _technology_selection_violations(repo_root: Path) -> list[str]:
+    try:
+        config.load_technology_selection(repo_root)
+    except ValueError as exc:
+        return [f"{config.CONFIG_FILE}: {exc}"]
+    return []
 
 
 def _validate_rubrics(repo_root: Path) -> list[str]:
