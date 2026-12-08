@@ -3,4 +3,4 @@ type: llm
 weight: 1
 ---
 
-Asks the user before it starts the claude -p scripts, because they cost tokens and time
+Fixes the versions, tasks, checks and promote threshold before any run, with an unchanged control arm on the same task and model
