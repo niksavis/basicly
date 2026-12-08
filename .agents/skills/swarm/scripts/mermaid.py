@@ -81,7 +81,14 @@ def swarm_diagram(directory: Path, reports: list, incomplete: bool) -> str:
         lines.append(f'  q --> l{index}["{label(lens)}: {label(state)}"]')
         for number, (severity, claim) in enumerate(findings):
             lines.append(f'  l{index} --> f{index}_{number}["{label(severity)}: {label(claim)}"]')
-    result = "result: incomplete, a lens did not run" if incomplete else "result: every lens ran"
+    undecided = any(state == "inconclusive" for _, state, _ in lenses)
+    result = (
+        "result: incomplete, a lens did not run"
+        if incomplete
+        else "result: inconclusive, a lens could not decide"
+        if undecided
+        else "result: every lens ran"
+    )
     lines.append(f'  r["{label(result)}"]')
     lines.extend(f"  l{index} --> r" for index in range(len(lenses)))
     return fence(lines)

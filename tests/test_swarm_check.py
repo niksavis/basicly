@@ -33,9 +33,28 @@ def test_a_reply_without_a_json_block_is_malformed(tmp_path: Path) -> None:
     assert swarm.read_report(tmp_path, "facts").status == "malformed"
 
 
-def test_a_verdict_other_than_pass_or_fail_is_malformed(tmp_path: Path) -> None:
+def test_a_verdict_other_than_pass_fail_or_inconclusive_is_malformed(tmp_path: Path) -> None:
     _reply(tmp_path, "facts", {"verdict": "maybe", "findings": []})
-    assert swarm.read_report(tmp_path, "facts").problem == "verdict must be pass or fail"
+    assert (
+        swarm.read_report(tmp_path, "facts").problem == "verdict must be pass, fail or inconclusive"
+    )
+
+
+@pytest.mark.usefixtures("drawn")
+def test_an_inconclusive_verdict_is_not_a_pass_and_fails_the_check(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    _reply(tmp_path, "a", {"verdict": "inconclusive", "findings": []})
+    _reply(tmp_path, "b", {"verdict": "pass", "findings": []})
+    _reply(tmp_path, "c", {"verdict": "fail", "findings": []})
+
+    assert swarm.main(["check", "--lenses", "a,b,c", "--dir", str(tmp_path)]) == 1
+
+    out = capsys.readouterr().out
+    assert "| a | ok | inconclusive |" in out
+    assert "inconclusive: a could not decide; that is not a pass" in out
+    assert 'q --> l0["a: inconclusive"]' in out
+    assert 'r["result: inconclusive, a lens could not decide"]' in out
 
 
 def test_an_unknown_severity_is_malformed(tmp_path: Path) -> None:

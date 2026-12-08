@@ -9,6 +9,7 @@ Artifact: PATH OR DESCRIPTION
 Question: THE QUESTION THE SWARM ANSWERS
 Rubric for this lens: THE CHECKS THAT DEFINE A PASS (from references/lenses.md or the caller)
 Read first: FILES OR URLS, AT MOST 6
+Pinned: THE COMMIT SHAS TO CHECK, AND FOR A MEASUREMENT THE METHOD (SAMPLE COUNT, WHAT ONE SAMPLE IS, ORDER), OR "none"
 Out of scope: WHAT OTHER LENSES OWN
 
 Rules:
@@ -18,10 +19,12 @@ Rules:
 - A finding with no evidence is marked uncited. Do not guess.
 - Severity: important (wrong result, data loss, security, a refused rule broken), nit (style, wording), pre-existing (true before this change).
 - Give a fix for each important finding.
+- Record the pinned SHAs and the method in your reply, as you used them.
+- Use verdict inconclusive when you could not decide, and say what you lacked. Inconclusive is not a pass.
 - At most WORD_CAP words before the json block (400 unless the caller sets a cap).
 
 End your reply with exactly one json block:
-{"lens": "LENS", "verdict": "pass|fail", "findings": [{"severity": "important|nit|pre-existing", "claim": "...", "evidence": "path:line or $ command", "fix": "..."}]}
+{"lens": "LENS", "verdict": "pass|fail|inconclusive", "findings": [{"severity": "important|nit|pre-existing", "claim": "...", "evidence": "path:line or $ command", "fix": "..."}]}
 ```
 
 Changes per skill:
