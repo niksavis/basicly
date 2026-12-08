@@ -300,7 +300,7 @@ def _dispatch(
     report: dict[str, Any],
     timeout: float,
 ) -> runner.RunResult:
-    with arm_environment(case.get("arm_environment", {})):
+    with arm_environment({"PYTHONDONTWRITEBYTECODE": "1", **case.get("arm_environment", {})}):
         result = _run_trial_agent(spec, case, directory, report, timeout)
     save_execution(spec, result, directory, report)
     if spec.name == "claude" and report.get("session_id"):
