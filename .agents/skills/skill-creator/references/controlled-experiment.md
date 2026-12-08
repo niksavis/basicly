@@ -1,7 +1,5 @@
 # Controlled experiment
 
-> Adapted by basicly on 2026-12-08 from cursor/plugins pstack at fed69df5f88e94d4915417e88d6f7c37759625b6 (MIT, Copyright (c) 2026 Lauren Tan, see `../LICENSE-pstack.txt`). Source: `pstack/skills/poteto-mode/playbooks/eval.md`.
-
 Use this when a merge decision depends on whether a skill change really helps, for example a new rule, a reworded step or a new reference. You own the design of the experiment: plan it, blind it, run it and sum it up. Match the design to the change. A mechanical fix needs no experiment. Use only the controls that can change the merge decision.
 
 ## Blinding
