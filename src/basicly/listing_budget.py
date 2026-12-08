@@ -4,10 +4,10 @@ from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 from pathlib import Path
 
-from . import claude_settings, skill_source, skills
-from .config import load_enabled_features
+from . import catalog_profile, claude_settings, skill_source, skills
+from .config import load_enabled_features, load_technology_selection
 from .context_window import ADAPTER_WINDOWS, CODEX_FALLBACK_WINDOW
-from .schema import ValidationError
+from .schema import ValidationError, catalog_item_selected
 
 DISABLE_MODEL_INVOCATION = "disable-model-invocation"
 CODEX_SOURCE = "openai/codex 342ed2d7, codex-rs/ext/skills/src/render.rs"
@@ -125,11 +125,17 @@ def listing_cost(entries: Sequence[skill_source.SkillDefinition], host: _Host) -
 
 def listing_budget_warnings(repo_root: Path) -> list[str]:
 
+    if not catalog_profile.includes(repo_root, "skills"):
+        return []
     features = load_enabled_features(repo_root)
+    try:
+        selection = load_technology_selection(repo_root)
+    except ValueError:
+        return []
     entries = [
         skill
         for skill in skill_source.discover_skills(repo_root)
-        if set(skill.requires) <= features
+        if catalog_item_selected(skill.technologies, skill.requires, selection, features)
     ]
     if not entries:
         return []

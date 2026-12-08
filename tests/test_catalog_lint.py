@@ -130,6 +130,20 @@ def test_flags_unknown_technology(tmp_path: Path) -> None:
     assert any("unknown technologies: cobol" in v for v in violations)
 
 
+def test_an_unknown_technology_selection_fails_the_lint_as_it_fails_the_install(
+    tmp_path: Path,
+) -> None:
+    root = _catalog(tmp_path)
+    (root / "basicly.toml").write_text('[catalog]\ntechnologies = ["pythn"]\n', encoding="utf-8")
+
+    violations = lint_catalog(root)
+
+    assert any(
+        v.startswith("basicly.toml: [catalog] technologies contains unknown value(s): pythn")
+        for v in violations
+    )
+
+
 def test_flags_unknown_technology_in_hooks_manifest(tmp_path: Path) -> None:
     root = _catalog(tmp_path)
     hooks = root / ".basicly/core/hooks"
