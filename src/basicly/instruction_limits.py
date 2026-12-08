@@ -12,6 +12,7 @@ if TYPE_CHECKING:
 SHARED_CORE_LIMIT = 4096
 PROJECT_BLOCK_LIMIT = 2048
 RENDERED_FILE_LIMIT = 6144
+FEATURE_BUDGET_LIMIT = 10240
 
 
 def _bytes(text: str) -> int:
@@ -34,24 +35,30 @@ def breaches(
         if not item.fragments or any(fragment.is_scoped for fragment in item.fragments):
             continue
         name = where(item)
-        size = _bytes(render(item))
-        if size > RENDERED_FILE_LIMIT:
-            found.append(
-                f"{name}: the rendered file is {size} bytes, over the "
-                f"{RENDERED_FILE_LIMIT}-byte limit"
-            )
+        general = [f for f in item.fragments if not f.requires]
+        feature = [f for f in item.fragments if f.requires]
         parts: tuple[tuple[str, list[Fragment], int], ...] = (
             (
                 "the shared core",
-                [f for f in item.fragments if f.source == "core"],
+                [f for f in general if f.source == "core"],
                 SHARED_CORE_LIMIT,
             ),
             (
                 "the project block",
-                [f for f in item.fragments if f.source != "core"],
+                [f for f in general if f.source != "core"],
                 PROJECT_BLOCK_LIMIT,
             ),
+            ("the feature budget", feature, FEATURE_BUDGET_LIMIT),
         )
+        feature_bytes = (
+            _body_bytes(render(replace(item, fragments=feature)), version) if feature else 0
+        )
+        file_limit = RENDERED_FILE_LIMIT + feature_bytes
+        size = _bytes(render(item))
+        if size > file_limit:
+            found.append(
+                f"{name}: the rendered file is {size} bytes, over the {file_limit}-byte limit"
+            )
         for part, fragments, limit in parts:
             if not fragments:
                 continue
