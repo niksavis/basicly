@@ -80,5 +80,14 @@ def test_orch_decide_refuses_the_removed_landing_tool_and_names_the_pull_request
     assert workspace == []
 
 
+def test_orch_decide_refuses_a_prose_action_before_any_tracker_write(
+    tmp_path: Path, workspace: list[str]
+) -> None:
+    with pytest.raises(log.RefusedError, match=r"first word 'In' is not a command on PATH"):
+        _decide(tmp_path, "In ../lanes/x: git fetch origin")
+
+    assert workspace == []
+
+
 def test_another_item_is_not_checked() -> None:
     landing.check("tag", "basicly worktree merge lane")
