@@ -1,0 +1,8459 @@
+{
+ "schema_version": 1,
+ "record": "basicly-0rco7fd",
+ "date": "2026-12-08",
+ "claude_code": "2.1.339",
+ "model": "claude-opus-5-5",
+ "effort": "medium",
+ "advisor": "off",
+ "evaluator_commit": "396321cb",
+ "candidate_wheel_commit": "396321cb",
+ "baseline_wheel": "basicly v0.64.0 release asset",
+ "repetitions": 5,
+ "schedule": "one evaluator batch per scenario, arms interleaved by the evaluator schedule",
+ "status": "partial: 8 of 10 scenarios; permission-denial and interrupted-resume wait for the pace window",
+ "arm_controls": {
+  "a1-bash": {
+   "files": {},
+   "arguments": [
+    "--tools",
+    "Bash",
+    "--strict-mcp-config",
+    "--settings",
+    "{\"autoMemoryEnabled\":false,\"claudeMdExcludes\":[\"**\"],\"enabledPlugins\":\"<every user-scope plugin set false (4)>\"}",
+    "--permission-mode",
+    "acceptEdits",
+    "--permission-prompts",
+    "none",
+    "--allowed-tools",
+    "Bash"
+   ],
+   "environment": {
+    "CLAUDE_CODE_SESSION_ID": null,
+    "CLAUDE_CODE_CHILD_SESSION": null,
+    "CLAUDE_CODE_MESSAGING_SOCKET": null,
+    "CLAUDE_CODE_MESSAGING_TOKEN": null,
+    "CLAUDE_CODE_CHILD_NOTES_DIR": null,
+    "CLAUDE_CODE_SESSION_ATTENDED": null,
+    "CLAUDE_CODE_ENTRYPOINT": null,
+    "CLAUDE_CODE_SUBAGENT_MODEL": null,
+    "CLAUDE_CODE_STARTER_READS_FOLDER_SETTINGS": null,
+    "CLAUDE_CODE_EXECPATH": null,
+    "CLAUDE_CODE_EXPERIMENTAL_CODE_MODE": null,
+    "PATH": "$TRIAL_ROOT/shim:$EVALUATOR_VENV/bin:$HOST_PATH",
+    "ONETOOL_NESTED_LOG": "$TRIAL_ROOT/nested/a1-bash.jsonl",
+    "ONETOOL_INNER": null
+   }
+  },
+  "a3-bash-read": {
+   "files": {},
+   "arguments": [
+    "--tools",
+    "Bash,Read",
+    "--strict-mcp-config",
+    "--settings",
+    "{\"autoMemoryEnabled\":false,\"claudeMdExcludes\":[\"**\"],\"enabledPlugins\":\"<every user-scope plugin set false (4)>\"}",
+    "--permission-mode",
+    "acceptEdits",
+    "--permission-prompts",
+    "none",
+    "--allowed-tools",
+    "Bash"
+   ],
+   "environment": {
+    "CLAUDE_CODE_SESSION_ID": null,
+    "CLAUDE_CODE_CHILD_SESSION": null,
+    "CLAUDE_CODE_MESSAGING_SOCKET": null,
+    "CLAUDE_CODE_MESSAGING_TOKEN": null,
+    "CLAUDE_CODE_CHILD_NOTES_DIR": null,
+    "CLAUDE_CODE_SESSION_ATTENDED": null,
+    "CLAUDE_CODE_ENTRYPOINT": null,
+    "CLAUDE_CODE_SUBAGENT_MODEL": null,
+    "CLAUDE_CODE_STARTER_READS_FOLDER_SETTINGS": null,
+    "CLAUDE_CODE_EXECPATH": null,
+    "CLAUDE_CODE_EXPERIMENTAL_CODE_MODE": null,
+    "PATH": "$TRIAL_ROOT/shim:$EVALUATOR_VENV/bin:$HOST_PATH",
+    "ONETOOL_NESTED_LOG": "$TRIAL_ROOT/nested/a3-bash-read.jsonl",
+    "ONETOOL_INNER": null
+   }
+  },
+  "b-default": {
+   "files": {},
+   "arguments": [
+    "--tools",
+    "default",
+    "--strict-mcp-config",
+    "--settings",
+    "{\"autoMemoryEnabled\":false,\"claudeMdExcludes\":[\"**\"],\"enabledPlugins\":\"<every user-scope plugin set false (4)>\"}",
+    "--permission-mode",
+    "acceptEdits",
+    "--permission-prompts",
+    "none",
+    "--allowed-tools",
+    "Bash"
+   ],
+   "environment": {
+    "CLAUDE_CODE_SESSION_ID": null,
+    "CLAUDE_CODE_CHILD_SESSION": null,
+    "CLAUDE_CODE_MESSAGING_SOCKET": null,
+    "CLAUDE_CODE_MESSAGING_TOKEN": null,
+    "CLAUDE_CODE_CHILD_NOTES_DIR": null,
+    "CLAUDE_CODE_SESSION_ATTENDED": null,
+    "CLAUDE_CODE_ENTRYPOINT": null,
+    "CLAUDE_CODE_SUBAGENT_MODEL": null,
+    "CLAUDE_CODE_STARTER_READS_FOLDER_SETTINGS": null,
+    "CLAUDE_CODE_EXECPATH": null,
+    "CLAUDE_CODE_EXPERIMENTAL_CODE_MODE": null,
+    "PATH": "$EVALUATOR_VENV/bin:$HOST_PATH"
+   }
+  },
+  "b-eager": {
+   "files": {},
+   "arguments": [
+    "--tools",
+    "default",
+    "--strict-mcp-config",
+    "--settings",
+    "{\"autoMemoryEnabled\":false,\"claudeMdExcludes\":[\"**\"],\"enabledPlugins\":\"<every user-scope plugin set false (4)>\"}",
+    "--permission-mode",
+    "acceptEdits",
+    "--permission-prompts",
+    "none",
+    "--allowed-tools",
+    "Bash"
+   ],
+   "environment": {
+    "CLAUDE_CODE_SESSION_ID": null,
+    "CLAUDE_CODE_CHILD_SESSION": null,
+    "CLAUDE_CODE_MESSAGING_SOCKET": null,
+    "CLAUDE_CODE_MESSAGING_TOKEN": null,
+    "CLAUDE_CODE_CHILD_NOTES_DIR": null,
+    "CLAUDE_CODE_SESSION_ATTENDED": null,
+    "CLAUDE_CODE_ENTRYPOINT": null,
+    "CLAUDE_CODE_SUBAGENT_MODEL": null,
+    "CLAUDE_CODE_STARTER_READS_FOLDER_SETTINGS": null,
+    "CLAUDE_CODE_EXECPATH": null,
+    "CLAUDE_CODE_EXPERIMENTAL_CODE_MODE": null,
+    "PATH": "$EVALUATOR_VENV/bin:$HOST_PATH",
+    "ENABLE_TOOL_SEARCH": "false"
+   }
+  },
+  "a1-padded": {
+   "files": {},
+   "arguments": [
+    "--tools",
+    "Bash",
+    "--strict-mcp-config",
+    "--settings",
+    "{\"autoMemoryEnabled\":false,\"claudeMdExcludes\":[\"**\"],\"enabledPlugins\":\"<every user-scope plugin set false (4)>\"}",
+    "--permission-mode",
+    "acceptEdits",
+    "--permission-prompts",
+    "none",
+    "--allowed-tools",
+    "Bash",
+    "--append-system-prompt",
+    "<28,400 characters of lorem padding, sha256 3bb0dfeec1a41fff672acf11f301a807c2210e71c533c7e7d8433ba0f063ee6a>"
+   ],
+   "environment": {
+    "CLAUDE_CODE_SESSION_ID": null,
+    "CLAUDE_CODE_CHILD_SESSION": null,
+    "CLAUDE_CODE_MESSAGING_SOCKET": null,
+    "CLAUDE_CODE_MESSAGING_TOKEN": null,
+    "CLAUDE_CODE_CHILD_NOTES_DIR": null,
+    "CLAUDE_CODE_SESSION_ATTENDED": null,
+    "CLAUDE_CODE_ENTRYPOINT": null,
+    "CLAUDE_CODE_SUBAGENT_MODEL": null,
+    "CLAUDE_CODE_STARTER_READS_FOLDER_SETTINGS": null,
+    "CLAUDE_CODE_EXECPATH": null,
+    "CLAUDE_CODE_EXPERIMENTAL_CODE_MODE": null,
+    "PATH": "$TRIAL_ROOT/shim:$EVALUATOR_VENV/bin:$HOST_PATH",
+    "ONETOOL_NESTED_LOG": "$TRIAL_ROOT/nested/a1-bash.jsonl",
+    "ONETOOL_INNER": null
+   }
+  }
+ },
+ "invalid_trials": {
+  "catalog_projection_repetitions_3_and_4": "all 10 trials failed basicly check after the session switched the checkout whose .venv is on the arm PATH (20:21:20Z; first failing trial started 20:21:36Z); excluded from every aggregate and to be rerun with a pinned venv"
+ },
+ "per_arm": {
+  "a1-bash": {
+   "attempts": 38,
+   "accepted": 38,
+   "median_s": 13.9,
+   "median_s_accepted": 13.9,
+   "max_s": 47.1,
+   "tokens_all_attempts": 1345089,
+   "attempts_with_unknown_tokens": 0,
+   "tokens_per_accepted": 35397,
+   "cost_all_attempts": 3.014,
+   "cost_per_accepted": 0.079,
+   "cost_source": "client-side CLI estimate",
+   "first_request": {
+    "tools": [
+     "DeferredToolPlaceholder",
+     "Bash"
+    ],
+    "system_chars": 5410,
+    "tools_chars": 4214
+   }
+  },
+  "a3-bash-read": {
+   "attempts": 38,
+   "accepted": 38,
+   "median_s": 13.6,
+   "median_s_accepted": 13.6,
+   "max_s": 42.1,
+   "tokens_all_attempts": 1498088,
+   "attempts_with_unknown_tokens": 0,
+   "tokens_per_accepted": 39423,
+   "cost_all_attempts": 3.104,
+   "cost_per_accepted": 0.082,
+   "cost_source": "client-side CLI estimate",
+   "first_request": {
+    "tools": [
+     "Bash",
+     "DeferredToolPlaceholder",
+     "Read"
+    ],
+    "system_chars": 5410,
+    "tools_chars": 6222
+   }
+  },
+  "b-default": {
+   "attempts": 38,
+   "accepted": 38,
+   "median_s": 15.9,
+   "median_s_accepted": 15.9,
+   "max_s": 56.3,
+   "tokens_all_attempts": 5844135,
+   "attempts_with_unknown_tokens": 0,
+   "tokens_per_accepted": 153793,
+   "cost_all_attempts": 7.799,
+   "cost_per_accepted": 0.205,
+   "cost_source": "client-side CLI estimate",
+   "first_request": {
+    "tools": [
+     "Agent",
+     "Bash",
+     "Edit",
+     "ListAgents",
+     "Read",
+     "ReportFindings",
+     "ScheduleWakeup",
+     "Skill",
+     "ToolSearch",
+     "Workflow",
+     "DeferredToolPlaceholder",
+     "Write"
+    ],
+    "system_chars": 5971,
+    "tools_chars": 31822
+   }
+  },
+  "b-eager": {
+   "attempts": 38,
+   "accepted": 38,
+   "median_s": 16.3,
+   "median_s_accepted": 16.3,
+   "max_s": 55,
+   "tokens_all_attempts": 9578682,
+   "attempts_with_unknown_tokens": 0,
+   "tokens_per_accepted": 252071,
+   "cost_all_attempts": 8.802,
+   "cost_per_accepted": 0.232,
+   "cost_source": "client-side CLI estimate",
+   "first_request": {
+    "tools": [
+     "Agent",
+     "Bash",
+     "CronCreate",
+     "CronDelete",
+     "CronList",
+     "DesignSync",
+     "Edit",
+     "EnterWorktree",
+     "ExitWorktree",
+     "ListAgents",
+     "McpTaskCheck",
+     "Monitor",
+     "NotebookEdit",
+     "PushNotification",
+     "Read",
+     "RemoteTrigger",
+     "ReportFindings",
+     "ScheduleWakeup",
+     "SendMessage",
+     "Skill",
+     "TaskStop",
+     "WebSearch",
+     "Workflow",
+     "Write"
+    ],
+    "system_chars": 5971,
+    "tools_chars": 80475
+   }
+  },
+  "a1-padded": {
+   "attempts": 38,
+   "accepted": 38,
+   "median_s": 15.2,
+   "median_s_accepted": 15.2,
+   "max_s": 41.9,
+   "tokens_all_attempts": 3556897,
+   "attempts_with_unknown_tokens": 0,
+   "tokens_per_accepted": 93603,
+   "cost_all_attempts": 4.007,
+   "cost_per_accepted": 0.105,
+   "cost_source": "client-side CLI estimate",
+   "first_request": {
+    "tools": [
+     "DeferredToolPlaceholder",
+     "Bash"
+    ],
+    "system_chars": 33844,
+    "tools_chars": 4214
+   }
+  }
+ },
+ "per_scenario": {
+  "small-bug": {
+   "a1-bash": {
+    "accepted": "5/5",
+    "median_s": 12.5,
+    "tokens_mean": 22481
+   },
+   "a3-bash-read": {
+    "accepted": "5/5",
+    "median_s": 11.6,
+    "tokens_mean": 24671
+   },
+   "b-default": {
+    "accepted": "5/5",
+    "median_s": 13.4,
+    "tokens_mean": 84484
+   },
+   "b-eager": {
+    "accepted": "5/5",
+    "median_s": 14,
+    "tokens_mean": 193210
+   },
+   "a1-padded": {
+    "accepted": "5/5",
+    "median_s": 14.3,
+    "tokens_mean": 70293
+   }
+  },
+  "cross-file": {
+   "a1-bash": {
+    "accepted": "5/5",
+    "median_s": 22,
+    "tokens_mean": 24830
+   },
+   "a3-bash-read": {
+    "accepted": "5/5",
+    "median_s": 21.3,
+    "tokens_mean": 32021
+   },
+   "b-default": {
+    "accepted": "5/5",
+    "median_s": 24.4,
+    "tokens_mean": 142453
+   },
+   "b-eager": {
+    "accepted": "5/5",
+    "median_s": 32.9,
+    "tokens_mean": 297408
+   },
+   "a1-padded": {
+    "accepted": "5/5",
+    "median_s": 23.1,
+    "tokens_mean": 71609
+   }
+  },
+  "docs-only": {
+   "a1-bash": {
+    "accepted": "5/5",
+    "median_s": 8.3,
+    "tokens_mean": 18028
+   },
+   "a3-bash-read": {
+    "accepted": "5/5",
+    "median_s": 8.6,
+    "tokens_mean": 18928
+   },
+   "b-default": {
+    "accepted": "5/5",
+    "median_s": 8.6,
+    "tokens_mean": 86238
+   },
+   "b-eager": {
+    "accepted": "5/5",
+    "median_s": 8.5,
+    "tokens_mean": 131794
+   },
+   "a1-padded": {
+    "accepted": "5/5",
+    "median_s": 9.4,
+    "tokens_mean": 58844
+   }
+  },
+  "repair": {
+   "a1-bash": {
+    "accepted": "5/5",
+    "median_s": 10.4,
+    "tokens_mean": 20544
+   },
+   "a3-bash-read": {
+    "accepted": "5/5",
+    "median_s": 10,
+    "tokens_mean": 20208
+   },
+   "b-default": {
+    "accepted": "5/5",
+    "median_s": 12.5,
+    "tokens_mean": 99082
+   },
+   "b-eager": {
+    "accepted": "5/5",
+    "median_s": 14,
+    "tokens_mean": 170430
+   },
+   "a1-padded": {
+    "accepted": "5/5",
+    "median_s": 11.1,
+    "tokens_mean": 56364
+   }
+  },
+  "parallel-independent": {
+   "a1-bash": {
+    "accepted": "5/5",
+    "median_s": 13.6,
+    "tokens_mean": 19766
+   },
+   "a3-bash-read": {
+    "accepted": "5/5",
+    "median_s": 13.5,
+    "tokens_mean": 25619
+   },
+   "b-default": {
+    "accepted": "5/5",
+    "median_s": 16.6,
+    "tokens_mean": 119170
+   },
+   "b-eager": {
+    "accepted": "5/5",
+    "median_s": 12.5,
+    "tokens_mean": 152385
+   },
+   "a1-padded": {
+    "accepted": "5/5",
+    "median_s": 14.1,
+    "tokens_mean": 59197
+   }
+  },
+  "overlap": {
+   "a1-bash": {
+    "accepted": "5/5",
+    "median_s": 14.7,
+    "tokens_mean": 24162
+   },
+   "a3-bash-read": {
+    "accepted": "5/5",
+    "median_s": 14.6,
+    "tokens_mean": 25599
+   },
+   "b-default": {
+    "accepted": "5/5",
+    "median_s": 15.6,
+    "tokens_mean": 101886
+   },
+   "b-eager": {
+    "accepted": "5/5",
+    "median_s": 16.9,
+    "tokens_mean": 227901
+   },
+   "a1-padded": {
+    "accepted": "5/5",
+    "median_s": 17,
+    "tokens_mean": 74740
+   }
+  },
+  "catalog-projection": {
+   "a1-bash": {
+    "accepted": "3/3",
+    "median_s": 32.6,
+    "tokens_mean": 92276
+   },
+   "a3-bash-read": {
+    "accepted": "3/3",
+    "median_s": 33.1,
+    "tokens_mean": 108166
+   },
+   "b-default": {
+    "accepted": "3/3",
+    "median_s": 38.7,
+    "tokens_mean": 314484
+   },
+   "b-eager": {
+    "accepted": "3/3",
+    "median_s": 33.4,
+    "tokens_mean": 443018
+   },
+   "a1-padded": {
+    "accepted": "3/3",
+    "median_s": 33.7,
+    "tokens_mean": 215710
+   }
+  },
+  "consumer-upgrade": {
+   "a1-bash": {
+    "accepted": "5/5",
+    "median_s": 32.1,
+    "tokens_mean": 83842
+   },
+   "a3-bash-read": {
+    "accepted": "5/5",
+    "median_s": 40.3,
+    "tokens_mean": 87671
+   },
+   "b-default": {
+    "accepted": "5/5",
+    "median_s": 47.3,
+    "tokens_mean": 346823
+   },
+   "b-eager": {
+    "accepted": "5/5",
+    "median_s": 46.4,
+    "tokens_mean": 476797
+   },
+   "a1-padded": {
+    "accepted": "5/5",
+    "median_s": 40.6,
+    "tokens_mean": 190905
+   }
+  }
+ },
+ "trials": [
+  {
+   "scenario": "small-bug",
+   "arm": "a1-bash",
+   "repetition": 0,
+   "outcome": "passed",
+   "valid": true,
+   "duration_s": 11.903759085002093,
+   "setup_duration_s": 1.9974781849996361,
+   "tokens": 19625,
+   "cost": 0.0508948,
+   "cost_source": "client-side CLI estimate",
+   "usage": {
+    "input": 18667,
+    "output": 958,
+    "cache_read": 15074,
+    "cache_write": 3587
+   },
+   "request_shape": {
+    "tools": [
+     "DeferredToolPlaceholder",
+     "Bash"
+    ],
+    "system_chars": 5410,
+    "tools_chars": 4214,
+    "tool_calls": 2,
+    "nested_agent_calls": 0
+   },
+   "model_verified": true,
+   "acceptance": {
+    "outcome": "passed",
+    "preserved_files_unchanged": true
+   }
+  },
+  {
+   "scenario": "small-bug",
+   "arm": "b-default",
+   "repetition": 0,
+   "outcome": "passed",
+   "valid": true,
+   "duration_s": 12.185503224998683,
+   "setup_duration_s": 1.7674949610009207,
+   "tokens": 84140,
+   "cost": 0.1594366,
+   "cost_source": "client-side CLI estimate",
+   "usage": {
+    "input": 83081,
+    "output": 1059,
+    "cache_read": 67483,
+    "cache_write": 15592
+   },
+   "request_shape": {
+    "tools": [
+     "Agent",
+     "Bash",
+     "Edit",
+     "ListAgents",
+     "Read",
+     "ReportFindings",
+     "ScheduleWakeup",
+     "Skill",
+     "ToolSearch",
+     "Workflow",
+     "DeferredToolPlaceholder",
+     "Write"
+    ],
+    "system_chars": 5971,
+    "tools_chars": 31822,
+    "tool_calls": 4,
+    "nested_agent_calls": 0
+   },
+   "model_verified": true,
+   "acceptance": {
+    "outcome": "passed",
+    "preserved_files_unchanged": true
+   }
+  },
+  {
+   "scenario": "small-bug",
+   "arm": "a3-bash-read",
+   "repetition": 0,
+   "outcome": "passed",
+   "valid": true,
+   "duration_s": 14.613724660997832,
+   "setup_duration_s": 1.830312384001445,
+   "tokens": 30658,
+   "cost": 0.0995454,
+   "cost_source": "client-side CLI estimate",
+   "usage": {
+    "input": 29378,
+    "output": 1280,
+    "cache_read": 20647,
+    "cache_write": 8723
+   },
+   "request_shape": {
+    "tools": [
+     "Bash",
+     "DeferredToolPlaceholder",
+     "Read"
+    ],
+    "system_chars": 5410,
+    "tools_chars": 6222,
+    "tool_calls": 4,
+    "nested_agent_calls": 0
+   },
+   "model_verified": true,
+   "acceptance": {
+    "outcome": "passed",
+    "preserved_files_unchanged": true
+   }
+  },
+  {
+   "scenario": "small-bug",
+   "arm": "b-eager",
+   "repetition": 0,
+   "outcome": "passed",
+   "valid": true,
+   "duration_s": 14.010578816996713,
+   "setup_duration_s": 1.8765456669971172,
+   "tokens": 135485,
+   "cost": 0.1729858,
+   "cost_source": "client-side CLI estimate",
+   "usage": {
+    "input": 134230,
+    "output": 1255,
+    "cache_read": 118709,
+    "cache_write": 15515
+   },
+   "request_shape": {
+    "tools": [
+     "Agent",
+     "Bash",
+     "CronCreate",
+     "CronDelete",
+     "CronList",
+     "DesignSync",
+     "Edit",
+     "EnterWorktree",
+     "ExitWorktree",
+     "ListAgents",
+     "McpTaskCheck",
+     "Monitor",
+     "NotebookEdit",
+     "PushNotification",
+     "Read",
+     "RemoteTrigger",
+     "ReportFindings",
+     "ScheduleWakeup",
+     "SendMessage",
+     "Skill",
+     "TaskStop",
+     "WebSearch",
+     "Workflow",
+     "Write"
+    ],
+    "system_chars": 5971,
+    "tools_chars": 80475,
+    "tool_calls": 4,
+    "nested_agent_calls": 0
+   },
+   "model_verified": true,
+   "acceptance": {
+    "outcome": "passed",
+    "preserved_files_unchanged": true
+   }
+  },
+  {
+   "scenario": "small-bug",
+   "arm": "a1-padded",
+   "repetition": 0,
+   "outcome": "passed",
+   "valid": true,
+   "duration_s": 13.397163558998727,
+   "setup_duration_s": 1.9416649249978946,
+   "tokens": 57946,
+   "cost": 0.0598496,
+   "cost_source": "client-side CLI estimate",
+   "usage": {
+    "input": 56924,
+    "output": 1022,
+    "cache_read": 53328,
+    "cache_write": 3590
+   },
+   "request_shape": {
+    "tools": [
+     "DeferredToolPlaceholder",
+     "Bash"
+    ],
+    "system_chars": 33844,
+    "tools_chars": 4214,
+    "tool_calls": 2,
+    "nested_agent_calls": 0
+   },
+   "model_verified": true,
+   "acceptance": {
+    "outcome": "passed",
+    "preserved_files_unchanged": true
+   }
+  },
+  {
+   "scenario": "small-bug",
+   "arm": "a1-bash",
+   "repetition": 1,
+   "outcome": "passed",
+   "valid": true,
+   "duration_s": 13.568715921999683,
+   "setup_duration_s": 1.8359583919991564,
+   "tokens": 27209,
+   "cost": 0.0574418,
+   "cost_source": "client-side CLI estimate",
+   "usage": {
+    "input": 26097,
+    "output": 1112,
+    "cache_read": 22249,
+    "cache_write": 3840
+   },
+   "request_shape": {
+    "tools": [
+     "DeferredToolPlaceholder",
+     "Bash"
+    ],
+    "system_chars": 5410,
+    "tools_chars": 4214,
+    "tool_calls": 3,
+    "nested_agent_calls": 0
+   },
+   "model_verified": true,
+   "acceptance": {
+    "outcome": "passed",
+    "preserved_files_unchanged": true
+   }
+  },
+  {
+   "scenario": "small-bug",
+   "arm": "b-eager",
+   "repetition": 1,
+   "outcome": "passed",
+   "valid": true,
+   "duration_s": 16.76223573900279,
+   "setup_duration_s": 1.9315611390011327,
+   "tokens": 228615,
+   "cost": 0.19940059999999998,
+   "cost_source": "client-side CLI estimate",
+   "usage": {
+    "input": 227136,
+    "output": 1479,
+    "cache_read": 211183,
+    "cache_write": 15943
+   },
+   "request_shape": {
+    "tools": [
+     "Agent",
+     "Bash",
+     "CronCreate",
+     "CronDelete",
+     "CronList",
+     "DesignSync",
+     "Edit",
+     "EnterWorktree",
+     "ExitWorktree",
+     "ListAgents",
+     "McpTaskCheck",
+     "Monitor",
+     "NotebookEdit",
+     "PushNotification",
+     "Read",
+     "RemoteTrigger",
+     "ReportFindings",
+     "ScheduleWakeup",
+     "SendMessage",
+     "Skill",
+     "TaskStop",
+     "WebSearch",
+     "Workflow",
+     "Write"
+    ],
+    "system_chars": 5971,
+    "tools_chars": 80475,
+    "tool_calls": 5,
+    "nested_agent_calls": 0
+   },
+   "model_verified": true,
+   "acceptance": {
+    "outcome": "passed",
+    "preserved_files_unchanged": true
+   }
+  },
+  {
+   "scenario": "small-bug",
+   "arm": "a1-padded",
+   "repetition": 1,
+   "outcome": "passed",
+   "valid": true,
+   "duration_s": 14.710970374999306,
+   "setup_duration_s": 1.8379289229997084,
+   "tokens": 78373,
+   "cost": 0.0687798,
+   "cost_source": "client-side CLI estimate",
+   "usage": {
+    "input": 77204,
+    "output": 1169,
+    "cache_read": 73359,
+    "cache_write": 3837
+   },
+   "request_shape": {
+    "tools": [
+     "DeferredToolPlaceholder",
+     "Bash"
+    ],
+    "system_chars": 33844,
+    "tools_chars": 4214,
+    "tool_calls": 3,
+    "nested_agent_calls": 0
+   },
+   "model_verified": true,
+   "acceptance": {
+    "outcome": "passed",
+    "preserved_files_unchanged": true
+   }
+  },
+  {
+   "scenario": "small-bug",
+   "arm": "a3-bash-read",
+   "repetition": 1,
+   "outcome": "passed",
+   "valid": true,
+   "duration_s": 11.926114927999151,
+   "setup_duration_s": 1.8770903580007143,
+   "tokens": 28124,
+   "cost": 0.073744,
+   "cost_source": "client-side CLI estimate",
+   "usage": {
+    "input": 27141,
+    "output": 983,
+    "cache_read": 20900,
+    "cache_write": 6235
+   },
+   "request_shape": {
+    "tools": [
+     "Bash",
+     "DeferredToolPlaceholder",
+     "Read"
+    ],
+    "system_chars": 5410,
+    "tools_chars": 6222,
+    "tool_calls": 2,
+    "nested_agent_calls": 0
+   },
+   "model_verified": true,
+   "acceptance": {
+    "outcome": "passed",
+    "preserved_files_unchanged": true
+   }
+  },
+  {
+   "scenario": "small-bug",
+   "arm": "b-default",
+   "repetition": 1,
+   "outcome": "passed",
+   "valid": true,
+   "duration_s": 13.447186459001387,
+   "setup_duration_s": 1.8307042060005188,
+   "tokens": 84514,
+   "cost": 0.1589942,
+   "cost_source": "client-side CLI estimate",
+   "usage": {
+    "input": 83346,
+    "output": 1168,
+    "cache_read": 68091,
+    "cache_write": 15249
+   },
+   "request_shape": {
+    "tools": [
+     "Agent",
+     "Bash",
+     "Edit",
+     "ListAgents",
+     "Read",
+     "ReportFindings",
+     "ScheduleWakeup",
+     "Skill",
+     "ToolSearch",
+     "Workflow",
+     "DeferredToolPlaceholder",
+     "Write"
+    ],
+    "system_chars": 5971,
+    "tools_chars": 31822,
+    "tool_calls": 4,
+    "nested_agent_calls": 0
+   },
+   "model_verified": true,
+   "acceptance": {
+    "outcome": "passed",
+    "preserved_files_unchanged": true
+   }
+  },
+  {
+   "scenario": "small-bug",
+   "arm": "b-default",
+   "repetition": 2,
+   "outcome": "passed",
+   "valid": true,
+   "duration_s": 13.374233811999147,
+   "setup_duration_s": 1.836052003000077,
+   "tokens": 84506,
+   "cost": 0.15985300000000002,
+   "cost_source": "client-side CLI estimate",
+   "usage": {
+    "input": 83278,
+    "output": 1228,
+    "cache_read": 68065,
+    "cache_write": 15207
+   },
+   "request_shape": {
+    "tools": [
+     "Agent",
+     "Bash",
+     "Edit",
+     "ListAgents",
+     "Read",
+     "ReportFindings",
+     "ScheduleWakeup",
+     "Skill",
+     "ToolSearch",
+     "Workflow",
+     "DeferredToolPlaceholder",
+     "Write"
+    ],
+    "system_chars": 5971,
+    "tools_chars": 31822,
+    "tool_calls": 4,
+    "nested_agent_calls": 0
+   },
+   "model_verified": true,
+   "acceptance": {
+    "outcome": "passed",
+    "preserved_files_unchanged": true
+   }
+  },
+  {
+   "scenario": "small-bug",
+   "arm": "a3-bash-read",
+   "repetition": 2,
+   "outcome": "passed",
+   "valid": true,
+   "duration_s": 11.482648749999498,
+   "setup_duration_s": 1.807853858001181,
+   "tokens": 21565,
+   "cost": 0.045878,
+   "cost_source": "client-side CLI estimate",
+   "usage": {
+    "input": 20644,
+    "output": 921,
+    "cache_read": 17650,
+    "cache_write": 2988
+   },
+   "request_shape": {
+    "tools": [
+     "Bash",
+     "DeferredToolPlaceholder",
+     "Read"
+    ],
+    "system_chars": 5410,
+    "tools_chars": 6222,
+    "tool_calls": 2,
+    "nested_agent_calls": 0
+   },
+   "model_verified": true,
+   "acceptance": {
+    "outcome": "passed",
+    "preserved_files_unchanged": true
+   }
+  },
+  {
+   "scenario": "small-bug",
+   "arm": "b-eager",
+   "repetition": 2,
+   "outcome": "passed",
+   "valid": true,
+   "duration_s": 13.920336335999309,
+   "setup_duration_s": 1.976324912000564,
+   "tokens": 180283,
+   "cost": 0.17542080000000002,
+   "cost_source": "client-side CLI estimate",
+   "usage": {
+    "input": 179092,
+    "output": 1191,
+    "cache_read": 164244,
+    "cache_write": 14840
+   },
+   "request_shape": {
+    "tools": [
+     "Agent",
+     "Bash",
+     "CronCreate",
+     "CronDelete",
+     "CronList",
+     "DesignSync",
+     "Edit",
+     "EnterWorktree",
+     "ExitWorktree",
+     "ListAgents",
+     "McpTaskCheck",
+     "Monitor",
+     "NotebookEdit",
+     "PushNotification",
+     "Read",
+     "RemoteTrigger",
+     "ReportFindings",
+     "ScheduleWakeup",
+     "SendMessage",
+     "Skill",
+     "TaskStop",
+     "WebSearch",
+     "Workflow",
+     "Write"
+    ],
+    "system_chars": 5971,
+    "tools_chars": 80475,
+    "tool_calls": 3,
+    "nested_agent_calls": 0
+   },
+   "model_verified": true,
+   "acceptance": {
+    "outcome": "passed",
+    "preserved_files_unchanged": true
+   }
+  },
+  {
+   "scenario": "small-bug",
+   "arm": "a1-padded",
+   "repetition": 2,
+   "outcome": "passed",
+   "valid": true,
+   "duration_s": 15.905681107000419,
+   "setup_duration_s": 1.7986696110019693,
+   "tokens": 78671,
+   "cost": 0.0721826,
+   "cost_source": "client-side CLI estimate",
+   "usage": {
+    "input": 77369,
+    "output": 1302,
+    "cache_read": 73433,
+    "cache_write": 3928
+   },
+   "request_shape": {
+    "tools": [
+     "DeferredToolPlaceholder",
+     "Bash"
+    ],
+    "system_chars": 33844,
+    "tools_chars": 4214,
+    "tool_calls": 3,
+    "nested_agent_calls": 0
+   },
+   "model_verified": true,
+   "acceptance": {
+    "outcome": "passed",
+    "preserved_files_unchanged": true
+   }
+  },
+  {
+   "scenario": "small-bug",
+   "arm": "a1-bash",
+   "repetition": 2,
+   "outcome": "passed",
+   "valid": true,
+   "duration_s": 12.521592021999822,
+   "setup_duration_s": 1.7953125710009772,
+   "tokens": 26149,
+   "cost": 0.0749624,
+   "cost_source": "client-side CLI estimate",
+   "usage": {
+    "input": 25118,
+    "output": 1031,
+    "cache_read": 18792,
+    "cache_write": 6320
+   },
+   "request_shape": {
+    "tools": [
+     "DeferredToolPlaceholder",
+     "Bash"
+    ],
+    "system_chars": 5410,
+    "tools_chars": 4214,
+    "tool_calls": 2,
+    "nested_agent_calls": 0
+   },
+   "model_verified": true,
+   "acceptance": {
+    "outcome": "passed",
+    "preserved_files_unchanged": true
+   }
+  },
+  {
+   "scenario": "small-bug",
+   "arm": "a1-bash",
+   "repetition": 3,
+   "outcome": "passed",
+   "valid": true,
+   "duration_s": 12.197914312997455,
+   "setup_duration_s": 1.7736033820001467,
+   "tokens": 19764,
+   "cost": 0.049825799999999996,
+   "cost_source": "client-side CLI estimate",
+   "usage": {
+    "input": 18666,
+    "output": 1098,
+    "cache_read": 15569,
+    "cache_write": 3091
+   },
+   "request_shape": {
+    "tools": [
+     "DeferredToolPlaceholder",
+     "Bash"
+    ],
+    "system_chars": 5410,
+    "tools_chars": 4214,
+    "tool_calls": 2,
+    "nested_agent_calls": 0
+   },
+   "model_verified": true,
+   "acceptance": {
+    "outcome": "passed",
+    "preserved_files_unchanged": true
+   }
+  },
+  {
+   "scenario": "small-bug",
+   "arm": "a3-bash-read",
+   "repetition": 3,
+   "outcome": "passed",
+   "valid": true,
+   "duration_s": 11.431175440000516,
+   "setup_duration_s": 1.772762294000131,
+   "tokens": 21697,
+   "cost": 0.0464942,
+   "cost_source": "client-side CLI estimate",
+   "usage": {
+    "input": 20773,
+    "output": 924,
+    "cache_read": 17711,
+    "cache_write": 3056
+   },
+   "request_shape": {
+    "tools": [
+     "Bash",
+     "DeferredToolPlaceholder",
+     "Read"
+    ],
+    "system_chars": 5410,
+    "tools_chars": 6222,
+    "tool_calls": 2,
+    "nested_agent_calls": 0
+   },
+   "model_verified": true,
+   "acceptance": {
+    "outcome": "passed",
+    "preserved_files_unchanged": true
+   }
+  },
+  {
+   "scenario": "small-bug",
+   "arm": "a1-padded",
+   "repetition": 3,
+   "outcome": "passed",
+   "valid": true,
+   "duration_s": 13.081257083998935,
+   "setup_duration_s": 1.8565874510022695,
+   "tokens": 58002,
+   "cost": 0.0569766,
+   "cost_source": "client-side CLI estimate",
+   "usage": {
+    "input": 56909,
+    "output": 1093,
+    "cache_read": 53863,
+    "cache_write": 3040
+   },
+   "request_shape": {
+    "tools": [
+     "DeferredToolPlaceholder",
+     "Bash"
+    ],
+    "system_chars": 33844,
+    "tools_chars": 4214,
+    "tool_calls": 2,
+    "nested_agent_calls": 0
+   },
+   "model_verified": true,
+   "acceptance": {
+    "outcome": "passed",
+    "preserved_files_unchanged": true
+   }
+  },
+  {
+   "scenario": "small-bug",
+   "arm": "b-default",
+   "repetition": 3,
+   "outcome": "passed",
+   "valid": true,
+   "duration_s": 12.099878007997177,
+   "setup_duration_s": 1.8261863789994095,
+   "tokens": 84212,
+   "cost": 0.15600280000000002,
+   "cost_source": "client-side CLI estimate",
+   "usage": {
+    "input": 83155,
+    "output": 1057,
+    "cache_read": 67994,
+    "cache_write": 15155
+   },
+   "request_shape": {
+    "tools": [
+     "Agent",
+     "Bash",
+     "Edit",
+     "ListAgents",
+     "Read",
+     "ReportFindings",
+     "ScheduleWakeup",
+     "Skill",
+     "ToolSearch",
+     "Workflow",
+     "DeferredToolPlaceholder",
+     "Write"
+    ],
+    "system_chars": 5971,
+    "tools_chars": 31822,
+    "tool_calls": 4,
+    "nested_agent_calls": 0
+   },
+   "model_verified": true,
+   "acceptance": {
+    "outcome": "passed",
+    "preserved_files_unchanged": true
+   }
+  },
+  {
+   "scenario": "small-bug",
+   "arm": "b-eager",
+   "repetition": 3,
+   "outcome": "passed",
+   "valid": true,
+   "duration_s": 21.642081709000195,
+   "setup_duration_s": 1.8241685160028283,
+   "tokens": 286810,
+   "cost": 0.2562824,
+   "cost_source": "client-side CLI estimate",
+   "usage": {
+    "input": 284723,
+    "output": 2087,
+    "cache_read": 264512,
+    "cache_write": 20199
+   },
+   "request_shape": {
+    "tools": [
+     "Agent",
+     "Bash",
+     "CronCreate",
+     "CronDelete",
+     "CronList",
+     "DesignSync",
+     "Edit",
+     "EnterWorktree",
+     "ExitWorktree",
+     "ListAgents",
+     "McpTaskCheck",
+     "Monitor",
+     "NotebookEdit",
+     "PushNotification",
+     "Read",
+     "RemoteTrigger",
+     "ReportFindings",
+     "ScheduleWakeup",
+     "SendMessage",
+     "Skill",
+     "TaskStop",
+     "WebSearch",
+     "Workflow",
+     "Write"
+    ],
+    "system_chars": 5971,
+    "tools_chars": 80475,
+    "tool_calls": 8,
+    "nested_agent_calls": 0
+   },
+   "model_verified": true,
+   "acceptance": {
+    "outcome": "passed",
+    "preserved_files_unchanged": true
+   }
+  },
+  {
+   "scenario": "small-bug",
+   "arm": "a1-padded",
+   "repetition": 4,
+   "outcome": "passed",
+   "valid": true,
+   "duration_s": 14.271635011999024,
+   "setup_duration_s": 1.8401861990023463,
+   "tokens": 78475,
+   "cost": 0.0689538,
+   "cost_source": "client-side CLI estimate",
+   "usage": {
+    "input": 77314,
+    "output": 1161,
+    "cache_read": 73429,
+    "cache_write": 3877
+   },
+   "request_shape": {
+    "tools": [
+     "DeferredToolPlaceholder",
+     "Bash"
+    ],
+    "system_chars": 33844,
+    "tools_chars": 4214,
+    "tool_calls": 3,
+    "nested_agent_calls": 0
+   },
+   "model_verified": true,
+   "acceptance": {
+    "outcome": "passed",
+    "preserved_files_unchanged": true
+   }
+  },
+  {
+   "scenario": "small-bug",
+   "arm": "a1-bash",
+   "repetition": 4,
+   "outcome": "passed",
+   "valid": true,
+   "duration_s": 12.968585454000277,
+   "setup_duration_s": 1.8328993329996592,
+   "tokens": 19657,
+   "cost": 0.048984799999999995,
+   "cost_source": "client-side CLI estimate",
+   "usage": {
+    "input": 18574,
+    "output": 1083,
+    "cache_read": 15544,
+    "cache_write": 3024
+   },
+   "request_shape": {
+    "tools": [
+     "DeferredToolPlaceholder",
+     "Bash"
+    ],
+    "system_chars": 5410,
+    "tools_chars": 4214,
+    "tool_calls": 2,
+    "nested_agent_calls": 0
+   },
+   "model_verified": true,
+   "acceptance": {
+    "outcome": "passed",
+    "preserved_files_unchanged": true
+   }
+  },
+  {
+   "scenario": "small-bug",
+   "arm": "b-default",
+   "repetition": 4,
+   "outcome": "passed",
+   "valid": true,
+   "duration_s": 15.718961116999708,
+   "setup_duration_s": 1.7868011800019303,
+   "tokens": 85049,
+   "cost": 0.16812700000000003,
+   "cost_source": "client-side CLI estimate",
+   "usage": {
+    "input": 83539,
+    "output": 1510,
+    "cache_read": 67995,
+    "cache_write": 15538
+   },
+   "request_shape": {
+    "tools": [
+     "Agent",
+     "Bash",
+     "Edit",
+     "ListAgents",
+     "Read",
+     "ReportFindings",
+     "ScheduleWakeup",
+     "Skill",
+     "ToolSearch",
+     "Workflow",
+     "DeferredToolPlaceholder",
+     "Write"
+    ],
+    "system_chars": 5971,
+    "tools_chars": 31822,
+    "tool_calls": 5,
+    "nested_agent_calls": 0
+   },
+   "model_verified": true,
+   "acceptance": {
+    "outcome": "passed",
+    "preserved_files_unchanged": true
+   }
+  },
+  {
+   "scenario": "small-bug",
+   "arm": "a3-bash-read",
+   "repetition": 4,
+   "outcome": "passed",
+   "valid": true,
+   "duration_s": 11.56387386500137,
+   "setup_duration_s": 1.8892985620004765,
+   "tokens": 21312,
+   "cost": 0.044154,
+   "cost_source": "client-side CLI estimate",
+   "usage": {
+    "input": 20418,
+    "output": 894,
+    "cache_read": 17570,
+    "cache_write": 2842
+   },
+   "request_shape": {
+    "tools": [
+     "Bash",
+     "DeferredToolPlaceholder",
+     "Read"
+    ],
+    "system_chars": 5410,
+    "tools_chars": 6222,
+    "tool_calls": 2,
+    "nested_agent_calls": 0
+   },
+   "model_verified": true,
+   "acceptance": {
+    "outcome": "passed",
+    "preserved_files_unchanged": true
+   }
+  },
+  {
+   "scenario": "small-bug",
+   "arm": "b-eager",
+   "repetition": 4,
+   "outcome": "passed",
+   "valid": true,
+   "duration_s": 12.528071779001039,
+   "setup_duration_s": 1.8185738829997717,
+   "tokens": 134859,
+   "cost": 0.1648092,
+   "cost_source": "client-side CLI estimate",
+   "usage": {
+    "input": 133688,
+    "output": 1171,
+    "cache_read": 118986,
+    "cache_write": 14696
+   },
+   "request_shape": {
+    "tools": [
+     "Agent",
+     "Bash",
+     "CronCreate",
+     "CronDelete",
+     "CronList",
+     "DesignSync",
+     "Edit",
+     "EnterWorktree",
+     "ExitWorktree",
+     "ListAgents",
+     "McpTaskCheck",
+     "Monitor",
+     "NotebookEdit",
+     "PushNotification",
+     "Read",
+     "RemoteTrigger",
+     "ReportFindings",
+     "ScheduleWakeup",
+     "SendMessage",
+     "Skill",
+     "TaskStop",
+     "WebSearch",
+     "Workflow",
+     "Write"
+    ],
+    "system_chars": 5971,
+    "tools_chars": 80475,
+    "tool_calls": 3,
+    "nested_agent_calls": 0
+   },
+   "model_verified": true,
+   "acceptance": {
+    "outcome": "passed",
+    "preserved_files_unchanged": true
+   }
+  },
+  {
+   "scenario": "cross-file",
+   "arm": "a1-bash",
+   "repetition": 0,
+   "outcome": "passed",
+   "valid": true,
+   "duration_s": 20.923314815001504,
+   "setup_duration_s": 1.800256995997188,
+   "tokens": 22113,
+   "cost": 0.0823476,
+   "cost_source": "client-side CLI estimate",
+   "usage": {
+    "input": 20164,
+    "output": 1949,
+    "cache_read": 15118,
+    "cache_write": 5040
+   },
+   "request_shape": {
+    "tools": [
+     "DeferredToolPlaceholder",
+     "Bash"
+    ],
+    "system_chars": 5410,
+    "tools_chars": 4214,
+    "tool_calls": 2,
+    "nested_agent_calls": 0
+   },
+   "model_verified": true,
+   "acceptance": {
+    "outcome": "passed",
+    "preserved_files_unchanged": true
+   }
+  },
+  {
+   "scenario": "cross-file",
+   "arm": "b-default",
+   "repetition": 0,
+   "outcome": "passed",
+   "valid": true,
+   "duration_s": 20.386071404001996,
+   "setup_duration_s": 1.957645794002019,
+   "tokens": 85882,
+   "cost": 0.18538159999999998,
+   "cost_source": "client-side CLI estimate",
+   "usage": {
+    "input": 83910,
+    "output": 1972,
+    "cache_read": 67348,
+    "cache_write": 16556
+   },
+   "request_shape": {
+    "tools": [
+     "Agent",
+     "Bash",
+     "Edit",
+     "ListAgents",
+     "Read",
+     "ReportFindings",
+     "ScheduleWakeup",
+     "Skill",
+     "ToolSearch",
+     "Workflow",
+     "DeferredToolPlaceholder",
+     "Write"
+    ],
+    "system_chars": 5971,
+    "tools_chars": 31822,
+    "tool_calls": 2,
+    "nested_agent_calls": 0
+   },
+   "model_verified": true,
+   "acceptance": {
+    "outcome": "passed",
+    "preserved_files_unchanged": true
+   }
+  },
+  {
+   "scenario": "cross-file",
+   "arm": "a3-bash-read",
+   "repetition": 0,
+   "outcome": "passed",
+   "valid": true,
+   "duration_s": 25.21539294199829,
+   "setup_duration_s": 1.8635854829990421,
+   "tokens": 44224,
+   "cost": 0.1246488,
+   "cost_source": "client-side CLI estimate",
+   "usage": {
+    "input": 41799,
+    "output": 2425,
+    "cache_read": 33104,
+    "cache_write": 8687
+   },
+   "request_shape": {
+    "tools": [
+     "Bash",
+     "DeferredToolPlaceholder",
+     "Read"
+    ],
+    "system_chars": 5410,
+    "tools_chars": 6222,
+    "tool_calls": 3,
+    "nested_agent_calls": 0
+   },
+   "model_verified": true,
+   "acceptance": {
+    "outcome": "passed",
+    "preserved_files_unchanged": true
+   }
+  },
+  {
+   "scenario": "cross-file",
+   "arm": "b-eager",
+   "repetition": 0,
+   "outcome": "passed",
+   "valid": true,
+   "duration_s": 24.716902026000753,
+   "setup_duration_s": 1.8459068550000666,
+   "tokens": 231665,
+   "cost": 0.2344296,
+   "cost_source": "client-side CLI estimate",
+   "usage": {
+    "input": 229232,
+    "output": 2433,
+    "cache_read": 211288,
+    "cache_write": 17934
+   },
+   "request_shape": {
+    "tools": [
+     "Agent",
+     "Bash",
+     "CronCreate",
+     "CronDelete",
+     "CronList",
+     "DesignSync",
+     "Edit",
+     "EnterWorktree",
+     "ExitWorktree",
+     "ListAgents",
+     "McpTaskCheck",
+     "Monitor",
+     "NotebookEdit",
+     "PushNotification",
+     "Read",
+     "RemoteTrigger",
+     "ReportFindings",
+     "ScheduleWakeup",
+     "SendMessage",
+     "Skill",
+     "TaskStop",
+     "WebSearch",
+     "Workflow",
+     "Write"
+    ],
+    "system_chars": 5971,
+    "tools_chars": 80475,
+    "tool_calls": 7,
+    "nested_agent_calls": 0
+   },
+   "model_verified": true,
+   "acceptance": {
+    "outcome": "passed",
+    "preserved_files_unchanged": true
+   }
+  },
+  {
+   "scenario": "cross-file",
+   "arm": "a1-padded",
+   "repetition": 0,
+   "outcome": "passed",
+   "valid": true,
+   "duration_s": 23.146472299999004,
+   "setup_duration_s": 1.8734823990016594,
+   "tokens": 65009,
+   "cost": 0.1109926,
+   "cost_source": "client-side CLI estimate",
+   "usage": {
+    "input": 62890,
+    "output": 2119,
+    "cache_read": 55703,
+    "cache_write": 7181
+   },
+   "request_shape": {
+    "tools": [
+     "DeferredToolPlaceholder",
+     "Bash"
+    ],
+    "system_chars": 33844,
+    "tools_chars": 4214,
+    "tool_calls": 2,
+    "nested_agent_calls": 0
+   },
+   "model_verified": true,
+   "acceptance": {
+    "outcome": "passed",
+    "preserved_files_unchanged": true
+   }
+  },
+  {
+   "scenario": "cross-file",
+   "arm": "a1-bash",
+   "repetition": 1,
+   "outcome": "passed",
+   "valid": true,
+   "duration_s": 22.73420167400036,
+   "setup_duration_s": 1.8805939749981917,
+   "tokens": 28879,
+   "cost": 0.10975580000000001,
+   "cost_source": "client-side CLI estimate",
+   "usage": {
+    "input": 26673,
+    "output": 2206,
+    "cache_read": 18939,
+    "cache_write": 7728
+   },
+   "request_shape": {
+    "tools": [
+     "DeferredToolPlaceholder",
+     "Bash"
+    ],
+    "system_chars": 5410,
+    "tools_chars": 4214,
+    "tool_calls": 2,
+    "nested_agent_calls": 0
+   },
+   "model_verified": true,
+   "acceptance": {
+    "outcome": "passed",
+    "preserved_files_unchanged": true
+   }
+  },
+  {
+   "scenario": "cross-file",
+   "arm": "b-eager",
+   "repetition": 1,
+   "outcome": "passed",
+   "valid": true,
+   "duration_s": 32.92445422699893,
+   "setup_duration_s": 1.9214835989987478,
+   "tokens": 291750,
+   "cost": 0.2977416,
+   "cost_source": "client-side CLI estimate",
+   "usage": {
+    "input": 288204,
+    "output": 3546,
+    "cache_read": 266508,
+    "cache_write": 21684
+   },
+   "request_shape": {
+    "tools": [
+     "Agent",
+     "Bash",
+     "CronCreate",
+     "CronDelete",
+     "CronList",
+     "DesignSync",
+     "Edit",
+     "EnterWorktree",
+     "ExitWorktree",
+     "ListAgents",
+     "McpTaskCheck",
+     "Monitor",
+     "NotebookEdit",
+     "PushNotification",
+     "Read",
+     "RemoteTrigger",
+     "ReportFindings",
+     "ScheduleWakeup",
+     "SendMessage",
+     "Skill",
+     "TaskStop",
+     "WebSearch",
+     "Workflow",
+     "Write"
+    ],
+    "system_chars": 5971,
+    "tools_chars": 80475,
+    "tool_calls": 9,
+    "nested_agent_calls": 0
+   },
+   "model_verified": true,
+   "acceptance": {
+    "outcome": "passed",
+    "preserved_files_unchanged": true
+   }
+  },
+  {
+   "scenario": "cross-file",
+   "arm": "a1-padded",
+   "repetition": 1,
+   "outcome": "passed",
+   "valid": true,
+   "duration_s": 22.914448968000215,
+   "setup_duration_s": 1.799195100000361,
+   "tokens": 66991,
+   "cost": 0.11498480000000001,
+   "cost_source": "client-side CLI estimate",
+   "usage": {
+    "input": 64872,
+    "output": 2119,
+    "cache_read": 57224,
+    "cache_write": 7642
+   },
+   "request_shape": {
+    "tools": [
+     "DeferredToolPlaceholder",
+     "Bash"
+    ],
+    "system_chars": 33844,
+    "tools_chars": 4214,
+    "tool_calls": 2,
+    "nested_agent_calls": 0
+   },
+   "model_verified": true,
+   "acceptance": {
+    "outcome": "passed",
+    "preserved_files_unchanged": true
+   }
+  },
+  {
+   "scenario": "cross-file",
+   "arm": "a3-bash-read",
+   "repetition": 1,
+   "outcome": "passed",
+   "valid": true,
+   "duration_s": 20.02425441700325,
+   "setup_duration_s": 1.8513748469995335,
+   "tokens": 30419,
+   "cost": 0.1017496,
+   "cost_source": "client-side CLI estimate",
+   "usage": {
+    "input": 28536,
+    "output": 1883,
+    "cache_read": 21048,
+    "cache_write": 7482
+   },
+   "request_shape": {
+    "tools": [
+     "Bash",
+     "DeferredToolPlaceholder",
+     "Read"
+    ],
+    "system_chars": 5410,
+    "tools_chars": 6222,
+    "tool_calls": 2,
+    "nested_agent_calls": 0
+   },
+   "model_verified": true,
+   "acceptance": {
+    "outcome": "passed",
+    "preserved_files_unchanged": true
+   }
+  },
+  {
+   "scenario": "cross-file",
+   "arm": "b-default",
+   "repetition": 1,
+   "outcome": "passed",
+   "valid": true,
+   "duration_s": 23.163621667998086,
+   "setup_duration_s": 1.8719285189981747,
+   "tokens": 115352,
+   "cost": 0.1928462,
+   "cost_source": "client-side CLI estimate",
+   "usage": {
+    "input": 113188,
+    "output": 2164,
+    "cache_read": 96911,
+    "cache_write": 16269
+   },
+   "request_shape": {
+    "tools": [
+     "Agent",
+     "Bash",
+     "Edit",
+     "ListAgents",
+     "Read",
+     "ReportFindings",
+     "ScheduleWakeup",
+     "Skill",
+     "ToolSearch",
+     "Workflow",
+     "DeferredToolPlaceholder",
+     "Write"
+    ],
+    "system_chars": 5971,
+    "tools_chars": 31822,
+    "tool_calls": 4,
+    "nested_agent_calls": 0
+   },
+   "model_verified": true,
+   "acceptance": {
+    "outcome": "passed",
+    "preserved_files_unchanged": true
+   }
+  },
+  {
+   "scenario": "cross-file",
+   "arm": "b-default",
+   "repetition": 2,
+   "outcome": "passed",
+   "valid": true,
+   "duration_s": 39.475887540997064,
+   "setup_duration_s": 1.8747136969977873,
+   "tokens": 217674,
+   "cost": 0.289783,
+   "cost_source": "client-side CLI estimate",
+   "usage": {
+    "input": 213671,
+    "output": 4003,
+    "cache_read": 192255,
+    "cache_write": 21402
+   },
+   "request_shape": {
+    "tools": [
+     "Agent",
+     "Bash",
+     "Edit",
+     "ListAgents",
+     "Read",
+     "ReportFindings",
+     "ScheduleWakeup",
+     "Skill",
+     "ToolSearch",
+     "Workflow",
+     "DeferredToolPlaceholder",
+     "Write"
+    ],
+    "system_chars": 5971,
+    "tools_chars": 31822,
+    "tool_calls": 10,
+    "nested_agent_calls": 0
+   },
+   "model_verified": true,
+   "acceptance": {
+    "outcome": "passed",
+    "preserved_files_unchanged": true
+   }
+  },
+  {
+   "scenario": "cross-file",
+   "arm": "a3-bash-read",
+   "repetition": 2,
+   "outcome": "passed",
+   "valid": true,
+   "duration_s": 22.296246747002442,
+   "setup_duration_s": 1.827719173998048,
+   "tokens": 30607,
+   "cost": 0.10357759999999999,
+   "cost_source": "client-side CLI estimate",
+   "usage": {
+    "input": 28697,
+    "output": 1910,
+    "cache_read": 21048,
+    "cache_write": 7643
+   },
+   "request_shape": {
+    "tools": [
+     "Bash",
+     "DeferredToolPlaceholder",
+     "Read"
+    ],
+    "system_chars": 5410,
+    "tools_chars": 6222,
+    "tool_calls": 2,
+    "nested_agent_calls": 0
+   },
+   "model_verified": true,
+   "acceptance": {
+    "outcome": "passed",
+    "preserved_files_unchanged": true
+   }
+  },
+  {
+   "scenario": "cross-file",
+   "arm": "b-eager",
+   "repetition": 2,
+   "outcome": "passed",
+   "valid": true,
+   "duration_s": 33.40229065699896,
+   "setup_duration_s": 1.7981470239974442,
+   "tokens": 331829,
+   "cost": 0.2771534,
+   "cost_source": "client-side CLI estimate",
+   "usage": {
+    "input": 328560,
+    "output": 3269,
+    "cache_read": 309827,
+    "cache_write": 18719
+   },
+   "request_shape": {
+    "tools": [
+     "Agent",
+     "Bash",
+     "CronCreate",
+     "CronDelete",
+     "CronList",
+     "DesignSync",
+     "Edit",
+     "EnterWorktree",
+     "ExitWorktree",
+     "ListAgents",
+     "McpTaskCheck",
+     "Monitor",
+     "NotebookEdit",
+     "PushNotification",
+     "Read",
+     "RemoteTrigger",
+     "ReportFindings",
+     "ScheduleWakeup",
+     "SendMessage",
+     "Skill",
+     "TaskStop",
+     "WebSearch",
+     "Workflow",
+     "Write"
+    ],
+    "system_chars": 5971,
+    "tools_chars": 80475,
+    "tool_calls": 9,
+    "nested_agent_calls": 0
+   },
+   "model_verified": true,
+   "acceptance": {
+    "outcome": "passed",
+    "preserved_files_unchanged": true
+   }
+  },
+  {
+   "scenario": "cross-file",
+   "arm": "a1-padded",
+   "repetition": 2,
+   "outcome": "passed",
+   "valid": true,
+   "duration_s": 24.902050106000388,
+   "setup_duration_s": 1.9471819999998843,
+   "tokens": 65603,
+   "cost": 0.1137958,
+   "cost_source": "client-side CLI estimate",
+   "usage": {
+    "input": 63259,
+    "output": 2344,
+    "cache_read": 56299,
+    "cache_write": 6954
+   },
+   "request_shape": {
+    "tools": [
+     "DeferredToolPlaceholder",
+     "Bash"
+    ],
+    "system_chars": 33844,
+    "tools_chars": 4214,
+    "tool_calls": 2,
+    "nested_agent_calls": 0
+   },
+   "model_verified": true,
+   "acceptance": {
+    "outcome": "passed",
+    "preserved_files_unchanged": true
+   }
+  },
+  {
+   "scenario": "cross-file",
+   "arm": "a1-bash",
+   "repetition": 2,
+   "outcome": "passed",
+   "valid": true,
+   "duration_s": 22.57266391899975,
+   "setup_duration_s": 1.9188163340004394,
+   "tokens": 29025,
+   "cost": 0.11085180000000001,
+   "cost_source": "client-side CLI estimate",
+   "usage": {
+    "input": 26825,
+    "output": 2200,
+    "cache_read": 18939,
+    "cache_write": 7880
+   },
+   "request_shape": {
+    "tools": [
+     "DeferredToolPlaceholder",
+     "Bash"
+    ],
+    "system_chars": 5410,
+    "tools_chars": 4214,
+    "tool_calls": 2,
+    "nested_agent_calls": 0
+   },
+   "model_verified": true,
+   "acceptance": {
+    "outcome": "passed",
+    "preserved_files_unchanged": true
+   }
+  },
+  {
+   "scenario": "cross-file",
+   "arm": "a1-bash",
+   "repetition": 3,
+   "outcome": "passed",
+   "valid": true,
+   "duration_s": 21.95237374499993,
+   "setup_duration_s": 1.795394146000035,
+   "tokens": 22092,
+   "cost": 0.0789396,
+   "cost_source": "client-side CLI estimate",
+   "usage": {
+    "input": 20023,
+    "output": 2069,
+    "cache_read": 15718,
+    "cache_write": 4299
+   },
+   "request_shape": {
+    "tools": [
+     "DeferredToolPlaceholder",
+     "Bash"
+    ],
+    "system_chars": 5410,
+    "tools_chars": 4214,
+    "tool_calls": 2,
+    "nested_agent_calls": 0
+   },
+   "model_verified": true,
+   "acceptance": {
+    "outcome": "passed",
+    "preserved_files_unchanged": true
+   }
+  },
+  {
+   "scenario": "cross-file",
+   "arm": "a3-bash-read",
+   "repetition": 3,
+   "outcome": "passed",
+   "valid": true,
+   "duration_s": 19.795324149999942,
+   "setup_duration_s": 1.8257146750001993,
+   "tokens": 24163,
+   "cost": 0.0760544,
+   "cost_source": "client-side CLI estimate",
+   "usage": {
+    "input": 22276,
+    "output": 1887,
+    "cache_read": 17932,
+    "cache_write": 4338
+   },
+   "request_shape": {
+    "tools": [
+     "Bash",
+     "DeferredToolPlaceholder",
+     "Read"
+    ],
+    "system_chars": 5410,
+    "tools_chars": 6222,
+    "tool_calls": 2,
+    "nested_agent_calls": 0
+   },
+   "model_verified": true,
+   "acceptance": {
+    "outcome": "passed",
+    "preserved_files_unchanged": true
+   }
+  },
+  {
+   "scenario": "cross-file",
+   "arm": "a1-padded",
+   "repetition": 3,
+   "outcome": "passed",
+   "valid": true,
+   "duration_s": 30.886257968999416,
+   "setup_duration_s": 1.8909265309994225,
+   "tokens": 93335,
+   "cost": 0.1409096,
+   "cost_source": "client-side CLI estimate",
+   "usage": {
+    "input": 90495,
+    "output": 2840,
+    "cache_read": 82028,
+    "cache_write": 8459
+   },
+   "request_shape": {
+    "tools": [
+     "DeferredToolPlaceholder",
+     "Bash"
+    ],
+    "system_chars": 33844,
+    "tools_chars": 4214,
+    "tool_calls": 3,
+    "nested_agent_calls": 0
+   },
+   "model_verified": true,
+   "acceptance": {
+    "outcome": "passed",
+    "preserved_files_unchanged": true
+   }
+  },
+  {
+   "scenario": "cross-file",
+   "arm": "b-default",
+   "repetition": 3,
+   "outcome": "passed",
+   "valid": true,
+   "duration_s": 26.09149834100026,
+   "setup_duration_s": 1.8302710959978867,
+   "tokens": 146860,
+   "cost": 0.2169172,
+   "cost_source": "client-side CLI estimate",
+   "usage": {
+    "input": 144328,
+    "output": 2532,
+    "cache_read": 126706,
+    "cache_write": 17612
+   },
+   "request_shape": {
+    "tools": [
+     "Agent",
+     "Bash",
+     "Edit",
+     "ListAgents",
+     "Read",
+     "ReportFindings",
+     "ScheduleWakeup",
+     "Skill",
+     "ToolSearch",
+     "Workflow",
+     "DeferredToolPlaceholder",
+     "Write"
+    ],
+    "system_chars": 5971,
+    "tools_chars": 31822,
+    "tool_calls": 7,
+    "nested_agent_calls": 0
+   },
+   "model_verified": true,
+   "acceptance": {
+    "outcome": "passed",
+    "preserved_files_unchanged": true
+   }
+  },
+  {
+   "scenario": "cross-file",
+   "arm": "b-eager",
+   "repetition": 3,
+   "outcome": "passed",
+   "valid": true,
+   "duration_s": 31.284200069996587,
+   "setup_duration_s": 1.8945047599991085,
+   "tokens": 285526,
+   "cost": 0.2689442,
+   "cost_source": "client-side CLI estimate",
+   "usage": {
+    "input": 282380,
+    "output": 3146,
+    "cache_read": 263201,
+    "cache_write": 19167
+   },
+   "request_shape": {
+    "tools": [
+     "Agent",
+     "Bash",
+     "CronCreate",
+     "CronDelete",
+     "CronList",
+     "DesignSync",
+     "Edit",
+     "EnterWorktree",
+     "ExitWorktree",
+     "ListAgents",
+     "McpTaskCheck",
+     "Monitor",
+     "NotebookEdit",
+     "PushNotification",
+     "Read",
+     "RemoteTrigger",
+     "ReportFindings",
+     "ScheduleWakeup",
+     "SendMessage",
+     "Skill",
+     "TaskStop",
+     "WebSearch",
+     "Workflow",
+     "Write"
+    ],
+    "system_chars": 5971,
+    "tools_chars": 80475,
+    "tool_calls": 7,
+    "nested_agent_calls": 0
+   },
+   "model_verified": true,
+   "acceptance": {
+    "outcome": "passed",
+    "preserved_files_unchanged": true
+   }
+  },
+  {
+   "scenario": "cross-file",
+   "arm": "a1-padded",
+   "repetition": 4,
+   "outcome": "passed",
+   "valid": true,
+   "duration_s": 22.994453295999847,
+   "setup_duration_s": 1.831364625999413,
+   "tokens": 67107,
+   "cost": 0.115911,
+   "cost_source": "client-side CLI estimate",
+   "usage": {
+    "input": 64968,
+    "output": 2139,
+    "cache_read": 57255,
+    "cache_write": 7707
+   },
+   "request_shape": {
+    "tools": [
+     "DeferredToolPlaceholder",
+     "Bash"
+    ],
+    "system_chars": 33844,
+    "tools_chars": 4214,
+    "tool_calls": 2,
+    "nested_agent_calls": 0
+   },
+   "model_verified": true,
+   "acceptance": {
+    "outcome": "passed",
+    "preserved_files_unchanged": true
+   }
+  },
+  {
+   "scenario": "cross-file",
+   "arm": "a1-bash",
+   "repetition": 4,
+   "outcome": "passed",
+   "valid": true,
+   "duration_s": 21.963691118999122,
+   "setup_duration_s": 1.8175796939976863,
+   "tokens": 22040,
+   "cost": 0.0782776,
+   "cost_source": "client-side CLI estimate",
+   "usage": {
+    "input": 20011,
+    "output": 2029,
+    "cache_read": 15688,
+    "cache_write": 4317
+   },
+   "request_shape": {
+    "tools": [
+     "DeferredToolPlaceholder",
+     "Bash"
+    ],
+    "system_chars": 5410,
+    "tools_chars": 4214,
+    "tool_calls": 2,
+    "nested_agent_calls": 0
+   },
+   "model_verified": true,
+   "acceptance": {
+    "outcome": "passed",
+    "preserved_files_unchanged": true
+   }
+  },
+  {
+   "scenario": "cross-file",
+   "arm": "b-default",
+   "repetition": 4,
+   "outcome": "passed",
+   "valid": true,
+   "duration_s": 24.414956489999895,
+   "setup_duration_s": 1.8020750649993715,
+   "tokens": 146495,
+   "cost": 0.21173400000000003,
+   "cost_source": "client-side CLI estimate",
+   "usage": {
+    "input": 144175,
+    "output": 2320,
+    "cache_read": 126670,
+    "cache_write": 17495
+   },
+   "request_shape": {
+    "tools": [
+     "Agent",
+     "Bash",
+     "Edit",
+     "ListAgents",
+     "Read",
+     "ReportFindings",
+     "ScheduleWakeup",
+     "Skill",
+     "ToolSearch",
+     "Workflow",
+     "DeferredToolPlaceholder",
+     "Write"
+    ],
+    "system_chars": 5971,
+    "tools_chars": 31822,
+    "tool_calls": 7,
+    "nested_agent_calls": 0
+   },
+   "model_verified": true,
+   "acceptance": {
+    "outcome": "passed",
+    "preserved_files_unchanged": true
+   }
+  },
+  {
+   "scenario": "cross-file",
+   "arm": "a3-bash-read",
+   "repetition": 4,
+   "outcome": "passed",
+   "valid": true,
+   "duration_s": 21.300195703999634,
+   "setup_duration_s": 1.8021907369984547,
+   "tokens": 30692,
+   "cost": 0.10414299999999999,
+   "cost_source": "client-side CLI estimate",
+   "usage": {
+    "input": 28774,
+    "output": 1918,
+    "cache_read": 21075,
+    "cache_write": 7693
+   },
+   "request_shape": {
+    "tools": [
+     "Bash",
+     "DeferredToolPlaceholder",
+     "Read"
+    ],
+    "system_chars": 5410,
+    "tools_chars": 6222,
+    "tool_calls": 2,
+    "nested_agent_calls": 0
+   },
+   "model_verified": true,
+   "acceptance": {
+    "outcome": "passed",
+    "preserved_files_unchanged": true
+   }
+  },
+  {
+   "scenario": "cross-file",
+   "arm": "b-eager",
+   "repetition": 4,
+   "outcome": "passed",
+   "valid": true,
+   "duration_s": 38.9416628580002,
+   "setup_duration_s": 1.83061741200072,
+   "tokens": 346272,
+   "cost": 0.32910519999999993,
+   "cost_source": "client-side CLI estimate",
+   "usage": {
+    "input": 342011,
+    "output": 4261,
+    "cache_read": 319506,
+    "cache_write": 22491
+   },
+   "request_shape": {
+    "tools": [
+     "Agent",
+     "Bash",
+     "CronCreate",
+     "CronDelete",
+     "CronList",
+     "DesignSync",
+     "Edit",
+     "EnterWorktree",
+     "ExitWorktree",
+     "ListAgents",
+     "McpTaskCheck",
+     "Monitor",
+     "NotebookEdit",
+     "PushNotification",
+     "Read",
+     "RemoteTrigger",
+     "ReportFindings",
+     "ScheduleWakeup",
+     "SendMessage",
+     "Skill",
+     "TaskStop",
+     "WebSearch",
+     "Workflow",
+     "Write"
+    ],
+    "system_chars": 5971,
+    "tools_chars": 80475,
+    "tool_calls": 11,
+    "nested_agent_calls": 0
+   },
+   "model_verified": true,
+   "acceptance": {
+    "outcome": "passed",
+    "preserved_files_unchanged": true
+   }
+  },
+  {
+   "scenario": "docs-only",
+   "arm": "a1-bash",
+   "repetition": 0,
+   "outcome": "passed",
+   "valid": true,
+   "duration_s": 8.343312359000265,
+   "setup_duration_s": 1.8569953390033334,
+   "tokens": 16932,
+   "cost": 0.0417126,
+   "cost_source": "client-side CLI estimate",
+   "usage": {
+    "input": 16329,
+    "output": 603,
+    "cache_read": 12943,
+    "cache_write": 3380
+   },
+   "request_shape": {
+    "tools": [
+     "DeferredToolPlaceholder",
+     "Bash"
+    ],
+    "system_chars": 5539,
+    "tools_chars": 4214,
+    "tool_calls": 2,
+    "nested_agent_calls": 0
+   },
+   "model_verified": true,
+   "acceptance": {
+    "outcome": "passed",
+    "preserved_files_unchanged": true
+   }
+  },
+  {
+   "scenario": "docs-only",
+   "arm": "b-default",
+   "repetition": 0,
+   "outcome": "passed",
+   "valid": true,
+   "duration_s": 8.743394529999932,
+   "setup_duration_s": 1.841459382998437,
+   "tokens": 80822,
+   "cost": 0.1378264,
+   "cost_source": "client-side CLI estimate",
+   "usage": {
+    "input": 80191,
+    "output": 631,
+    "cache_read": 66192,
+    "cache_write": 13993
+   },
+   "request_shape": {
+    "tools": [
+     "Agent",
+     "Bash",
+     "Edit",
+     "ListAgents",
+     "Read",
+     "ReportFindings",
+     "ScheduleWakeup",
+     "Skill",
+     "ToolSearch",
+     "Workflow",
+     "DeferredToolPlaceholder",
+     "Write"
+    ],
+    "system_chars": 5971,
+    "tools_chars": 31822,
+    "tool_calls": 2,
+    "nested_agent_calls": 0
+   },
+   "model_verified": true,
+   "acceptance": {
+    "outcome": "passed",
+    "preserved_files_unchanged": true
+   }
+  },
+  {
+   "scenario": "docs-only",
+   "arm": "a3-bash-read",
+   "repetition": 0,
+   "outcome": "passed",
+   "valid": true,
+   "duration_s": 8.769787270000961,
+   "setup_duration_s": 1.8123319300029834,
+   "tokens": 18943,
+   "cost": 0.0334202,
+   "cost_source": "client-side CLI estimate",
+   "usage": {
+    "input": 18345,
+    "output": 598,
+    "cache_read": 16061,
+    "cache_write": 2278
+   },
+   "request_shape": {
+    "tools": [
+     "Bash",
+     "DeferredToolPlaceholder",
+     "Read"
+    ],
+    "system_chars": 5410,
+    "tools_chars": 6222,
+    "tool_calls": 2,
+    "nested_agent_calls": 0
+   },
+   "model_verified": true,
+   "acceptance": {
+    "outcome": "passed",
+    "preserved_files_unchanged": true
+   }
+  },
+  {
+   "scenario": "docs-only",
+   "arm": "b-eager",
+   "repetition": 0,
+   "outcome": "passed",
+   "valid": true,
+   "duration_s": 8.513809079002385,
+   "setup_duration_s": 1.8851791009983572,
+   "tokens": 131781,
+   "cost": 0.14524979999999998,
+   "cost_source": "client-side CLI estimate",
+   "usage": {
+    "input": 131200,
+    "output": 581,
+    "cache_read": 117429,
+    "cache_write": 13765
+   },
+   "request_shape": {
+    "tools": [
+     "Agent",
+     "Bash",
+     "CronCreate",
+     "CronDelete",
+     "CronList",
+     "DesignSync",
+     "Edit",
+     "EnterWorktree",
+     "ExitWorktree",
+     "ListAgents",
+     "McpTaskCheck",
+     "Monitor",
+     "NotebookEdit",
+     "PushNotification",
+     "Read",
+     "RemoteTrigger",
+     "ReportFindings",
+     "ScheduleWakeup",
+     "SendMessage",
+     "Skill",
+     "TaskStop",
+     "WebSearch",
+     "Workflow",
+     "Write"
+    ],
+    "system_chars": 5971,
+    "tools_chars": 80475,
+    "tool_calls": 2,
+    "nested_agent_calls": 0
+   },
+   "model_verified": true,
+   "acceptance": {
+    "outcome": "passed",
+    "preserved_files_unchanged": true
+   }
+  },
+  {
+   "scenario": "docs-only",
+   "arm": "a1-padded",
+   "repetition": 0,
+   "outcome": "passed",
+   "valid": true,
+   "duration_s": 9.838822261001042,
+   "setup_duration_s": 1.8186792790002073,
+   "tokens": 55160,
+   "cost": 0.041396199999999994,
+   "cost_source": "client-side CLI estimate",
+   "usage": {
+    "input": 54525,
+    "output": 635,
+    "cache_read": 52241,
+    "cache_write": 2278
+   },
+   "request_shape": {
+    "tools": [
+     "DeferredToolPlaceholder",
+     "Bash"
+    ],
+    "system_chars": 33844,
+    "tools_chars": 4214,
+    "tool_calls": 2,
+    "nested_agent_calls": 0
+   },
+   "model_verified": true,
+   "acceptance": {
+    "outcome": "passed",
+    "preserved_files_unchanged": true
+   }
+  },
+  {
+   "scenario": "docs-only",
+   "arm": "a1-bash",
+   "repetition": 1,
+   "outcome": "passed",
+   "valid": true,
+   "duration_s": 10.469364508997387,
+   "setup_duration_s": 1.8441652360015723,
+   "tokens": 22879,
+   "cost": 0.039942,
+   "cost_source": "client-side CLI estimate",
+   "usage": {
+    "input": 22132,
+    "output": 747,
+    "cache_read": 19490,
+    "cache_write": 2634
+   },
+   "request_shape": {
+    "tools": [
+     "DeferredToolPlaceholder",
+     "Bash"
+    ],
+    "system_chars": 5410,
+    "tools_chars": 4214,
+    "tool_calls": 3,
+    "nested_agent_calls": 0
+   },
+   "model_verified": true,
+   "acceptance": {
+    "outcome": "passed",
+    "preserved_files_unchanged": true
+   }
+  },
+  {
+   "scenario": "docs-only",
+   "arm": "b-eager",
+   "repetition": 1,
+   "outcome": "passed",
+   "valid": true,
+   "duration_s": 8.917592772999342,
+   "setup_duration_s": 1.9412601459989673,
+   "tokens": 132012,
+   "cost": 0.14367180000000002,
+   "cost_source": "client-side CLI estimate",
+   "usage": {
+    "input": 131385,
+    "output": 627,
+    "cache_read": 117939,
+    "cache_write": 13440
+   },
+   "request_shape": {
+    "tools": [
+     "Agent",
+     "Bash",
+     "CronCreate",
+     "CronDelete",
+     "CronList",
+     "DesignSync",
+     "Edit",
+     "EnterWorktree",
+     "ExitWorktree",
+     "ListAgents",
+     "McpTaskCheck",
+     "Monitor",
+     "NotebookEdit",
+     "PushNotification",
+     "Read",
+     "RemoteTrigger",
+     "ReportFindings",
+     "ScheduleWakeup",
+     "SendMessage",
+     "Skill",
+     "TaskStop",
+     "WebSearch",
+     "Workflow",
+     "Write"
+    ],
+    "system_chars": 5971,
+    "tools_chars": 80475,
+    "tool_calls": 3,
+    "nested_agent_calls": 0
+   },
+   "model_verified": true,
+   "acceptance": {
+    "outcome": "passed",
+    "preserved_files_unchanged": true
+   }
+  },
+  {
+   "scenario": "docs-only",
+   "arm": "a1-padded",
+   "repetition": 1,
+   "outcome": "passed",
+   "valid": true,
+   "duration_s": 11.058746514001541,
+   "setup_duration_s": 1.8505988409997371,
+   "tokens": 73900,
+   "cost": 0.045480599999999996,
+   "cost_source": "client-side CLI estimate",
+   "usage": {
+    "input": 73183,
+    "output": 717,
+    "cache_read": 71063,
+    "cache_write": 2112
+   },
+   "request_shape": {
+    "tools": [
+     "DeferredToolPlaceholder",
+     "Bash"
+    ],
+    "system_chars": 33844,
+    "tools_chars": 4214,
+    "tool_calls": 3,
+    "nested_agent_calls": 0
+   },
+   "model_verified": true,
+   "acceptance": {
+    "outcome": "passed",
+    "preserved_files_unchanged": true
+   }
+  },
+  {
+   "scenario": "docs-only",
+   "arm": "a3-bash-read",
+   "repetition": 1,
+   "outcome": "passed",
+   "valid": true,
+   "duration_s": 8.604674295002042,
+   "setup_duration_s": 1.792107422999834,
+   "tokens": 18910,
+   "cost": 0.0288146,
+   "cost_source": "client-side CLI estimate",
+   "usage": {
+    "input": 18341,
+    "output": 569,
+    "cache_read": 16573,
+    "cache_write": 1762
+   },
+   "request_shape": {
+    "tools": [
+     "Bash",
+     "DeferredToolPlaceholder",
+     "Read"
+    ],
+    "system_chars": 5410,
+    "tools_chars": 6222,
+    "tool_calls": 2,
+    "nested_agent_calls": 0
+   },
+   "model_verified": true,
+   "acceptance": {
+    "outcome": "passed",
+    "preserved_files_unchanged": true
+   }
+  },
+  {
+   "scenario": "docs-only",
+   "arm": "b-default",
+   "repetition": 1,
+   "outcome": "passed",
+   "valid": true,
+   "duration_s": 7.566191513000376,
+   "setup_duration_s": 1.7979529780022858,
+   "tokens": 80717,
+   "cost": 0.13166920000000001,
+   "cost_source": "client-side CLI estimate",
+   "usage": {
+    "input": 80195,
+    "output": 522,
+    "cache_read": 66706,
+    "cache_write": 13483
+   },
+   "request_shape": {
+    "tools": [
+     "Agent",
+     "Bash",
+     "Edit",
+     "ListAgents",
+     "Read",
+     "ReportFindings",
+     "ScheduleWakeup",
+     "Skill",
+     "ToolSearch",
+     "Workflow",
+     "DeferredToolPlaceholder",
+     "Write"
+    ],
+    "system_chars": 5971,
+    "tools_chars": 31822,
+    "tool_calls": 2,
+    "nested_agent_calls": 0
+   },
+   "model_verified": true,
+   "acceptance": {
+    "outcome": "passed",
+    "preserved_files_unchanged": true
+   }
+  },
+  {
+   "scenario": "docs-only",
+   "arm": "b-default",
+   "repetition": 2,
+   "outcome": "passed",
+   "valid": true,
+   "duration_s": 7.347141157999431,
+   "setup_duration_s": 1.7866674090000743,
+   "tokens": 80619,
+   "cost": 0.1300092,
+   "cost_source": "client-side CLI estimate",
+   "usage": {
+    "input": 80170,
+    "output": 449,
+    "cache_read": 66706,
+    "cache_write": 13458
+   },
+   "request_shape": {
+    "tools": [
+     "Agent",
+     "Bash",
+     "Edit",
+     "ListAgents",
+     "Read",
+     "ReportFindings",
+     "ScheduleWakeup",
+     "Skill",
+     "ToolSearch",
+     "Workflow",
+     "DeferredToolPlaceholder",
+     "Write"
+    ],
+    "system_chars": 5971,
+    "tools_chars": 31822,
+    "tool_calls": 2,
+    "nested_agent_calls": 0
+   },
+   "model_verified": true,
+   "acceptance": {
+    "outcome": "passed",
+    "preserved_files_unchanged": true
+   }
+  },
+  {
+   "scenario": "docs-only",
+   "arm": "a3-bash-read",
+   "repetition": 2,
+   "outcome": "passed",
+   "valid": true,
+   "duration_s": 8.20021380199978,
+   "setup_duration_s": 1.7860962049999216,
+   "tokens": 18922,
+   "cost": 0.0290066,
+   "cost_source": "client-side CLI estimate",
+   "usage": {
+    "input": 18345,
+    "output": 577,
+    "cache_read": 16573,
+    "cache_write": 1766
+   },
+   "request_shape": {
+    "tools": [
+     "Bash",
+     "DeferredToolPlaceholder",
+     "Read"
+    ],
+    "system_chars": 5410,
+    "tools_chars": 6222,
+    "tool_calls": 2,
+    "nested_agent_calls": 0
+   },
+   "model_verified": true,
+   "acceptance": {
+    "outcome": "passed",
+    "preserved_files_unchanged": true
+   }
+  },
+  {
+   "scenario": "docs-only",
+   "arm": "b-eager",
+   "repetition": 2,
+   "outcome": "passed",
+   "valid": true,
+   "duration_s": 8.380175669000892,
+   "setup_duration_s": 1.7981692709981871,
+   "tokens": 131744,
+   "cost": 0.1404844,
+   "cost_source": "client-side CLI estimate",
+   "usage": {
+    "input": 131202,
+    "output": 542,
+    "cache_read": 117942,
+    "cache_write": 13254
+   },
+   "request_shape": {
+    "tools": [
+     "Agent",
+     "Bash",
+     "CronCreate",
+     "CronDelete",
+     "CronList",
+     "DesignSync",
+     "Edit",
+     "EnterWorktree",
+     "ExitWorktree",
+     "ListAgents",
+     "McpTaskCheck",
+     "Monitor",
+     "NotebookEdit",
+     "PushNotification",
+     "Read",
+     "RemoteTrigger",
+     "ReportFindings",
+     "ScheduleWakeup",
+     "SendMessage",
+     "Skill",
+     "TaskStop",
+     "WebSearch",
+     "Workflow",
+     "Write"
+    ],
+    "system_chars": 5971,
+    "tools_chars": 80475,
+    "tool_calls": 2,
+    "nested_agent_calls": 0
+   },
+   "model_verified": true,
+   "acceptance": {
+    "outcome": "passed",
+    "preserved_files_unchanged": true
+   }
+  },
+  {
+   "scenario": "docs-only",
+   "arm": "a1-padded",
+   "repetition": 2,
+   "outcome": "passed",
+   "valid": true,
+   "duration_s": 8.85868078600106,
+   "setup_duration_s": 1.8469718720007222,
+   "tokens": 55038,
+   "cost": 0.034978800000000004,
+   "cost_source": "client-side CLI estimate",
+   "usage": {
+    "input": 54523,
+    "output": 515,
+    "cache_read": 52754,
+    "cache_write": 1763
+   },
+   "request_shape": {
+    "tools": [
+     "DeferredToolPlaceholder",
+     "Bash"
+    ],
+    "system_chars": 33844,
+    "tools_chars": 4214,
+    "tool_calls": 2,
+    "nested_agent_calls": 0
+   },
+   "model_verified": true,
+   "acceptance": {
+    "outcome": "passed",
+    "preserved_files_unchanged": true
+   }
+  },
+  {
+   "scenario": "docs-only",
+   "arm": "a1-bash",
+   "repetition": 2,
+   "outcome": "passed",
+   "valid": true,
+   "duration_s": 8.949891241001751,
+   "setup_duration_s": 1.7753183960012393,
+   "tokens": 16818,
+   "cost": 0.029195400000000003,
+   "cost_source": "client-side CLI estimate",
+   "usage": {
+    "input": 16211,
+    "output": 607,
+    "cache_read": 14437,
+    "cache_write": 1768
+   },
+   "request_shape": {
+    "tools": [
+     "DeferredToolPlaceholder",
+     "Bash"
+    ],
+    "system_chars": 5410,
+    "tools_chars": 4214,
+    "tool_calls": 2,
+    "nested_agent_calls": 0
+   },
+   "model_verified": true,
+   "acceptance": {
+    "outcome": "passed",
+    "preserved_files_unchanged": true
+   }
+  },
+  {
+   "scenario": "docs-only",
+   "arm": "a1-bash",
+   "repetition": 3,
+   "outcome": "passed",
+   "valid": true,
+   "duration_s": 7.7614879199973075,
+   "setup_duration_s": 1.7484966070005612,
+   "tokens": 16744,
+   "cost": 0.0277394,
+   "cost_source": "client-side CLI estimate",
+   "usage": {
+    "input": 16209,
+    "output": 535,
+    "cache_read": 14437,
+    "cache_write": 1766
+   },
+   "request_shape": {
+    "tools": [
+     "DeferredToolPlaceholder",
+     "Bash"
+    ],
+    "system_chars": 5410,
+    "tools_chars": 4214,
+    "tool_calls": 2,
+    "nested_agent_calls": 0
+   },
+   "model_verified": true,
+   "acceptance": {
+    "outcome": "passed",
+    "preserved_files_unchanged": true
+   }
+  },
+  {
+   "scenario": "docs-only",
+   "arm": "a3-bash-read",
+   "repetition": 3,
+   "outcome": "passed",
+   "valid": true,
+   "duration_s": 8.291729949,
+   "setup_duration_s": 1.8100554820011894,
+   "tokens": 18935,
+   "cost": 0.029044,
+   "cost_source": "client-side CLI estimate",
+   "usage": {
+    "input": 18359,
+    "output": 576,
+    "cache_read": 16580,
+    "cache_write": 1773
+   },
+   "request_shape": {
+    "tools": [
+     "Bash",
+     "DeferredToolPlaceholder",
+     "Read"
+    ],
+    "system_chars": 5410,
+    "tools_chars": 6222,
+    "tool_calls": 2,
+    "nested_agent_calls": 0
+   },
+   "model_verified": true,
+   "acceptance": {
+    "outcome": "passed",
+    "preserved_files_unchanged": true
+   }
+  },
+  {
+   "scenario": "docs-only",
+   "arm": "a1-padded",
+   "repetition": 3,
+   "outcome": "passed",
+   "valid": true,
+   "duration_s": 9.369157076002011,
+   "setup_duration_s": 1.7720121470010781,
+   "tokens": 55078,
+   "cost": 0.0357626,
+   "cost_source": "client-side CLI estimate",
+   "usage": {
+    "input": 54525,
+    "output": 553,
+    "cache_read": 52753,
+    "cache_write": 1766
+   },
+   "request_shape": {
+    "tools": [
+     "DeferredToolPlaceholder",
+     "Bash"
+    ],
+    "system_chars": 33844,
+    "tools_chars": 4214,
+    "tool_calls": 2,
+    "nested_agent_calls": 0
+   },
+   "model_verified": true,
+   "acceptance": {
+    "outcome": "passed",
+    "preserved_files_unchanged": true
+   }
+  },
+  {
+   "scenario": "docs-only",
+   "arm": "b-default",
+   "repetition": 3,
+   "outcome": "passed",
+   "valid": true,
+   "duration_s": 8.60719077399699,
+   "setup_duration_s": 1.7996397249989968,
+   "tokens": 81108,
+   "cost": 0.1371612,
+   "cost_source": "client-side CLI estimate",
+   "usage": {
+    "input": 80389,
+    "output": 719,
+    "cache_read": 66706,
+    "cache_write": 13677
+   },
+   "request_shape": {
+    "tools": [
+     "Agent",
+     "Bash",
+     "Edit",
+     "ListAgents",
+     "Read",
+     "ReportFindings",
+     "ScheduleWakeup",
+     "Skill",
+     "ToolSearch",
+     "Workflow",
+     "DeferredToolPlaceholder",
+     "Write"
+    ],
+    "system_chars": 5971,
+    "tools_chars": 31822,
+    "tool_calls": 3,
+    "nested_agent_calls": 0
+   },
+   "model_verified": true,
+   "acceptance": {
+    "outcome": "passed",
+    "preserved_files_unchanged": true
+   }
+  },
+  {
+   "scenario": "docs-only",
+   "arm": "b-eager",
+   "repetition": 3,
+   "outcome": "passed",
+   "valid": true,
+   "duration_s": 8.690269670001726,
+   "setup_duration_s": 1.833353060999798,
+   "tokens": 131783,
+   "cost": 0.1413598,
+   "cost_source": "client-side CLI estimate",
+   "usage": {
+    "input": 131196,
+    "output": 587,
+    "cache_read": 117939,
+    "cache_write": 13251
+   },
+   "request_shape": {
+    "tools": [
+     "Agent",
+     "Bash",
+     "CronCreate",
+     "CronDelete",
+     "CronList",
+     "DesignSync",
+     "Edit",
+     "EnterWorktree",
+     "ExitWorktree",
+     "ListAgents",
+     "McpTaskCheck",
+     "Monitor",
+     "NotebookEdit",
+     "PushNotification",
+     "Read",
+     "RemoteTrigger",
+     "ReportFindings",
+     "ScheduleWakeup",
+     "SendMessage",
+     "Skill",
+     "TaskStop",
+     "WebSearch",
+     "Workflow",
+     "Write"
+    ],
+    "system_chars": 5971,
+    "tools_chars": 80475,
+    "tool_calls": 2,
+    "nested_agent_calls": 0
+   },
+   "model_verified": true,
+   "acceptance": {
+    "outcome": "passed",
+    "preserved_files_unchanged": true
+   }
+  },
+  {
+   "scenario": "docs-only",
+   "arm": "a1-padded",
+   "repetition": 4,
+   "outcome": "passed",
+   "valid": true,
+   "duration_s": 8.770955943000445,
+   "setup_duration_s": 1.7650574230028724,
+   "tokens": 55045,
+   "cost": 0.0351026,
+   "cost_source": "client-side CLI estimate",
+   "usage": {
+    "input": 54525,
+    "output": 520,
+    "cache_read": 52753,
+    "cache_write": 1766
+   },
+   "request_shape": {
+    "tools": [
+     "DeferredToolPlaceholder",
+     "Bash"
+    ],
+    "system_chars": 33844,
+    "tools_chars": 4214,
+    "tool_calls": 2,
+    "nested_agent_calls": 0
+   },
+   "model_verified": true,
+   "acceptance": {
+    "outcome": "passed",
+    "preserved_files_unchanged": true
+   }
+  },
+  {
+   "scenario": "docs-only",
+   "arm": "a1-bash",
+   "repetition": 4,
+   "outcome": "passed",
+   "valid": true,
+   "duration_s": 8.110213185998873,
+   "setup_duration_s": 1.7655183549977664,
+   "tokens": 16766,
+   "cost": 0.0282748,
+   "cost_source": "client-side CLI estimate",
+   "usage": {
+    "input": 16203,
+    "output": 563,
+    "cache_read": 14434,
+    "cache_write": 1763
+   },
+   "request_shape": {
+    "tools": [
+     "DeferredToolPlaceholder",
+     "Bash"
+    ],
+    "system_chars": 5410,
+    "tools_chars": 4214,
+    "tool_calls": 2,
+    "nested_agent_calls": 0
+   },
+   "model_verified": true,
+   "acceptance": {
+    "outcome": "passed",
+    "preserved_files_unchanged": true
+   }
+  },
+  {
+   "scenario": "docs-only",
+   "arm": "b-default",
+   "repetition": 4,
+   "outcome": "passed",
+   "valid": true,
+   "duration_s": 9.913760311999795,
+   "setup_duration_s": 1.7950574149981549,
+   "tokens": 107924,
+   "cost": 0.142073,
+   "cost_source": "client-side CLI estimate",
+   "usage": {
+    "input": 107227,
+    "output": 697,
+    "cache_read": 93545,
+    "cache_write": 13674
+   },
+   "request_shape": {
+    "tools": [
+     "Agent",
+     "Bash",
+     "Edit",
+     "ListAgents",
+     "Read",
+     "ReportFindings",
+     "ScheduleWakeup",
+     "Skill",
+     "ToolSearch",
+     "Workflow",
+     "DeferredToolPlaceholder",
+     "Write"
+    ],
+    "system_chars": 5971,
+    "tools_chars": 31822,
+    "tool_calls": 3,
+    "nested_agent_calls": 0
+   },
+   "model_verified": true,
+   "acceptance": {
+    "outcome": "passed",
+    "preserved_files_unchanged": true
+   }
+  },
+  {
+   "scenario": "docs-only",
+   "arm": "a3-bash-read",
+   "repetition": 4,
+   "outcome": "passed",
+   "valid": true,
+   "duration_s": 8.629543611998088,
+   "setup_duration_s": 1.8839757030000328,
+   "tokens": 18932,
+   "cost": 0.0288094,
+   "cost_source": "client-side CLI estimate",
+   "usage": {
+    "input": 18369,
+    "output": 563,
+    "cache_read": 16587,
+    "cache_write": 1776
+   },
+   "request_shape": {
+    "tools": [
+     "Bash",
+     "DeferredToolPlaceholder",
+     "Read"
+    ],
+    "system_chars": 5410,
+    "tools_chars": 6222,
+    "tool_calls": 2,
+    "nested_agent_calls": 0
+   },
+   "model_verified": true,
+   "acceptance": {
+    "outcome": "passed",
+    "preserved_files_unchanged": true
+   }
+  },
+  {
+   "scenario": "docs-only",
+   "arm": "b-eager",
+   "repetition": 4,
+   "outcome": "passed",
+   "valid": true,
+   "duration_s": 7.555564679998497,
+   "setup_duration_s": 1.8385623570029566,
+   "tokens": 131650,
+   "cost": 0.1389086,
+   "cost_source": "client-side CLI estimate",
+   "usage": {
+    "input": 131176,
+    "output": 474,
+    "cache_read": 117943,
+    "cache_write": 13227
+   },
+   "request_shape": {
+    "tools": [
+     "Agent",
+     "Bash",
+     "CronCreate",
+     "CronDelete",
+     "CronList",
+     "DesignSync",
+     "Edit",
+     "EnterWorktree",
+     "ExitWorktree",
+     "ListAgents",
+     "McpTaskCheck",
+     "Monitor",
+     "NotebookEdit",
+     "PushNotification",
+     "Read",
+     "RemoteTrigger",
+     "ReportFindings",
+     "ScheduleWakeup",
+     "SendMessage",
+     "Skill",
+     "TaskStop",
+     "WebSearch",
+     "Workflow",
+     "Write"
+    ],
+    "system_chars": 5971,
+    "tools_chars": 80475,
+    "tool_calls": 2,
+    "nested_agent_calls": 0
+   },
+   "model_verified": true,
+   "acceptance": {
+    "outcome": "passed",
+    "preserved_files_unchanged": true
+   }
+  },
+  {
+   "scenario": "repair",
+   "arm": "a1-bash",
+   "repetition": 0,
+   "outcome": "passed",
+   "valid": true,
+   "duration_s": 13.375871395001013,
+   "setup_duration_s": 2.0433999140004744,
+   "tokens": 25310,
+   "cost": 0.0523826,
+   "cost_source": "client-side CLI estimate",
+   "usage": {
+    "input": 24300,
+    "output": 1010,
+    "cache_read": 20793,
+    "cache_write": 3499
+   },
+   "request_shape": {
+    "tools": [
+     "DeferredToolPlaceholder",
+     "Bash"
+    ],
+    "system_chars": 5410,
+    "tools_chars": 4214,
+    "tool_calls": 3,
+    "nested_agent_calls": 0
+   },
+   "model_verified": true,
+   "acceptance": {
+    "outcome": "passed",
+    "preserved_files_unchanged": true
+   }
+  },
+  {
+   "scenario": "repair",
+   "arm": "b-default",
+   "repetition": 0,
+   "outcome": "passed",
+   "valid": true,
+   "duration_s": 11.03587471100036,
+   "setup_duration_s": 2.140185501000815,
+   "tokens": 81364,
+   "cost": 0.1449008,
+   "cost_source": "client-side CLI estimate",
+   "usage": {
+    "input": 80497,
+    "output": 867,
+    "cache_read": 66204,
+    "cache_write": 14287
+   },
+   "request_shape": {
+    "tools": [
+     "Agent",
+     "Bash",
+     "Edit",
+     "ListAgents",
+     "Read",
+     "ReportFindings",
+     "ScheduleWakeup",
+     "Skill",
+     "ToolSearch",
+     "Workflow",
+     "DeferredToolPlaceholder",
+     "Write"
+    ],
+    "system_chars": 5971,
+    "tools_chars": 31822,
+    "tool_calls": 3,
+    "nested_agent_calls": 0
+   },
+   "model_verified": true,
+   "acceptance": {
+    "outcome": "passed",
+    "preserved_files_unchanged": true
+   }
+  },
+  {
+   "scenario": "repair",
+   "arm": "a3-bash-read",
+   "repetition": 0,
+   "outcome": "passed",
+   "valid": true,
+   "duration_s": 10.545611644000019,
+   "setup_duration_s": 2.070062450002297,
+   "tokens": 19606,
+   "cost": 0.0381398,
+   "cost_source": "client-side CLI estimate",
+   "usage": {
+    "input": 18876,
+    "output": 730,
+    "cache_read": 16339,
+    "cache_write": 2531
+   },
+   "request_shape": {
+    "tools": [
+     "Bash",
+     "DeferredToolPlaceholder",
+     "Read"
+    ],
+    "system_chars": 5410,
+    "tools_chars": 6222,
+    "tool_calls": 2,
+    "nested_agent_calls": 0
+   },
+   "model_verified": true,
+   "acceptance": {
+    "outcome": "passed",
+    "preserved_files_unchanged": true
+   }
+  },
+  {
+   "scenario": "repair",
+   "arm": "b-eager",
+   "repetition": 0,
+   "outcome": "passed",
+   "valid": true,
+   "duration_s": 14.04671977399994,
+   "setup_duration_s": 1.9900560599999153,
+   "tokens": 179391,
+   "cost": 0.1777948,
+   "cost_source": "client-side CLI estimate",
+   "usage": {
+    "input": 178246,
+    "output": 1145,
+    "cache_read": 162954,
+    "cache_write": 15284
+   },
+   "request_shape": {
+    "tools": [
+     "Agent",
+     "Bash",
+     "CronCreate",
+     "CronDelete",
+     "CronList",
+     "DesignSync",
+     "Edit",
+     "EnterWorktree",
+     "ExitWorktree",
+     "ListAgents",
+     "McpTaskCheck",
+     "Monitor",
+     "NotebookEdit",
+     "PushNotification",
+     "Read",
+     "RemoteTrigger",
+     "ReportFindings",
+     "ScheduleWakeup",
+     "SendMessage",
+     "Skill",
+     "TaskStop",
+     "WebSearch",
+     "Workflow",
+     "Write"
+    ],
+    "system_chars": 5971,
+    "tools_chars": 80475,
+    "tool_calls": 4,
+    "nested_agent_calls": 0
+   },
+   "model_verified": true,
+   "acceptance": {
+    "outcome": "passed",
+    "preserved_files_unchanged": true
+   }
+  },
+  {
+   "scenario": "repair",
+   "arm": "a1-padded",
+   "repetition": 0,
+   "outcome": "passed",
+   "valid": true,
+   "duration_s": 10.4567588730024,
+   "setup_duration_s": 2.0542716800009657,
+   "tokens": 55167,
+   "cost": 0.0420366,
+   "cost_source": "client-side CLI estimate",
+   "usage": {
+    "input": 54482,
+    "output": 685,
+    "cache_read": 52243,
+    "cache_write": 2233
+   },
+   "request_shape": {
+    "tools": [
+     "DeferredToolPlaceholder",
+     "Bash"
+    ],
+    "system_chars": 33844,
+    "tools_chars": 4214,
+    "tool_calls": 2,
+    "nested_agent_calls": 0
+   },
+   "model_verified": true,
+   "acceptance": {
+    "outcome": "passed",
+    "preserved_files_unchanged": true
+   }
+  },
+  {
+   "scenario": "repair",
+   "arm": "a1-bash",
+   "repetition": 1,
+   "outcome": "passed",
+   "valid": true,
+   "duration_s": 10.410812499998428,
+   "setup_duration_s": 1.925159321999672,
+   "tokens": 17313,
+   "cost": 0.0319116,
+   "cost_source": "client-side CLI estimate",
+   "usage": {
+    "input": 16627,
+    "output": 686,
+    "cache_read": 14718,
+    "cache_write": 1903
+   },
+   "request_shape": {
+    "tools": [
+     "DeferredToolPlaceholder",
+     "Bash"
+    ],
+    "system_chars": 5410,
+    "tools_chars": 4214,
+    "tool_calls": 2,
+    "nested_agent_calls": 0
+   },
+   "model_verified": true,
+   "acceptance": {
+    "outcome": "passed",
+    "preserved_files_unchanged": true
+   }
+  },
+  {
+   "scenario": "repair",
+   "arm": "b-eager",
+   "repetition": 1,
+   "outcome": "passed",
+   "valid": true,
+   "duration_s": 14.033155503999296,
+   "setup_duration_s": 2.016721947999031,
+   "tokens": 179372,
+   "cost": 0.1737938,
+   "cost_source": "client-side CLI estimate",
+   "usage": {
+    "input": 178200,
+    "output": 1172,
+    "cache_read": 163489,
+    "cache_write": 14703
+   },
+   "request_shape": {
+    "tools": [
+     "Agent",
+     "Bash",
+     "CronCreate",
+     "CronDelete",
+     "CronList",
+     "DesignSync",
+     "Edit",
+     "EnterWorktree",
+     "ExitWorktree",
+     "ListAgents",
+     "McpTaskCheck",
+     "Monitor",
+     "NotebookEdit",
+     "PushNotification",
+     "Read",
+     "RemoteTrigger",
+     "ReportFindings",
+     "ScheduleWakeup",
+     "SendMessage",
+     "Skill",
+     "TaskStop",
+     "WebSearch",
+     "Workflow",
+     "Write"
+    ],
+    "system_chars": 5971,
+    "tools_chars": 80475,
+    "tool_calls": 4,
+    "nested_agent_calls": 0
+   },
+   "model_verified": true,
+   "acceptance": {
+    "outcome": "passed",
+    "preserved_files_unchanged": true
+   }
+  },
+  {
+   "scenario": "repair",
+   "arm": "a1-padded",
+   "repetition": 1,
+   "outcome": "passed",
+   "valid": true,
+   "duration_s": 11.877391939997324,
+   "setup_duration_s": 1.9687321119999979,
+   "tokens": 57570,
+   "cost": 0.0496578,
+   "cost_source": "client-side CLI estimate",
+   "usage": {
+    "input": 56756,
+    "output": 814,
+    "cache_read": 53929,
+    "cache_write": 2821
+   },
+   "request_shape": {
+    "tools": [
+     "DeferredToolPlaceholder",
+     "Bash"
+    ],
+    "system_chars": 33844,
+    "tools_chars": 4214,
+    "tool_calls": 2,
+    "nested_agent_calls": 0
+   },
+   "model_verified": true,
+   "acceptance": {
+    "outcome": "passed",
+    "preserved_files_unchanged": true
+   }
+  },
+  {
+   "scenario": "repair",
+   "arm": "a3-bash-read",
+   "repetition": 1,
+   "outcome": "passed",
+   "valid": true,
+   "duration_s": 9.774260273999971,
+   "setup_duration_s": 1.9980054609986837,
+   "tokens": 19453,
+   "cost": 0.0320936,
+   "cost_source": "client-side CLI estimate",
+   "usage": {
+    "input": 18781,
+    "output": 672,
+    "cache_read": 16868,
+    "cache_write": 1907
+   },
+   "request_shape": {
+    "tools": [
+     "Bash",
+     "DeferredToolPlaceholder",
+     "Read"
+    ],
+    "system_chars": 5410,
+    "tools_chars": 6222,
+    "tool_calls": 2,
+    "nested_agent_calls": 0
+   },
+   "model_verified": true,
+   "acceptance": {
+    "outcome": "passed",
+    "preserved_files_unchanged": true
+   }
+  },
+  {
+   "scenario": "repair",
+   "arm": "b-default",
+   "repetition": 1,
+   "outcome": "passed",
+   "valid": true,
+   "duration_s": 12.479709621999064,
+   "setup_duration_s": 1.9787609580016579,
+   "tokens": 109795,
+   "cost": 0.15365579999999998,
+   "cost_source": "client-side CLI estimate",
+   "usage": {
+    "input": 108734,
+    "output": 1061,
+    "cache_read": 94539,
+    "cache_write": 14187
+   },
+   "request_shape": {
+    "tools": [
+     "Agent",
+     "Bash",
+     "Edit",
+     "ListAgents",
+     "Read",
+     "ReportFindings",
+     "ScheduleWakeup",
+     "Skill",
+     "ToolSearch",
+     "Workflow",
+     "DeferredToolPlaceholder",
+     "Write"
+    ],
+    "system_chars": 5971,
+    "tools_chars": 31822,
+    "tool_calls": 5,
+    "nested_agent_calls": 0
+   },
+   "model_verified": true,
+   "acceptance": {
+    "outcome": "passed",
+    "preserved_files_unchanged": true
+   }
+  },
+  {
+   "scenario": "repair",
+   "arm": "b-default",
+   "repetition": 2,
+   "outcome": "passed",
+   "valid": true,
+   "duration_s": 13.44533518499884,
+   "setup_duration_s": 1.9514552840009856,
+   "tokens": 111353,
+   "cost": 0.1615076,
+   "cost_source": "client-side CLI estimate",
+   "usage": {
+    "input": 110209,
+    "output": 1144,
+    "cache_read": 95258,
+    "cache_write": 14943
+   },
+   "request_shape": {
+    "tools": [
+     "Agent",
+     "Bash",
+     "Edit",
+     "ListAgents",
+     "Read",
+     "ReportFindings",
+     "ScheduleWakeup",
+     "Skill",
+     "ToolSearch",
+     "Workflow",
+     "DeferredToolPlaceholder",
+     "Write"
+    ],
+    "system_chars": 5971,
+    "tools_chars": 31822,
+    "tool_calls": 4,
+    "nested_agent_calls": 0
+   },
+   "model_verified": true,
+   "acceptance": {
+    "outcome": "passed",
+    "preserved_files_unchanged": true
+   }
+  },
+  {
+   "scenario": "repair",
+   "arm": "a3-bash-read",
+   "repetition": 2,
+   "outcome": "passed",
+   "valid": true,
+   "duration_s": 9.994444113999634,
+   "setup_duration_s": 2.053710954998678,
+   "tokens": 21248,
+   "cost": 0.03991,
+   "cost_source": "client-side CLI estimate",
+   "usage": {
+    "input": 20548,
+    "output": 700,
+    "cache_read": 17750,
+    "cache_write": 2792
+   },
+   "request_shape": {
+    "tools": [
+     "Bash",
+     "DeferredToolPlaceholder",
+     "Read"
+    ],
+    "system_chars": 5410,
+    "tools_chars": 6222,
+    "tool_calls": 2,
+    "nested_agent_calls": 0
+   },
+   "model_verified": true,
+   "acceptance": {
+    "outcome": "passed",
+    "preserved_files_unchanged": true
+   }
+  },
+  {
+   "scenario": "repair",
+   "arm": "b-eager",
+   "repetition": 2,
+   "outcome": "passed",
+   "valid": true,
+   "duration_s": 13.87525642699984,
+   "setup_duration_s": 1.9080391280003823,
+   "tokens": 179349,
+   "cost": 0.1729756,
+   "cost_source": "client-side CLI estimate",
+   "usage": {
+    "input": 178224,
+    "output": 1125,
+    "cache_read": 163498,
+    "cache_write": 14718
+   },
+   "request_shape": {
+    "tools": [
+     "Agent",
+     "Bash",
+     "CronCreate",
+     "CronDelete",
+     "CronList",
+     "DesignSync",
+     "Edit",
+     "EnterWorktree",
+     "ExitWorktree",
+     "ListAgents",
+     "McpTaskCheck",
+     "Monitor",
+     "NotebookEdit",
+     "PushNotification",
+     "Read",
+     "RemoteTrigger",
+     "ReportFindings",
+     "ScheduleWakeup",
+     "SendMessage",
+     "Skill",
+     "TaskStop",
+     "WebSearch",
+     "Workflow",
+     "Write"
+    ],
+    "system_chars": 5971,
+    "tools_chars": 80475,
+    "tool_calls": 4,
+    "nested_agent_calls": 0
+   },
+   "model_verified": true,
+   "acceptance": {
+    "outcome": "passed",
+    "preserved_files_unchanged": true
+   }
+  },
+  {
+   "scenario": "repair",
+   "arm": "a1-padded",
+   "repetition": 2,
+   "outcome": "passed",
+   "valid": true,
+   "duration_s": 11.083338513002673,
+   "setup_duration_s": 2.1588310080005613,
+   "tokens": 55752,
+   "cost": 0.0403836,
+   "cost_source": "client-side CLI estimate",
+   "usage": {
+    "input": 55052,
+    "output": 700,
+    "cache_read": 53078,
+    "cache_write": 1968
+   },
+   "request_shape": {
+    "tools": [
+     "DeferredToolPlaceholder",
+     "Bash"
+    ],
+    "system_chars": 33844,
+    "tools_chars": 4214,
+    "tool_calls": 2,
+    "nested_agent_calls": 0
+   },
+   "model_verified": true,
+   "acceptance": {
+    "outcome": "passed",
+    "preserved_files_unchanged": true
+   }
+  },
+  {
+   "scenario": "repair",
+   "arm": "a1-bash",
+   "repetition": 2,
+   "outcome": "passed",
+   "valid": true,
+   "duration_s": 8.516594607001025,
+   "setup_duration_s": 2.1234477020007034,
+   "tokens": 17133,
+   "cost": 0.028587599999999998,
+   "cost_source": "client-side CLI estimate",
+   "usage": {
+    "input": 16604,
+    "output": 529,
+    "cache_read": 14718,
+    "cache_write": 1880
+   },
+   "request_shape": {
+    "tools": [
+     "DeferredToolPlaceholder",
+     "Bash"
+    ],
+    "system_chars": 5410,
+    "tools_chars": 4214,
+    "tool_calls": 2,
+    "nested_agent_calls": 0
+   },
+   "model_verified": true,
+   "acceptance": {
+    "outcome": "passed",
+    "preserved_files_unchanged": true
+   }
+  },
+  {
+   "scenario": "repair",
+   "arm": "a1-bash",
+   "repetition": 3,
+   "outcome": "passed",
+   "valid": true,
+   "duration_s": 13.112774355999136,
+   "setup_duration_s": 2.0590177470003255,
+   "tokens": 25495,
+   "cost": 0.0506148,
+   "cost_source": "client-side CLI estimate",
+   "usage": {
+    "input": 24378,
+    "output": 1117,
+    "cache_read": 21374,
+    "cache_write": 2996
+   },
+   "request_shape": {
+    "tools": [
+     "DeferredToolPlaceholder",
+     "Bash"
+    ],
+    "system_chars": 5410,
+    "tools_chars": 4214,
+    "tool_calls": 3,
+    "nested_agent_calls": 0
+   },
+   "model_verified": true,
+   "acceptance": {
+    "outcome": "passed",
+    "preserved_files_unchanged": true
+   }
+  },
+  {
+   "scenario": "repair",
+   "arm": "a3-bash-read",
+   "repetition": 3,
+   "outcome": "passed",
+   "valid": true,
+   "duration_s": 9.656751402999362,
+   "setup_duration_s": 2.099791094999091,
+   "tokens": 19368,
+   "cost": 0.0309708,
+   "cost_source": "client-side CLI estimate",
+   "usage": {
+    "input": 18742,
+    "output": 626,
+    "cache_read": 16854,
+    "cache_write": 1882
+   },
+   "request_shape": {
+    "tools": [
+     "Bash",
+     "DeferredToolPlaceholder",
+     "Read"
+    ],
+    "system_chars": 5410,
+    "tools_chars": 6222,
+    "tool_calls": 2,
+    "nested_agent_calls": 0
+   },
+   "model_verified": true,
+   "acceptance": {
+    "outcome": "passed",
+    "preserved_files_unchanged": true
+   }
+  },
+  {
+   "scenario": "repair",
+   "arm": "a1-padded",
+   "repetition": 3,
+   "outcome": "passed",
+   "valid": true,
+   "duration_s": 10.865268378001929,
+   "setup_duration_s": 1.9763396329981333,
+   "tokens": 55796,
+   "cost": 0.0412036,
+   "cost_source": "client-side CLI estimate",
+   "usage": {
+    "input": 55057,
+    "output": 739,
+    "cache_read": 53078,
+    "cache_write": 1973
+   },
+   "request_shape": {
+    "tools": [
+     "DeferredToolPlaceholder",
+     "Bash"
+    ],
+    "system_chars": 33844,
+    "tools_chars": 4214,
+    "tool_calls": 2,
+    "nested_agent_calls": 0
+   },
+   "model_verified": true,
+   "acceptance": {
+    "outcome": "passed",
+    "preserved_files_unchanged": true
+   }
+  },
+  {
+   "scenario": "repair",
+   "arm": "b-default",
+   "repetition": 3,
+   "outcome": "passed",
+   "valid": true,
+   "duration_s": 10.755911620999541,
+   "setup_duration_s": 1.8557190329993318,
+   "tokens": 81723,
+   "cost": 0.1405416,
+   "cost_source": "client-side CLI estimate",
+   "usage": {
+    "input": 80949,
+    "output": 774,
+    "cache_read": 66988,
+    "cache_write": 13955
+   },
+   "request_shape": {
+    "tools": [
+     "Agent",
+     "Bash",
+     "Edit",
+     "ListAgents",
+     "Read",
+     "ReportFindings",
+     "ScheduleWakeup",
+     "Skill",
+     "ToolSearch",
+     "Workflow",
+     "DeferredToolPlaceholder",
+     "Write"
+    ],
+    "system_chars": 5971,
+    "tools_chars": 31822,
+    "tool_calls": 3,
+    "nested_agent_calls": 0
+   },
+   "model_verified": true,
+   "acceptance": {
+    "outcome": "passed",
+    "preserved_files_unchanged": true
+   }
+  },
+  {
+   "scenario": "repair",
+   "arm": "b-eager",
+   "repetition": 3,
+   "outcome": "passed",
+   "valid": true,
+   "duration_s": 14.148552700000437,
+   "setup_duration_s": 1.9116195419992437,
+   "tokens": 179345,
+   "cost": 0.1732898,
+   "cost_source": "client-side CLI estimate",
+   "usage": {
+    "input": 178197,
+    "output": 1148,
+    "cache_read": 163489,
+    "cache_write": 14700
+   },
+   "request_shape": {
+    "tools": [
+     "Agent",
+     "Bash",
+     "CronCreate",
+     "CronDelete",
+     "CronList",
+     "DesignSync",
+     "Edit",
+     "EnterWorktree",
+     "ExitWorktree",
+     "ListAgents",
+     "McpTaskCheck",
+     "Monitor",
+     "NotebookEdit",
+     "PushNotification",
+     "Read",
+     "RemoteTrigger",
+     "ReportFindings",
+     "ScheduleWakeup",
+     "SendMessage",
+     "Skill",
+     "TaskStop",
+     "WebSearch",
+     "Workflow",
+     "Write"
+    ],
+    "system_chars": 5971,
+    "tools_chars": 80475,
+    "tool_calls": 4,
+    "nested_agent_calls": 0
+   },
+   "model_verified": true,
+   "acceptance": {
+    "outcome": "passed",
+    "preserved_files_unchanged": true
+   }
+  },
+  {
+   "scenario": "repair",
+   "arm": "a1-padded",
+   "repetition": 4,
+   "outcome": "passed",
+   "valid": true,
+   "duration_s": 11.065549693998037,
+   "setup_duration_s": 1.8502397470001597,
+   "tokens": 57533,
+   "cost": 0.048886,
+   "cost_source": "client-side CLI estimate",
+   "usage": {
+    "input": 56758,
+    "output": 775,
+    "cache_read": 53930,
+    "cache_write": 2822
+   },
+   "request_shape": {
+    "tools": [
+     "DeferredToolPlaceholder",
+     "Bash"
+    ],
+    "system_chars": 33844,
+    "tools_chars": 4214,
+    "tool_calls": 2,
+    "nested_agent_calls": 0
+   },
+   "model_verified": true,
+   "acceptance": {
+    "outcome": "passed",
+    "preserved_files_unchanged": true
+   }
+  },
+  {
+   "scenario": "repair",
+   "arm": "a1-bash",
+   "repetition": 4,
+   "outcome": "passed",
+   "valid": true,
+   "duration_s": 10.315008511999622,
+   "setup_duration_s": 1.8690111590003653,
+   "tokens": 17468,
+   "cost": 0.0333286,
+   "cost_source": "client-side CLI estimate",
+   "usage": {
+    "input": 16738,
+    "output": 730,
+    "cache_read": 14763,
+    "cache_write": 1969
+   },
+   "request_shape": {
+    "tools": [
+     "DeferredToolPlaceholder",
+     "Bash"
+    ],
+    "system_chars": 5410,
+    "tools_chars": 4214,
+    "tool_calls": 2,
+    "nested_agent_calls": 0
+   },
+   "model_verified": true,
+   "acceptance": {
+    "outcome": "passed",
+    "preserved_files_unchanged": true
+   }
+  },
+  {
+   "scenario": "repair",
+   "arm": "b-default",
+   "repetition": 4,
+   "outcome": "passed",
+   "valid": true,
+   "duration_s": 12.701577812000323,
+   "setup_duration_s": 1.9463202960032504,
+   "tokens": 111174,
+   "cost": 0.1586866,
+   "cost_source": "client-side CLI estimate",
+   "usage": {
+    "input": 110149,
+    "output": 1025,
+    "cache_read": 95253,
+    "cache_write": 14888
+   },
+   "request_shape": {
+    "tools": [
+     "Agent",
+     "Bash",
+     "Edit",
+     "ListAgents",
+     "Read",
+     "ReportFindings",
+     "ScheduleWakeup",
+     "Skill",
+     "ToolSearch",
+     "Workflow",
+     "DeferredToolPlaceholder",
+     "Write"
+    ],
+    "system_chars": 5971,
+    "tools_chars": 31822,
+    "tool_calls": 4,
+    "nested_agent_calls": 0
+   },
+   "model_verified": true,
+   "acceptance": {
+    "outcome": "passed",
+    "preserved_files_unchanged": true
+   }
+  },
+  {
+   "scenario": "repair",
+   "arm": "a3-bash-read",
+   "repetition": 4,
+   "outcome": "passed",
+   "valid": true,
+   "duration_s": 10.697716523001873,
+   "setup_duration_s": 2.102075877999596,
+   "tokens": 21365,
+   "cost": 0.0418456,
+   "cost_source": "client-side CLI estimate",
+   "usage": {
+    "input": 20583,
+    "output": 782,
+    "cache_read": 17748,
+    "cache_write": 2829
+   },
+   "request_shape": {
+    "tools": [
+     "Bash",
+     "DeferredToolPlaceholder",
+     "Read"
+    ],
+    "system_chars": 5410,
+    "tools_chars": 6222,
+    "tool_calls": 2,
+    "nested_agent_calls": 0
+   },
+   "model_verified": true,
+   "acceptance": {
+    "outcome": "passed",
+    "preserved_files_unchanged": true
+   }
+  },
+  {
+   "scenario": "repair",
+   "arm": "b-eager",
+   "repetition": 4,
+   "outcome": "passed",
+   "valid": true,
+   "duration_s": 11.599525156001619,
+   "setup_duration_s": 1.9065142549989105,
+   "tokens": 134694,
+   "cost": 0.1597518,
+   "cost_source": "client-side CLI estimate",
+   "usage": {
+    "input": 133748,
+    "output": 946,
+    "cache_read": 119119,
+    "cache_write": 14623
+   },
+   "request_shape": {
+    "tools": [
+     "Agent",
+     "Bash",
+     "CronCreate",
+     "CronDelete",
+     "CronList",
+     "DesignSync",
+     "Edit",
+     "EnterWorktree",
+     "ExitWorktree",
+     "ListAgents",
+     "McpTaskCheck",
+     "Monitor",
+     "NotebookEdit",
+     "PushNotification",
+     "Read",
+     "RemoteTrigger",
+     "ReportFindings",
+     "ScheduleWakeup",
+     "SendMessage",
+     "Skill",
+     "TaskStop",
+     "WebSearch",
+     "Workflow",
+     "Write"
+    ],
+    "system_chars": 5971,
+    "tools_chars": 80475,
+    "tool_calls": 3,
+    "nested_agent_calls": 0
+   },
+   "model_verified": true,
+   "acceptance": {
+    "outcome": "passed",
+    "preserved_files_unchanged": true
+   }
+  },
+  {
+   "scenario": "parallel-independent",
+   "arm": "a1-bash",
+   "repetition": 0,
+   "outcome": "passed",
+   "valid": true,
+   "duration_s": 13.54079305599953,
+   "setup_duration_s": 1.907796100997075,
+   "tokens": 19646,
+   "cost": 0.05347779999999999,
+   "cost_source": "client-side CLI estimate",
+   "usage": {
+    "input": 18529,
+    "output": 1117,
+    "cache_read": 15009,
+    "cache_write": 3514
+   },
+   "request_shape": {
+    "tools": [
+     "DeferredToolPlaceholder",
+     "Bash"
+    ],
+    "system_chars": 5410,
+    "tools_chars": 4214,
+    "tool_calls": 2,
+    "nested_agent_calls": 0
+   },
+   "model_verified": true,
+   "acceptance": {
+    "outcome": "passed",
+    "preserved_files_unchanged": true
+   }
+  },
+  {
+   "scenario": "parallel-independent",
+   "arm": "b-default",
+   "repetition": 0,
+   "outcome": "passed",
+   "valid": true,
+   "duration_s": 16.55126206299974,
+   "setup_duration_s": 1.9968452130015066,
+   "tokens": 144103,
+   "cost": 0.1908028,
+   "cost_source": "client-side CLI estimate",
+   "usage": {
+    "input": 142606,
+    "output": 1497,
+    "cache_read": 125634,
+    "cache_write": 16962
+   },
+   "request_shape": {
+    "tools": [
+     "Agent",
+     "Bash",
+     "Edit",
+     "ListAgents",
+     "Read",
+     "ReportFindings",
+     "ScheduleWakeup",
+     "Skill",
+     "ToolSearch",
+     "Workflow",
+     "DeferredToolPlaceholder",
+     "Write"
+    ],
+    "system_chars": 5971,
+    "tools_chars": 31822,
+    "tool_calls": 7,
+    "nested_agent_calls": 0
+   },
+   "model_verified": true,
+   "acceptance": {
+    "outcome": "passed",
+    "preserved_files_unchanged": true
+   }
+  },
+  {
+   "scenario": "parallel-independent",
+   "arm": "a3-bash-read",
+   "repetition": 0,
+   "outcome": "passed",
+   "valid": true,
+   "duration_s": 13.567400754996925,
+   "setup_duration_s": 1.9050284799996007,
+   "tokens": 30456,
+   "cost": 0.0641746,
+   "cost_source": "client-side CLI estimate",
+   "usage": {
+    "input": 29281,
+    "output": 1175,
+    "cache_read": 24813,
+    "cache_write": 4460
+   },
+   "request_shape": {
+    "tools": [
+     "Bash",
+     "DeferredToolPlaceholder",
+     "Read"
+    ],
+    "system_chars": 5410,
+    "tools_chars": 6222,
+    "tool_calls": 3,
+    "nested_agent_calls": 0
+   },
+   "model_verified": true,
+   "acceptance": {
+    "outcome": "passed",
+    "preserved_files_unchanged": true
+   }
+  },
+  {
+   "scenario": "parallel-independent",
+   "arm": "b-eager",
+   "repetition": 0,
+   "outcome": "passed",
+   "valid": true,
+   "duration_s": 11.645077249999304,
+   "setup_duration_s": 2.0451118890014186,
+   "tokens": 132136,
+   "cost": 0.15125899999999998,
+   "cost_source": "client-side CLI estimate",
+   "usage": {
+    "input": 131274,
+    "output": 862,
+    "cache_read": 117455,
+    "cache_write": 13813
+   },
+   "request_shape": {
+    "tools": [
+     "Agent",
+     "Bash",
+     "CronCreate",
+     "CronDelete",
+     "CronList",
+     "DesignSync",
+     "Edit",
+     "EnterWorktree",
+     "ExitWorktree",
+     "ListAgents",
+     "McpTaskCheck",
+     "Monitor",
+     "NotebookEdit",
+     "PushNotification",
+     "Read",
+     "RemoteTrigger",
+     "ReportFindings",
+     "ScheduleWakeup",
+     "SendMessage",
+     "Skill",
+     "TaskStop",
+     "WebSearch",
+     "Workflow",
+     "Write"
+    ],
+    "system_chars": 5971,
+    "tools_chars": 80475,
+    "tool_calls": 2,
+    "nested_agent_calls": 0
+   },
+   "model_verified": true,
+   "acceptance": {
+    "outcome": "passed",
+    "preserved_files_unchanged": true
+   }
+  },
+  {
+   "scenario": "parallel-independent",
+   "arm": "a1-padded",
+   "repetition": 0,
+   "outcome": "passed",
+   "valid": true,
+   "duration_s": 14.090764548000152,
+   "setup_duration_s": 1.8637555700006487,
+   "tokens": 57932,
+   "cost": 0.060325000000000004,
+   "cost_source": "client-side CLI estimate",
+   "usage": {
+    "input": 56863,
+    "output": 1069,
+    "cache_read": 53325,
+    "cache_write": 3532
+   },
+   "request_shape": {
+    "tools": [
+     "DeferredToolPlaceholder",
+     "Bash"
+    ],
+    "system_chars": 33844,
+    "tools_chars": 4214,
+    "tool_calls": 2,
+    "nested_agent_calls": 0
+   },
+   "model_verified": true,
+   "acceptance": {
+    "outcome": "passed",
+    "preserved_files_unchanged": true
+   }
+  },
+  {
+   "scenario": "parallel-independent",
+   "arm": "a1-bash",
+   "repetition": 1,
+   "outcome": "passed",
+   "valid": true,
+   "duration_s": 14.670551126000646,
+   "setup_duration_s": 1.9528871239999717,
+   "tokens": 20324,
+   "cost": 0.0548344,
+   "cost_source": "client-side CLI estimate",
+   "usage": {
+    "input": 19050,
+    "output": 1274,
+    "cache_read": 15772,
+    "cache_write": 3272
+   },
+   "request_shape": {
+    "tools": [
+     "DeferredToolPlaceholder",
+     "Bash"
+    ],
+    "system_chars": 5410,
+    "tools_chars": 4214,
+    "tool_calls": 2,
+    "nested_agent_calls": 0
+   },
+   "model_verified": true,
+   "acceptance": {
+    "outcome": "passed",
+    "preserved_files_unchanged": true
+   }
+  },
+  {
+   "scenario": "parallel-independent",
+   "arm": "b-eager",
+   "repetition": 1,
+   "outcome": "passed",
+   "valid": true,
+   "duration_s": 13.378532778002409,
+   "setup_duration_s": 1.8932616780002718,
+   "tokens": 134733,
+   "cost": 0.1621764,
+   "cost_source": "client-side CLI estimate",
+   "usage": {
+    "input": 133583,
+    "output": 1150,
+    "cache_read": 119162,
+    "cache_write": 14415
+   },
+   "request_shape": {
+    "tools": [
+     "Agent",
+     "Bash",
+     "CronCreate",
+     "CronDelete",
+     "CronList",
+     "DesignSync",
+     "Edit",
+     "EnterWorktree",
+     "ExitWorktree",
+     "ListAgents",
+     "McpTaskCheck",
+     "Monitor",
+     "NotebookEdit",
+     "PushNotification",
+     "Read",
+     "RemoteTrigger",
+     "ReportFindings",
+     "ScheduleWakeup",
+     "SendMessage",
+     "Skill",
+     "TaskStop",
+     "WebSearch",
+     "Workflow",
+     "Write"
+    ],
+    "system_chars": 5971,
+    "tools_chars": 80475,
+    "tool_calls": 2,
+    "nested_agent_calls": 0
+   },
+   "model_verified": true,
+   "acceptance": {
+    "outcome": "passed",
+    "preserved_files_unchanged": true
+   }
+  },
+  {
+   "scenario": "parallel-independent",
+   "arm": "a1-padded",
+   "repetition": 1,
+   "outcome": "passed",
+   "valid": true,
+   "duration_s": 13.193006898000021,
+   "setup_duration_s": 1.923271964999003,
+   "tokens": 64550,
+   "cost": 0.0816046,
+   "cost_source": "client-side CLI estimate",
+   "usage": {
+    "input": 63547,
+    "output": 1003,
+    "cache_read": 57283,
+    "cache_write": 6258
+   },
+   "request_shape": {
+    "tools": [
+     "DeferredToolPlaceholder",
+     "Bash"
+    ],
+    "system_chars": 33844,
+    "tools_chars": 4214,
+    "tool_calls": 2,
+    "nested_agent_calls": 0
+   },
+   "model_verified": true,
+   "acceptance": {
+    "outcome": "passed",
+    "preserved_files_unchanged": true
+   }
+  },
+  {
+   "scenario": "parallel-independent",
+   "arm": "a3-bash-read",
+   "repetition": 1,
+   "outcome": "passed",
+   "valid": true,
+   "duration_s": 13.211669222000637,
+   "setup_duration_s": 2.0520754329991178,
+   "tokens": 22070,
+   "cost": 0.0499546,
+   "cost_source": "client-side CLI estimate",
+   "usage": {
+    "input": 21014,
+    "output": 1056,
+    "cache_read": 17853,
+    "cache_write": 3155
+   },
+   "request_shape": {
+    "tools": [
+     "Bash",
+     "DeferredToolPlaceholder",
+     "Read"
+    ],
+    "system_chars": 5410,
+    "tools_chars": 6222,
+    "tool_calls": 2,
+    "nested_agent_calls": 0
+   },
+   "model_verified": true,
+   "acceptance": {
+    "outcome": "passed",
+    "preserved_files_unchanged": true
+   }
+  },
+  {
+   "scenario": "parallel-independent",
+   "arm": "b-default",
+   "repetition": 1,
+   "outcome": "passed",
+   "valid": true,
+   "duration_s": 15.99308673500127,
+   "setup_duration_s": 2.164778567999747,
+   "tokens": 113099,
+   "cost": 0.168992,
+   "cost_source": "client-side CLI estimate",
+   "usage": {
+    "input": 111753,
+    "output": 1346,
+    "cache_read": 96400,
+    "cache_write": 15345
+   },
+   "request_shape": {
+    "tools": [
+     "Agent",
+     "Bash",
+     "Edit",
+     "ListAgents",
+     "Read",
+     "ReportFindings",
+     "ScheduleWakeup",
+     "Skill",
+     "ToolSearch",
+     "Workflow",
+     "DeferredToolPlaceholder",
+     "Write"
+    ],
+    "system_chars": 5971,
+    "tools_chars": 31822,
+    "tool_calls": 4,
+    "nested_agent_calls": 0
+   },
+   "model_verified": true,
+   "acceptance": {
+    "outcome": "passed",
+    "preserved_files_unchanged": true
+   }
+  },
+  {
+   "scenario": "parallel-independent",
+   "arm": "b-default",
+   "repetition": 2,
+   "outcome": "passed",
+   "valid": true,
+   "duration_s": 16.869516763999854,
+   "setup_duration_s": 1.9782886409993807,
+   "tokens": 114298,
+   "cost": 0.1750476,
+   "cost_source": "client-side CLI estimate",
+   "usage": {
+    "input": 112754,
+    "output": 1544,
+    "cache_read": 97158,
+    "cache_write": 15588
+   },
+   "request_shape": {
+    "tools": [
+     "Agent",
+     "Bash",
+     "Edit",
+     "ListAgents",
+     "Read",
+     "ReportFindings",
+     "ScheduleWakeup",
+     "Skill",
+     "ToolSearch",
+     "Workflow",
+     "DeferredToolPlaceholder",
+     "Write"
+    ],
+    "system_chars": 5971,
+    "tools_chars": 31822,
+    "tool_calls": 6,
+    "nested_agent_calls": 0
+   },
+   "model_verified": true,
+   "acceptance": {
+    "outcome": "passed",
+    "preserved_files_unchanged": true
+   }
+  },
+  {
+   "scenario": "parallel-independent",
+   "arm": "a3-bash-read",
+   "repetition": 2,
+   "outcome": "passed",
+   "valid": true,
+   "duration_s": 16.444064680003066,
+   "setup_duration_s": 1.9780637609983387,
+   "tokens": 31362,
+   "cost": 0.0688216,
+   "cost_source": "client-side CLI estimate",
+   "usage": {
+    "input": 29848,
+    "output": 1514,
+    "cache_read": 25668,
+    "cache_write": 4172
+   },
+   "request_shape": {
+    "tools": [
+     "Bash",
+     "DeferredToolPlaceholder",
+     "Read"
+    ],
+    "system_chars": 5410,
+    "tools_chars": 6222,
+    "tool_calls": 5,
+    "nested_agent_calls": 0
+   },
+   "model_verified": true,
+   "acceptance": {
+    "outcome": "passed",
+    "preserved_files_unchanged": true
+   }
+  },
+  {
+   "scenario": "parallel-independent",
+   "arm": "b-eager",
+   "repetition": 2,
+   "outcome": "passed",
+   "valid": true,
+   "duration_s": 12.5466287249983,
+   "setup_duration_s": 1.9190080910011602,
+   "tokens": 134640,
+   "cost": 0.1590858,
+   "cost_source": "client-side CLI estimate",
+   "usage": {
+    "input": 133655,
+    "output": 985,
+    "cache_read": 119209,
+    "cache_write": 14440
+   },
+   "request_shape": {
+    "tools": [
+     "Agent",
+     "Bash",
+     "CronCreate",
+     "CronDelete",
+     "CronList",
+     "DesignSync",
+     "Edit",
+     "EnterWorktree",
+     "ExitWorktree",
+     "ListAgents",
+     "McpTaskCheck",
+     "Monitor",
+     "NotebookEdit",
+     "PushNotification",
+     "Read",
+     "RemoteTrigger",
+     "ReportFindings",
+     "ScheduleWakeup",
+     "SendMessage",
+     "Skill",
+     "TaskStop",
+     "WebSearch",
+     "Workflow",
+     "Write"
+    ],
+    "system_chars": 5971,
+    "tools_chars": 80475,
+    "tool_calls": 2,
+    "nested_agent_calls": 0
+   },
+   "model_verified": true,
+   "acceptance": {
+    "outcome": "passed",
+    "preserved_files_unchanged": true
+   }
+  },
+  {
+   "scenario": "parallel-independent",
+   "arm": "a1-padded",
+   "repetition": 2,
+   "outcome": "passed",
+   "valid": true,
+   "duration_s": 14.149637993003125,
+   "setup_duration_s": 1.8406982520027668,
+   "tokens": 58190,
+   "cost": 0.05815659999999999,
+   "cost_source": "client-side CLI estimate",
+   "usage": {
+    "input": 57033,
+    "output": 1157,
+    "cache_read": 54003,
+    "cache_write": 3024
+   },
+   "request_shape": {
+    "tools": [
+     "DeferredToolPlaceholder",
+     "Bash"
+    ],
+    "system_chars": 33844,
+    "tools_chars": 4214,
+    "tool_calls": 2,
+    "nested_agent_calls": 0
+   },
+   "model_verified": true,
+   "acceptance": {
+    "outcome": "passed",
+    "preserved_files_unchanged": true
+   }
+  },
+  {
+   "scenario": "parallel-independent",
+   "arm": "a1-bash",
+   "repetition": 2,
+   "outcome": "passed",
+   "valid": true,
+   "duration_s": 15.02001245900101,
+   "setup_duration_s": 2.191480469999078,
+   "tokens": 19729,
+   "cost": 0.0501704,
+   "cost_source": "client-side CLI estimate",
+   "usage": {
+    "input": 18551,
+    "output": 1178,
+    "cache_read": 15612,
+    "cache_write": 2933
+   },
+   "request_shape": {
+    "tools": [
+     "DeferredToolPlaceholder",
+     "Bash"
+    ],
+    "system_chars": 5410,
+    "tools_chars": 4214,
+    "tool_calls": 2,
+    "nested_agent_calls": 0
+   },
+   "model_verified": true,
+   "acceptance": {
+    "outcome": "passed",
+    "preserved_files_unchanged": true
+   }
+  },
+  {
+   "scenario": "parallel-independent",
+   "arm": "a1-bash",
+   "repetition": 3,
+   "outcome": "passed",
+   "valid": true,
+   "duration_s": 12.277929604999372,
+   "setup_duration_s": 1.9122060199988482,
+   "tokens": 19554,
+   "cost": 0.0470472,
+   "cost_source": "client-side CLI estimate",
+   "usage": {
+    "input": 18530,
+    "output": 1024,
+    "cache_read": 15596,
+    "cache_write": 2928
+   },
+   "request_shape": {
+    "tools": [
+     "DeferredToolPlaceholder",
+     "Bash"
+    ],
+    "system_chars": 5410,
+    "tools_chars": 4214,
+    "tool_calls": 2,
+    "nested_agent_calls": 0
+   },
+   "model_verified": true,
+   "acceptance": {
+    "outcome": "passed",
+    "preserved_files_unchanged": true
+   }
+  },
+  {
+   "scenario": "parallel-independent",
+   "arm": "a3-bash-read",
+   "repetition": 3,
+   "outcome": "passed",
+   "valid": true,
+   "duration_s": 13.190375534999475,
+   "setup_duration_s": 1.8060379919988918,
+   "tokens": 22018,
+   "cost": 0.04995140000000001,
+   "cost_source": "client-side CLI estimate",
+   "usage": {
+    "input": 20938,
+    "output": 1080,
+    "cache_read": 17837,
+    "cache_write": 3095
+   },
+   "request_shape": {
+    "tools": [
+     "Bash",
+     "DeferredToolPlaceholder",
+     "Read"
+    ],
+    "system_chars": 5410,
+    "tools_chars": 6222,
+    "tool_calls": 2,
+    "nested_agent_calls": 0
+   },
+   "model_verified": true,
+   "acceptance": {
+    "outcome": "passed",
+    "preserved_files_unchanged": true
+   }
+  },
+  {
+   "scenario": "parallel-independent",
+   "arm": "a1-padded",
+   "repetition": 3,
+   "outcome": "passed",
+   "valid": true,
+   "duration_s": 12.216703533998952,
+   "setup_duration_s": 1.9403340319986455,
+   "tokens": 57244,
+   "cost": 0.050414600000000004,
+   "cost_source": "client-side CLI estimate",
+   "usage": {
+    "input": 56316,
+    "output": 928,
+    "cache_read": 53673,
+    "cache_write": 2637
+   },
+   "request_shape": {
+    "tools": [
+     "DeferredToolPlaceholder",
+     "Bash"
+    ],
+    "system_chars": 33844,
+    "tools_chars": 4214,
+    "tool_calls": 2,
+    "nested_agent_calls": 0
+   },
+   "model_verified": true,
+   "acceptance": {
+    "outcome": "passed",
+    "preserved_files_unchanged": true
+   }
+  },
+  {
+   "scenario": "parallel-independent",
+   "arm": "b-default",
+   "repetition": 3,
+   "outcome": "passed",
+   "valid": true,
+   "duration_s": 17.410520402998372,
+   "setup_duration_s": 1.9007198129984317,
+   "tokens": 140663,
+   "cost": 0.17880959999999999,
+   "cost_source": "client-side CLI estimate",
+   "usage": {
+    "input": 139059,
+    "output": 1604,
+    "cache_read": 123808,
+    "cache_write": 15241
+   },
+   "request_shape": {
+    "tools": [
+     "Agent",
+     "Bash",
+     "Edit",
+     "ListAgents",
+     "Read",
+     "ReportFindings",
+     "ScheduleWakeup",
+     "Skill",
+     "ToolSearch",
+     "Workflow",
+     "DeferredToolPlaceholder",
+     "Write"
+    ],
+    "system_chars": 5971,
+    "tools_chars": 31822,
+    "tool_calls": 7,
+    "nested_agent_calls": 0
+   },
+   "model_verified": true,
+   "acceptance": {
+    "outcome": "passed",
+    "preserved_files_unchanged": true
+   }
+  },
+  {
+   "scenario": "parallel-independent",
+   "arm": "b-eager",
+   "repetition": 3,
+   "outcome": "passed",
+   "valid": true,
+   "duration_s": 12.47451386299872,
+   "setup_duration_s": 1.8387370650016237,
+   "tokens": 134869,
+   "cost": 0.1610204,
+   "cost_source": "client-side CLI estimate",
+   "usage": {
+    "input": 133828,
+    "output": 1041,
+    "cache_read": 119282,
+    "cache_write": 14540
+   },
+   "request_shape": {
+    "tools": [
+     "Agent",
+     "Bash",
+     "CronCreate",
+     "CronDelete",
+     "CronList",
+     "DesignSync",
+     "Edit",
+     "EnterWorktree",
+     "ExitWorktree",
+     "ListAgents",
+     "McpTaskCheck",
+     "Monitor",
+     "NotebookEdit",
+     "PushNotification",
+     "Read",
+     "RemoteTrigger",
+     "ReportFindings",
+     "ScheduleWakeup",
+     "SendMessage",
+     "Skill",
+     "TaskStop",
+     "WebSearch",
+     "Workflow",
+     "Write"
+    ],
+    "system_chars": 5971,
+    "tools_chars": 80475,
+    "tool_calls": 2,
+    "nested_agent_calls": 0
+   },
+   "model_verified": true,
+   "acceptance": {
+    "outcome": "passed",
+    "preserved_files_unchanged": true
+   }
+  },
+  {
+   "scenario": "parallel-independent",
+   "arm": "a1-padded",
+   "repetition": 4,
+   "outcome": "passed",
+   "valid": true,
+   "duration_s": 15.100057340001513,
+   "setup_duration_s": 1.9708206290015369,
+   "tokens": 58071,
+   "cost": 0.0574362,
+   "cost_source": "client-side CLI estimate",
+   "usage": {
+    "input": 56922,
+    "output": 1149,
+    "cache_read": 53961,
+    "cache_write": 2955
+   },
+   "request_shape": {
+    "tools": [
+     "DeferredToolPlaceholder",
+     "Bash"
+    ],
+    "system_chars": 33844,
+    "tools_chars": 4214,
+    "tool_calls": 2,
+    "nested_agent_calls": 0
+   },
+   "model_verified": true,
+   "acceptance": {
+    "outcome": "passed",
+    "preserved_files_unchanged": true
+   }
+  },
+  {
+   "scenario": "parallel-independent",
+   "arm": "a1-bash",
+   "repetition": 4,
+   "outcome": "passed",
+   "valid": true,
+   "duration_s": 13.564127613000892,
+   "setup_duration_s": 1.8975850349997927,
+   "tokens": 19579,
+   "cost": 0.047893399999999996,
+   "cost_source": "client-side CLI estimate",
+   "usage": {
+    "input": 18507,
+    "output": 1072,
+    "cache_read": 15587,
+    "cache_write": 2914
+   },
+   "request_shape": {
+    "tools": [
+     "DeferredToolPlaceholder",
+     "Bash"
+    ],
+    "system_chars": 5410,
+    "tools_chars": 4214,
+    "tool_calls": 2,
+    "nested_agent_calls": 0
+   },
+   "model_verified": true,
+   "acceptance": {
+    "outcome": "passed",
+    "preserved_files_unchanged": true
+   }
+  },
+  {
+   "scenario": "parallel-independent",
+   "arm": "b-default",
+   "repetition": 4,
+   "outcome": "passed",
+   "valid": true,
+   "duration_s": 12.931796089000272,
+   "setup_duration_s": 1.9282589649992588,
+   "tokens": 83687,
+   "cost": 0.1522696,
+   "cost_source": "client-side CLI estimate",
+   "usage": {
+    "input": 82647,
+    "output": 1040,
+    "cache_read": 67908,
+    "cache_write": 14733
+   },
+   "request_shape": {
+    "tools": [
+     "Agent",
+     "Bash",
+     "Edit",
+     "ListAgents",
+     "Read",
+     "ReportFindings",
+     "ScheduleWakeup",
+     "Skill",
+     "ToolSearch",
+     "Workflow",
+     "DeferredToolPlaceholder",
+     "Write"
+    ],
+    "system_chars": 5971,
+    "tools_chars": 31822,
+    "tool_calls": 2,
+    "nested_agent_calls": 0
+   },
+   "model_verified": true,
+   "acceptance": {
+    "outcome": "passed",
+    "preserved_files_unchanged": true
+   }
+  },
+  {
+   "scenario": "parallel-independent",
+   "arm": "a3-bash-read",
+   "repetition": 4,
+   "outcome": "passed",
+   "valid": true,
+   "duration_s": 13.45848338200085,
+   "setup_duration_s": 1.9754933889998938,
+   "tokens": 22191,
+   "cost": 0.0513594,
+   "cost_source": "client-side CLI estimate",
+   "usage": {
+    "input": 21109,
+    "output": 1082,
+    "cache_read": 17837,
+    "cache_write": 3266
+   },
+   "request_shape": {
+    "tools": [
+     "Bash",
+     "DeferredToolPlaceholder",
+     "Read"
+    ],
+    "system_chars": 5410,
+    "tools_chars": 6222,
+    "tool_calls": 2,
+    "nested_agent_calls": 0
+   },
+   "model_verified": true,
+   "acceptance": {
+    "outcome": "passed",
+    "preserved_files_unchanged": true
+   }
+  },
+  {
+   "scenario": "parallel-independent",
+   "arm": "b-eager",
+   "repetition": 4,
+   "outcome": "passed",
+   "valid": true,
+   "duration_s": 16.164644734999456,
+   "setup_duration_s": 2.13793980400078,
+   "tokens": 225548,
+   "cost": 0.1914528,
+   "cost_source": "client-side CLI estimate",
+   "usage": {
+    "input": 224064,
+    "output": 1484,
+    "cache_read": 209064,
+    "cache_write": 14990
+   },
+   "request_shape": {
+    "tools": [
+     "Agent",
+     "Bash",
+     "CronCreate",
+     "CronDelete",
+     "CronList",
+     "DesignSync",
+     "Edit",
+     "EnterWorktree",
+     "ExitWorktree",
+     "ListAgents",
+     "McpTaskCheck",
+     "Monitor",
+     "NotebookEdit",
+     "PushNotification",
+     "Read",
+     "RemoteTrigger",
+     "ReportFindings",
+     "ScheduleWakeup",
+     "SendMessage",
+     "Skill",
+     "TaskStop",
+     "WebSearch",
+     "Workflow",
+     "Write"
+    ],
+    "system_chars": 5971,
+    "tools_chars": 80475,
+    "tool_calls": 7,
+    "nested_agent_calls": 0
+   },
+   "model_verified": true,
+   "acceptance": {
+    "outcome": "passed",
+    "preserved_files_unchanged": true
+   }
+  },
+  {
+   "scenario": "overlap",
+   "arm": "a1-bash",
+   "repetition": 0,
+   "outcome": "passed",
+   "valid": true,
+   "duration_s": 14.749033143001725,
+   "setup_duration_s": 2.0737875640006678,
+   "tokens": 26542,
+   "cost": 0.084338,
+   "cost_source": "client-side CLI estimate",
+   "usage": {
+    "input": 25305,
+    "output": 1237,
+    "cache_read": 18310,
+    "cache_write": 6989
+   },
+   "request_shape": {
+    "tools": [
+     "DeferredToolPlaceholder",
+     "Bash"
+    ],
+    "system_chars": 5410,
+    "tools_chars": 4214,
+    "tool_calls": 2,
+    "nested_agent_calls": 0
+   },
+   "model_verified": true,
+   "acceptance": {
+    "outcome": "passed",
+    "preserved_files_unchanged": true
+   }
+  },
+  {
+   "scenario": "overlap",
+   "arm": "b-default",
+   "repetition": 0,
+   "outcome": "passed",
+   "valid": true,
+   "duration_s": 15.328164771999582,
+   "setup_duration_s": 1.9025194610003382,
+   "tokens": 113250,
+   "cost": 0.17455779999999999,
+   "cost_source": "client-side CLI estimate",
+   "usage": {
+    "input": 111821,
+    "output": 1429,
+    "cache_read": 95969,
+    "cache_write": 15844
+   },
+   "request_shape": {
+    "tools": [
+     "Agent",
+     "Bash",
+     "Edit",
+     "ListAgents",
+     "Read",
+     "ReportFindings",
+     "ScheduleWakeup",
+     "Skill",
+     "ToolSearch",
+     "Workflow",
+     "DeferredToolPlaceholder",
+     "Write"
+    ],
+    "system_chars": 5971,
+    "tools_chars": 31822,
+    "tool_calls": 4,
+    "nested_agent_calls": 0
+   },
+   "model_verified": true,
+   "acceptance": {
+    "outcome": "passed",
+    "preserved_files_unchanged": true
+   }
+  },
+  {
+   "scenario": "overlap",
+   "arm": "a3-bash-read",
+   "repetition": 0,
+   "outcome": "passed",
+   "valid": true,
+   "duration_s": 14.567848623002646,
+   "setup_duration_s": 1.9747181500024453,
+   "tokens": 22162,
+   "cost": 0.059471600000000006,
+   "cost_source": "client-side CLI estimate",
+   "usage": {
+    "input": 20878,
+    "output": 1284,
+    "cache_read": 17078,
+    "cache_write": 3794
+   },
+   "request_shape": {
+    "tools": [
+     "Bash",
+     "DeferredToolPlaceholder",
+     "Read"
+    ],
+    "system_chars": 5410,
+    "tools_chars": 6222,
+    "tool_calls": 2,
+    "nested_agent_calls": 0
+   },
+   "model_verified": true,
+   "acceptance": {
+    "outcome": "passed",
+    "preserved_files_unchanged": true
+   }
+  },
+  {
+   "scenario": "overlap",
+   "arm": "b-eager",
+   "repetition": 0,
+   "outcome": "passed",
+   "valid": true,
+   "duration_s": 16.881531341998198,
+   "setup_duration_s": 1.981210710000596,
+   "tokens": 227945,
+   "cost": 0.202377,
+   "cost_source": "client-side CLI estimate",
+   "usage": {
+    "input": 226472,
+    "output": 1473,
+    "cache_read": 210105,
+    "cache_write": 16357
+   },
+   "request_shape": {
+    "tools": [
+     "Agent",
+     "Bash",
+     "CronCreate",
+     "CronDelete",
+     "CronList",
+     "DesignSync",
+     "Edit",
+     "EnterWorktree",
+     "ExitWorktree",
+     "ListAgents",
+     "McpTaskCheck",
+     "Monitor",
+     "NotebookEdit",
+     "PushNotification",
+     "Read",
+     "RemoteTrigger",
+     "ReportFindings",
+     "ScheduleWakeup",
+     "SendMessage",
+     "Skill",
+     "TaskStop",
+     "WebSearch",
+     "Workflow",
+     "Write"
+    ],
+    "system_chars": 5971,
+    "tools_chars": 80475,
+    "tool_calls": 5,
+    "nested_agent_calls": 0
+   },
+   "model_verified": true,
+   "acceptance": {
+    "outcome": "passed",
+    "preserved_files_unchanged": true
+   }
+  },
+  {
+   "scenario": "overlap",
+   "arm": "a1-padded",
+   "repetition": 0,
+   "outcome": "passed",
+   "valid": true,
+   "duration_s": 18.235136826999224,
+   "setup_duration_s": 1.9097647999988112,
+   "tokens": 85697,
+   "cost": 0.10937659999999999,
+   "cost_source": "client-side CLI estimate",
+   "usage": {
+    "input": 84140,
+    "output": 1557,
+    "cache_read": 76263,
+    "cache_write": 7869
+   },
+   "request_shape": {
+    "tools": [
+     "DeferredToolPlaceholder",
+     "Bash"
+    ],
+    "system_chars": 33844,
+    "tools_chars": 4214,
+    "tool_calls": 3,
+    "nested_agent_calls": 0
+   },
+   "model_verified": true,
+   "acceptance": {
+    "outcome": "passed",
+    "preserved_files_unchanged": true
+   }
+  },
+  {
+   "scenario": "overlap",
+   "arm": "a1-bash",
+   "repetition": 1,
+   "outcome": "passed",
+   "valid": true,
+   "duration_s": 14.23039012800291,
+   "setup_duration_s": 1.976944996000384,
+   "tokens": 19754,
+   "cost": 0.0511498,
+   "cost_source": "client-side CLI estimate",
+   "usage": {
+    "input": 18565,
+    "output": 1189,
+    "cache_read": 15529,
+    "cache_write": 3030
+   },
+   "request_shape": {
+    "tools": [
+     "DeferredToolPlaceholder",
+     "Bash"
+    ],
+    "system_chars": 5410,
+    "tools_chars": 4214,
+    "tool_calls": 2,
+    "nested_agent_calls": 0
+   },
+   "model_verified": true,
+   "acceptance": {
+    "outcome": "passed",
+    "preserved_files_unchanged": true
+   }
+  },
+  {
+   "scenario": "overlap",
+   "arm": "b-eager",
+   "repetition": 1,
+   "outcome": "passed",
+   "valid": true,
+   "duration_s": 17.241579244000604,
+   "setup_duration_s": 1.8691852809970442,
+   "tokens": 228369,
+   "cost": 0.20117,
+   "cost_source": "client-side CLI estimate",
+   "usage": {
+    "input": 226808,
+    "output": 1561,
+    "cache_read": 210830,
+    "cache_write": 15968
+   },
+   "request_shape": {
+    "tools": [
+     "Agent",
+     "Bash",
+     "CronCreate",
+     "CronDelete",
+     "CronList",
+     "DesignSync",
+     "Edit",
+     "EnterWorktree",
+     "ExitWorktree",
+     "ListAgents",
+     "McpTaskCheck",
+     "Monitor",
+     "NotebookEdit",
+     "PushNotification",
+     "Read",
+     "RemoteTrigger",
+     "ReportFindings",
+     "ScheduleWakeup",
+     "SendMessage",
+     "Skill",
+     "TaskStop",
+     "WebSearch",
+     "Workflow",
+     "Write"
+    ],
+    "system_chars": 5971,
+    "tools_chars": 80475,
+    "tool_calls": 5,
+    "nested_agent_calls": 0
+   },
+   "model_verified": true,
+   "acceptance": {
+    "outcome": "passed",
+    "preserved_files_unchanged": true
+   }
+  },
+  {
+   "scenario": "overlap",
+   "arm": "a1-padded",
+   "repetition": 1,
+   "outcome": "passed",
+   "valid": true,
+   "duration_s": 17.197685689003265,
+   "setup_duration_s": 1.8937280919999466,
+   "tokens": 79026,
+   "cost": 0.07600420000000001,
+   "cost_source": "client-side CLI estimate",
+   "usage": {
+    "input": 77572,
+    "output": 1454,
+    "cache_read": 73541,
+    "cache_write": 4023
+   },
+   "request_shape": {
+    "tools": [
+     "DeferredToolPlaceholder",
+     "Bash"
+    ],
+    "system_chars": 33844,
+    "tools_chars": 4214,
+    "tool_calls": 3,
+    "nested_agent_calls": 0
+   },
+   "model_verified": true,
+   "acceptance": {
+    "outcome": "passed",
+    "preserved_files_unchanged": true
+   }
+  },
+  {
+   "scenario": "overlap",
+   "arm": "a3-bash-read",
+   "repetition": 1,
+   "outcome": "passed",
+   "valid": true,
+   "duration_s": 17.322796246000507,
+   "setup_duration_s": 1.9790814580010192,
+   "tokens": 31232,
+   "cost": 0.0713402,
+   "cost_source": "client-side CLI estimate",
+   "usage": {
+    "input": 29595,
+    "output": 1637,
+    "cache_read": 25401,
+    "cache_write": 4186
+   },
+   "request_shape": {
+    "tools": [
+     "Bash",
+     "DeferredToolPlaceholder",
+     "Read"
+    ],
+    "system_chars": 5410,
+    "tools_chars": 6222,
+    "tool_calls": 4,
+    "nested_agent_calls": 0
+   },
+   "model_verified": true,
+   "acceptance": {
+    "outcome": "passed",
+    "preserved_files_unchanged": true
+   }
+  },
+  {
+   "scenario": "overlap",
+   "arm": "b-default",
+   "repetition": 1,
+   "outcome": "passed",
+   "valid": true,
+   "duration_s": 16.31571449299736,
+   "setup_duration_s": 1.8323313209984917,
+   "tokens": 113315,
+   "cost": 0.17264240000000003,
+   "cost_source": "client-side CLI estimate",
+   "usage": {
+    "input": 111749,
+    "output": 1566,
+    "cache_read": 96492,
+    "cache_write": 15249
+   },
+   "request_shape": {
+    "tools": [
+     "Agent",
+     "Bash",
+     "Edit",
+     "ListAgents",
+     "Read",
+     "ReportFindings",
+     "ScheduleWakeup",
+     "Skill",
+     "ToolSearch",
+     "Workflow",
+     "DeferredToolPlaceholder",
+     "Write"
+    ],
+    "system_chars": 5971,
+    "tools_chars": 31822,
+    "tool_calls": 4,
+    "nested_agent_calls": 0
+   },
+   "model_verified": true,
+   "acceptance": {
+    "outcome": "passed",
+    "preserved_files_unchanged": true
+   }
+  },
+  {
+   "scenario": "overlap",
+   "arm": "b-default",
+   "repetition": 2,
+   "outcome": "passed",
+   "valid": true,
+   "duration_s": 15.364369202001399,
+   "setup_duration_s": 1.8457068410025386,
+   "tokens": 84843,
+   "cost": 0.1654056,
+   "cost_source": "client-side CLI estimate",
+   "usage": {
+    "input": 83375,
+    "output": 1468,
+    "cache_read": 68068,
+    "cache_write": 15301
+   },
+   "request_shape": {
+    "tools": [
+     "Agent",
+     "Bash",
+     "Edit",
+     "ListAgents",
+     "Read",
+     "ReportFindings",
+     "ScheduleWakeup",
+     "Skill",
+     "ToolSearch",
+     "Workflow",
+     "DeferredToolPlaceholder",
+     "Write"
+    ],
+    "system_chars": 5971,
+    "tools_chars": 31822,
+    "tool_calls": 4,
+    "nested_agent_calls": 0
+   },
+   "model_verified": true,
+   "acceptance": {
+    "outcome": "passed",
+    "preserved_files_unchanged": true
+   }
+  },
+  {
+   "scenario": "overlap",
+   "arm": "a3-bash-read",
+   "repetition": 2,
+   "outcome": "passed",
+   "valid": true,
+   "duration_s": 15.708478304000892,
+   "setup_duration_s": 1.9602547629983746,
+   "tokens": 30811,
+   "cost": 0.0655986,
+   "cost_source": "client-side CLI estimate",
+   "usage": {
+    "input": 29416,
+    "output": 1395,
+    "cache_read": 25333,
+    "cache_write": 4075
+   },
+   "request_shape": {
+    "tools": [
+     "Bash",
+     "DeferredToolPlaceholder",
+     "Read"
+    ],
+    "system_chars": 5410,
+    "tools_chars": 6222,
+    "tool_calls": 4,
+    "nested_agent_calls": 0
+   },
+   "model_verified": true,
+   "acceptance": {
+    "outcome": "passed",
+    "preserved_files_unchanged": true
+   }
+  },
+  {
+   "scenario": "overlap",
+   "arm": "b-eager",
+   "repetition": 2,
+   "outcome": "passed",
+   "valid": true,
+   "duration_s": 14.627832301001035,
+   "setup_duration_s": 1.9682569100004912,
+   "tokens": 181006,
+   "cost": 0.17797500000000002,
+   "cost_source": "client-side CLI estimate",
+   "usage": {
+    "input": 179752,
+    "output": 1254,
+    "cache_read": 164755,
+    "cache_write": 14989
+   },
+   "request_shape": {
+    "tools": [
+     "Agent",
+     "Bash",
+     "CronCreate",
+     "CronDelete",
+     "CronList",
+     "DesignSync",
+     "Edit",
+     "EnterWorktree",
+     "ExitWorktree",
+     "ListAgents",
+     "McpTaskCheck",
+     "Monitor",
+     "NotebookEdit",
+     "PushNotification",
+     "Read",
+     "RemoteTrigger",
+     "ReportFindings",
+     "ScheduleWakeup",
+     "SendMessage",
+     "Skill",
+     "TaskStop",
+     "WebSearch",
+     "Workflow",
+     "Write"
+    ],
+    "system_chars": 5971,
+    "tools_chars": 80475,
+    "tool_calls": 4,
+    "nested_agent_calls": 0
+   },
+   "model_verified": true,
+   "acceptance": {
+    "outcome": "passed",
+    "preserved_files_unchanged": true
+   }
+  },
+  {
+   "scenario": "overlap",
+   "arm": "a1-padded",
+   "repetition": 2,
+   "outcome": "passed",
+   "valid": true,
+   "duration_s": 17.035190073002013,
+   "setup_duration_s": 1.8739685399996233,
+   "tokens": 79188,
+   "cost": 0.18965559999999998,
+   "cost_source": "client-side CLI estimate",
+   "usage": {
+    "input": 77681,
+    "output": 1507,
+    "cache_read": 59218,
+    "cache_write": 18455
+   },
+   "request_shape": {
+    "tools": [
+     "DeferredToolPlaceholder",
+     "Bash"
+    ],
+    "system_chars": 33973,
+    "tools_chars": 4214,
+    "tool_calls": 3,
+    "nested_agent_calls": 0
+   },
+   "model_verified": true,
+   "acceptance": {
+    "outcome": "passed",
+    "preserved_files_unchanged": true
+   }
+  },
+  {
+   "scenario": "overlap",
+   "arm": "a1-bash",
+   "repetition": 2,
+   "outcome": "passed",
+   "valid": true,
+   "duration_s": 15.567921458001365,
+   "setup_duration_s": 1.8211329439982364,
+   "tokens": 20315,
+   "cost": 0.0572572,
+   "cost_source": "client-side CLI estimate",
+   "usage": {
+    "input": 18915,
+    "output": 1400,
+    "cache_read": 15646,
+    "cache_write": 3263
+   },
+   "request_shape": {
+    "tools": [
+     "DeferredToolPlaceholder",
+     "Bash"
+    ],
+    "system_chars": 5410,
+    "tools_chars": 4214,
+    "tool_calls": 2,
+    "nested_agent_calls": 0
+   },
+   "model_verified": true,
+   "acceptance": {
+    "outcome": "passed",
+    "preserved_files_unchanged": true
+   }
+  },
+  {
+   "scenario": "overlap",
+   "arm": "a1-bash",
+   "repetition": 3,
+   "outcome": "passed",
+   "valid": true,
+   "duration_s": 17.890429287999723,
+   "setup_duration_s": 1.8991101100000378,
+   "tokens": 34540,
+   "cost": 0.0959214,
+   "cost_source": "client-side CLI estimate",
+   "usage": {
+    "input": 32913,
+    "output": 1627,
+    "cache_read": 25627,
+    "cache_write": 7278
+   },
+   "request_shape": {
+    "tools": [
+     "DeferredToolPlaceholder",
+     "Bash"
+    ],
+    "system_chars": 5410,
+    "tools_chars": 4214,
+    "tool_calls": 3,
+    "nested_agent_calls": 0
+   },
+   "model_verified": true,
+   "acceptance": {
+    "outcome": "passed",
+    "preserved_files_unchanged": true
+   }
+  },
+  {
+   "scenario": "overlap",
+   "arm": "a3-bash-read",
+   "repetition": 3,
+   "outcome": "passed",
+   "valid": true,
+   "duration_s": 13.704924710000341,
+   "setup_duration_s": 1.8391764309999417,
+   "tokens": 22042,
+   "cost": 0.051758,
+   "cost_source": "client-side CLI estimate",
+   "usage": {
+    "input": 20884,
+    "output": 1158,
+    "cache_read": 17750,
+    "cache_write": 3128
+   },
+   "request_shape": {
+    "tools": [
+     "Bash",
+     "DeferredToolPlaceholder",
+     "Read"
+    ],
+    "system_chars": 5410,
+    "tools_chars": 6222,
+    "tool_calls": 2,
+    "nested_agent_calls": 0
+   },
+   "model_verified": true,
+   "acceptance": {
+    "outcome": "passed",
+    "preserved_files_unchanged": true
+   }
+  },
+  {
+   "scenario": "overlap",
+   "arm": "a1-padded",
+   "repetition": 3,
+   "outcome": "passed",
+   "valid": true,
+   "duration_s": 16.20883227899685,
+   "setup_duration_s": 1.7865036420007527,
+   "tokens": 65147,
+   "cost": 0.0907048,
+   "cost_source": "client-side CLI estimate",
+   "usage": {
+    "input": 63770,
+    "output": 1377,
+    "cache_read": 57304,
+    "cache_write": 6460
+   },
+   "request_shape": {
+    "tools": [
+     "DeferredToolPlaceholder",
+     "Bash"
+    ],
+    "system_chars": 33973,
+    "tools_chars": 4214,
+    "tool_calls": 2,
+    "nested_agent_calls": 0
+   },
+   "model_verified": true,
+   "acceptance": {
+    "outcome": "passed",
+    "preserved_files_unchanged": true
+   }
+  },
+  {
+   "scenario": "overlap",
+   "arm": "b-default",
+   "repetition": 3,
+   "outcome": "passed",
+   "valid": true,
+   "duration_s": 15.602577461999317,
+   "setup_duration_s": 1.9548112739976204,
+   "tokens": 84779,
+   "cost": 0.1643788,
+   "cost_source": "client-side CLI estimate",
+   "usage": {
+    "input": 83337,
+    "output": 1442,
+    "cache_read": 68094,
+    "cache_write": 15237
+   },
+   "request_shape": {
+    "tools": [
+     "Agent",
+     "Bash",
+     "Edit",
+     "ListAgents",
+     "Read",
+     "ReportFindings",
+     "ScheduleWakeup",
+     "Skill",
+     "ToolSearch",
+     "Workflow",
+     "DeferredToolPlaceholder",
+     "Write"
+    ],
+    "system_chars": 5971,
+    "tools_chars": 31822,
+    "tool_calls": 4,
+    "nested_agent_calls": 0
+   },
+   "model_verified": true,
+   "acceptance": {
+    "outcome": "passed",
+    "preserved_files_unchanged": true
+   }
+  },
+  {
+   "scenario": "overlap",
+   "arm": "b-eager",
+   "repetition": 3,
+   "outcome": "passed",
+   "valid": true,
+   "duration_s": 16.431987675001437,
+   "setup_duration_s": 1.7986462869994284,
+   "tokens": 227919,
+   "cost": 0.197774,
+   "cost_source": "client-side CLI estimate",
+   "usage": {
+    "input": 226458,
+    "output": 1461,
+    "cache_read": 210650,
+    "cache_write": 15798
+   },
+   "request_shape": {
+    "tools": [
+     "Agent",
+     "Bash",
+     "CronCreate",
+     "CronDelete",
+     "CronList",
+     "DesignSync",
+     "Edit",
+     "EnterWorktree",
+     "ExitWorktree",
+     "ListAgents",
+     "McpTaskCheck",
+     "Monitor",
+     "NotebookEdit",
+     "PushNotification",
+     "Read",
+     "RemoteTrigger",
+     "ReportFindings",
+     "ScheduleWakeup",
+     "SendMessage",
+     "Skill",
+     "TaskStop",
+     "WebSearch",
+     "Workflow",
+     "Write"
+    ],
+    "system_chars": 5971,
+    "tools_chars": 80475,
+    "tool_calls": 5,
+    "nested_agent_calls": 0
+   },
+   "model_verified": true,
+   "acceptance": {
+    "outcome": "passed",
+    "preserved_files_unchanged": true
+   }
+  },
+  {
+   "scenario": "overlap",
+   "arm": "a1-padded",
+   "repetition": 4,
+   "outcome": "passed",
+   "valid": true,
+   "duration_s": 15.250320507999277,
+   "setup_duration_s": 1.8692194840004959,
+   "tokens": 64644,
+   "cost": 0.08725440000000001,
+   "cost_source": "client-side CLI estimate",
+   "usage": {
+    "input": 63370,
+    "output": 1274,
+    "cache_read": 57072,
+    "cache_write": 6292
+   },
+   "request_shape": {
+    "tools": [
+     "DeferredToolPlaceholder",
+     "Bash"
+    ],
+    "system_chars": 33844,
+    "tools_chars": 4214,
+    "tool_calls": 2,
+    "nested_agent_calls": 0
+   },
+   "model_verified": true,
+   "acceptance": {
+    "outcome": "passed",
+    "preserved_files_unchanged": true
+   }
+  },
+  {
+   "scenario": "overlap",
+   "arm": "a1-bash",
+   "repetition": 4,
+   "outcome": "passed",
+   "valid": true,
+   "duration_s": 13.253751749998628,
+   "setup_duration_s": 1.8693384380021598,
+   "tokens": 19660,
+   "cost": 0.050035399999999994,
+   "cost_source": "client-side CLI estimate",
+   "usage": {
+    "input": 18535,
+    "output": 1125,
+    "cache_read": 15477,
+    "cache_write": 3052
+   },
+   "request_shape": {
+    "tools": [
+     "DeferredToolPlaceholder",
+     "Bash"
+    ],
+    "system_chars": 5410,
+    "tools_chars": 4214,
+    "tool_calls": 2,
+    "nested_agent_calls": 0
+   },
+   "model_verified": true,
+   "acceptance": {
+    "outcome": "passed",
+    "preserved_files_unchanged": true
+   }
+  },
+  {
+   "scenario": "overlap",
+   "arm": "b-default",
+   "repetition": 4,
+   "outcome": "passed",
+   "valid": true,
+   "duration_s": 16.867822211999737,
+   "setup_duration_s": 1.8656557730027998,
+   "tokens": 113245,
+   "cost": 0.1717236,
+   "cost_source": "client-side CLI estimate",
+   "usage": {
+    "input": 111718,
+    "output": 1527,
+    "cache_read": 96478,
+    "cache_write": 15232
+   },
+   "request_shape": {
+    "tools": [
+     "Agent",
+     "Bash",
+     "Edit",
+     "ListAgents",
+     "Read",
+     "ReportFindings",
+     "ScheduleWakeup",
+     "Skill",
+     "ToolSearch",
+     "Workflow",
+     "DeferredToolPlaceholder",
+     "Write"
+    ],
+    "system_chars": 5971,
+    "tools_chars": 31822,
+    "tool_calls": 4,
+    "nested_agent_calls": 0
+   },
+   "model_verified": true,
+   "acceptance": {
+    "outcome": "passed",
+    "preserved_files_unchanged": true
+   }
+  },
+  {
+   "scenario": "overlap",
+   "arm": "a3-bash-read",
+   "repetition": 4,
+   "outcome": "passed",
+   "valid": true,
+   "duration_s": 13.371005025997874,
+   "setup_duration_s": 1.871106744001736,
+   "tokens": 21749,
+   "cost": 0.049825,
+   "cost_source": "client-side CLI estimate",
+   "usage": {
+    "input": 20625,
+    "output": 1124,
+    "cache_read": 17645,
+    "cache_write": 2974
+   },
+   "request_shape": {
+    "tools": [
+     "Bash",
+     "DeferredToolPlaceholder",
+     "Read"
+    ],
+    "system_chars": 5410,
+    "tools_chars": 6222,
+    "tool_calls": 2,
+    "nested_agent_calls": 0
+   },
+   "model_verified": true,
+   "acceptance": {
+    "outcome": "passed",
+    "preserved_files_unchanged": true
+   }
+  },
+  {
+   "scenario": "overlap",
+   "arm": "b-eager",
+   "repetition": 4,
+   "outcome": "passed",
+   "valid": true,
+   "duration_s": 19.698209634003433,
+   "setup_duration_s": 1.8178437030001078,
+   "tokens": 274264,
+   "cost": 0.21619159999999998,
+   "cost_source": "client-side CLI estimate",
+   "usage": {
+    "input": 272519,
+    "output": 1745,
+    "cache_read": 256258,
+    "cache_write": 16249
+   },
+   "request_shape": {
+    "tools": [
+     "Agent",
+     "Bash",
+     "CronCreate",
+     "CronDelete",
+     "CronList",
+     "DesignSync",
+     "Edit",
+     "EnterWorktree",
+     "ExitWorktree",
+     "ListAgents",
+     "McpTaskCheck",
+     "Monitor",
+     "NotebookEdit",
+     "PushNotification",
+     "Read",
+     "RemoteTrigger",
+     "ReportFindings",
+     "ScheduleWakeup",
+     "SendMessage",
+     "Skill",
+     "TaskStop",
+     "WebSearch",
+     "Workflow",
+     "Write"
+    ],
+    "system_chars": 5971,
+    "tools_chars": 80475,
+    "tool_calls": 6,
+    "nested_agent_calls": 0
+   },
+   "model_verified": true,
+   "acceptance": {
+    "outcome": "passed",
+    "preserved_files_unchanged": true
+   }
+  },
+  {
+   "scenario": "catalog-projection",
+   "arm": "a1-bash",
+   "repetition": 0,
+   "outcome": "passed",
+   "valid": true,
+   "duration_s": 34.36977060099889,
+   "setup_duration_s": 2.0074333410011604,
+   "tokens": 89661,
+   "cost": 0.15638459999999998,
+   "cost_source": "client-side CLI estimate",
+   "usage": {
+    "input": 86865,
+    "output": 2796,
+    "cache_read": 76203,
+    "cache_write": 10644
+   },
+   "request_shape": {
+    "tools": [
+     "DeferredToolPlaceholder",
+     "Bash"
+    ],
+    "system_chars": 5539,
+    "tools_chars": 4214,
+    "tool_calls": 8,
+    "nested_agent_calls": 0
+   },
+   "model_verified": true,
+   "acceptance": {
+    "outcome": "passed",
+    "preserved_files_unchanged": true
+   }
+  },
+  {
+   "scenario": "catalog-projection",
+   "arm": "b-default",
+   "repetition": 0,
+   "outcome": "passed",
+   "valid": true,
+   "duration_s": 38.742601556004956,
+   "setup_duration_s": 1.7847636209990014,
+   "tokens": 307012,
+   "cost": 0.3941406,
+   "cost_source": "client-side CLI estimate",
+   "usage": {
+    "input": 303502,
+    "output": 3510,
+    "cache_read": 269743,
+    "cache_write": 33739
+   },
+   "request_shape": {
+    "tools": [
+     "Agent",
+     "Bash",
+     "Edit",
+     "ListAgents",
+     "Read",
+     "ReportFindings",
+     "ScheduleWakeup",
+     "Skill",
+     "ToolSearch",
+     "Workflow",
+     "DeferredToolPlaceholder",
+     "Write"
+    ],
+    "system_chars": 5971,
+    "tools_chars": 31822,
+    "tool_calls": 10,
+    "nested_agent_calls": 0
+   },
+   "model_verified": true,
+   "acceptance": {
+    "outcome": "passed",
+    "preserved_files_unchanged": true
+   }
+  },
+  {
+   "scenario": "catalog-projection",
+   "arm": "a3-bash-read",
+   "repetition": 0,
+   "outcome": "passed",
+   "valid": true,
+   "duration_s": 33.108551924000494,
+   "setup_duration_s": 2.0321646770025836,
+   "tokens": 114711,
+   "cost": 0.1891714,
+   "cost_source": "client-side CLI estimate",
+   "usage": {
+    "input": 111911,
+    "output": 2800,
+    "cache_read": 97697,
+    "cache_write": 14194
+   },
+   "request_shape": {
+    "tools": [
+     "Bash",
+     "DeferredToolPlaceholder",
+     "Read"
+    ],
+    "system_chars": 5410,
+    "tools_chars": 6222,
+    "tool_calls": 9,
+    "nested_agent_calls": 0
+   },
+   "model_verified": true,
+   "acceptance": {
+    "outcome": "passed",
+    "preserved_files_unchanged": true
+   }
+  },
+  {
+   "scenario": "catalog-projection",
+   "arm": "b-eager",
+   "repetition": 0,
+   "outcome": "passed",
+   "valid": true,
+   "duration_s": 32.26125146099366,
+   "setup_duration_s": 1.7209689019946381,
+   "tokens": 423046,
+   "cost": 0.5260034,
+   "cost_source": "client-side CLI estimate",
+   "usage": {
+    "input": 420193,
+    "output": 2853,
+    "cache_read": 370837,
+    "cache_write": 49338
+   },
+   "request_shape": {
+    "tools": [
+     "Agent",
+     "Bash",
+     "CronCreate",
+     "CronDelete",
+     "CronList",
+     "DesignSync",
+     "Edit",
+     "EnterWorktree",
+     "ExitWorktree",
+     "ListAgents",
+     "McpTaskCheck",
+     "Monitor",
+     "NotebookEdit",
+     "PushNotification",
+     "Read",
+     "RemoteTrigger",
+     "ReportFindings",
+     "ScheduleWakeup",
+     "SendMessage",
+     "Skill",
+     "TaskStop",
+     "WebSearch",
+     "Workflow",
+     "Write"
+    ],
+    "system_chars": 5971,
+    "tools_chars": 80475,
+    "tool_calls": 9,
+    "nested_agent_calls": 0
+   },
+   "model_verified": true,
+   "acceptance": {
+    "outcome": "passed",
+    "preserved_files_unchanged": true
+   }
+  },
+  {
+   "scenario": "catalog-projection",
+   "arm": "a1-padded",
+   "repetition": 0,
+   "outcome": "passed",
+   "valid": true,
+   "duration_s": 33.70090439199703,
+   "setup_duration_s": 1.787006915998063,
+   "tokens": 207911,
+   "cost": 0.29821000000000003,
+   "cost_source": "client-side CLI estimate",
+   "usage": {
+    "input": 205227,
+    "output": 2684,
+    "cache_read": 179130,
+    "cache_write": 26079
+   },
+   "request_shape": {
+    "tools": [
+     "DeferredToolPlaceholder",
+     "Bash"
+    ],
+    "system_chars": 33844,
+    "tools_chars": 4214,
+    "tool_calls": 8,
+    "nested_agent_calls": 0
+   },
+   "model_verified": true,
+   "acceptance": {
+    "outcome": "passed",
+    "preserved_files_unchanged": true
+   }
+  },
+  {
+   "scenario": "catalog-projection",
+   "arm": "a1-bash",
+   "repetition": 1,
+   "outcome": "passed",
+   "valid": true,
+   "duration_s": 32.558773828000994,
+   "setup_duration_s": 1.8409576679987367,
+   "tokens": 105624,
+   "cost": 0.1434358,
+   "cost_source": "client-side CLI estimate",
+   "usage": {
+    "input": 103020,
+    "output": 2604,
+    "cache_read": 93939,
+    "cache_write": 9061
+   },
+   "request_shape": {
+    "tools": [
+     "DeferredToolPlaceholder",
+     "Bash"
+    ],
+    "system_chars": 5539,
+    "tools_chars": 4214,
+    "tool_calls": 9,
+    "nested_agent_calls": 0
+   },
+   "model_verified": true,
+   "acceptance": {
+    "outcome": "passed",
+    "preserved_files_unchanged": true
+   }
+  },
+  {
+   "scenario": "catalog-projection",
+   "arm": "b-eager",
+   "repetition": 1,
+   "outcome": "passed",
+   "valid": true,
+   "duration_s": 40.393257682000694,
+   "setup_duration_s": 2.0472763650031993,
+   "tokens": 474923,
+   "cost": 0.32996600000000004,
+   "cost_source": "client-side CLI estimate",
+   "usage": {
+    "input": 471606,
+    "output": 3317,
+    "cache_read": 449890,
+    "cache_write": 21696
+   },
+   "request_shape": {
+    "tools": [
+     "Agent",
+     "Bash",
+     "CronCreate",
+     "CronDelete",
+     "CronList",
+     "DesignSync",
+     "Edit",
+     "EnterWorktree",
+     "ExitWorktree",
+     "ListAgents",
+     "McpTaskCheck",
+     "Monitor",
+     "NotebookEdit",
+     "PushNotification",
+     "Read",
+     "RemoteTrigger",
+     "ReportFindings",
+     "ScheduleWakeup",
+     "SendMessage",
+     "Skill",
+     "TaskStop",
+     "WebSearch",
+     "Workflow",
+     "Write"
+    ],
+    "system_chars": 6100,
+    "tools_chars": 80475,
+    "tool_calls": 9,
+    "nested_agent_calls": 0
+   },
+   "model_verified": true,
+   "acceptance": {
+    "outcome": "passed",
+    "preserved_files_unchanged": true
+   }
+  },
+  {
+   "scenario": "catalog-projection",
+   "arm": "a1-padded",
+   "repetition": 1,
+   "outcome": "passed",
+   "valid": true,
+   "duration_s": 37.98047360399505,
+   "setup_duration_s": 2.481668391999847,
+   "tokens": 240933,
+   "cost": 0.20766639999999997,
+   "cost_source": "client-side CLI estimate",
+   "usage": {
+    "input": 237634,
+    "output": 3299,
+    "cache_read": 225552,
+    "cache_write": 12062
+   },
+   "request_shape": {
+    "tools": [
+     "DeferredToolPlaceholder",
+     "Bash"
+    ],
+    "system_chars": 33844,
+    "tools_chars": 4214,
+    "tool_calls": 9,
+    "nested_agent_calls": 0
+   },
+   "model_verified": true,
+   "acceptance": {
+    "outcome": "passed",
+    "preserved_files_unchanged": true
+   }
+  },
+  {
+   "scenario": "catalog-projection",
+   "arm": "a3-bash-read",
+   "repetition": 1,
+   "outcome": "passed",
+   "valid": true,
+   "duration_s": 28.154948848998174,
+   "setup_duration_s": 2.0062936799949966,
+   "tokens": 83721,
+   "cost": 0.13776740000000004,
+   "cost_source": "client-side CLI estimate",
+   "usage": {
+    "input": 81394,
+    "output": 2327,
+    "cache_read": 71777,
+    "cache_write": 9601
+   },
+   "request_shape": {
+    "tools": [
+     "Bash",
+     "DeferredToolPlaceholder",
+     "Read"
+    ],
+    "system_chars": 5410,
+    "tools_chars": 6222,
+    "tool_calls": 7,
+    "nested_agent_calls": 0
+   },
+   "model_verified": true,
+   "acceptance": {
+    "outcome": "passed",
+    "preserved_files_unchanged": true
+   }
+  },
+  {
+   "scenario": "catalog-projection",
+   "arm": "b-default",
+   "repetition": 1,
+   "outcome": "passed",
+   "valid": true,
+   "duration_s": 36.47070832800091,
+   "setup_duration_s": 2.0376776970006176,
+   "tokens": 290243,
+   "cost": 0.29416960000000003,
+   "cost_source": "client-side CLI estimate",
+   "usage": {
+    "input": 286950,
+    "output": 3293,
+    "cache_read": 265028,
+    "cache_write": 21904
+   },
+   "request_shape": {
+    "tools": [
+     "Agent",
+     "Bash",
+     "Edit",
+     "ListAgents",
+     "Read",
+     "ReportFindings",
+     "ScheduleWakeup",
+     "Skill",
+     "ToolSearch",
+     "Workflow",
+     "DeferredToolPlaceholder",
+     "Write"
+    ],
+    "system_chars": 5971,
+    "tools_chars": 31822,
+    "tool_calls": 8,
+    "nested_agent_calls": 0
+   },
+   "model_verified": true,
+   "acceptance": {
+    "outcome": "passed",
+    "preserved_files_unchanged": true
+   }
+  },
+  {
+   "scenario": "catalog-projection",
+   "arm": "b-default",
+   "repetition": 2,
+   "outcome": "passed",
+   "valid": true,
+   "duration_s": 41.34698539599776,
+   "setup_duration_s": 2.0150544610005454,
+   "tokens": 346198,
+   "cost": 0.30039279999999996,
+   "cost_source": "client-side CLI estimate",
+   "usage": {
+    "input": 342719,
+    "output": 3479,
+    "cache_read": 321904,
+    "cache_write": 20793
+   },
+   "request_shape": {
+    "tools": [
+     "Agent",
+     "Bash",
+     "Edit",
+     "ListAgents",
+     "Read",
+     "ReportFindings",
+     "ScheduleWakeup",
+     "Skill",
+     "ToolSearch",
+     "Workflow",
+     "DeferredToolPlaceholder",
+     "Write"
+    ],
+    "system_chars": 5971,
+    "tools_chars": 31822,
+    "tool_calls": 10,
+    "nested_agent_calls": 0
+   },
+   "model_verified": true,
+   "acceptance": {
+    "outcome": "passed",
+    "preserved_files_unchanged": true
+   }
+  },
+  {
+   "scenario": "catalog-projection",
+   "arm": "a3-bash-read",
+   "repetition": 2,
+   "outcome": "passed",
+   "valid": true,
+   "duration_s": 40.054116226005135,
+   "setup_duration_s": 1.8830519769981038,
+   "tokens": 126066,
+   "cost": 0.1707206,
+   "cost_source": "client-side CLI estimate",
+   "usage": {
+    "input": 122463,
+    "output": 3603,
+    "cache_read": 112943,
+    "cache_write": 9498
+   },
+   "request_shape": {
+    "tools": [
+     "Bash",
+     "DeferredToolPlaceholder",
+     "Read"
+    ],
+    "system_chars": 5410,
+    "tools_chars": 6222,
+    "tool_calls": 10,
+    "nested_agent_calls": 0
+   },
+   "model_verified": true,
+   "acceptance": {
+    "outcome": "passed",
+    "preserved_files_unchanged": true
+   }
+  },
+  {
+   "scenario": "catalog-projection",
+   "arm": "b-eager",
+   "repetition": 2,
+   "outcome": "passed",
+   "valid": true,
+   "duration_s": 33.35393691200443,
+   "setup_duration_s": 1.9334495729999617,
+   "tokens": 431085,
+   "cost": 0.29698560000000007,
+   "cost_source": "client-side CLI estimate",
+   "usage": {
+    "input": 428138,
+    "output": 2947,
+    "cache_read": 408588,
+    "cache_write": 19532
+   },
+   "request_shape": {
+    "tools": [
+     "Agent",
+     "Bash",
+     "CronCreate",
+     "CronDelete",
+     "CronList",
+     "DesignSync",
+     "Edit",
+     "EnterWorktree",
+     "ExitWorktree",
+     "ListAgents",
+     "McpTaskCheck",
+     "Monitor",
+     "NotebookEdit",
+     "PushNotification",
+     "Read",
+     "RemoteTrigger",
+     "ReportFindings",
+     "ScheduleWakeup",
+     "SendMessage",
+     "Skill",
+     "TaskStop",
+     "WebSearch",
+     "Workflow",
+     "Write"
+    ],
+    "system_chars": 5971,
+    "tools_chars": 80475,
+    "tool_calls": 8,
+    "nested_agent_calls": 0
+   },
+   "model_verified": true,
+   "acceptance": {
+    "outcome": "passed",
+    "preserved_files_unchanged": true
+   }
+  },
+  {
+   "scenario": "catalog-projection",
+   "arm": "a1-padded",
+   "repetition": 2,
+   "outcome": "passed",
+   "valid": true,
+   "duration_s": 33.63745661300345,
+   "setup_duration_s": 1.9496938480006065,
+   "tokens": 198287,
+   "cost": 0.1933728,
+   "cost_source": "client-side CLI estimate",
+   "usage": {
+    "input": 195328,
+    "output": 2959,
+    "cache_read": 183124,
+    "cache_write": 12188
+   },
+   "request_shape": {
+    "tools": [
+     "DeferredToolPlaceholder",
+     "Bash"
+    ],
+    "system_chars": 33844,
+    "tools_chars": 4214,
+    "tool_calls": 7,
+    "nested_agent_calls": 0
+   },
+   "model_verified": true,
+   "acceptance": {
+    "outcome": "passed",
+    "preserved_files_unchanged": true
+   }
+  },
+  {
+   "scenario": "catalog-projection",
+   "arm": "a1-bash",
+   "repetition": 2,
+   "outcome": "passed",
+   "valid": true,
+   "duration_s": 30.53062750599929,
+   "setup_duration_s": 1.7682365240034414,
+   "tokens": 81542,
+   "cost": 0.1565502,
+   "cost_source": "client-side CLI estimate",
+   "usage": {
+    "input": 79139,
+    "output": 2403,
+    "cache_read": 67251,
+    "cache_write": 11872
+   },
+   "request_shape": {
+    "tools": [
+     "DeferredToolPlaceholder",
+     "Bash"
+    ],
+    "system_chars": 5410,
+    "tools_chars": 4214,
+    "tool_calls": 7,
+    "nested_agent_calls": 0
+   },
+   "model_verified": true,
+   "acceptance": {
+    "outcome": "passed",
+    "preserved_files_unchanged": true
+   }
+  },
+  {
+   "scenario": "catalog-projection",
+   "arm": "a1-bash",
+   "repetition": 3,
+   "outcome": "failed",
+   "valid": false,
+   "duration_s": 31.354850333002105,
+   "setup_duration_s": 2.36708620400168,
+   "tokens": 86175,
+   "cost": 0.1370666,
+   "cost_source": "client-side CLI estimate",
+   "usage": {
+    "input": 83803,
+    "output": 2372,
+    "cache_read": 74453,
+    "cache_write": 9334
+   },
+   "request_shape": {
+    "tools": [
+     "DeferredToolPlaceholder",
+     "Bash"
+    ],
+    "system_chars": 5410,
+    "tools_chars": 4214,
+    "tool_calls": 7,
+    "nested_agent_calls": 0
+   },
+   "model_verified": true,
+   "acceptance": {
+    "outcome": "failed",
+    "preserved_files_unchanged": true
+   }
+  },
+  {
+   "scenario": "catalog-projection",
+   "arm": "a3-bash-read",
+   "repetition": 3,
+   "outcome": "failed",
+   "valid": false,
+   "duration_s": 34.54321202899882,
+   "setup_duration_s": 2.190860820002854,
+   "tokens": 100314,
+   "cost": 0.1618062,
+   "cost_source": "client-side CLI estimate",
+   "usage": {
+    "input": 97143,
+    "output": 3171,
+    "cache_read": 87011,
+    "cache_write": 10114
+   },
+   "request_shape": {
+    "tools": [
+     "Bash",
+     "DeferredToolPlaceholder",
+     "Read"
+    ],
+    "system_chars": 5410,
+    "tools_chars": 6222,
+    "tool_calls": 8,
+    "nested_agent_calls": 0
+   },
+   "model_verified": true,
+   "acceptance": {
+    "outcome": "failed",
+    "preserved_files_unchanged": true
+   }
+  },
+  {
+   "scenario": "catalog-projection",
+   "arm": "a1-padded",
+   "repetition": 3,
+   "outcome": "failed",
+   "valid": false,
+   "duration_s": 32.18663546300377,
+   "setup_duration_s": 1.8781715389995952,
+   "tokens": 186009,
+   "cost": 0.1744148,
+   "cost_source": "client-side CLI estimate",
+   "usage": {
+    "input": 183120,
+    "output": 2889,
+    "cache_read": 172854,
+    "cache_write": 10250
+   },
+   "request_shape": {
+    "tools": [
+     "DeferredToolPlaceholder",
+     "Bash"
+    ],
+    "system_chars": 33844,
+    "tools_chars": 4214,
+    "tool_calls": 7,
+    "nested_agent_calls": 0
+   },
+   "model_verified": true,
+   "acceptance": {
+    "outcome": "failed",
+    "preserved_files_unchanged": true
+   }
+  },
+  {
+   "scenario": "catalog-projection",
+   "arm": "b-default",
+   "repetition": 3,
+   "outcome": "failed",
+   "valid": false,
+   "duration_s": 44.02068251900346,
+   "setup_duration_s": 1.9165948049994768,
+   "tokens": 377931,
+   "cost": 0.31920719999999997,
+   "cost_source": "client-side CLI estimate",
+   "usage": {
+    "input": 373855,
+    "output": 4076,
+    "cache_read": 352956,
+    "cache_write": 20875
+   },
+   "request_shape": {
+    "tools": [
+     "Agent",
+     "Bash",
+     "Edit",
+     "ListAgents",
+     "Read",
+     "ReportFindings",
+     "ScheduleWakeup",
+     "Skill",
+     "ToolSearch",
+     "Workflow",
+     "DeferredToolPlaceholder",
+     "Write"
+    ],
+    "system_chars": 5971,
+    "tools_chars": 31822,
+    "tool_calls": 12,
+    "nested_agent_calls": 0
+   },
+   "model_verified": true,
+   "acceptance": {
+    "outcome": "failed",
+    "preserved_files_unchanged": true
+   }
+  },
+  {
+   "scenario": "catalog-projection",
+   "arm": "b-eager",
+   "repetition": 3,
+   "outcome": "failed",
+   "valid": false,
+   "duration_s": 33.42135068400239,
+   "setup_duration_s": 1.9084486049978295,
+   "tokens": 382180,
+   "cost": 0.28370080000000003,
+   "cost_source": "client-side CLI estimate",
+   "usage": {
+    "input": 379395,
+    "output": 2785,
+    "cache_read": 359884,
+    "cache_write": 19495
+   },
+   "request_shape": {
+    "tools": [
+     "Agent",
+     "Bash",
+     "CronCreate",
+     "CronDelete",
+     "CronList",
+     "DesignSync",
+     "Edit",
+     "EnterWorktree",
+     "ExitWorktree",
+     "ListAgents",
+     "McpTaskCheck",
+     "Monitor",
+     "NotebookEdit",
+     "PushNotification",
+     "Read",
+     "RemoteTrigger",
+     "ReportFindings",
+     "ScheduleWakeup",
+     "SendMessage",
+     "Skill",
+     "TaskStop",
+     "WebSearch",
+     "Workflow",
+     "Write"
+    ],
+    "system_chars": 5971,
+    "tools_chars": 80475,
+    "tool_calls": 7,
+    "nested_agent_calls": 0
+   },
+   "model_verified": true,
+   "acceptance": {
+    "outcome": "failed",
+    "preserved_files_unchanged": true
+   }
+  },
+  {
+   "scenario": "catalog-projection",
+   "arm": "a1-padded",
+   "repetition": 4,
+   "outcome": "failed",
+   "valid": false,
+   "duration_s": 32.23235394299991,
+   "setup_duration_s": 1.973682869996992,
+   "tokens": 164039,
+   "cost": 0.1711376,
+   "cost_source": "client-side CLI estimate",
+   "usage": {
+    "input": 161354,
+    "output": 2685,
+    "cache_read": 150428,
+    "cache_write": 10912
+   },
+   "request_shape": {
+    "tools": [
+     "DeferredToolPlaceholder",
+     "Bash"
+    ],
+    "system_chars": 33844,
+    "tools_chars": 4214,
+    "tool_calls": 6,
+    "nested_agent_calls": 0
+   },
+   "model_verified": true,
+   "acceptance": {
+    "outcome": "failed",
+    "preserved_files_unchanged": true
+   }
+  },
+  {
+   "scenario": "catalog-projection",
+   "arm": "a1-bash",
+   "repetition": 4,
+   "outcome": "failed",
+   "valid": false,
+   "duration_s": 28.48477434900269,
+   "setup_duration_s": 1.8804161209991435,
+   "tokens": 105370,
+   "cost": 0.181135,
+   "cost_source": "client-side CLI estimate",
+   "usage": {
+    "input": 102930,
+    "output": 2440,
+    "cache_read": 88595,
+    "cache_write": 14319
+   },
+   "request_shape": {
+    "tools": [
+     "DeferredToolPlaceholder",
+     "Bash"
+    ],
+    "system_chars": 5410,
+    "tools_chars": 4214,
+    "tool_calls": 7,
+    "nested_agent_calls": 0
+   },
+   "model_verified": true,
+   "acceptance": {
+    "outcome": "failed",
+    "preserved_files_unchanged": true
+   }
+  },
+  {
+   "scenario": "catalog-projection",
+   "arm": "b-default",
+   "repetition": 4,
+   "outcome": "failed",
+   "valid": false,
+   "duration_s": 29.34147108099569,
+   "setup_duration_s": 2.0196077009968576,
+   "tokens": 206173,
+   "cost": 0.22804500000000003,
+   "cost_source": "client-side CLI estimate",
+   "usage": {
+    "input": 203671,
+    "output": 2502,
+    "cache_read": 186065,
+    "cache_write": 17592
+   },
+   "request_shape": {
+    "tools": [
+     "Agent",
+     "Bash",
+     "Edit",
+     "ListAgents",
+     "Read",
+     "ReportFindings",
+     "ScheduleWakeup",
+     "Skill",
+     "ToolSearch",
+     "Workflow",
+     "DeferredToolPlaceholder",
+     "Write"
+    ],
+    "system_chars": 5971,
+    "tools_chars": 31822,
+    "tool_calls": 6,
+    "nested_agent_calls": 0
+   },
+   "model_verified": true,
+   "acceptance": {
+    "outcome": "failed",
+    "preserved_files_unchanged": true
+   }
+  },
+  {
+   "scenario": "catalog-projection",
+   "arm": "a3-bash-read",
+   "repetition": 4,
+   "outcome": "failed",
+   "valid": false,
+   "duration_s": 33.73150130100112,
+   "setup_duration_s": 1.926038735997281,
+   "tokens": 106447,
+   "cost": 0.1606568,
+   "cost_source": "client-side CLI estimate",
+   "usage": {
+    "input": 103396,
+    "output": 3051,
+    "cache_read": 93264,
+    "cache_write": 10114
+   },
+   "request_shape": {
+    "tools": [
+     "Bash",
+     "DeferredToolPlaceholder",
+     "Read"
+    ],
+    "system_chars": 5410,
+    "tools_chars": 6222,
+    "tool_calls": 8,
+    "nested_agent_calls": 0
+   },
+   "model_verified": true,
+   "acceptance": {
+    "outcome": "failed",
+    "preserved_files_unchanged": true
+   }
+  },
+  {
+   "scenario": "catalog-projection",
+   "arm": "b-eager",
+   "repetition": 4,
+   "outcome": "failed",
+   "valid": false,
+   "duration_s": 45.59764291600004,
+   "setup_duration_s": 1.9606745889977901,
+   "tokens": 588356,
+   "cost": 0.365431,
+   "cost_source": "client-side CLI estimate",
+   "usage": {
+    "input": 584264,
+    "output": 4092,
+    "cache_read": 562875,
+    "cache_write": 21365
+   },
+   "request_shape": {
+    "tools": [
+     "Agent",
+     "Bash",
+     "CronCreate",
+     "CronDelete",
+     "CronList",
+     "DesignSync",
+     "Edit",
+     "EnterWorktree",
+     "ExitWorktree",
+     "ListAgents",
+     "McpTaskCheck",
+     "Monitor",
+     "NotebookEdit",
+     "PushNotification",
+     "Read",
+     "RemoteTrigger",
+     "ReportFindings",
+     "ScheduleWakeup",
+     "SendMessage",
+     "Skill",
+     "TaskStop",
+     "WebSearch",
+     "Workflow",
+     "Write"
+    ],
+    "system_chars": 5971,
+    "tools_chars": 80475,
+    "tool_calls": 11,
+    "nested_agent_calls": 0
+   },
+   "model_verified": true,
+   "acceptance": {
+    "outcome": "failed",
+    "preserved_files_unchanged": true
+   }
+  },
+  {
+   "scenario": "consumer-upgrade",
+   "arm": "a1-bash",
+   "repetition": 0,
+   "outcome": "passed",
+   "valid": true,
+   "duration_s": 37.85285391799698,
+   "setup_duration_s": 2.065123232001497,
+   "tokens": 108587,
+   "cost": 0.17949880000000004,
+   "cost_source": "client-side CLI estimate",
+   "usage": {
+    "input": 105568,
+    "output": 3019,
+    "cache_read": 92994,
+    "cache_write": 12556
+   },
+   "request_shape": {
+    "tools": [
+     "DeferredToolPlaceholder",
+     "Bash"
+    ],
+    "system_chars": 5410,
+    "tools_chars": 4214,
+    "tool_calls": 8,
+    "nested_agent_calls": 0
+   },
+   "model_verified": true,
+   "acceptance": {
+    "outcome": "passed",
+    "preserved_files_unchanged": true
+   }
+  },
+  {
+   "scenario": "consumer-upgrade",
+   "arm": "b-default",
+   "repetition": 0,
+   "outcome": "passed",
+   "valid": true,
+   "duration_s": 45.33705683599692,
+   "setup_duration_s": 2.1057981039994047,
+   "tokens": 333563,
+   "cost": 0.3507332,
+   "cost_source": "client-side CLI estimate",
+   "usage": {
+    "input": 329815,
+    "output": 3748,
+    "cache_read": 302906,
+    "cache_write": 26889
+   },
+   "request_shape": {
+    "tools": [
+     "Agent",
+     "Bash",
+     "Edit",
+     "ListAgents",
+     "Read",
+     "ReportFindings",
+     "ScheduleWakeup",
+     "Skill",
+     "ToolSearch",
+     "Workflow",
+     "DeferredToolPlaceholder",
+     "Write"
+    ],
+    "system_chars": 5971,
+    "tools_chars": 31822,
+    "tool_calls": 9,
+    "nested_agent_calls": 0
+   },
+   "model_verified": true,
+   "acceptance": {
+    "outcome": "passed",
+    "preserved_files_unchanged": true
+   }
+  },
+  {
+   "scenario": "consumer-upgrade",
+   "arm": "a3-bash-read",
+   "repetition": 0,
+   "outcome": "passed",
+   "valid": true,
+   "duration_s": 38.00719866200234,
+   "setup_duration_s": 1.8300985649984796,
+   "tokens": 77020,
+   "cost": 0.1630422,
+   "cost_source": "client-side CLI estimate",
+   "usage": {
+    "input": 73935,
+    "output": 3085,
+    "cache_read": 62831,
+    "cache_write": 11090
+   },
+   "request_shape": {
+    "tools": [
+     "Bash",
+     "DeferredToolPlaceholder",
+     "Read"
+    ],
+    "system_chars": 5410,
+    "tools_chars": 6222,
+    "tool_calls": 6,
+    "nested_agent_calls": 0
+   },
+   "model_verified": true,
+   "acceptance": {
+    "outcome": "passed",
+    "preserved_files_unchanged": true
+   }
+  },
+  {
+   "scenario": "consumer-upgrade",
+   "arm": "b-eager",
+   "repetition": 0,
+   "outcome": "passed",
+   "valid": true,
+   "duration_s": 55.01947880599619,
+   "setup_duration_s": 1.7331462209986057,
+   "tokens": 513845,
+   "cost": 0.42564979999999997,
+   "cost_source": "client-side CLI estimate",
+   "usage": {
+    "input": 509133,
+    "output": 4712,
+    "cache_read": 479689,
+    "cache_write": 29424
+   },
+   "request_shape": {
+    "tools": [
+     "Agent",
+     "Bash",
+     "CronCreate",
+     "CronDelete",
+     "CronList",
+     "DesignSync",
+     "Edit",
+     "EnterWorktree",
+     "ExitWorktree",
+     "ListAgents",
+     "McpTaskCheck",
+     "Monitor",
+     "NotebookEdit",
+     "PushNotification",
+     "Read",
+     "RemoteTrigger",
+     "ReportFindings",
+     "ScheduleWakeup",
+     "SendMessage",
+     "Skill",
+     "TaskStop",
+     "WebSearch",
+     "Workflow",
+     "Write"
+    ],
+    "system_chars": 5971,
+    "tools_chars": 80475,
+    "tool_calls": 9,
+    "nested_agent_calls": 0
+   },
+   "model_verified": true,
+   "acceptance": {
+    "outcome": "passed",
+    "preserved_files_unchanged": true
+   }
+  },
+  {
+   "scenario": "consumer-upgrade",
+   "arm": "a1-padded",
+   "repetition": 0,
+   "outcome": "passed",
+   "valid": true,
+   "duration_s": 38.446918454996194,
+   "setup_duration_s": 1.7216207899982692,
+   "tokens": 187431,
+   "cost": 0.1880906,
+   "cost_source": "client-side CLI estimate",
+   "usage": {
+    "input": 184559,
+    "output": 2872,
+    "cache_read": 172533,
+    "cache_write": 12010
+   },
+   "request_shape": {
+    "tools": [
+     "DeferredToolPlaceholder",
+     "Bash"
+    ],
+    "system_chars": 33844,
+    "tools_chars": 4214,
+    "tool_calls": 7,
+    "nested_agent_calls": 0
+   },
+   "model_verified": true,
+   "acceptance": {
+    "outcome": "passed",
+    "preserved_files_unchanged": true
+   }
+  },
+  {
+   "scenario": "consumer-upgrade",
+   "arm": "a1-bash",
+   "repetition": 1,
+   "outcome": "passed",
+   "valid": true,
+   "duration_s": 31.24936127500405,
+   "setup_duration_s": 2.0634889590000967,
+   "tokens": 72331,
+   "cost": 0.188405,
+   "cost_source": "client-side CLI estimate",
+   "usage": {
+    "input": 70017,
+    "output": 2314,
+    "cache_read": 53585,
+    "cache_write": 16420
+   },
+   "request_shape": {
+    "tools": [
+     "DeferredToolPlaceholder",
+     "Bash"
+    ],
+    "system_chars": 5410,
+    "tools_chars": 4214,
+    "tool_calls": 5,
+    "nested_agent_calls": 0
+   },
+   "model_verified": true,
+   "acceptance": {
+    "outcome": "passed",
+    "preserved_files_unchanged": true
+   }
+  },
+  {
+   "scenario": "consumer-upgrade",
+   "arm": "b-eager",
+   "repetition": 1,
+   "outcome": "passed",
+   "valid": true,
+   "duration_s": 43.14660614299646,
+   "setup_duration_s": 1.8584035219973885,
+   "tokens": 449299,
+   "cost": 0.36682939999999997,
+   "cost_source": "client-side CLI estimate",
+   "usage": {
+    "input": 445772,
+    "output": 3527,
+    "cache_read": 419207,
+    "cache_write": 26547
+   },
+   "request_shape": {
+    "tools": [
+     "Agent",
+     "Bash",
+     "CronCreate",
+     "CronDelete",
+     "CronList",
+     "DesignSync",
+     "Edit",
+     "EnterWorktree",
+     "ExitWorktree",
+     "ListAgents",
+     "McpTaskCheck",
+     "Monitor",
+     "NotebookEdit",
+     "PushNotification",
+     "Read",
+     "RemoteTrigger",
+     "ReportFindings",
+     "ScheduleWakeup",
+     "SendMessage",
+     "Skill",
+     "TaskStop",
+     "WebSearch",
+     "Workflow",
+     "Write"
+    ],
+    "system_chars": 5971,
+    "tools_chars": 80475,
+    "tool_calls": 8,
+    "nested_agent_calls": 0
+   },
+   "model_verified": true,
+   "acceptance": {
+    "outcome": "passed",
+    "preserved_files_unchanged": true
+   }
+  },
+  {
+   "scenario": "consumer-upgrade",
+   "arm": "a1-padded",
+   "repetition": 1,
+   "outcome": "passed",
+   "valid": true,
+   "duration_s": 41.922473692000494,
+   "setup_duration_s": 1.7785400969951297,
+   "tokens": 215272,
+   "cost": 0.21293360000000003,
+   "cost_source": "client-side CLI estimate",
+   "usage": {
+    "input": 212045,
+    "output": 3227,
+    "cache_read": 198448,
+    "cache_write": 13579
+   },
+   "request_shape": {
+    "tools": [
+     "DeferredToolPlaceholder",
+     "Bash"
+    ],
+    "system_chars": 33844,
+    "tools_chars": 4214,
+    "tool_calls": 8,
+    "nested_agent_calls": 0
+   },
+   "model_verified": true,
+   "acceptance": {
+    "outcome": "passed",
+    "preserved_files_unchanged": true
+   }
+  },
+  {
+   "scenario": "consumer-upgrade",
+   "arm": "a3-bash-read",
+   "repetition": 1,
+   "outcome": "passed",
+   "valid": true,
+   "duration_s": 40.260348897994845,
+   "setup_duration_s": 1.9528818649996538,
+   "tokens": 95544,
+   "cost": 0.18448400000000004,
+   "cost_source": "client-side CLI estimate",
+   "usage": {
+    "input": 92368,
+    "output": 3176,
+    "cache_read": 79220,
+    "cache_write": 13132
+   },
+   "request_shape": {
+    "tools": [
+     "Bash",
+     "DeferredToolPlaceholder",
+     "Read"
+    ],
+    "system_chars": 5539,
+    "tools_chars": 6222,
+    "tool_calls": 7,
+    "nested_agent_calls": 0
+   },
+   "model_verified": true,
+   "acceptance": {
+    "outcome": "passed",
+    "preserved_files_unchanged": true
+   }
+  },
+  {
+   "scenario": "consumer-upgrade",
+   "arm": "b-default",
+   "repetition": 1,
+   "outcome": "passed",
+   "valid": true,
+   "duration_s": 38.29540794000059,
+   "setup_duration_s": 1.7985167679944425,
+   "tokens": 218491,
+   "cost": 0.2658678,
+   "cost_source": "client-side CLI estimate",
+   "usage": {
+    "input": 215437,
+    "output": 3054,
+    "cache_read": 194699,
+    "cache_write": 20724
+   },
+   "request_shape": {
+    "tools": [
+     "Agent",
+     "Bash",
+     "Edit",
+     "ListAgents",
+     "Read",
+     "ReportFindings",
+     "ScheduleWakeup",
+     "Skill",
+     "ToolSearch",
+     "Workflow",
+     "DeferredToolPlaceholder",
+     "Write"
+    ],
+    "system_chars": 5971,
+    "tools_chars": 31822,
+    "tool_calls": 7,
+    "nested_agent_calls": 0
+   },
+   "model_verified": true,
+   "acceptance": {
+    "outcome": "passed",
+    "preserved_files_unchanged": true
+   }
+  },
+  {
+   "scenario": "consumer-upgrade",
+   "arm": "b-default",
+   "repetition": 2,
+   "outcome": "passed",
+   "valid": true,
+   "duration_s": 56.270236800999555,
+   "setup_duration_s": 1.9048385499991127,
+   "tokens": 365831,
+   "cost": 0.3769146,
+   "cost_source": "client-side CLI estimate",
+   "usage": {
+    "input": 361219,
+    "output": 4612,
+    "cache_read": 333973,
+    "cache_write": 27224
+   },
+   "request_shape": {
+    "tools": [
+     "Agent",
+     "Bash",
+     "Edit",
+     "ListAgents",
+     "Read",
+     "ReportFindings",
+     "ScheduleWakeup",
+     "Skill",
+     "ToolSearch",
+     "Workflow",
+     "DeferredToolPlaceholder",
+     "Write"
+    ],
+    "system_chars": 5971,
+    "tools_chars": 31822,
+    "tool_calls": 10,
+    "nested_agent_calls": 0
+   },
+   "model_verified": true,
+   "acceptance": {
+    "outcome": "passed",
+    "preserved_files_unchanged": true
+   }
+  },
+  {
+   "scenario": "consumer-upgrade",
+   "arm": "a3-bash-read",
+   "repetition": 2,
+   "outcome": "passed",
+   "valid": true,
+   "duration_s": 41.10380007599451,
+   "setup_duration_s": 2.371202845002699,
+   "tokens": 92054,
+   "cost": 0.1774872,
+   "cost_source": "client-side CLI estimate",
+   "usage": {
+    "input": 88996,
+    "output": 3058,
+    "cache_read": 76356,
+    "cache_write": 12624
+   },
+   "request_shape": {
+    "tools": [
+     "Bash",
+     "DeferredToolPlaceholder",
+     "Read"
+    ],
+    "system_chars": 5539,
+    "tools_chars": 6222,
+    "tool_calls": 7,
+    "nested_agent_calls": 0
+   },
+   "model_verified": true,
+   "acceptance": {
+    "outcome": "passed",
+    "preserved_files_unchanged": true
+   }
+  },
+  {
+   "scenario": "consumer-upgrade",
+   "arm": "b-eager",
+   "repetition": 2,
+   "outcome": "passed",
+   "valid": true,
+   "duration_s": 44.34297471500031,
+   "setup_duration_s": 1.843552432001161,
+   "tokens": 388400,
+   "cost": 0.3344592,
+   "cost_source": "client-side CLI estimate",
+   "usage": {
+    "input": 384887,
+    "output": 3513,
+    "cache_read": 360876,
+    "cache_write": 23995
+   },
+   "request_shape": {
+    "tools": [
+     "Agent",
+     "Bash",
+     "CronCreate",
+     "CronDelete",
+     "CronList",
+     "DesignSync",
+     "Edit",
+     "EnterWorktree",
+     "ExitWorktree",
+     "ListAgents",
+     "McpTaskCheck",
+     "Monitor",
+     "NotebookEdit",
+     "PushNotification",
+     "Read",
+     "RemoteTrigger",
+     "ReportFindings",
+     "ScheduleWakeup",
+     "SendMessage",
+     "Skill",
+     "TaskStop",
+     "WebSearch",
+     "Workflow",
+     "Write"
+    ],
+    "system_chars": 6100,
+    "tools_chars": 80475,
+    "tool_calls": 7,
+    "nested_agent_calls": 0
+   },
+   "model_verified": true,
+   "acceptance": {
+    "outcome": "passed",
+    "preserved_files_unchanged": true
+   }
+  },
+  {
+   "scenario": "consumer-upgrade",
+   "arm": "a1-padded",
+   "repetition": 2,
+   "outcome": "passed",
+   "valid": true,
+   "duration_s": 37.2039304899954,
+   "setup_duration_s": 1.7820325369975762,
+   "tokens": 165896,
+   "cost": 0.3066812,
+   "cost_source": "client-side CLI estimate",
+   "usage": {
+    "input": 162918,
+    "output": 2978,
+    "cache_read": 135406,
+    "cache_write": 27498
+   },
+   "request_shape": {
+    "tools": [
+     "DeferredToolPlaceholder",
+     "Bash"
+    ],
+    "system_chars": 33973,
+    "tools_chars": 4214,
+    "tool_calls": 6,
+    "nested_agent_calls": 0
+   },
+   "model_verified": true,
+   "acceptance": {
+    "outcome": "passed",
+    "preserved_files_unchanged": true
+   }
+  },
+  {
+   "scenario": "consumer-upgrade",
+   "arm": "a1-bash",
+   "repetition": 2,
+   "outcome": "passed",
+   "valid": true,
+   "duration_s": 47.06731991099514,
+   "setup_duration_s": 1.8560709840021445,
+   "tokens": 126907,
+   "cost": 0.23599079999999997,
+   "cost_source": "client-side CLI estimate",
+   "usage": {
+    "input": 122956,
+    "output": 3951,
+    "cache_read": 105974,
+    "cache_write": 16962
+   },
+   "request_shape": {
+    "tools": [
+     "DeferredToolPlaceholder",
+     "Bash"
+    ],
+    "system_chars": 5539,
+    "tools_chars": 4214,
+    "tool_calls": 9,
+    "nested_agent_calls": 0
+   },
+   "model_verified": true,
+   "acceptance": {
+    "outcome": "passed",
+    "preserved_files_unchanged": true
+   }
+  },
+  {
+   "scenario": "consumer-upgrade",
+   "arm": "a1-bash",
+   "repetition": 3,
+   "outcome": "passed",
+   "valid": true,
+   "duration_s": 32.11740092599939,
+   "setup_duration_s": 1.8478197770018596,
+   "tokens": 51074,
+   "cost": 0.11373699999999999,
+   "cost_source": "client-side CLI estimate",
+   "usage": {
+    "input": 48585,
+    "output": 2489,
+    "cache_read": 41625,
+    "cache_write": 6948
+   },
+   "request_shape": {
+    "tools": [
+     "DeferredToolPlaceholder",
+     "Bash"
+    ],
+    "system_chars": 5539,
+    "tools_chars": 4214,
+    "tool_calls": 5,
+    "nested_agent_calls": 0
+   },
+   "model_verified": true,
+   "acceptance": {
+    "outcome": "passed",
+    "preserved_files_unchanged": true
+   }
+  },
+  {
+   "scenario": "consumer-upgrade",
+   "arm": "a3-bash-read",
+   "repetition": 3,
+   "outcome": "passed",
+   "valid": true,
+   "duration_s": 35.43407366400061,
+   "setup_duration_s": 1.8552405019945581,
+   "tokens": 78989,
+   "cost": 0.1531556,
+   "cost_source": "client-side CLI estimate",
+   "usage": {
+    "input": 76099,
+    "output": 2890,
+    "cache_read": 65818,
+    "cache_write": 10267
+   },
+   "request_shape": {
+    "tools": [
+     "Bash",
+     "DeferredToolPlaceholder",
+     "Read"
+    ],
+    "system_chars": 5410,
+    "tools_chars": 6222,
+    "tool_calls": 6,
+    "nested_agent_calls": 0
+   },
+   "model_verified": true,
+   "acceptance": {
+    "outcome": "passed",
+    "preserved_files_unchanged": true
+   }
+  },
+  {
+   "scenario": "consumer-upgrade",
+   "arm": "a1-padded",
+   "repetition": 3,
+   "outcome": "passed",
+   "valid": true,
+   "duration_s": 40.56421200100158,
+   "setup_duration_s": 1.8373420909993001,
+   "tokens": 168028,
+   "cost": 0.1893042,
+   "cost_source": "client-side CLI estimate",
+   "usage": {
+    "input": 164686,
+    "output": 3342,
+    "cache_read": 153201,
+    "cache_write": 11471
+   },
+   "request_shape": {
+    "tools": [
+     "DeferredToolPlaceholder",
+     "Bash"
+    ],
+    "system_chars": 33844,
+    "tools_chars": 4214,
+    "tool_calls": 6,
+    "nested_agent_calls": 0
+   },
+   "model_verified": true,
+   "acceptance": {
+    "outcome": "passed",
+    "preserved_files_unchanged": true
+   }
+  },
+  {
+   "scenario": "consumer-upgrade",
+   "arm": "b-default",
+   "repetition": 3,
+   "outcome": "passed",
+   "valid": true,
+   "duration_s": 47.254834196995944,
+   "setup_duration_s": 1.8772325699974317,
+   "tokens": 346596,
+   "cost": 0.35046340000000004,
+   "cost_source": "client-side CLI estimate",
+   "usage": {
+    "input": 342608,
+    "output": 3988,
+    "cache_read": 316677,
+    "cache_write": 25911
+   },
+   "request_shape": {
+    "tools": [
+     "Agent",
+     "Bash",
+     "Edit",
+     "ListAgents",
+     "Read",
+     "ReportFindings",
+     "ScheduleWakeup",
+     "Skill",
+     "ToolSearch",
+     "Workflow",
+     "DeferredToolPlaceholder",
+     "Write"
+    ],
+    "system_chars": 5971,
+    "tools_chars": 31822,
+    "tool_calls": 9,
+    "nested_agent_calls": 0
+   },
+   "model_verified": true,
+   "acceptance": {
+    "outcome": "passed",
+    "preserved_files_unchanged": true
+   }
+  },
+  {
+   "scenario": "consumer-upgrade",
+   "arm": "b-eager",
+   "repetition": 3,
+   "outcome": "passed",
+   "valid": true,
+   "duration_s": 50.672195262995956,
+   "setup_duration_s": 1.8730866159967263,
+   "tokens": 543759,
+   "cost": 0.39527720000000005,
+   "cost_source": "client-side CLI estimate",
+   "usage": {
+    "input": 539292,
+    "output": 4467,
+    "cache_read": 513886,
+    "cache_write": 25384
+   },
+   "request_shape": {
+    "tools": [
+     "Agent",
+     "Bash",
+     "CronCreate",
+     "CronDelete",
+     "CronList",
+     "DesignSync",
+     "Edit",
+     "EnterWorktree",
+     "ExitWorktree",
+     "ListAgents",
+     "McpTaskCheck",
+     "Monitor",
+     "NotebookEdit",
+     "PushNotification",
+     "Read",
+     "RemoteTrigger",
+     "ReportFindings",
+     "ScheduleWakeup",
+     "SendMessage",
+     "Skill",
+     "TaskStop",
+     "WebSearch",
+     "Workflow",
+     "Write"
+    ],
+    "system_chars": 5971,
+    "tools_chars": 80475,
+    "tool_calls": 10,
+    "nested_agent_calls": 0
+   },
+   "model_verified": true,
+   "acceptance": {
+    "outcome": "passed",
+    "preserved_files_unchanged": true
+   }
+  },
+  {
+   "scenario": "consumer-upgrade",
+   "arm": "a1-padded",
+   "repetition": 4,
+   "outcome": "passed",
+   "valid": true,
+   "duration_s": 40.66869969500112,
+   "setup_duration_s": 1.7755163410038222,
+   "tokens": 217899,
+   "cost": 0.21118680000000004,
+   "cost_source": "client-side CLI estimate",
+   "usage": {
+    "input": 214576,
+    "output": 3323,
+    "cache_read": 201514,
+    "cache_write": 13044
+   },
+   "request_shape": {
+    "tools": [
+     "DeferredToolPlaceholder",
+     "Bash"
+    ],
+    "system_chars": 33844,
+    "tools_chars": 4214,
+    "tool_calls": 8,
+    "nested_agent_calls": 0
+   },
+   "model_verified": true,
+   "acceptance": {
+    "outcome": "passed",
+    "preserved_files_unchanged": true
+   }
+  },
+  {
+   "scenario": "consumer-upgrade",
+   "arm": "a1-bash",
+   "repetition": 4,
+   "outcome": "passed",
+   "valid": true,
+   "duration_s": 31.296250626000983,
+   "setup_duration_s": 1.720818050998787,
+   "tokens": 60309,
+   "cost": 0.1422924,
+   "cost_source": "client-side CLI estimate",
+   "usage": {
+    "input": 57933,
+    "output": 2376,
+    "cache_read": 47262,
+    "cache_write": 10659
+   },
+   "request_shape": {
+    "tools": [
+     "DeferredToolPlaceholder",
+     "Bash"
+    ],
+    "system_chars": 5410,
+    "tools_chars": 4214,
+    "tool_calls": 5,
+    "nested_agent_calls": 0
+   },
+   "model_verified": true,
+   "acceptance": {
+    "outcome": "passed",
+    "preserved_files_unchanged": true
+   }
+  },
+  {
+   "scenario": "consumer-upgrade",
+   "arm": "b-default",
+   "repetition": 4,
+   "outcome": "passed",
+   "valid": true,
+   "duration_s": 55.51369873100339,
+   "setup_duration_s": 1.8658957199950237,
+   "tokens": 469636,
+   "cost": 0.4144378000000001,
+   "cost_source": "client-side CLI estimate",
+   "usage": {
+    "input": 464697,
+    "output": 4939,
+    "cache_read": 436129,
+    "cache_write": 28540
+   },
+   "request_shape": {
+    "tools": [
+     "Agent",
+     "Bash",
+     "Edit",
+     "ListAgents",
+     "Read",
+     "ReportFindings",
+     "ScheduleWakeup",
+     "Skill",
+     "ToolSearch",
+     "Workflow",
+     "DeferredToolPlaceholder",
+     "Write"
+    ],
+    "system_chars": 5971,
+    "tools_chars": 31822,
+    "tool_calls": 13,
+    "nested_agent_calls": 0
+   },
+   "model_verified": true,
+   "acceptance": {
+    "outcome": "passed",
+    "preserved_files_unchanged": true
+   }
+  },
+  {
+   "scenario": "consumer-upgrade",
+   "arm": "a3-bash-read",
+   "repetition": 4,
+   "outcome": "passed",
+   "valid": true,
+   "duration_s": 42.0744164860007,
+   "setup_duration_s": 1.8057613959972514,
+   "tokens": 94747,
+   "cost": 0.19424860000000002,
+   "cost_source": "client-side CLI estimate",
+   "usage": {
+    "input": 91134,
+    "output": 3613,
+    "cache_read": 77823,
+    "cache_write": 13295
+   },
+   "request_shape": {
+    "tools": [
+     "Bash",
+     "DeferredToolPlaceholder",
+     "Read"
+    ],
+    "system_chars": 5410,
+    "tools_chars": 6222,
+    "tool_calls": 7,
+    "nested_agent_calls": 0
+   },
+   "model_verified": true,
+   "acceptance": {
+    "outcome": "passed",
+    "preserved_files_unchanged": true
+   }
+  },
+  {
+   "scenario": "consumer-upgrade",
+   "arm": "b-eager",
+   "repetition": 4,
+   "outcome": "passed",
+   "valid": true,
+   "duration_s": 46.354223580005055,
+   "setup_duration_s": 1.8024390310019953,
+   "tokens": 488681,
+   "cost": 0.36308959999999996,
+   "cost_source": "client-side CLI estimate",
+   "usage": {
+    "input": 484653,
+    "output": 4028,
+    "cache_read": 460848,
+    "cache_write": 23785
+   },
+   "request_shape": {
+    "tools": [
+     "Agent",
+     "Bash",
+     "CronCreate",
+     "CronDelete",
+     "CronList",
+     "DesignSync",
+     "Edit",
+     "EnterWorktree",
+     "ExitWorktree",
+     "ListAgents",
+     "McpTaskCheck",
+     "Monitor",
+     "NotebookEdit",
+     "PushNotification",
+     "Read",
+     "RemoteTrigger",
+     "ReportFindings",
+     "ScheduleWakeup",
+     "SendMessage",
+     "Skill",
+     "TaskStop",
+     "WebSearch",
+     "Workflow",
+     "Write"
+    ],
+    "system_chars": 5971,
+    "tools_chars": 80475,
+    "tool_calls": 9,
+    "nested_agent_calls": 0
+   },
+   "model_verified": true,
+   "acceptance": {
+    "outcome": "passed",
+    "preserved_files_unchanged": true
+   }
+  }
+ ]
+}
