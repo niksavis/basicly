@@ -63,8 +63,9 @@ def select_setup(case: dict[str, Any], mode: str) -> dict[str, Any]:
 
 
 def configure_value_arm(
-    spec: runner.RunnerSpec, mode: str, workspace: Path
+    spec: runner.RunnerSpec, mode: str, workspace: Path, controls: dict[str, Any] | None = None
 ) -> tuple[runner.RunnerSpec, dict[str, Any]]:
+    controls = controls or {}
     if mode == "guidance":
         return spec, {}
     if spec.name not in {"codex", "claude"}:
@@ -78,7 +79,8 @@ def configure_value_arm(
             for p in (workspace / ".git/hooks").glob("*")
         ):
             raise ValueError("plain arm contains active Git hooks")
-        return (harness_trial_claude.configure(spec, mode) if spec.name == "claude" else spec), {
+        configured = harness_trial_claude.configure(spec, mode, controls.get("settings"))
+        return (configured if spec.name == "claude" else spec), {
             "mode": mode,
             "installed": False,
             "repository_instructions": False,
@@ -117,11 +119,12 @@ def configure_value_arm(
             for path in skills
         },
         "loading_verified": False,
+        "skill_tool": controls.get("skill_tool", True),
     }
     if spec.name == "claude":
         if not harness_trial_claude.skill_catalog(workspace):
             raise ValueError("Claude installed arm requires model-invoked skills")
-        return harness_trial_claude.configure(spec, mode), evidence
+        return harness_trial_claude.configure(spec, mode, controls.get("settings")), evidence
     if mode == "full-basicly":
         return spec, evidence
     disabled = ",".join("{path=" + json.dumps(str(path)) + ",enabled=false}" for path in skills)
@@ -228,8 +231,11 @@ def verify_value_loading(
                 and loading["native_permission_mode"] == "acceptEdits"
                 and loading["instructions_loaded"] == expected
                 and loading["root_instructions_verified"] == expected
-                and loading["project_skills_loaded"]
-                == (loading["expected_project_skills"] if expected else [])
+                and (
+                    loading["project_skills_loaded"]
+                    == (loading["expected_project_skills"] if expected else [])
+                    or not conditions.get("skill_tool", True)
+                )
             )
             if not conditions["loading_verified"]:
                 raise ValueError("native Claude loading differs from the declared comparison arm")

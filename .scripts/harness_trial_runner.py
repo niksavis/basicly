@@ -25,6 +25,7 @@ from harness_trial_protocols import (
     observed_session,
 )
 from harness_trial_transcripts import codex_denials
+from harness_trial_value import hidden_score
 
 from basicly import runner
 
@@ -330,6 +331,8 @@ def _save_acceptance(
         if not checked["protocol_satisfied"]:
             checked["outcome"] = "failed"
     report["acceptance"] = checked
+    if commands := case.get("hidden_checks"):
+        report["hidden"] = hidden_score(grade, workspace, commands, timeout)
     (workspace.parent / "grading.json").write_text(json.dumps(checked, indent=2) + "\n")
 
 
@@ -341,7 +344,9 @@ def bind_value_arm(
     *,
     timeout: float,
 ) -> runner.RunnerSpec:
-    selected, conditions = configure_value_arm(spec, case.get("arm_mode", "guidance"), workspace)
+    selected, conditions = configure_value_arm(
+        spec, case.get("arm_mode", "guidance"), workspace, case.get("arm_value")
+    )
     if not conditions:
         return selected
     if fingerprint(workspace, list(case["files"])) != report["task_files"]:
