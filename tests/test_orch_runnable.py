@@ -21,7 +21,7 @@ def which(word: str) -> str | None:
 
 
 class Probe:
-    def __init__(self, refused: tuple[str, ...] = ()) -> None:
+    def __init__(self, refused: tuple[tuple[str, ...], ...] = ()) -> None:
         self.refused = refused
         self.calls: list[tuple[list[str], Path]] = []
 

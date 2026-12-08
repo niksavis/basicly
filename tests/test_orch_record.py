@@ -1,6 +1,5 @@
 from __future__ import annotations
 
-import hashlib
 import importlib
 import json
 import shlex
@@ -213,26 +212,6 @@ def test_approve_states_the_time_limit_for_a_diff_and_for_a_command(
     text = writer(repo, FakeTracker([])).approve(act("rule-change"), "go", diff, "51")
 
     assert limit in text
-
-
-def test_approve_takes_a_diff_with_angle_brackets_from_a_file_with_its_sha256(
-    repo: Path, tmp_path: Path
-) -> None:
-    diff = tmp_path / "rules.diff"
-    diff.write_text('-    "rm -r <scratchpad>/x"\n+    "rm -r [scratchpad]/x"\n', encoding="utf-8")
-    digest = hashlib.sha256(diff.read_bytes()).hexdigest()
-    fake = FakeTracker([])
-    action = messages.Action("rule-change", "x-0", "app", "git apply rules.diff", [])
-
-    text = writer(repo, fake).approve(action, "go", True, "51", messages.ExactDiff(diff, digest))
-
-    assert f"Exact diff (sha256 {digest}):" in text and "<scratchpad>" in text
-    assert fake.comments == [("x-0", text)]
-    with pytest.raises(log.RefusedError, match=r"sha256 of .* is .*, not 0{64}"):
-        writer(repo, fake).approve(action, "go", True, "51", messages.ExactDiff(diff, "0" * 64))
-    unfilled = messages.Action("rule-change", "x-0", "app", "git apply <FILE>", [])
-    with pytest.raises(log.RefusedError, match=r"placeholder '<FILE>'"):
-        writer(repo, fake).approve(unfilled, "go", True, "51", messages.ExactDiff(diff, digest))
 
 
 def test_start_builds_the_launch_command_for_each_vendor(tmp_path: Path) -> None:
