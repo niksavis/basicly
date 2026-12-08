@@ -3944,7 +3944,7 @@ The gates below hang off layer 3 rather than sitting in the stack.
 
 ### 36.2 The verify pipeline
 
-**Three modes, and the check counts differ per mode** [measured 2026-11-30,
+**Three modes, and the check counts differ per mode** [measured 2026-12-08,
 `config.load_verify_config`]. Re-derive from the assembled configuration rather than by
 counting the file, because the drop-in layer contributes: a `basicly.d` fragment's entries are
 appended to `basicly.toml`'s own list rather than replacing it.
@@ -3953,9 +3953,9 @@ appended to `basicly.toml`'s own list rather than replacing it.
 | --- | --- | --- |
 | fast | 18 | pre-commit and a local pre-push: format, lint and scans of the changed files, the layering contract and the document citations when their inputs change (basicly-2p7rfbd), plus the `local_only` checks that read records, which CI cannot run (basicly-1513mc2) |
 | full | 50 | continuous integration runs it with `--ci`, which skips the ten `local_only` checks that read tracker records; `basicly release-checks` runs those checks before a cut |
-| staged | 3 | default direct verification of staged contents |
+| staged | 4 | default direct verification of staged contents, including a type check of the staged Python files and their importers (basicly-qxbbb12) |
 
-The configuration declares 51 checks in total. They cover lint, format, three
+The configuration declares 52 checks in total. They cover lint, format, three
 platform-specific type-check passes, scoped hidden-tooling checks, a security scan, dead code, a wiring gate, the kit
 boundary, the layering contract, the test suite, all six projection drift checks, the
 documentation claim gates, the guidance wording tests that a fragment or projected instruction
