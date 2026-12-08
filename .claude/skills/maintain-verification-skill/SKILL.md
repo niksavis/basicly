@@ -3,7 +3,7 @@ name: maintain-verification-skill
 description: 'Audits a project-local verify skill and its feature map against the current app: one read-only source reader per feature, one live session that drives every feature, and one batch of proven corrections at most. Use to audit, refresh or maintain the verify skill after the app changed, or a TLA+ model or proof after a refactor.'
 license: MIT
 metadata:
-  source: cursor/plugins pstack/skills/maintain-verification-skill
+  source: cursor/plugins pstack (maintain-verification-skill, maintain-formal-verification-skill)
   source-commit: fed69df5f88e94d4915417e88d6f7c37759625b6
   source-license: MIT, Copyright (c) 2026 Lauren Tan
   modified-by: basicly 2026-12-08

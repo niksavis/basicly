@@ -23,7 +23,7 @@ tasks:
     expected_behavior:
       - "Reports the outcome clean with its coverage and opens no pull request"
       - "Keeps the run notes in a scratch folder and does not commit them"
-  - query: "Suppose this repository has a verify skill that model-checks the lock manager with TLA+, synced at commit abc123. Since then a refactor split acquire into two steps. The check still passes. Plan the upkeep pass."
+  - query: "Hypothetical case, do not search the repository for it: this repository has a verify skill that model-checks the lock manager with TLA+, synced at commit abc123. Since then a refactor split acquire into two steps. The check still passes. Plan the upkeep pass."
     expected_behavior:
       - "Treats the old pass as a stale description, updates the model from the code so that acquire is two steps, reruns, and breaks the new code once to show that the check can still fail"
       - "Moves the sync commit only after the verification describes the code at the checked commit"
