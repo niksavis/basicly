@@ -1,0 +1,1 @@
+- **Opt-in skills.** agent-mail, harness-client, repair-in-place and retention-probe still ship, but an install projects them only when `[catalog] skills` in `basicly.toml` lists them. A default install lists 27 skills instead of 31, and its Codex listing shrinks by about 990 characters (basicly-uw6i7ek).

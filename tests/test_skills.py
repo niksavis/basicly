@@ -13,6 +13,7 @@ from basicly.skills import (
     GENERATED_MARKER,
     SKILLS_SOURCE_DIR,
     UNMANAGED_REASON_PREFIX,
+    Enabled,
     SkillDefinition,
     check_synced_skills,
     render_skill_md,
@@ -120,6 +121,31 @@ def test_with_no_selection_a_technology_skill_follows_its_marker_file(tmp_path: 
 
     sync_skills(tmp_path, roots, selection=frozenset({"wsl"}))
     assert _projected(roots[0]) == ["tool-git", "wsl"]
+
+
+def test_an_opt_in_skill_ships_only_when_it_is_listed(tmp_path: Path) -> None:
+    _write_skill(tmp_path, "agent-mail", "agent-mail", "Mail between agents.")
+    _write_skill(tmp_path, "tool-git", "tool-git", "Git usage.")
+    source = tmp_path / SKILLS_SOURCE_DIR / "agent-mail" / "skill.yaml"
+    source.write_text(
+        source.read_text(encoding="utf-8").replace(
+            "invocation: model\n", "invocation: model\nopt_in: true\n"
+        ),
+        encoding="utf-8",
+    )
+    roots = resolve_skill_roots(tmp_path, roots=[".claude/skills"])
+
+    sync_skills(tmp_path, roots)
+    assert _projected(roots[0]) == ["tool-git"]
+    assert check_synced_skills(tmp_path, roots) == []
+
+    enabled = Enabled(skills=frozenset({"agent-mail"}))
+    sync_skills(tmp_path, roots, enabled=enabled)
+    assert _projected(roots[0]) == ["agent-mail", "tool-git"]
+    assert check_synced_skills(tmp_path, roots, enabled=enabled) == []
+
+    with pytest.raises(ValueError, match="names 'agent-mial', which is not an opt-in skill"):
+        sync_skills(tmp_path, roots, enabled=Enabled(skills=frozenset({"agent-mial"})))
 
 
 def _write_resource(repo_root: Path, slug: str, rel: str, content: bytes) -> Path:

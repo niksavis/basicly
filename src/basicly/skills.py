@@ -3,6 +3,7 @@ from __future__ import annotations
 import math
 import re
 import shutil
+from dataclasses import dataclass
 from pathlib import Path
 
 import yaml
@@ -100,12 +101,30 @@ def skill_technology_selection(repo_root: Path, selection: frozenset[str] | None
     )
 
 
+@dataclass(frozen=True)
+class Enabled:
+    features: frozenset[str] = frozenset()
+    skills: frozenset[str] = frozenset()
+
+
+def opt_in_violations(opted: frozenset[str], skills: list[SkillDefinition]) -> list[str]:
+    known = sorted(skill.slug for skill in skills if skill.opt_in)
+    return [
+        f"basicly.toml: [catalog] skills names {name!r}, which is not an opt-in skill "
+        f"(opt-in skills: {', '.join(known) or 'none'})"
+        for name in sorted(opted - set(known))
+    ]
+
+
 def skill_selected(
     skill: SkillDefinition,
     repo_root: Path,
     selection: frozenset[str] | None,
     features: frozenset[str],
+    opted: frozenset[str] = frozenset(),
 ) -> bool:
+    if skill.opt_in and skill.slug not in opted:
+        return False
     return catalog_item_selected(
         skill.technologies,
         skill.requires,
@@ -235,16 +254,21 @@ def sync_skills(
     roots: list[Path],
     source_dir: Path = SKILLS_SOURCE_DIR,
     selection: frozenset[str] | None = None,
-    features: frozenset[str] = frozenset(),
+    enabled: Enabled | None = None,
 ) -> tuple[SyncResult, list[Path]]:
 
     skills = discover_skills(repo_root, source_dir)
-    enabled = catalog_profile.includes(repo_root, "skills")
+    chosen = enabled or Enabled()
+    features, opted = chosen.features, chosen.skills
+    violations = opt_in_violations(opted, skills)
+    if violations:
+        raise ValueError("; ".join(violations))
+    profile_on = catalog_profile.includes(repo_root, "skills")
     result = SyncResult()
     pruned: list[Path] = []
 
     for skill in skills:
-        selected = enabled and skill_selected(skill, repo_root, selection, features)
+        selected = profile_on and skill_selected(skill, repo_root, selection, features, opted)
         for root in roots:
             skill_dir = root / skill.slug
             if selected:
@@ -256,7 +280,7 @@ def sync_skills(
     for root in roots:
         for retired in _retired_skill_dirs(root, known_slugs):
             pruned.extend(_prune_skill_dir(retired))
-        if not enabled:
+        if not profile_on:
             catalog_profile.remove_empty(root, repo_root)
 
     return result, pruned
@@ -304,16 +328,21 @@ def check_synced_skills(
     roots: list[Path],
     source_dir: Path = SKILLS_SOURCE_DIR,
     selection: frozenset[str] | None = None,
-    features: frozenset[str] = frozenset(),
+    enabled: Enabled | None = None,
 ) -> list[tuple[Path, str]]:
     skills = discover_skills(repo_root, source_dir)
-    enabled = catalog_profile.includes(repo_root, "skills")
+    chosen = enabled or Enabled()
+    features, opted = chosen.features, chosen.skills
+    violations = opt_in_violations(opted, skills)
+    if violations:
+        raise ValueError("; ".join(violations))
+    profile_on = catalog_profile.includes(repo_root, "skills")
     mismatches: list[tuple[Path, str]] = []
 
     for skill in skills:
         reason = (
-            _exclusion(skill, skill_technology_selection(repo_root, selection), features)
-            if enabled
+            _exclusion(skill, skill_technology_selection(repo_root, selection), features, opted)
+            if profile_on
             else catalog_profile.EXCLUDED
         )
         for root in roots:
@@ -333,8 +362,13 @@ def check_synced_skills(
 
 
 def _exclusion(
-    skill: SkillDefinition, selection: frozenset[str] | None, features: frozenset[str]
+    skill: SkillDefinition,
+    selection: frozenset[str] | None,
+    features: frozenset[str],
+    opted: frozenset[str],
 ) -> str | None:
+    if skill.opt_in and skill.slug not in opted:
+        return "excluded: an opt-in skill that [catalog] skills in basicly.toml does not list"
     if not technology_selected(skill.technologies, selection):
         return "excluded by technology selection"
     missing = sorted(set(skill.requires) - features)

@@ -111,6 +111,7 @@ from .config import (
     installed_kit_version,
     legacy_tracker_prefix,
     load_enabled_features,
+    load_opt_in_skills,
     load_policy_config,
     load_project_paths,
     load_runner_config,
@@ -182,6 +183,7 @@ from .skills import (
     SKILL_FILE_NAME,
     SKILLS_SOURCE_DIR,
     UNMANAGED_REASON_PREFIX,
+    Enabled,
     check_synced_skills,
     discover_skills,
     resolve_skill_roots,
@@ -469,7 +471,7 @@ def _stale_projections(repo_root: Path) -> list[tuple[str, str]]:
                 repo_root,
                 resolve_skill_roots(repo_root=repo_root, roots=None),
                 selection=selection,
-                features=load_enabled_features(repo_root),
+                enabled=Enabled(load_enabled_features(repo_root), load_opt_in_skills(repo_root)),
             ),
         ),
         (
@@ -1747,7 +1749,7 @@ def _preflight_install(
                 resolve_skill_roots(repo_root, None),
                 skill_source,
                 selection,
-                load_enabled_features(repo_root),
+                Enabled(load_enabled_features(repo_root), load_opt_in_skills(repo_root)),
             )
             if not reason.startswith(UNMANAGED_REASON_PREFIX)
         )
@@ -2730,7 +2732,7 @@ def cmd_skills_build(args: argparse.Namespace) -> int:
         repo_root,
         roots,
         selection=load_technology_selection(repo_root),
-        features=load_enabled_features(repo_root),
+        enabled=Enabled(load_enabled_features(repo_root), load_opt_in_skills(repo_root)),
     )
     for path in pruned:
         print(
@@ -2767,7 +2769,7 @@ def cmd_skills_check(args: argparse.Namespace) -> int:
         repo_root,
         roots,
         selection=load_technology_selection(repo_root),
-        features=load_enabled_features(repo_root),
+        enabled=Enabled(load_enabled_features(repo_root), load_opt_in_skills(repo_root)),
     )
     if _report_mismatches(mismatches, repo_root, stale_message=_skills_stale_message(mismatches)):
         return 1

@@ -34,6 +34,7 @@ class SkillDefinition:
     covered_phases: tuple[str, ...] = ()
     claude: tuple[tuple[str, object], ...] = ()
     resource_technologies: tuple[tuple[str, tuple[str, ...]], ...] = ()
+    opt_in: bool = False
 
     @property
     def source_dir(self) -> Path:
@@ -199,6 +200,9 @@ def discover_skills(
         covers = _load_covers(data.get("covers"), path)
         name = _require_str(data.get("name"), "name", path).strip()
         instructions = _require_str(data.get("instructions"), "instructions", path)
+        opt_in = data.get("opt_in", False)
+        if not isinstance(opt_in, bool):
+            raise ValidationError("field 'opt_in' must be true or false", path)
 
         skills.append(
             SkillDefinition(
@@ -222,6 +226,7 @@ def discover_skills(
                 resource_technologies=_load_resource_technologies(
                     data.get("resource_technologies"), path, instructions
                 ),
+                opt_in=opt_in,
             )
         )
 
