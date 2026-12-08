@@ -1,7 +1,5 @@
 # Prose audit
 
-> Adapted by basicly on 2026-12-08 from cursor/plugins pstack at fed69df5f88e94d4915417e88d6f7c37759625b6 (MIT, Copyright (c) 2026 Lauren Tan, see `../LICENSE.txt`). Source: `pstack/skills/no-prose/SKILL.md`.
-
 Use this procedure when the audit asks whether the instruction text in scope earns its place. The scope is the repository root, or the files and folders that the person names. The audit-only and remediation scopes of the skill apply here too.
 
 ## 1. List and classify

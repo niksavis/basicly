@@ -1,7 +1,5 @@
 # Reflect on the session
 
-Adapted from cursor/plugins `pstack/skills/reflect/SKILL.md` at fed69df5f88e94d4915417e88d6f7c37759625b6 (MIT, Copyright (c) 2026 Lauren Tan). The licence is in `LICENSE.txt` beside this skill. Changed for basicly: an edit goes to the catalog source under a tracker record, and a lesson that a check can enforce goes to the tracker.
-
 Use this when the person asks you to reflect, or when the retro finds a lesson that a skill should carry. Reflect reviews the whole session once. To stop one mistake that the person corrected again, use the `correct` skill for that mistake, and keep it in the Backlog list here.
 
 1. Read the whole transcript of this session. Look for:
