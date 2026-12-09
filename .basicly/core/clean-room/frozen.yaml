@@ -1,7 +1,6 @@
 retirer: basicly-eohs6tw
 pairs:
   - create-verification-skill--pstack
-  - falsify-first--pstack
   - find-skills--vercel-skills
   - hill-climb--pstack
   - maintain-verification-skill--pstack
