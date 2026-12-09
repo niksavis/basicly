@@ -53,6 +53,8 @@ other content of these skills is original basicly work under basicly's LICENSE.
 - `hill-climb`: `references/metric-climb.md`, from pstack
   `poteto-mode/playbooks/hillclimb.md` and
   `poteto-mode/playbooks/perf-issue.md`.
+- `no-comments`: the section "Suppressions and warning comments", from pstack
+  `no-comments`.
 - `plain-english`: `references/ai-patterns.md`, from pstack `unslop`; the words
   "Also delete the signs of machine-written text.", from pstack `unslop`; the
   words "Scan the text for the AI patterns and rewrite each match.", from pstack

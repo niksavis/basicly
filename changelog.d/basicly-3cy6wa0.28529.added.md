@@ -1,0 +1,1 @@
+- The `no-comments` skill gains a section on suppressions and warning comments: fix the code behind a suppression of a correctness or security finding, keep a suppression only for code this repository cannot change, with its rule code and reason, and turn a "do not change this" comment into a check (basicly-3cy6wa0.28529).

@@ -48,6 +48,30 @@ The code is the only source of truth, so a change cannot leave a stale claim bes
 · `SPDX-FileCopyrightText` · a `/*!` licence banner · an HTML conditional comment.
 `.basicly/core/kit/comments/directives.py` holds the full list.
 
+## Suppressions and warning comments
+
+- **Review each suppression in a file that you edit.** A suppression is a lint or type-checker
+  directive that silences a finding, such as `noqa`, `nosec`, `type: ignore` or
+  `@ts-expect-error`.
+- **Fix the code when a suppression silences a correctness or security finding.** That
+  suppression is a defect. Fix the code that the finding names, then remove the suppression.
+  For `subprocess.run(cmd, shell=True)  # nosec B602`, pass the arguments as a list and drop
+  `shell=True`. For `user.name  # type: ignore[union-attr]`, handle the `None` case before
+  the access. For a bare `except:  # noqa: E722`, catch only the exception that the code
+  expects. For `// @ts-expect-error` above `res.data.id`, give `res` a type and validate the
+  data where it enters the program.
+- **Keep a suppression only when this repository cannot change the flagged code.** Vendored
+  code, generated code and third-party code are examples. Write the rule code and that reason
+  after the directive, as the rule "Keep each directive, with its code and a reason after it"
+  asks.
+- **Turn a comment that says "do not change this" into a check.** Such a comment states a rule
+  that nothing checks. First learn why the code exists. Then write the cheapest check that
+  holds the rule: a type, a runtime check, a test or a lint. Then delete the comment. When
+  you cannot write the check now, delete the comment and record the rule as open work on the
+  tracker record.
+- **Fix the cause of the problem.** Do not add a guard that only hides the symptom. The
+  defect stays in the code behind that guard.
+
 ## Commands
 
 ```sh
