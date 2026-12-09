@@ -31,10 +31,18 @@ SHELL_RUNNERS = frozenset({"bash", "sh", "zsh", "dash"})
 SHELL_VALUE_FLAGS = frozenset({"-o", "+o", "-O", "+O"})
 RUNNER_VALUE_FLAGS = {
     "trun": frozenset({"-d", "-a"}),
-    "env": frozenset({"-u", "--unset", "-C", "--chdir", "-S", "--split-string"}),
+    "env": frozenset({"-u", "--unset", "-C", "--chdir"}),
     "timeout": frozenset({"-s", "--signal", "-k", "--kill-after"}),
     "nice": frozenset({"-n", "--adjustment"}),
     "taskset": frozenset(),
+    "nohup": frozenset(),
+    "exec": frozenset({"-a"}),
+    "command": frozenset(),
+    "stdbuf": frozenset({"-i", "-o", "-e", "--input", "--output", "--error"}),
+    "xargs": frozenset(
+        {"-I", "-n", "-P", "-L", "-d", "-E", "-s", "-a", "--max-args", "--max-procs"}
+        | {"--delimiter", "--arg-file", "--max-lines", "--max-chars", "--eof"}
+    ),
 }
 RUNNER_POSITIONALS = {
     "timeout": re.compile(r"^\d+(?:\.\d+)?[smhd]?$"),
@@ -67,6 +75,10 @@ def runner_inner(tokens: list[str]) -> str | None:
     rest = tokens[1:]
     while rest:
         head = rest[0]
+        if name == "env" and head in ("-S", "--split-string"):
+            return " ".join(rest[1:]) or None
+        if name == "env" and head.startswith("--split-string="):
+            return " ".join([head.partition("=")[2], *rest[1:]])
         if head == "--":
             rest = rest[1:]
             break
@@ -87,9 +99,29 @@ def runner_inner(tokens: list[str]) -> str | None:
 def split_pipeline_segments(command: str, depth: int = UNWRAP_DEPTH) -> list[str]:
     segments: list[str] = []
     for segment in raw_pipeline_segments(command):
+        segments.append(segment)
         inner = runner_inner(segment_tokens(segment)) if depth > 0 else None
-        segments.extend(split_pipeline_segments(inner, depth - 1) if inner else [segment])
+        if inner:
+            segments.extend(split_pipeline_segments(inner, depth - 1))
     return segments
+
+
+def runner_depth_exceeded(command: str, depth: int = UNWRAP_DEPTH) -> bool:
+    for segment in raw_pipeline_segments(command):
+        inner = runner_inner(segment_tokens(segment))
+        if inner and (depth == 0 or runner_depth_exceeded(inner, depth - 1)):
+            return True
+    return False
+
+
+def nesting_refusal(command: str | None) -> Outcome | None:
+    if not command or not runner_depth_exceeded(strip_heredocs(command)):
+        return None
+    return refuse(
+        f"runner-nesting: refusing a command nested in more than {UNWRAP_DEPTH} runners "
+        "(trun, bash -c, env, timeout and the like): the guards cannot see it. "
+        "Run the inner command with fewer wrappers."
+    )
 
 
 def raw_pipeline_segments(command: str) -> list[str]:

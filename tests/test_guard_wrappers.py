@@ -42,7 +42,14 @@ WRAPPERS: dict[str, Callable[[str], str]] = {
     "timeout": lambda command: f"timeout -s KILL 5 {command}",
     "nice": lambda command: f"nice -n 10 {command}",
     "taskset": lambda command: f"taskset -c 0-3 {command}",
+    "nohup": lambda command: f"nohup {command}",
+    "exec": lambda command: f"exec -a name {command}",
+    "command": lambda command: f"command {command}",
+    "stdbuf": lambda command: f"stdbuf -oL -e 0 {command}",
+    "xargs": lambda command: f"xargs -n 1 {command}",
 }
+
+WRAPPER_TEXT_REFUSED = frozenset({"credential-read"})
 
 CASES = [
     pytest.param(family, wrapper, id=f"{family} in {wrapper}")
@@ -67,11 +74,11 @@ def test_a_wrapped_command_is_refused_as_the_bare_command_is(family: str, wrappe
 
 
 @pytest.mark.parametrize(("family", "wrapper"), CASES)
-def test_a_wrapped_command_that_the_bare_form_allows_is_allowed(family: str, wrapper: str) -> None:
+def test_a_wrapped_command_keeps_the_answer_of_the_wrapper_text(family: str, wrapper: str) -> None:
     check_id, _, allowed = FAMILIES[family]
 
     assert not _refuses(check_id, allowed)
-    assert not _refuses(check_id, WRAPPERS[wrapper](allowed))
+    assert _refuses(check_id, WRAPPERS[wrapper](allowed)) is (family in WRAPPER_TEXT_REFUSED)
 
 
 @pytest.mark.parametrize("family", list(FAMILIES))
@@ -80,3 +87,30 @@ def test_unwrapping_is_recursive(family: str) -> None:
     inner = f"timeout 5 trun -- {shlex.quote(refused)}"
 
     assert _refuses(check_id, f"bash -c {shlex.quote(inner)}")
+
+
+@pytest.mark.parametrize("family", list(FAMILIES))
+def test_a_command_in_env_split_string_is_refused(family: str) -> None:
+    check_id, refused, _ = FAMILIES[family]
+
+    assert _refuses(check_id, f"env -S {shlex.quote(refused)}")
+    assert _refuses(check_id, f"env --split-string={shlex.quote(refused)}")
+
+
+@pytest.mark.parametrize("family", list(FAMILIES))
+def test_a_command_in_a_nested_quote_is_refused(family: str) -> None:
+    check_id, refused, _ = FAMILIES[family]
+    inner = f"sh -c {shlex.quote(refused)}"
+
+    assert _refuses(check_id, f'bash -c "{inner}"')
+
+
+@pytest.mark.parametrize("family", list(FAMILIES))
+def test_a_command_nested_past_the_limit_is_refused(family: str) -> None:
+    check_id, _, allowed = FAMILIES[family]
+    command = allowed
+    for _ in range(9):
+        command = f"bash -c {shlex.quote(command)}"
+
+    assert _refuses(check_id, command)
+    assert _refuses(check_id, " ".join(["env"] * 1000 + [allowed]))
