@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-import subprocess  # nosec B404
+import subprocess
 import tarfile
 import zipfile
 from pathlib import Path
@@ -17,7 +17,7 @@ NOTICES = "THIRD_PARTY_NOTICES.md"
 @pytest.fixture(scope="module")
 def dist(tmp_path_factory: pytest.TempPathFactory) -> Path:
     out = tmp_path_factory.mktemp("dist")
-    subprocess.run(  # nosec B603 B607
+    subprocess.run(
         ["uv", "build", "--sdist", "--wheel", str(REPO_ROOT), "--out-dir", str(out)],
         capture_output=True,
         check=True,
@@ -297,7 +297,7 @@ def test_every_notices_line_fits_the_markdownlint_line_length(tmp_path: Path) ->
 
 
 def _markdownlint(repo: Path, name: str) -> subprocess.CompletedProcess[str]:
-    return subprocess.run(  # nosec B603 B607
+    return subprocess.run(
         ["node", str(CLI_ENTRY), name],
         cwd=repo,
         capture_output=True,
