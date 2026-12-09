@@ -315,7 +315,8 @@ def auto(cwd: Path, environ: dict[str, str], args: argparse.Namespace) -> bool:
         repo = log.repo_root(cwd)
         if not (repo / VAULT_CONFIG).is_file():
             return False
-        note(args, cwd, environ, now_s(), record.Tracker(repo, quick))
+        tracker = record.Tracker(repo, quick) if args.moment == "done" else None
+        note(args, cwd, environ, now_s(), tracker)
     except RefusedError, OSError, ValueError, KeyError, TypeError:
         return False
     return True
