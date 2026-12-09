@@ -5,7 +5,10 @@ import subprocess
 import sys
 from pathlib import Path
 
-_SCRIPT = Path(__file__).resolve().parent.parent / ".scripts" / "similarity_scan.py"
+_SCRIPT = (
+    Path(__file__).resolve().parent.parent
+    / ".basicly/core/skills/clean-room/scripts/similarity_scan.py"
+)
 
 _SOURCE = (
     "Start by reading every file the user names, then list the open questions, "
