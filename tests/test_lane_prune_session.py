@@ -105,6 +105,42 @@ def test_a_lane_whose_commit_names_only_a_closed_record_is_removed(tmp_path: Pat
     assert not path.exists()
 
 
+def test_a_subject_naming_several_ids_keeps_the_lane_for_any_open_one(tmp_path: Path) -> None:
+    repo = make_repo(tmp_path)
+    _land_with_subject(repo, "kit-0692", "feat(kit): pin the kit (dev-closed, dev-0vqd86)")
+
+    lines = lane_prune.prune(repo.main, ENV, records=lambda _main: ({}, (("dev-0vqd86", "{}"),)))
+
+    assert lines == ["lane cleanup: kept kit-0692: its record dev-0vqd86 is open"]
+
+
+def test_the_commit_walk_stops_at_main_and_ignores_its_subjects(tmp_path: Path) -> None:
+    repo = make_repo(tmp_path)
+    (repo.other / "main.txt").write_text("main\n", encoding="utf-8")
+    git(repo.other, "add", ".")
+    git(repo.other, "commit", "-q", "-m", "fix(main): mend main (dev-open)")
+    git(repo.other, "push", "-q", "origin", "main")
+    repo.pull()
+    path = repo.lane("kit-0693", commits=0)
+    (path / "kit.txt").write_text("kit\n", encoding="utf-8")
+    git(path, "add", ".")
+    git(path, "commit", "-q", "-m", "feat(kit): pin the kit (dev-closed)")
+    (repo.other / "later.txt").write_text("later\n", encoding="utf-8")
+    git(repo.other, "add", ".")
+    git(repo.other, "commit", "-q", "-m", "chore(main): a later main commit")
+    git(repo.other, "push", "-q", "origin", "main")
+    git(path, "fetch", "-q", "origin")
+    git(path, "merge", "-q", "--no-edit", "origin/main")
+    git(path, "push", "-q", "origin", "harness/kit-0693")
+    repo.land("kit-0693")
+    repo.pull()
+
+    lines = lane_prune.prune(repo.main, ENV, records=lambda _main: ({}, (("dev-open", "{}"),)))
+
+    assert lines == ["lane cleanup: removed kit-0693 (merged, clean, no record found)"]
+    assert not path.exists()
+
+
 def test_a_lane_record_matches_by_binding_or_id_start_only() -> None:
     lane = worktree.Session(
         "3cy6wa0-65739-finish", "harness/3cy6wa0-65739-finish", "main", "", "", ""
