@@ -136,7 +136,7 @@ def test_the_claim_and_the_landing_keep_the_usage_off_the_tracker(tmp_path: Path
 
 @pytest.mark.parametrize("case", ["ledger-mode", "stale", "tracker-fails", "no-store"])
 def test_a_pace_note_that_cannot_be_written_is_skipped_without_an_error(
-    tmp_path: Path, case: str
+    tmp_path: Path, case: str, capsys: pytest.CaptureFixture[str]
 ) -> None:
     repo, env = vault_repo(tmp_path, 20.0, vault=case != "ledger-mode")
     if case == "stale":
@@ -152,6 +152,8 @@ def test_a_pace_note_that_cannot_be_written_is_skipped_without_an_error(
     moment = "done" if case == "tracker-fails" else "start"
     assert kit_note.pace(repo, env, "acme-1", moment) is False
     assert comments(repo) == []
+    named = "pace note for acme-1 not kept: no orch state folder; set ORCH_STATE_ROOT"
+    assert (named in capsys.readouterr().err) is (case == "no-store")
 
 
 def test_a_landed_vault_claim_asks_for_the_start_pace_note(monkeypatch: pytest.MonkeyPatch) -> None:
