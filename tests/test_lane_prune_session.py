@@ -61,6 +61,19 @@ def test_a_run_inside_a_lane_changes_nothing(tmp_path: Path) -> None:
     assert path.exists()
 
 
+def test_a_saved_session_without_its_folder_is_skipped_silently(tmp_path: Path) -> None:
+    repo = make_repo(tmp_path)
+    worktree.save_session(
+        worktree.Session("y7-gone", "harness/y7-gone", "main", "", str(tmp_path / "gone"), ""),
+        repo.main,
+    )
+    repo.lane("y7-open")
+
+    lines = lane_prune.prune(repo.main, ENV, records=no_records)
+
+    assert lines == ["lane cleanup: kept y7-open: not merged into origin/main"]
+
+
 def test_a_lane_record_matches_by_binding_or_id_start_only() -> None:
     lane = worktree.Session(
         "3cy6wa0-65739-finish", "harness/3cy6wa0-65739-finish", "main", "", "", ""
