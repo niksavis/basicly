@@ -1,0 +1,1 @@
+- `basicly worktree create` no longer leaves an untracked `uv.lock` in a project that does not track one, so `orch install` no longer commits it. `uv sync` still builds the lane's `.venv`. (basicly-q5hmx58)
