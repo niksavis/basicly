@@ -6,6 +6,10 @@ to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## v0.67.0 - 2026-12-09
+
+Delta: v0.66.0..v0.67.0
+
 This release makes `skill-creator` basicly's own MIT text and moves every pstack credit into one `THIRD_PARTY_NOTICES.md` file. A default install now projects fewer skills: four skills are opt-in, and the technology skills follow the files in the repository. It also adds the formal verification and prose audit references from pstack, follows the Claude Fable 5.2 prompting guidance in `plain-english` and the tired-engineer style, and fixes a lost acceptance criterion in the tracker and a stray `uv.lock` in new lanes.
 
 - Skills and credits: `skill-creator` is rewritten clean-room, with its own trigger and benchmark scripts and no Apache-2.0 text (basicly-r83o2ld); the 13 skills with pstack parts carry no licence file, and `THIRD_PARTY_NOTICES.md` names each adapted part (basicly-rdbsjnx).
@@ -13,6 +17,40 @@ This release makes `skill-creator` basicly's own MIT text and moves every pstack
 - New references: formal verification in the verification skills (basicly-3cy6wa0.56978), a prose audit in `best-practices-audit` (basicly-3cy6wa0.81660), reflect steps in `session-finish` (basicly-3cy6wa0.65739), and document modes in `plain-english` (basicly-3cy6wa0.96043).
 - Writing rules: `plain-english` asks for one fact in each short sentence instead of a word limit (basicly-eelmcz4), and the tired-engineer style follows the Fable 5.2 guidance (basicly-9m3vp3i).
 - Fixes: the tracker keeps every repeated `--acceptance` and `--requirements` flag (basicly-ycyvxbd); `basicly worktree create` leaves no untracked `uv.lock` (basicly-q5hmx58); `basicly check` counts feature fragments in their own budget (basicly-tj5xzir); the tracker README describes the ledger archive retire (basicly-02qz7ek).
+
+### Added
+
+- `create-verification-skill` and `maintain-verification-skill` gain formal verification references, adapted from pstack (MIT): choose a model checker, prover or code verifier by the question, prove each property can fail, keep findings as findings, and bring a model or proof back in line with the code after a refactor. (basicly-3cy6wa0.56978)
+
+- The `best-practices-audit` skill gains a prose audit, adapted from pstack no-prose (MIT): classify each instruction claim, propose a check for what a check can enforce, keep guardrails, and prune the rest by a blinded ablation. (basicly-3cy6wa0.81660)
+
+- **Opt-in skills.** agent-mail, harness-client, repair-in-place and retention-probe still ship, but an install projects them only when `[catalog] skills` in `basicly.toml` lists them. A default install lists 27 skills instead of 31, and its Codex listing shrinks by about 990 characters (basicly-uw6i7ek).
+
+### Changed
+
+- The session-finish skill gains reflect steps, adapted from pstack reflect (MIT): read the session for lasting lessons, keep only those that change a future agent's work, send enforceable ones to the tracker, and wait for approval before a skill edit. (basicly-3cy6wa0.65739)
+
+- `plain-english` adds the document modes (tutorial, how-to, reference, explanation), more sentence rules and a list of AI writing patterns to remove, adapted from pstack unslop and technical-writing (MIT, Copyright (c) 2026 Lauren Tan). (basicly-3cy6wa0.96043)
+
+- The `tired-engineer` output style follows the current Anthropic prompting guidance for Claude Fable 5.2: no hard sentence-length limit, a short paragraph for connected ideas, a one-line plan and updates in long work, and decision options that name the exact action. (basicly-9m3vp3i)
+
+- The `plain-english` skill asks for one fact in each short sentence instead of a hard limit of 20 or 25 words, because the Fable 5.2 prompting guide says such a limit makes its prose choppy. (basicly-eelmcz4)
+
+- **skill-creator is now basicly's own MIT text.** A clean-room rewrite replaces the Apache-2.0 adaptation: new references, a `trigger_check.py` that measures real-host triggering and a `benchmark.py` that compares arms. The Apache viewer, report and loop scripts are gone. `.scripts/similarity_scan.py` checks rewritten text against an outside source. (basicly-r83o2ld)
+
+- `basicly check` counts fragments that require an enabled feature, such as the orchestration rules, in their own 10240-byte budget instead of the 4096-byte shared core, so a workspace with orchestration enabled passes while those rules stay always-on and word for word. Consumers without the feature see no change. (basicly-tj5xzir)
+
+- **Technology skills follow the repository.** With no `[catalog] technologies` recorded, the python skill ships only beside `pyproject.toml`, node only beside `package.json`, and wsl only when selected. A Python repository without `pyproject.toml` must select python to keep the skill (basicly-uw6i7ek).
+
+### Fixed
+
+- The tracker README says that `migrate --to-vault --retire` removes `.basicly/ledger-archive/` and marks the guard retired, instead of telling you to keep the archive. (basicly-02qz7ek)
+
+- `basicly worktree create` no longer leaves an untracked `uv.lock` in a project that does not track one, so `orch install` no longer commits it. `uv sync` still builds the lane's `.venv`. (basicly-q5hmx58)
+
+- The 13 basicly skills that took a few parts from pstack no longer carry a pstack LICENSE.txt or a skill-wide credit. A new `THIRD_PARTY_NOTICES.md` names the exact adapted parts and the pstack MIT licence once; all other content of these skills is original basicly work. (basicly-rdbsjnx)
+
+- The tracker `create`, `update` and `child` commands keep every repeated `--acceptance` and `--requirements` flag, one criterion per line. Before, only the last one was stored and the others were lost without a warning (basicly-ycyvxbd).
 
 ## v0.66.0 - 2026-12-08
 

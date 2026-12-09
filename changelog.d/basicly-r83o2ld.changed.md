@@ -1,1 +1,0 @@
-- **skill-creator is now basicly's own MIT text.** A clean-room rewrite replaces the Apache-2.0 adaptation: new references, a `trigger_check.py` that measures real-host triggering and a `benchmark.py` that compares arms. The Apache viewer, report and loop scripts are gone. `.scripts/similarity_scan.py` checks rewritten text against an outside source.

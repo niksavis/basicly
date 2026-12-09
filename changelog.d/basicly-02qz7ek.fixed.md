@@ -1,1 +1,0 @@
-- The tracker README says that `migrate --to-vault --retire` removes `.basicly/ledger-archive/` and marks the guard retired, instead of telling you to keep the archive.

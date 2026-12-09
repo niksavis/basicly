@@ -1,1 +1,0 @@
-- The 13 basicly skills that took a few parts from pstack no longer carry a pstack LICENSE.txt or a skill-wide credit. A new `THIRD_PARTY_NOTICES.md` names the exact adapted parts and the pstack MIT licence once; all other content of these skills is original basicly work.
