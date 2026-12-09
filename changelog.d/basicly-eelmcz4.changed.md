@@ -1,0 +1,1 @@
+- The `plain-english` skill asks for one fact in each short sentence instead of a hard limit of 20 or 25 words, because the Fable 5.2 prompting guide says such a limit makes its prose choppy.
