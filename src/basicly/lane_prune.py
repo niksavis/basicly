@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import argparse
+import re
 import subprocess  # nosec B404
 from collections.abc import Callable, Mapping
 from pathlib import Path
@@ -12,6 +13,8 @@ REMOTE = "origin"
 PULL_TIMEOUT_S = 60
 PREFIX = "lane cleanup"
 FAILURES = (SystemExit, OSError, ValueError, RuntimeError, subprocess.SubprocessError)
+SUBJECT_IDS = re.compile(r"\(([^()]*)\)\s*$")
+OWN_COMMITS = 200
 
 type Cleanup = Callable[..., None]
 type Records = Callable[[Path], tuple[dict[str, str], tuple[tuple[str, str], ...]]]
@@ -59,6 +62,22 @@ def lane_record(lane: worktree.Session, bound: Mapping[str, str], ids: list[str]
     return ""
 
 
+def named_record(main: Path, lane: worktree.Session, chain: set[str], ids: list[str]) -> str:
+    log = ["log", "--first-parent", f"-n{OWN_COMMITS}", "--format=%H %s", lane.branch]
+    _, text = _out(log, main)
+    open_ids = set(ids)
+    for line in text.splitlines():
+        sha, _, subject = line.partition(" ")
+        if sha in chain:
+            break
+        match = SUBJECT_IDS.search(subject)
+        named = [part.strip() for part in match.group(1).split(",")] if match else []
+        found = next((ident for ident in named if ident in open_ids), "")
+        if found:
+            return found
+    return ""
+
+
 def prune(
     main: Path,
     environ: Mapping[str, str],
@@ -96,7 +115,7 @@ def prune(
         return [*lines, *(f"{PREFIX}: kept {s.name}: tracker not read: {exc}" for s in survivors)]
     ids = [ident for ident, _ in texts]
     for lane in survivors:
-        record = lane_record(lane, bound, ids)
+        record = lane_record(lane, bound, ids) or named_record(main, lane, chain, ids)
         if record:
             lines.append(f"{PREFIX}: kept {lane.name}: its record {record} is open")
             continue
