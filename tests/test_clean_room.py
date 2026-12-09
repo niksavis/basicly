@@ -1,6 +1,8 @@
 from __future__ import annotations
 
 import json
+import subprocess
+import sys
 from pathlib import Path
 
 import yaml
@@ -8,6 +10,7 @@ import yaml
 from basicly import clean_room
 
 REPO_ROOT = Path(__file__).parent.parent
+SCAN_SCRIPT = REPO_ROOT / ".basicly/core/skills/clean-room/scripts/similarity_scan.py"
 FROZEN_CEILING = 19
 PASSING = {
     "threshold": {"max_run_words": 12, "shingle_words": 8, "max_share": 0.02},
@@ -25,6 +28,8 @@ def _skill(root: Path, name: str, source: str) -> None:
 
 
 def _scan(root: Path, pair: str, data: dict) -> None:
+    folder = root / ".basicly/core/skills" / pair.partition("--")[0]
+    data = {"target_sha256": clean_room.folder_digest(folder), **data}
     path = root / clean_room.CLEAN_ROOM_DIR / f"{pair}.json"
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(json.dumps(data), encoding="utf-8")
@@ -87,3 +92,60 @@ def test_the_repository_passes_with_a_frozen_list_that_never_grows() -> None:
     assert data["retirer"] == "basicly-eohs6tw"
     assert len(data["pairs"]) <= FROZEN_CEILING
     assert clean_room.violations(REPO_ROOT) == []
+
+
+def test_a_scan_of_a_skill_that_changed_after_the_scan_is_refused(tmp_path: Path) -> None:
+    _skill(tmp_path, "alpha", "pstack")
+    _scan(tmp_path, "alpha--pstack", PASSING)
+    (tmp_path / ".basicly/core/skills/alpha/notes.md").write_text("new", encoding="utf-8")
+
+    problems = clean_room.violations(tmp_path)
+
+    assert len(problems) == 1
+    assert "alpha--pstack.json" in problems[0]
+    assert "is stale" in problems[0]
+
+
+def test_a_scan_without_a_target_hash_is_refused(tmp_path: Path) -> None:
+    _skill(tmp_path, "alpha", "pstack")
+    _scan(tmp_path, "alpha--pstack", {**PASSING, "target_sha256": None})
+
+    problems = clean_room.violations(tmp_path)
+
+    assert len(problems) == 1
+    assert "holds no target_sha256" in problems[0]
+
+
+def test_the_scan_script_and_the_gate_hash_a_skill_folder_alike(tmp_path: Path) -> None:
+    _skill(tmp_path, "alpha", "pstack")
+    folder = tmp_path / ".basicly/core/skills/alpha"
+    (folder / "references").mkdir()
+    (folder / "references" / "a.md").write_text("one two", encoding="utf-8")
+    (folder / "image.png").write_bytes(b"not text")
+    source = tmp_path / "source.md"
+    source.write_text("unrelated words", encoding="utf-8")
+    stored = tmp_path / ".basicly/core/clean-room/alpha--pstack.json"
+    stored.parent.mkdir(parents=True)
+
+    done = subprocess.run(
+        [
+            sys.executable,
+            "-B",
+            str(SCAN_SCRIPT),
+            "--source",
+            str(source),
+            "--target",
+            str(folder),
+            "--json",
+            str(stored),
+        ],
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+
+    assert done.returncode == 0, done.stderr
+    assert json.loads(stored.read_text(encoding="utf-8"))["target_sha256"] == (
+        clean_room.folder_digest(folder)
+    )
+    assert clean_room.violations(tmp_path) == []
