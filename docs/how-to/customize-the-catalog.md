@@ -115,7 +115,7 @@ Technology-tagged sources (the shell references of `cli-tools`, shell and platfo
 fragments) are skipped at projection time when they fall outside your stack:
 
 ```sh
-uvx --from https://github.com/niksavis/basicly/releases/download/v0.66.0/basicly-0.66.0-py3-none-any.whl basicly install --technologies python,zsh
+uvx --from https://github.com/niksavis/basicly/releases/download/v0.67.0/basicly-0.67.0-py3-none-any.whl basicly install --technologies python,zsh
 ```
 
 `uvx` is one of three ways to reach the same verb, not the command itself:
@@ -132,6 +132,18 @@ repository holds that technology's marker file: `pyproject.toml` for python and
 `package.json` for node. A technology with no marker file, such as wsl, ships
 only when you select it. A Python repository without `pyproject.toml` gets the
 python skill only after you select python.
+
+Some skills are opt-in: they ship in the catalog, but an install projects them
+only when `basicly.toml` lists them by name. The opt-in skills are agent-mail,
+harness-client, repair-in-place and retention-probe:
+
+```toml
+[catalog]
+skills = ["agent-mail", "repair-in-place"]
+```
+
+A name that is not an opt-in skill stops the install and fails `basicly catalog
+lint`, and the error lists the opt-in skills.
 
 ## Never edit these
 

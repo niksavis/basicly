@@ -5,7 +5,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from . import catalog_profile, claude_settings, skill_source, skills
-from .config import load_enabled_features, load_technology_selection
+from .config import load_enabled_features, load_opt_in_skills, load_technology_selection
 from .context_window import ADAPTER_WINDOWS, CODEX_FALLBACK_WINDOW
 from .schema import ValidationError
 
@@ -132,12 +132,13 @@ def listing_budget_warnings(repo_root: Path) -> list[str]:
     features = load_enabled_features(repo_root)
     try:
         selection = load_technology_selection(repo_root)
+        opted = load_opt_in_skills(repo_root)
     except ValueError:
         return []
     entries = [
         skill
         for skill in skill_source.discover_skills(repo_root)
-        if skills.skill_selected(skill, repo_root, selection, features)
+        if skills.skill_selected(skill, repo_root, selection, features, opted)
     ]
     if not entries:
         return []

@@ -179,3 +179,17 @@ def test_with_no_selection_the_listing_counts_a_technology_skill_only_with_its_m
     (tmp_path / "pyproject.toml").write_text("[project]\nname = 'x'\n", encoding="utf-8")
 
     assert listing_budget.listing_budget_warnings(tmp_path) != []
+
+
+def test_the_listing_counts_an_opt_in_skill_only_when_basicly_toml_lists_it(
+    tmp_path: Path,
+) -> None:
+    for index in range(10):
+        _skill(tmp_path, f"filler-{index:02d}", "x" * 120)
+    _skill(tmp_path, "agent-mail", "y" * 9000, "opt_in: true\n")
+
+    assert listing_budget.listing_budget_warnings(tmp_path) == []
+
+    (tmp_path / "basicly.toml").write_text('[catalog]\nskills = ["agent-mail"]\n', encoding="utf-8")
+
+    assert listing_budget.listing_budget_warnings(tmp_path) != []

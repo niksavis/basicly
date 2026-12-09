@@ -111,6 +111,7 @@ from .config import (
     installed_kit_version,
     legacy_tracker_prefix,
     load_enabled_features,
+    load_opt_in_skills,
     load_policy_config,
     load_project_paths,
     load_runner_config,
@@ -182,6 +183,7 @@ from .skills import (
     SKILL_FILE_NAME,
     SKILLS_SOURCE_DIR,
     UNMANAGED_REASON_PREFIX,
+    Enabled,
     check_synced_skills,
     discover_skills,
     resolve_skill_roots,
@@ -290,7 +292,7 @@ def _load_context(repo_root: Path, paths: ProjectPaths) -> tuple[list[Any], list
 
 
 def _budget_warnings(
-    targets: list[Target], item: PlannedOutput, content: str, repo_root: Path
+    targets: list[Target], item: PlannedOutput, content: str, repo_root: Path, bare: str | None
 ) -> list[str]:
 
     out: list[str] = []
@@ -299,15 +301,20 @@ def _budget_warnings(
             continue
         where = item.output_path.relative_to(repo_root)
         measured = target.measure(content)
-        if target.max_size_warning and measured > target.max_size_warning:
-            out.append(
-                f"Warning: {where} exceeds {target.max_size_warning} "
-                f"{target.max_size_unit} ({measured})"
-            )
+        growth = measured - target.measure(bare) if bare is not None else 0
+        size_limit = target.max_size_warning + growth
+        if target.max_size_warning and measured > size_limit:
+            out.append(f"Warning: {where} exceeds {size_limit} {target.max_size_unit} ({measured})")
         lines = content.count("\n") + 1
         if target.max_lines_warning and lines > target.max_lines_warning:
             out.append(f"Warning: {where} exceeds {target.max_lines_warning} lines ({lines})")
     return out
+
+
+def _without_features(repo_root: Path, paths: ProjectPaths, item: PlannedOutput) -> str | None:
+    return instruction_limits.without_features(
+        item, lambda one: _render_planned(repo_root, paths, one)
+    )
 
 
 def _render_planned(repo_root: Path, paths: ProjectPaths, planned: PlannedOutput) -> str:
@@ -436,7 +443,9 @@ def cmd_build(args: argparse.Namespace) -> int:
         if changed:
             changed_count += 1
             ui.say(f"Wrote {item.output_path.relative_to(repo_root)}", style="ok")
-        for line in _budget_warnings(targets, item, content, repo_root):
+        for line in _budget_warnings(
+            targets, item, content, repo_root, _without_features(repo_root, paths, item)
+        ):
             print(line, file=sys.stderr)
 
     manifest = _build_manifest(rendered, planned, existing_manifest, bool(args.target))
@@ -469,7 +478,7 @@ def _stale_projections(repo_root: Path) -> list[tuple[str, str]]:
                 repo_root,
                 resolve_skill_roots(repo_root=repo_root, roots=None),
                 selection=selection,
-                features=load_enabled_features(repo_root),
+                enabled=Enabled(load_enabled_features(repo_root), load_opt_in_skills(repo_root)),
             ),
         ),
         (
@@ -518,7 +527,9 @@ def cmd_check(_args: argparse.Namespace) -> int:
 
     for item in planned:
         content = _render_planned(repo_root, paths, item)
-        for line in _budget_warnings(targets, item, content, repo_root):
+        for line in _budget_warnings(
+            targets, item, content, repo_root, _without_features(repo_root, paths, item)
+        ):
             print(line, file=sys.stderr)
         rel_path = item.output_path.relative_to(repo_root).as_posix()
         expected_hash = sha256_of_text(content)
@@ -1747,7 +1758,7 @@ def _preflight_install(
                 resolve_skill_roots(repo_root, None),
                 skill_source,
                 selection,
-                load_enabled_features(repo_root),
+                Enabled(load_enabled_features(repo_root), load_opt_in_skills(repo_root)),
             )
             if not reason.startswith(UNMANAGED_REASON_PREFIX)
         )
@@ -2730,7 +2741,7 @@ def cmd_skills_build(args: argparse.Namespace) -> int:
         repo_root,
         roots,
         selection=load_technology_selection(repo_root),
-        features=load_enabled_features(repo_root),
+        enabled=Enabled(load_enabled_features(repo_root), load_opt_in_skills(repo_root)),
     )
     for path in pruned:
         print(
@@ -2767,7 +2778,7 @@ def cmd_skills_check(args: argparse.Namespace) -> int:
         repo_root,
         roots,
         selection=load_technology_selection(repo_root),
-        features=load_enabled_features(repo_root),
+        enabled=Enabled(load_enabled_features(repo_root), load_opt_in_skills(repo_root)),
     )
     if _report_mismatches(mismatches, repo_root, stale_message=_skills_stale_message(mismatches)):
         return 1

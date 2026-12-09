@@ -25,7 +25,7 @@ from harness_trial_protocols import (
     observed_session,
 )
 from harness_trial_transcripts import codex_denials
-from harness_trial_value import hidden_score
+from harness_trial_value import hidden_score, pinned_basicly
 
 from basicly import runner
 
@@ -245,7 +245,7 @@ def _resume_trial(
             and fingerprint(workspace, [checkpoint.path.as_posix()]) == checkpoint_state
         )
         report["protocol"]["usage_scope"] = (
-            "Final dispatch only; whole-trial usage is not yet reconciled."
+            "Final dispatch usage; whole-trial tokens come from the transcript."
         )
     except (OSError, ValueError) as error:
         report["protocol"]["error"] = str(error)
@@ -302,6 +302,7 @@ def _dispatch(
     timeout: float,
 ) -> runner.RunResult:
     with arm_environment({"PYTHONDONTWRITEBYTECODE": "1", **case.get("arm_environment", {})}):
+        pinned_basicly()
         result = _run_trial_agent(spec, case, directory, report, timeout)
     save_execution(spec, result, directory, report)
     if spec.name == "claude" and report.get("session_id"):

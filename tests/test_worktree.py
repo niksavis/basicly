@@ -20,8 +20,6 @@ from basicly import (
 from basicly.tracker_paths import LEDGER_DIR_NAME as LEDGER_DIR
 from tests import flipped_tracker
 
-real_provision_deps = worktree.provision_deps
-
 
 def _git(cwd: Path, *args: str) -> None:
     subprocess.run(
@@ -434,116 +432,6 @@ def test_a_refusal_names_the_stale_slot_records_and_the_command_that_reclaims_th
     assert "worktree concurrency cap reached (1/1 live)" in refusal
     assert "ghost-a, ghost-b" in refusal
     assert "basicly worktree cleanup <name> --force" in refusal
-
-
-def test_provision_deps_selects_commands_by_manifest(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    calls: list[list[str]] = []
-    monkeypatch.setattr(worktree, "run", lambda args, **_kw: calls.append(args))
-
-    both = tmp_path / "both"
-    both.mkdir()
-    (both / "pyproject.toml").write_text("[project]\n", encoding="utf-8")
-    (both / "package.json").write_text("{}\n", encoding="utf-8")
-    notes = real_provision_deps(both)
-    assert calls == [["uv", "sync"], ["npm", "install"]]
-    assert notes == [".venv: uv sync", "node_modules: npm install"]
-
-    calls.clear()
-    empty = tmp_path / "empty"
-    empty.mkdir()
-    assert real_provision_deps(empty) == []
-    assert calls == []
-
-    calls.clear()
-    lock_only = tmp_path / "lock"
-    lock_only.mkdir()
-    (lock_only / "uv.lock").write_text("", encoding="utf-8")
-    assert real_provision_deps(lock_only) == [".venv: uv sync"]
-    assert calls == [["uv", "sync"]]
-
-
-def _node_project(root: Path, lock: str) -> Path:
-    root.mkdir(parents=True, exist_ok=True)
-    (root / "package.json").write_text("{}\n", encoding="utf-8")
-    (root / "package-lock.json").write_text(lock, encoding="utf-8")
-    return root
-
-
-def _donor_with_node_modules(root: Path, lock: str) -> Path:
-    donor = _node_project(root, lock)
-    (donor / "node_modules" / "pkg").mkdir(parents=True)
-    (donor / "node_modules" / "pkg" / "index.js").write_text("ok\n", encoding="utf-8")
-    (donor / "node_modules" / ".bin").mkdir()
-    try:
-        (donor / "node_modules" / ".bin" / "cli").symlink_to(Path("..") / "pkg" / "index.js")
-    except OSError, NotImplementedError:  # pragma: no cover - unprivileged Windows
-        pytest.skip("symlinks not available on this platform")
-    return donor
-
-
-def test_provision_deps_copies_node_modules_from_a_lockfile_identical_donor(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
-
-    calls: list[list[str]] = []
-    monkeypatch.setattr(worktree, "run", lambda args, **_kw: calls.append(args))
-    donor = _donor_with_node_modules(tmp_path / "donor", "lock-v1\n")
-    lane = _node_project(tmp_path / "lane", "lock-v1\n")
-
-    notes = real_provision_deps(lane, [donor])
-
-    assert calls == []
-    assert (lane / "node_modules" / "pkg" / "index.js").read_text(encoding="utf-8") == "ok\n"
-    link = lane / "node_modules" / ".bin" / "cli"
-    assert link.is_symlink()
-    assert not Path(link.readlink()).is_absolute()
-    assert notes == ["node_modules: copied from donor (identical package-lock.json)"]
-
-
-def test_provision_deps_installs_when_no_donor_lockfile_matches(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    calls: list[list[str]] = []
-    monkeypatch.setattr(worktree, "run", lambda args, **_kw: calls.append(args))
-    changed = _donor_with_node_modules(tmp_path / "changed", "lock-v2\n")
-    bare = _node_project(tmp_path / "bare", "lock-v1\n")
-    lane = _node_project(tmp_path / "lane", "lock-v1\n")
-
-    assert real_provision_deps(lane, [changed, bare]) == ["node_modules: npm install"]
-    assert calls == [["npm", "install"]]
-    assert not (lane / "node_modules").exists()
-
-    calls.clear()
-    unlocked = tmp_path / "unlocked"
-    unlocked.mkdir()
-    (unlocked / "package.json").write_text("{}\n", encoding="utf-8")
-    assert real_provision_deps(unlocked, [changed]) == ["node_modules: npm install"]
-    assert calls == [["npm", "install"]]
-
-
-def test_provision_deps_discards_a_failed_copy_and_installs(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
-
-    calls: list[list[str]] = []
-    monkeypatch.setattr(worktree, "run", lambda args, **_kw: calls.append(args))
-    donor = _donor_with_node_modules(tmp_path / "donor", "lock-v1\n")
-    lane = _node_project(tmp_path / "lane", "lock-v1\n")
-
-    def _die(_src: Path, dst: Path, **_kw: object) -> None:
-        Path(dst).mkdir()
-        (Path(dst) / "half").write_text("partial\n", encoding="utf-8")
-        raise OSError("disk full")
-
-    monkeypatch.setattr(worktree.shutil, "copytree", _die)
-
-    notes = real_provision_deps(lane, [donor])
-
-    assert calls == [["npm", "install"]]
-    assert not (lane / "node_modules").exists()
-    assert notes == ["node_modules: npm install (copy from donor failed: disk full)"]
 
 
 def test_create_offers_the_base_checkout_and_live_siblings_as_donors(

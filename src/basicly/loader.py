@@ -16,6 +16,7 @@ from .schema import (
     OutputDef,
     Target,
     ValidationError,
+    validate_requires,
     validate_technologies,
 )
 
@@ -144,7 +145,7 @@ def _load_fragment(path: Path, root: Path, source_hint: str | None = None) -> Fr
         scope_paths=scope_paths,
         tags=front.get("tags", []),
         technologies=front.get("technologies") or [],
-        requires=front.get("requires") or [],
+        requires=validate_requires(front.get("requires") or [], path),
         status=front.get("status", "active"),
         title=front.get("title"),
         body=body,

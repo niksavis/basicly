@@ -668,7 +668,14 @@ lines and skips a `CLAUDE.md` above 4 MiB. GitHub removed its 4000-character lim
 2026 and documents no size for the file today. Codex enforces `project_doc_max_bytes`,
 32768 by default and configurable, and it counts **bytes** — so the codex cap counts bytes
 and the other two count characters. **A cap breach requires source restructuring, never
-a raised limit or a weakened check.** Route specialist procedures through existing skills
+a raised limit or a weakened check.** One named exception exists, the feature budget. A
+fragment that requires a feature, such as `orchestration`, renders only when the consumer
+enables that feature, and it counts in its own budget of 10240 bytes, apart from the
+4096-byte shared core and the 2048-byte project block. The rendered-file limit grows by the
+feature bytes in use and by nothing else. A consumer without the feature sees no change. A
+council of 3 voters chose this on 2026-12-08 (basicly-tj5xzir: feature-budget 2, keep-limit 1,
+side-file 0), so that the orchestration rules stay always-on and word for word. The feature
+cap is a hard failure, and the exception covers no other text. Route specialist procedures through existing skills
 with explicit triggers shared by all targets; scoped rules alone do not reduce Codex input.
 Account for every prior instruction and test decisions as well as size.
 
@@ -3773,7 +3780,7 @@ flowchart TB
   b6["6 · projection — 17<br/>loader · planner · renderers · skills · agents · hooks · permissions"]
   b7["7 · records and telemetry — 18<br/>run_record · artifact_record · lens_review · spend_calibration"]
   b8["8 · tracker seam — 11<br/>owned_store · mirror · dispatch_phase"]
-  b9["9 · leaf data and pure helpers — 51<br/>integrity · schema · redact · roles · read_cost · ui · stemmer"]
+  b9["9 · leaf data and pure helpers — 52<br/>integrity · schema · redact · roles · read_cost · ui · stemmer"]
 
   b1 --> b2 --> b3 --> b4 --> b5 --> b6 --> b7 --> b8 --> b9
   b3 -.->|"declared exemption:<br/>policy imports decisions"| b3
@@ -3937,7 +3944,7 @@ The gates below hang off layer 3 rather than sitting in the stack.
 
 ### 36.2 The verify pipeline
 
-**Three modes, and the check counts differ per mode** [measured 2026-11-30,
+**Three modes, and the check counts differ per mode** [measured 2026-12-08,
 `config.load_verify_config`]. Re-derive from the assembled configuration rather than by
 counting the file, because the drop-in layer contributes: a `basicly.d` fragment's entries are
 appended to `basicly.toml`'s own list rather than replacing it.
@@ -3946,9 +3953,9 @@ appended to `basicly.toml`'s own list rather than replacing it.
 | --- | --- | --- |
 | fast | 18 | pre-commit and a local pre-push: format, lint and scans of the changed files, the layering contract and the document citations when their inputs change (basicly-2p7rfbd), plus the `local_only` checks that read records, which CI cannot run (basicly-1513mc2) |
 | full | 50 | continuous integration runs it with `--ci`, which skips the ten `local_only` checks that read tracker records; `basicly release-checks` runs those checks before a cut |
-| staged | 3 | default direct verification of staged contents |
+| staged | 4 | default direct verification of staged contents, including a type check of the staged Python files and their importers (basicly-qxbbb12) |
 
-The configuration declares 51 checks in total. They cover lint, format, three
+The configuration declares 52 checks in total. They cover lint, format, three
 platform-specific type-check passes, scoped hidden-tooling checks, a security scan, dead code, a wiring gate, the kit
 boundary, the layering contract, the test suite, all six projection drift checks, the
 documentation claim gates, the guidance wording tests that a fragment or projected instruction

@@ -2,8 +2,6 @@ from __future__ import annotations
 
 import json
 import re
-import shutil
-from collections.abc import Sequence
 from dataclasses import asdict, dataclass
 from datetime import UTC, datetime
 from pathlib import Path
@@ -25,17 +23,16 @@ from .checkout import (
     git_common_dir,
     main_checkout,
     registered_worktrees,
-    run,
     worktrees_root,
 )
 from .config import load_project_paths, load_verify_config
 from .hooks import hook_stages, install_hooks, load_hook_specs
+from .lane_deps import provision_deps
 
 BRANCH_PREFIX = "harness/"
 
 is_linked_checkout = checkout.is_linked_checkout
-
-NODE_LOCKFILE = "package-lock.json"
+run = checkout.run
 
 
 def now_iso() -> str:
@@ -89,49 +86,6 @@ def list_sessions(cwd: Path | str | None = None) -> list[Session]:
         Session(**json.loads(path.read_text(encoding="utf-8")))
         for path in sorted(sessions_dir(cwd).glob("*.json"))
     ]
-
-
-def node_modules_donor(worktree: Path, donors: Sequence[Path]) -> Path | None:
-
-    lock = worktree / NODE_LOCKFILE
-    if not lock.exists():
-        return None
-    wanted = lock.read_bytes()
-    for donor in donors:
-        candidate = donor / NODE_LOCKFILE
-        if (
-            (donor / "node_modules").is_dir()
-            and candidate.exists()
-            and candidate.read_bytes() == wanted
-        ):
-            return donor
-    return None
-
-
-def provision_node_modules(worktree: Path, donors: Sequence[Path]) -> str:
-
-    donor = node_modules_donor(worktree, donors)
-    if donor is not None:
-        try:
-            shutil.copytree(donor / "node_modules", worktree / "node_modules", symlinks=True)
-        except OSError as exc:
-            shutil.rmtree(worktree / "node_modules", ignore_errors=True)
-            run(["npm", "install"], cwd=worktree)
-            return f"node_modules: npm install (copy from {donor.name} failed: {exc})"
-        return f"node_modules: copied from {donor.name} (identical {NODE_LOCKFILE})"
-    run(["npm", "install"], cwd=worktree)
-    return "node_modules: npm install"
-
-
-def provision_deps(worktree: Path, donors: Sequence[Path] = ()) -> list[str]:
-
-    notes: list[str] = []
-    if (worktree / "pyproject.toml").exists() or (worktree / "uv.lock").exists():
-        run(["uv", "sync"], cwd=worktree)
-        notes.append(".venv: uv sync")
-    if (worktree / "package.json").exists():
-        notes.append(provision_node_modules(worktree, donors))
-    return notes
 
 
 def install_worktree_hooks(worktree: Path) -> str:

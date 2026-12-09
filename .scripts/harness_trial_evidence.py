@@ -6,6 +6,7 @@ from typing import Any
 
 from harness_trial_arms import verify_value_loading
 from harness_trial_protocols import observed_session
+from harness_trial_usage import transcript_tokens
 
 from basicly import runner
 
@@ -66,7 +67,13 @@ def save_execution(
         report.update(tokens=usage.tokens, cost=usage.cost)
     report["cost_source"] = "client-side CLI estimate" if report["cost"] is not None else "unknown"
     if report.get("protocol", {}).get("kind") == "resume":
-        report.update(tokens=None, cost=None, cost_source="unreconciled multi-stage usage")
+        whole = transcript_tokens(report["session_id"]) if spec.name == "claude" else None
+        report.update(
+            tokens=whole,
+            cost=None,
+            cost_source="unknown: multi-stage cost",
+            tokens_source="native transcript, every stage" if whole else "unreconciled",
+        )
     verify_value_loading(spec, directory / "workspace", report, result)
     if report["model_mismatch"]:
         raise ValueError(report["model_mismatch"])
