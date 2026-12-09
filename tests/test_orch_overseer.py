@@ -3,7 +3,7 @@ from __future__ import annotations
 import contextlib
 import json
 import threading
-from datetime import timedelta
+from datetime import UTC, datetime, timedelta, timezone, tzinfo
 from pathlib import Path
 
 import pytest
@@ -15,6 +15,7 @@ from tests.orch_overseer_fake import (
     ORCH,
     SECOND,
     alive,
+    cli,
     decide,
     event,
     hook,
@@ -26,6 +27,9 @@ from tests.orch_overseer_fake import (
     seat,
     store,
 )
+
+HANDOVER = "dev-j6oqo#ev-3601eb651d"
+DONE = r"needs --handover RECORD#ev-ID.*send your done message"
 
 
 @pytest.fixture
@@ -174,10 +178,45 @@ def test_sleep_refuses_without_a_cadence_and_for_another_session(workspace: Path
         overseer.sleep(root, {"CLAUDE_CODE_SESSION_ID": SECOND}, NOW)
 
 
+@pytest.mark.parametrize(
+    ("cadence", "zone", "cron"),
+    [
+        ("2h", UTC, "'0 22 2 12 *'"),
+        ("45m", timezone(timedelta(hours=1)), "'45 21 2 12 *'"),
+        ("4h", timezone(timedelta(hours=-5)), "'0 19 2 12 *'"),
+    ],
+    ids=["hours-utc", "minutes-ahead-of-utc", "behind-utc"],
+)
+def test_sleep_prints_a_one_shot_wake_at_the_tick_inside_the_lease(
+    workspace: Path, cadence: str, zone: tzinfo, cron: str
+) -> None:
+    root = workspace / ".orchestrator"
+    rules = workspace / overseer.RULES
+    rules.parent.mkdir(parents=True)
+    rules.write_text(f"---\ncadence: {cadence}\n---\nbody\n", encoding="utf-8")
+    decide(workspace, event(FIRST, "SessionStart"))
+
+    said = overseer.sleep(root, {"CLAUDE_CODE_SESSION_ID": FIRST}, NOW, zone)
+
+    wake = NOW + overseer.cadence(root)
+    lease = datetime.fromisoformat(str(seat(workspace)["lease_until"]))
+    assert f"Wake at {wake.isoformat(timespec='seconds')}" in said
+    assert f"CronCreate with cron {cron}" in said
+    assert f"recurring false, prompt {overseer.TICK!r}" in said
+    assert lease - wake == overseer.COLD_MARGIN
+    refused = decide(workspace, event(SECOND, "SessionStart"), now=wake, pid=300)
+    assert refused is not None
+    assert "holds the seat" in refused
+    assert seat(workspace)["session"] == FIRST
+    after = lease + timedelta(minutes=1)
+    assert decide(workspace, event(SECOND, "SessionStart"), now=after, pid=300) is None
+    assert seat(workspace)["session"] == SECOND
+
+
 def test_a_released_overseer_is_refused_at_its_next_tool_call(workspace: Path) -> None:
     root = workspace / ".orchestrator"
     decide(workspace, event(FIRST, "SessionStart"))
-    overseer.release(root, {"CLAUDE_CODE_SESSION_ID": FIRST}, NOW)
+    overseer.release(root, {"CLAUDE_CODE_SESSION_ID": FIRST}, NOW, HANDOVER)
 
     refused = decide(workspace, event(FIRST), now=NOW + timedelta(minutes=1))
 
@@ -185,12 +224,44 @@ def test_a_released_overseer_is_refused_at_its_next_tool_call(workspace: Path) -
     assert "stopped or released" in refused
     assert seat(workspace)["lease_until"] == ""
     assert seat(workspace)["released_at"] == NOW.isoformat(timespec="seconds")
+    assert seat(workspace)["handover"] == HANDOVER
+
+
+@pytest.mark.parametrize("given", ["", "dev-j6oqo", "ev-3601eb651d", "dev-j6oqo#ev-xyz", "x; rm"])
+def test_release_without_a_handover_event_id_is_refused_and_keeps_the_seat(
+    workspace: Path, given: str
+) -> None:
+    root = workspace / ".orchestrator"
+    decide(workspace, event(FIRST, "SessionStart"))
+
+    with pytest.raises(log.RefusedError, match=DONE):
+        overseer.release(root, {"CLAUDE_CODE_SESSION_ID": FIRST}, NOW, given)
+
+    assert seat(workspace)["lease_until"] != ""
+    assert "released_at" not in seat(workspace)
+
+
+def test_a_bare_release_on_the_command_line_names_the_done_message_and_keeps_the_seat(
+    workspace: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    decide(workspace, event(FIRST, "SessionStart"))
+    monkeypatch.setattr(log, "utc_now", lambda: NOW)
+    monkeypatch.setattr(store, "utc_now", lambda: NOW)
+    environ = {"CLAUDE_CODE_SESSION_ID": FIRST}
+
+    with pytest.raises(log.RefusedError, match=DONE):
+        cli.run(["overseer", "release"], workspace, environ)
+
+    assert seat(workspace)["lease_until"] != ""
+    assert "released_at" not in seat(workspace)
+    assert cli.run(["overseer", "release", "--handover", HANDOVER], workspace, environ) == 0
+    assert seat(workspace)["handover"] == HANDOVER
 
 
 def test_a_new_session_takes_the_seat_after_a_release(workspace: Path) -> None:
     root = workspace / ".orchestrator"
     decide(workspace, event(FIRST, "SessionStart"))
-    overseer.release(root, {"CLAUDE_CODE_SESSION_ID": FIRST}, NOW)
+    overseer.release(root, {"CLAUDE_CODE_SESSION_ID": FIRST}, NOW, HANDOVER)
 
     assert overseer.check(root, NOW, alive, HOST).startswith("no Overseer is live")
     assert decide(workspace, event(SECOND), pid=300) is None

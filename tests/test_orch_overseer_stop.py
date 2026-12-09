@@ -79,7 +79,7 @@ def test_stop_writes_the_request_and_wait_returns_when_the_overseer_releases(
     decide(workspace, event(FIRST, "SessionStart"))
 
     def pause(_seconds: float) -> None:
-        overseer.release(root, {"CLAUDE_CODE_SESSION_ID": FIRST}, NOW)
+        overseer.release(root, {"CLAUDE_CODE_SESSION_ID": FIRST}, NOW, "dev-j6oqo#ev-3601eb651d")
 
     args = argparse.Namespace(wait=True, force=False)
     said = overseer.stop(
@@ -87,7 +87,7 @@ def test_stop_writes_the_request_and_wait_returns_when_the_overseer_releases(
     )
 
     assert "stop_request written" in said
-    assert said.endswith("released its seat")
+    assert said.endswith("released its seat; handover dev-j6oqo#ev-3601eb651d")
     assert seat(workspace)["stop_request"] == NOW.isoformat(timespec="seconds")
 
 
