@@ -8,7 +8,7 @@ from pathlib import Path
 
 import yaml
 
-from . import catalog_profile
+from . import catalog_profile, third_party_notices
 from .projection import SyncResult, resolve_roots, sync_file, write_if_changed
 from .schema import ValidationError, catalog_item_selected, technology_selected
 from .skill_source import (
@@ -266,9 +266,12 @@ def sync_skills(
     profile_on = catalog_profile.includes(repo_root, "skills")
     result = SyncResult()
     pruned: list[Path] = []
+    projected: list[str] = []
 
     for skill in skills:
         selected = profile_on and skill_selected(skill, repo_root, selection, features, opted)
+        if selected:
+            projected.append(skill.slug)
         for root in roots:
             skill_dir = root / skill.slug
             if selected:
@@ -283,7 +286,21 @@ def sync_skills(
         if not profile_on:
             catalog_profile.remove_empty(root, repo_root)
 
+    _sync_notices(repo_root, projected, result, pruned)
     return result, pruned
+
+
+def _sync_notices(
+    repo_root: Path, projected: list[str], result: SyncResult, pruned: list[Path]
+) -> None:
+    synced = third_party_notices.sync_consumer(repo_root, projected)
+    if synced is None:
+        return
+    path, changed = synced
+    if not path.exists():
+        pruned.append(path)
+        return
+    (result.written if changed else result.unchanged).append(path)
 
 
 def _retired_skill_dirs(root: Path, known_slugs: set[str]) -> list[Path]:
@@ -338,6 +355,7 @@ def check_synced_skills(
         raise ValueError("; ".join(violations))
     profile_on = catalog_profile.includes(repo_root, "skills")
     mismatches: list[tuple[Path, str]] = []
+    projected: list[str] = []
 
     for skill in skills:
         reason = (
@@ -353,6 +371,12 @@ def check_synced_skills(
                     mismatches.append((skill_md, reason))
                 continue
             mismatches.extend(_check_projected_skill(skill, skill_dir, selection))
+        if reason is None:
+            projected.append(skill.slug)
+
+    notices = third_party_notices.consumer_mismatch(repo_root, projected)
+    if notices is not None:
+        mismatches.append(notices)
 
     known_slugs = {skill.slug for skill in skills}
     for root in roots:
