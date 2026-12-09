@@ -6,6 +6,8 @@ to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+This release keeps a merged lane whose own commits name an open record: the post-merge prune reads the record ids in the subjects of the lane's own commits, so a lane whose name lacks its record id is no longer removed while that record is open (basicly-29vozw9). The find-skills skill now carries a stored clean-room scan, so 9 pairs remain frozen (basicly-a2b7awy).
+
 ## v0.69.0 - 2026-12-09
 
 Delta: v0.68.1..v0.69.0
