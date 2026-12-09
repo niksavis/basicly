@@ -1,6 +1,5 @@
 retirer: basicly-eohs6tw
 pairs:
-  - best-practices-audit--pstack
   - correct--pstack
   - create-verification-skill--pstack
   - falsify-first--pstack
