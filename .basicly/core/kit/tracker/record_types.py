@@ -56,6 +56,16 @@ def refuse_type(value: object) -> None:
     raise RefusedTypeError(f"{value!r} is not a record type; use one of {', '.join(RECORD_TYPES)}")
 
 
+def refuse_untyped(fields: Mapping[str, object], command: str) -> None:
+
+    if TYPE_FIELD in fields:
+        return
+    raise RefusedTypeError(
+        f"{command} needs the record type: run it again with --field {TYPE_FIELD}=TYPE, "
+        f"where TYPE is one of {', '.join(RECORD_TYPES)}"
+    )
+
+
 def _a(kind: str) -> str:
     return f"an {kind}" if kind[:1] in "aeiou" else f"a {kind}"
 

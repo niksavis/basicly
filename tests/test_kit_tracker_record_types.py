@@ -1,7 +1,9 @@
 from __future__ import annotations
 
 import importlib.util
+import json
 import os
+import subprocess  # nosec B404
 import sys
 from pathlib import Path
 from typing import Any
@@ -94,6 +96,39 @@ def test_a_record_without_a_type_is_not_held_to_the_hierarchy(tmp_path: Path) ->
     child = _child(ledger, parent, "task")
 
     assert child.startswith(parent + ".")
+
+
+def _cli(cwd: Path, *argv: str) -> tuple[int, dict[str, Any]]:
+
+    done = subprocess.run(
+        [sys.executable, str(KIT_DIR / "cli.py"), *argv],
+        cwd=cwd,
+        capture_output=True,
+        text=True,
+        check=False,
+        env={**os.environ, "BASICLY_TRACKER_SESSION": "record-types-test"},
+    )
+    return done.returncode, json.loads(done.stdout)
+
+
+@pytest.mark.parametrize("verb", ["create", "child"])
+def test_the_create_and_child_commands_refuse_a_record_without_a_type(
+    tmp_path: Path, verb: str
+) -> None:
+
+    ledger = tmp_path / "ledger"
+    parent = _root(ledger, "parent", "feature")
+    target = [str(ledger), "--prefix", "acme"] if verb == "create" else [str(ledger), parent]
+
+    code, report = _cli(tmp_path, verb, *target, "--title", "untyped")
+    typed, _ = _cli(tmp_path, verb, *target, "--title", "typed", "--field", "issue_type=task")
+
+    assert code == 1 and typed == 0
+    assert "--field issue_type=" in report["refused"]
+    assert sorted(state.fields["title"] for state in queries.folded(ledger).values()) == [
+        "parent",
+        "typed",
+    ]
 
 
 def test_a_legacy_link_still_folds_and_a_new_one_is_refused(tmp_path: Path) -> None:

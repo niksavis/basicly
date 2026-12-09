@@ -39,6 +39,7 @@ ledger_keys = _load("ledger_keys.py", "basicly_tracker_kit_ledger_keys")
 shaping = _load("shaping.py", "basicly_tracker_kit_shaping")
 record_view = _load("record_view.py", "basicly_tracker_kit_record_view")
 fields = _load("fields.py", "basicly_tracker_kit_fields")
+record_types = _load("record_types.py", "basicly_tracker_kit_record_types")
 cli_fields = _load("cli_fields.py", "basicly_tracker_kit_cli_fields")
 vault_migration_cli = _load("vault_migration_cli.py", "basicly_tracker_kit_vault_migration_cli")
 arguments = _load("arguments.py", "basicly_tracker_kit_arguments")
@@ -83,7 +84,8 @@ _fields = cli_fields.fields
 _shape_fields = cli_fields.shape_fields
 
 
-def _minting(fields: dict[str, object]) -> dict[str, object]:
+def _minting(fields: dict[str, object], command: str) -> dict[str, object]:
+    record_types.refuse_untyped(fields, command)
     fields.setdefault(shaping.SHAPED_UNDER_FIELD, shaping.SHAPING_RULE)
     return fields
 
@@ -98,7 +100,7 @@ _WRITES: dict[str, Callable[[argparse.Namespace, Any], Sequence[Any]]] = {
     "child": lambda a, c: commands.create_child(
         a.directory,
         a.parent,
-        _minting(_fields(a.title, a.field, a)),
+        _minting(_fields(a.title, a.field, a), "child"),
         status=a.status,
         context=c,
     ),
@@ -308,7 +310,7 @@ def _run_command(
     if args.command == "create":
         written = create_record(
             args.directory,
-            _minting(_fields(args.title, args.field, args)),
+            _minting(_fields(args.title, args.field, args), "create"),
             prefix=settings.create_prefix(args.directory, args.prefix),
             status=args.status,
             context=context,
