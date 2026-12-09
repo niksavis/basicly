@@ -42,6 +42,21 @@ def test_a_changed_count_is_reported_by_its_documented_line() -> None:
     assert walk.mismatch(documented, OBSERVED) == documented.splitlines()[0]
 
 
+ROUTING = "catalog lint: routing: rank-1 rate 126/140 = 90.0% (no floor declared)\n"
+
+
+def test_a_documented_routing_rate_matches_another_measured_rate() -> None:
+    observed = "catalog lint: routing: rank-1 rate 131/146 = 89.7% (no floor declared)\n"
+
+    assert walk.mismatch(ROUTING, observed) is None
+
+
+def test_a_missing_routing_line_is_reported_by_its_documented_line() -> None:
+    observed = "catalog lint: OK\n"
+
+    assert walk.mismatch(ROUTING, observed) == ROUTING.rstrip()
+
+
 def test_a_walk_step_finds_the_walk_wheel_shim_first_on_path(tmp_path: Path) -> None:
     repo = tmp_path / "myrepo"
     repo.mkdir()

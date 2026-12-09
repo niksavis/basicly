@@ -18,6 +18,7 @@ CREATE_FILE = re.compile(r"create `([^`]+)` with:\s*$")
 CREATED = re.compile(r"^created: (\S+)$", re.MULTILINE)
 SHA = re.compile(r"(?=[0-9a-f]*\d)[0-9a-f]{7,40}")
 SECONDS = re.compile(r"\d+(?:\.\d+)?s\b")
+RATE = re.compile(r"\d+/\d+ = \d+(?:\.\d+)?%")
 TIMINGS = re.compile(r"\((?:\w+ \d+(?:\.\d+)?s(?:, )?)+\)")
 REPO = "myrepo"
 
@@ -56,6 +57,7 @@ def pattern(expected: str) -> re.Pattern[str]:
         r"\.\.\.",
         r"/path/to/\S*?(?=\s|$)",
         TIMINGS.pattern,
+        RATE.pattern,
         SHA.pattern,
         SECONDS.pattern,
     )
@@ -66,6 +68,8 @@ def pattern(expected: str) -> re.Pattern[str]:
             continue
         if part == "..." or part.startswith("/path/to/") or TIMINGS.fullmatch(part):
             regex += ".*"
+        elif RATE.fullmatch(part):
+            regex += RATE.pattern
         elif SHA.fullmatch(part):
             regex += "[0-9a-f]{7,40}"
         elif SECONDS.fullmatch(part):
