@@ -28,7 +28,7 @@ from tests.orch_overseer_fake import (
     store,
 )
 
-HANDOVER = "dev-j6oqo#ev-3601eb651d"
+HANDOVER = "proj-1#ev-3601eb651d"
 DONE = r"needs --handover RECORD#ev-ID.*send your done message"
 
 
@@ -227,7 +227,7 @@ def test_a_released_overseer_is_refused_at_its_next_tool_call(workspace: Path) -
     assert seat(workspace)["handover"] == HANDOVER
 
 
-@pytest.mark.parametrize("given", ["", "dev-j6oqo", "ev-3601eb651d", "dev-j6oqo#ev-xyz", "x; rm"])
+@pytest.mark.parametrize("given", ["", "proj-1", "ev-3601eb651d", "proj-1#ev-xyz", "x; rm"])
 def test_release_without_a_handover_event_id_is_refused_and_keeps_the_seat(
     workspace: Path, given: str
 ) -> None:
