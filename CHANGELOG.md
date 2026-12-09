@@ -6,7 +6,19 @@ to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## v0.69.1 - 2026-12-09
+
+Delta: v0.69.0..v0.69.1
+
 This release keeps a merged lane whose own commits name an open record: the post-merge prune reads the record ids in the subjects of the lane's own commits, so a lane whose name lacks its record id is no longer removed while that record is open (basicly-29vozw9). The find-skills skill now carries a stored clean-room scan, so 9 pairs remain frozen (basicly-a2b7awy).
+
+### Changed
+
+- **The find-skills skill now carries a stored clean-room scan.** Its search examples were rewritten with new requests, a made-up sample result and a new word list, since they shared runs of words with the pinned upstream. It passes the similarity scan and left the frozen list (basicly-a2b7awy).
+
+### Fixed
+
+- The post-merge lane prune keeps a merged, clean lane when a subject of its own commits names an open record, so a lane named without its record id (for example `kit-0690` with commits for `dev-0vqd86`) is no longer removed while that record is open (basicly-29vozw9).
 
 ## v0.69.0 - 2026-12-09
 

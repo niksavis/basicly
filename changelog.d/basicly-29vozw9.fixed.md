@@ -1,1 +1,0 @@
-- The post-merge lane prune keeps a merged, clean lane when a subject of its own commits names an open record, so a lane named without its record id (for example `kit-0690` with commits for `dev-0vqd86`) is no longer removed while that record is open (basicly-29vozw9).
