@@ -1,0 +1,109 @@
+from __future__ import annotations
+
+import os
+import shutil
+import subprocess
+import sys
+from pathlib import Path
+
+from basicly import lane_prune, worktree
+from tests.lane_prune_fixture import git, make_repo, no_records
+
+HOOK = Path(__file__).resolve().parent.parent / ".basicly/core/hooks/lane-cleanup.py"
+ENV: dict[str, str] = {}
+
+
+def test_a_locked_worktree_is_kept(tmp_path: Path) -> None:
+    repo = make_repo(tmp_path)
+    path = repo.lane("y1-locked")
+    repo.land("y1-locked")
+    repo.pull()
+    git(repo.main, "worktree", "lock", str(path))
+
+    lines = lane_prune.prune(repo.main, ENV, records=no_records)
+
+    assert lines == [
+        "lane cleanup: kept y1-locked: a live session works in it: the worktree is locked"
+    ]
+
+
+def test_a_fresh_empty_lane_is_kept(tmp_path: Path) -> None:
+    repo = make_repo(tmp_path)
+    path = repo.lane("y2-fresh", commits=0)
+
+    lines = lane_prune.prune(repo.main, ENV, records=no_records)
+
+    assert lines == ["lane cleanup: kept y2-fresh: no commits of its own yet"]
+    assert path.exists()
+
+
+def test_a_landed_lane_with_one_more_unpushed_commit_is_kept(tmp_path: Path) -> None:
+    repo = make_repo(tmp_path)
+    path = repo.lane("y3-more")
+    repo.land("y3-more")
+    repo.pull()
+    (path / "late.txt").write_text("late\n", encoding="utf-8")
+    git(path, "add", ".")
+    git(path, "commit", "-q", "-m", "late")
+
+    lines = lane_prune.prune(repo.main, ENV, records=no_records)
+
+    assert lines == ["lane cleanup: kept y3-more: not merged into origin/main"]
+
+
+def test_a_run_inside_a_lane_changes_nothing(tmp_path: Path) -> None:
+    repo = make_repo(tmp_path)
+    path = repo.lane("y4-here")
+    repo.land("y4-here")
+    repo.pull()
+
+    assert lane_prune.prune(path, ENV, records=no_records) == []
+    assert path.exists()
+
+
+def test_a_lane_record_matches_by_binding_or_id_start_only() -> None:
+    lane = worktree.Session(
+        "3cy6wa0-65739-finish", "harness/3cy6wa0-65739-finish", "main", "", "", ""
+    )
+    ids = ["acme-3cy6wa0", "acme-3cy6wa0.65739", "acme-finish"]
+
+    assert lane_prune.lane_record(lane, {}, ids) == "acme-3cy6wa0"
+    assert lane_prune.lane_record(lane, {lane.branch: "acme-b1"}, ids) == "acme-b1"
+    assert lane_prune.lane_record(lane, {}, ["acme-6573", "acme-finish"]) == ""
+
+
+def test_the_post_merge_hook_removes_a_merged_lane_on_git_pull(tmp_path: Path) -> None:
+    repo = make_repo(tmp_path)
+    path = repo.lane("y5-hook")
+    repo.land("y5-hook")
+    hook = repo.main / ".git" / "hooks" / "post-merge"
+    hook.write_text(f"#!/bin/sh\nexec '{sys.executable}' '{HOOK}'\n", encoding="utf-8")
+    hook.chmod(0o755)
+    engine = shutil.which("basicly")
+    assert engine, "the test needs the basicly engine on PATH"
+    env = {**os.environ, "PATH": f"{Path(engine).parent}{os.pathsep}{os.environ['PATH']}"}
+
+    done = subprocess.run(
+        ["git", "pull", "--ff-only"],
+        cwd=repo.main,
+        env=env,
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+
+    assert done.returncode == 0, done.stderr
+    assert "lane cleanup: removed y5-hook" in done.stdout + done.stderr
+    assert not path.exists()
+
+
+def test_session_start_pulls_a_clean_main_and_prunes(tmp_path: Path) -> None:
+    repo = make_repo(tmp_path)
+    path = repo.lane("y6-start")
+    repo.land("y6-start")
+
+    lines = lane_prune.session_start(repo.main, ENV)
+
+    assert git(repo.main, "rev-parse", "HEAD") == git(repo.main, "rev-parse", "origin/main")
+    assert lines == ["lane cleanup: removed y6-start (merged, clean, no record found)"]
+    assert not path.exists()

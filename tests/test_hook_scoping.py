@@ -98,6 +98,7 @@ def test_manifest_lists_every_catalog_hook() -> None:
         "session-start",
         "session-start-copilot",
         "tracker-fold",
+        "lane-cleanup",
         "tier-injection",
         "protect-generated-codex",
         "session-start-codex",

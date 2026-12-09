@@ -257,7 +257,9 @@ def _kept_for_content(main: Path, branch: str, base: str | None, detail: str) ->
     )
 
 
-def _reclaim_branch(main: Path, branch: str, base: str | None, *, force: bool) -> str:
+def _reclaim_branch(
+    main: Path, branch: str, base: str | None, *, force: bool, purge: bool = True
+) -> str:
 
     deleted = git(["branch", "-D" if force else "-d", branch], cwd=main, check=False)
     if deleted.returncode == 0:
@@ -266,7 +268,7 @@ def _reclaim_branch(main: Path, branch: str, base: str | None, *, force: bool) -
     if absent.returncode == 1:
         return ""
     detail = (deleted.stderr or deleted.stdout).strip()
-    if force:
+    if force or not purge:
         return f"git refused to delete it: {detail}"
     return _kept_for_content(main, branch, base, detail)
 
@@ -366,6 +368,7 @@ def cleanup(
     force: bool = False,
     repo_root: Path | str | None = None,
     missing_ok: bool = False,
+    local_only: bool = False,
 ) -> None:
 
     main = main_checkout(repo_root)
@@ -400,14 +403,17 @@ def cleanup(
 
     record = load_session(name, main)
     kept = (
-        _reclaim_branch(main, branch, record.base if record else None, force=force)
+        _reclaim_branch(
+            main, branch, record.base if record else None, force=force, purge=not local_only
+        )
         if branch
         else ""
     )
 
-    if not kept and branch:
+    if not kept and branch and not local_only:
         kept = remote_branches.reclaim(main, branch, record, unlanded_paths)
-    remote_branches.report_extras(main, name, record, list_sessions(main))
+    if not local_only:
+        remote_branches.report_extras(main, name, record, list_sessions(main))
     if not kept:
         session_file(name, main).unlink(missing_ok=True)
         print(f"Cleaned up worktree {name!r} (worktree + branch + metadata).")

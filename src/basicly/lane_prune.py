@@ -1,0 +1,145 @@
+from __future__ import annotations
+
+import argparse
+import subprocess  # nosec B404
+from collections.abc import Callable, Mapping
+from pathlib import Path
+
+from . import own_cleanup, worktree
+from .checkout import git, run
+
+REMOTE = "origin"
+PULL_TIMEOUT_S = 60
+PREFIX = "lane cleanup"
+FAILURES = (SystemExit, OSError, ValueError, RuntimeError, subprocess.SubprocessError)
+
+type Cleanup = Callable[..., None]
+type Records = Callable[[Path], tuple[dict[str, str], tuple[tuple[str, str], ...]]]
+
+
+def _out(args: list[str], cwd: Path) -> tuple[int, str]:
+    done = git(args, cwd=cwd, check=False)
+    return done.returncode, (done.stdout or "").strip()
+
+
+def in_main(cwd: Path) -> bool:
+    own = _out(["rev-parse", "--path-format=absolute", "--git-dir"], cwd)
+    common = _out(["rev-parse", "--path-format=absolute", "--git-common-dir"], cwd)
+    return own[0] == 0 and common[0] == 0 and Path(own[1]) == Path(common[1])
+
+
+def default_ref(main: Path) -> str:
+    code, ref = _out(["symbolic-ref", "--quiet", f"refs/remotes/{REMOTE}/HEAD"], main)
+    ref = ref if code == 0 and ref else f"refs/remotes/{REMOTE}/main"
+    found, _ = _out(["rev-parse", "--verify", "--quiet", ref], main)
+    return ref if found == 0 else ""
+
+
+def git_reason(main: Path, lane: worktree.Session, ref: str, chain: set[str], live: str) -> str:
+    head = own_cleanup.branch_head(main, lane.branch)
+    if not head:
+        return f"no local branch {lane.branch}"
+    merged, _ = _out(["merge-base", "--is-ancestor", head, ref], main)
+    if merged != 0:
+        return f"not merged into {ref.removeprefix('refs/remotes/')}"
+    if head in chain:
+        return "no commits of its own yet"
+    return live or own_cleanup.clean(lane.path)
+
+
+def lane_record(lane: worktree.Session, bound: Mapping[str, str], ids: list[str]) -> str:
+    found = bound.get(lane.name) or bound.get(lane.branch)
+    if found:
+        return found
+    for ident in ids:
+        core = ident.split("-", 1)[-1]
+        for form in {core.replace(".", "-"), core.replace(".", "")}:
+            if form and (lane.name == form or lane.name.startswith(f"{form}-")):
+                return ident
+    return ""
+
+
+def prune(
+    main: Path,
+    environ: Mapping[str, str],
+    cleanup: Cleanup = worktree.cleanup,
+    records: Records = own_cleanup.open_records,
+) -> list[str]:
+    if not in_main(main):
+        return []
+    lanes = [s for s in worktree.list_sessions(main) if s.branch.startswith(worktree.BRANCH_PREFIX)]
+    if not lanes:
+        return []
+    ref = default_ref(main)
+    if not ref:
+        return [f"{PREFIX}: skipped, no {REMOTE} default branch to compare with"]
+    _, chain_text = _out(["rev-list", "--first-parent", ref], main)
+    chain = set(chain_text.split())
+    ctx = own_cleanup.Context(main, "", "", live=own_cleanup.live_sessions(main, environ))
+    lines: list[str] = []
+    survivors: list[worktree.Session] = []
+    for lane in lanes:
+        reason = git_reason(main, lane, ref, chain, own_cleanup.live(ctx, lane))
+        if reason:
+            lines.append(f"{PREFIX}: kept {lane.name}: {reason}")
+        else:
+            survivors.append(lane)
+    if not survivors:
+        return lines
+    try:
+        bound, texts = records(main)
+    except FAILURES as exc:
+        return [*lines, *(f"{PREFIX}: kept {s.name}: tracker not read: {exc}" for s in survivors)]
+    ids = [ident for ident, _ in texts]
+    for lane in survivors:
+        record = lane_record(lane, bound, ids)
+        if record:
+            lines.append(f"{PREFIX}: kept {lane.name}: its record {record} is open")
+            continue
+        try:
+            cleanup(lane.name, force=False, repo_root=main, local_only=True)
+        except FAILURES as exc:
+            lines.append(f"{PREFIX}: kept {lane.name}: cleanup refused: {exc}")
+            continue
+        lines.append(f"{PREFIX}: removed {lane.name} (merged, clean, no record found)")
+    return lines
+
+
+def pull_main(main: Path) -> str:
+    ref = default_ref(main) if in_main(main) else ""
+    if not ref:
+        return ""
+    branch = ref.removeprefix(f"refs/remotes/{REMOTE}/")
+    code, current = _out(["branch", "--show-current"], main)
+    if code != 0 or current != branch:
+        return f"main: pull skipped, the main checkout is not on {branch}"
+    code, dirty = _out(["status", "--porcelain", "--untracked-files=no"], main)
+    if code != 0 or dirty:
+        return "main: pull skipped, the main checkout has uncommitted changes"
+    try:
+        done = run(
+            ["git", "pull", "--ff-only", "--quiet"], cwd=main, check=False, timeout=PULL_TIMEOUT_S
+        )
+    except subprocess.SubprocessError as exc:
+        return f"main: pull skipped: {exc}"
+    if done.returncode != 0:
+        return f"main: pull --ff-only refused: {(done.stderr or done.stdout).strip()[:200]}"
+    return ""
+
+
+def session_start(main: Path, environ: Mapping[str, str]) -> list[str]:
+    pulled = pull_main(main)
+    return [line for line in (pulled, *prune(main, environ)) if line]
+
+
+def add_parser(worktree_sub: argparse._SubParsersAction) -> None:
+    worktree_sub.add_parser(
+        "prune-merged",
+        help="Remove merged, clean lanes of no open record from the main checkout, local only",
+    )
+
+
+def cmd_prune(_args: argparse.Namespace, main: Path, environ: Mapping[str, str]) -> int:
+    for line in prune(main, environ):
+        print(line)
+    return 0

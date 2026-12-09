@@ -47,6 +47,7 @@ from . import (
     kit_load,
     lane_log,
     lane_owner,
+    lane_prune,
     lane_split,
     lefthook_binary,
     lefthook_config,
@@ -1135,6 +1136,8 @@ def _engine_gap(repo_root: Path) -> str | None:
 def cmd_session_start(args: argparse.Namespace) -> int:
 
     repo_root = _repo_root()
+    for line in [] if args.json else lane_prune.session_start(repo_root, os.environ):
+        ui.say(line)
     try:
         tracker_agent.memory_environment(repo_root, owned_store.packaged_kit_dir(), os.environ)
     except (ValueError, OSError, subprocess.SubprocessError) as exc:
@@ -4798,6 +4801,7 @@ def cmd_worktree(args: argparse.Namespace) -> int:
         "list": _cmd_worktree_list,
         "bg-isolation": _cmd_worktree_bg_isolation,
         "merge": _cmd_worktree_merge,
+        "prune-merged": lambda a: lane_prune.cmd_prune(a, _repo_root(), os.environ),
     }
     return _dispatch(args, "worktree_command", handlers, group="worktree")
 
@@ -5090,6 +5094,7 @@ def _add_worktree_parser(subparsers: argparse._SubParsersAction) -> None:
         help="Delete the branch even if it is not fully merged",
     )
     worktree_sub.add_parser("list", help="List worktree sessions (marks stale ones)")
+    lane_prune.add_parser(worktree_sub)
     wt_bg = worktree_sub.add_parser(
         "bg-isolation",
         help="Set Claude's worktree.bgIsolation=none so the harness isolates itself",
