@@ -262,7 +262,9 @@ specification.
 
 The [one-tool experiment, round 1](../research/one-tool-round-1.md) and its JSON compare Bash only,
 Bash with Read and the default Claude Code toolbox on the trial scenarios (basicly-iv92y9e). It is
-evidence for the tool-set choice, not a specification.
+evidence for the tool-set choice, not a specification. [Round 2](../research/one-tool-round-2.md)
+adds five repetitions, the tool-definition share of the token gap and a migration recommendation
+(basicly-0rco7fd).
 
 **Three companion files sit beside the architecture document, and none is reference
 material.**
