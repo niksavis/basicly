@@ -52,6 +52,26 @@ def test_a_redirect_a_chain_or_a_prefix_still_reaches_the_env_refusal(command: s
     assert _refusal(command) is not None
 
 
+@pytest.mark.parametrize("command", ["cat .env*", "cat .e?v", "head sub/.env.[lp]*"])
+def test_a_glob_that_matches_an_env_file_is_refused(command: str) -> None:
+    assert _refusal(command) is not None
+
+
+@pytest.mark.parametrize("command", ["git show HEAD:.env", "git show main:sub/.env.local"])
+def test_a_git_revision_path_to_an_env_file_is_refused(command: str) -> None:
+    assert _refusal(command) is not None
+
+
+@pytest.mark.parametrize("command", ["cat .ENV", "cat sub/.Env.Local"])
+def test_an_env_file_name_in_any_case_is_refused(command: str) -> None:
+    assert _refusal(command) is not None
+
+
+@pytest.mark.parametrize("command", ["cat *", "rm *.pyc", "ls .env*", "git show HEAD:README.md"])
+def test_a_glob_or_revision_path_that_cannot_reach_an_env_file_is_allowed(command: str) -> None:
+    assert _refusal(command) is None
+
+
 def test_powershell_reading_an_env_file_is_refused() -> None:
     assert _refusal("Get-Content .env", tool="PowerShell") is not None
 

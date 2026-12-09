@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import fnmatch
 import os
 import re
 from pathlib import Path
@@ -84,7 +85,8 @@ CR_NAMING_HEADS = frozenset({"ls", "stat", "test", "[", "[["})
 CR_ASSIGNMENT = re.compile(r"^[A-Za-z_]\w*=")
 CR_REDIRECT = re.compile(r"^\d*<+")
 CR_HOME_FORMS = ("~/", "$HOME/", "${HOME}/")
-CR_ENV_FILE = re.compile(r"^\.env(\..+)?$")
+CR_ENV_FILE = re.compile(r"^\.env(\..+)?$", re.IGNORECASE)
+CR_ENV_SAMPLES = (".env", ".env.local")
 CR_ENV_ADVICE = (
     "a .env file holds secrets, and the Read and Edit deny rules for it do not bind a shell "
     "command. Do not read or write it from a session; ask the owner for the value you need."
@@ -128,11 +130,22 @@ def cr_named(tokens: list[str], home: str) -> str | None:
     return None
 
 
+def cr_env_name(word: str) -> str | None:
+    name = Path(CR_REDIRECT.sub("", word).lstrip(">")).name.rpartition(":")[2]
+    if CR_ENV_FILE.match(name):
+        return name
+    if name.startswith(".") and any(mark in name for mark in "*?["):
+        pattern = name.lower()
+        if any(fnmatch.fnmatchcase(sample, pattern) for sample in CR_ENV_SAMPLES):
+            return name
+    return None
+
+
 def cr_env_file(tokens: list[str]) -> str | None:
     for token in tokens[1:]:
         for word in (token, token.partition("=")[2]):
-            name = Path(CR_REDIRECT.sub("", word).lstrip(">")).name
-            if CR_ENV_FILE.match(name):
+            name = cr_env_name(word)
+            if name:
                 return name
     return None
 
