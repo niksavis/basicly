@@ -6,7 +6,35 @@ to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## v0.69.0 - 2026-12-09
+
+Delta: v0.68.1..v0.69.0
+
 This release removes merged lanes without an agent: after a pull moves main, a post-merge git hook and `basicly session start` remove each local lane that is merged, clean and held by no open record, and never force it (basicly-ras5uap). A stale clean-room scan now fails `basicly catalog lint`, the scan hash ignores line ends, and nine more catalog skills carry a stored scan (basicly-zejpfgx, basicly-eohs6tw, basicly-ip4g9jo, basicly-e04to87, basicly-hi6gg00, basicly-k8b7l8m). `orch pace` keeps its usage notes on this machine, and a tracker read waits up to 30 s for another session's write (basicly-6opyzp1, basicly-sduq53u).
+
+### Added
+
+- **Merged lanes are removed by a git hook, not by an agent.** After a pull moves main, the post-merge hook and `basicly session start` remove each lane that is merged into origin's default branch, clean, not live, held by no open record and has commits of its own. Removal is local only and never forced. Each kept lane gets one line (basicly-ras5uap).
+
+### Changed
+
+- **The blast-radius skill now carries a stored clean-room scan.** Five sentences of its skill text were reworded where they shared runs of words with the pinned upstream, so it passes the similarity scan and left the frozen list (basicly-e04to87).
+
+- **Five catalog skills now carry a stored clean-room scan, and the scan hash is stable across line ends.** decompose-plan, no-comments, python, session-finish and skill-creator passed the similarity scan and left the frozen list, which now holds 14 pairs. The scan hash reads CRLF as LF, so a Windows checkout does not make a stored scan stale (basicly-eohs6tw, basicly-kwel8f4).
+
+- **The correct skill now carries a stored clean-room scan.** Its instructions were reworded where they shared runs of words with the pinned upstream, and it now says "kind" of mistake throughout. It passes the similarity scan and left the frozen list (basicly-hi6gg00).
+
+- **The best-practices-audit skill now carries a stored clean-room scan.** Its prose-audit reference was reworded where it shared runs of words with the pinned upstream, so it passes the similarity scan and left the frozen list, which now holds 13 pairs (basicly-ip4g9jo).
+
+- **The create-verification-skill skill now carries a stored clean-room scan.** Its text and its formal verification reference are rewritten, and its example map uses a new made-up app, Pantry. It passes the similarity scan and left the frozen list (basicly-k8b7l8m).
+
+- **A stale clean-room scan now fails `basicly catalog lint`.** The scan script's `--json` output holds `target_sha256`, a hash of the scanned skill folder. The gate recomputes it and refuses a scan with no hash or a hash that no longer matches, so a skill edited after its scan must be scanned again (basicly-zejpfgx).
+
+### Fixed
+
+- `orch pace` keeps the `[pace start]` and `[pace done]` usage notes in the local orch state folder (`pace-notes.jsonl`), not as tracker comments, so usage numbers stay on this machine. `orch pace import` copies the old notes from the tracker once, read-only, so the cost table keeps its history (basicly-6opyzp1).
+
+- A tracker read waits up to 30 s, not 5 s, for the vault view lock that another session's write holds, so release-checks and the live-ledger tests no longer fail with LockUnavailableError while another session writes to the tracker (basicly-sduq53u).
 
 ## v0.68.1 - 2026-12-09
 
