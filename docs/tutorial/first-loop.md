@@ -140,7 +140,7 @@ basicly catalog lint
 
 ```text
 ...
-catalog lint: routing: rank-1 rate 121/133 = 91.0% (no floor declared)
+catalog lint: routing: rank-1 rate 126/140 = 90.0% (no floor declared)
 catalog lint: OK
 ```
 
