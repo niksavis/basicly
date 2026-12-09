@@ -53,7 +53,7 @@ def validate(row: Mapping[str, Any]) -> None:
             or not isinstance(value, (int, float))
             or not math.isfinite(value)
             or value < 0
-            or (key == "tokens" and not isinstance(value, int))
+            or (key == "tokens" and (not isinstance(value, int) or value == 0))
         ):
             raise ValueError(f"trial {row['id']} has invalid {key}")
 
