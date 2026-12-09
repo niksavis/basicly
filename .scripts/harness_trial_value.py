@@ -121,10 +121,10 @@ def pinned_basicly(environ: Mapping[str, str] = os.environ) -> None:
     tree, _, commit = environ.get("TRIAL_EXPECT_TREE", "").partition("@")
     git = ["git", "-C", tree]
     clean = {key: text for key, text in os.environ.items() if not key.startswith("GIT_")}
-    head = subprocess.run(
+    head = subprocess.run(  # nosec B603 - fixed git argv, no shell
         [*git, "rev-parse", "HEAD"], capture_output=True, text=True, check=False, env=clean
     )
-    dirty = subprocess.run(
+    dirty = subprocess.run(  # nosec B603 - fixed git argv, no shell
         [*git, "status", "--porcelain", "--untracked-files=no", "--", "src"],
         capture_output=True,
         text=True,
