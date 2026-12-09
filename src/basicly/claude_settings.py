@@ -391,6 +391,17 @@ def merge_agent_hooks(
     return merged
 
 
+TIER_SCRIPT = "kit/tier/claude_tier_hook.py"
+
+
+def _direct_tier_entries(section: dict, specs: list[HookSpec]) -> list[str]:
+    if not any(guard_dispatched(s) and s.script.endswith(TIER_SCRIPT) for s in specs):
+        return []
+    groups = section.get("PreToolUse", [])
+    found = any(_references_managed_script(g, {TIER_SCRIPT}) for g in groups)
+    return ["direct tier hook duplicates the guard; run basicly hooks-build"] if found else []
+
+
 def agent_hook_mismatches(repo_root: Path, specs: list[HookSpec], hooks_relpath: str) -> list[str]:
     settings = _load_settings(repo_root / CLAUDE_SETTINGS_PATH)
     section = settings.get(HOOKS_KEY, {})
@@ -410,6 +421,7 @@ def agent_hook_mismatches(repo_root: Path, specs: list[HookSpec], hooks_relpath:
             f"hook script {script} is missing"
             for script in sorted(missing_scripts(repo_root, settings, hooks_relpath) - current)
         ),
+        *_direct_tier_entries(section, specs),
     ]
 
 

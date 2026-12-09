@@ -1,0 +1,1 @@
+- The tier kit installer no longer writes a second Agent hook entry when the basicly guard already runs tier injection, so `basicly install` followed by `basicly hooks-build` leaves `.claude/settings.json` unchanged, and `basicly hooks-check` reports a direct tier entry beside the guard.
