@@ -119,7 +119,7 @@ The words mean:
 
 ## 6. Cost per item
 
-`orch pace note RECORD start` writes `[pace start] five_hour=P resets_at=T by=manual` on the record. `orch pace note RECORD done` writes `[pace done] five_hour=P resets_at=T change=C type=TYPE by=manual`. C is the percent change since the newest start note, or `unknown_crossed_reset` when a reset came between them. When an orchestrator store exists, both notes add `working_sessions=N` before `by=`, the count of live sessions in the state `working`.
+`orch pace note RECORD start` keeps `[pace start] five_hour=P resets_at=T by=manual` for the record in `pace-notes.jsonl` in the orchestrator store, never as a tracker comment, so usage numbers stay on this machine. `orch pace note RECORD done` keeps `[pace done] five_hour=P resets_at=T change=C type=TYPE by=manual`. C is the percent change since the newest start note, or `unknown_crossed_reset` when a reset came between them. When an orchestrator store exists, both notes add `working_sessions=N` before `by=`, the count of live sessions in the state `working`.
 
 The tools write the same notes by themselves:
 
@@ -127,7 +127,7 @@ The tools write the same notes by themselves:
 | --- | --- | --- |
 | a vault claim lands | the tracker kit (`vault_cli.py`) | `claim` |
 
-The claim calls `orch_state/note.py` in the orch kit with `pace="start"` or `pace="done"`. The note is written only when all of these hold: an orchestrator store and a session id exist, the repository has `.basicly-tracker.toml` (vault mode, so the note never changes tracked ledger files), and a fresh snapshot exists. Each tracker call has a 15-second limit. Any error skips the note and never changes the result of the claim. A consumer without the engine gets the claim note; it writes the done note with `orch pace note RECORD done`.
+The claim calls `orch_state/note.py` in the orch kit with `pace="start"` or `pace="done"`. The done note reads the record type from the tracker and writes nothing there. `orch pace import` copies old `[pace start]` and `[pace done]` tracker comments into the store once. It only reads the tracker, and a second run adds nothing. The note is written only when all of these hold: an orchestrator store and a session id exist, the repository has `.basicly-tracker.toml` (vault mode, so the note never changes tracked ledger files), and a fresh snapshot exists. Each tracker call has a 15-second limit. Any error skips the note and never changes the result of the claim. A consumer without the engine gets the claim note; it writes the done note with `orch pace note RECORD done`.
 
 An `Orchestrator context:` line shows the tokens that the live Orchestrator session read on its last turn, from the transcript that the session hook names. Above 150000 tokens it advises a handover. It says `unknown` after a compaction until the next turn, and when no transcript can be read (record `basicly-f3o1ler`).
 

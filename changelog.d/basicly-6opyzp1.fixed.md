@@ -1,0 +1,1 @@
+- `orch pace` keeps the `[pace start]` and `[pace done]` usage notes in the local orch state folder (`pace-notes.jsonl`), not as tracker comments, so usage numbers stay on this machine. `orch pace import` copies the old notes from the tracker once, read-only, so the cost table keeps its history (basicly-6opyzp1).

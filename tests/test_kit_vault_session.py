@@ -105,7 +105,7 @@ def test_the_fenced_cli_claim_takes_the_agent_session_when_no_tracker_session_is
     assert shown["slow"] == sorted(name for name in parts if timing[name] > 0.5)
 
 
-def test_a_cli_claim_queues_its_pace_start_note_for_the_next_share(
+def test_a_cli_claim_keeps_its_pace_start_note_off_the_tracker(
     tmp_path: Path, bare: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     repo = _seeded(tmp_path, bare)
@@ -130,8 +130,10 @@ def test_a_cli_claim_queues_its_pace_start_note_for_the_next_share(
     done = argparse.Namespace(record=repo.record, moment="done", by="landing")
 
     assert claimed.returncode == 0, claimed.stdout + claimed.stderr
-    assert len(queued) == 1 and queued[0].startswith("[pace start] five_hour=30.0 ")
-    assert shared == queued
+    assert queued == []
+    assert shared == []
+    kept = (tmp_path / "pace-notes.jsonl").read_text(encoding="utf-8")
+    assert '"text": "[pace start] five_hour=30.0 ' in kept
     assert "change=0.0" in pace_commands.note(done, repo.root, dict(os.environ), now, found)
 
 

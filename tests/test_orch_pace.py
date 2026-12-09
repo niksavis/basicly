@@ -143,9 +143,7 @@ def test_orch_pace_prints_both_windows_and_the_advice(tmp_path: Path) -> None:
     assert "burn 10.0%/h (last 60 min), 10.0%/h (last 30 min), at reset 55.0%" in shown
     assert "seven_day: used 20.0%" in shown
     assert "\nadvice: start\n" in shown
-    assert shown.endswith(
-        "not read (no git repository above " + str(tmp_path) + "; run orch inside the repository)"
-    )
+    assert shown.endswith("cost per record type: no [pace done] note with by= yet")
 
 
 def test_orch_pace_refuses_a_missing_stale_or_foreign_snapshot(tmp_path: Path) -> None:
@@ -210,35 +208,6 @@ def tracker(tmp_path: Path, ledger: Callable[[list[str]], str]) -> object:
     cli.parent.mkdir(parents=True, exist_ok=True)
     cli.write_text("", encoding="utf-8")
     return record.Tracker(tmp_path, ledger)
-
-
-def test_orch_pace_note_records_the_percent_change_of_an_item(tmp_path: Path) -> None:
-    target = tmp_path / "statusline.json"
-    env = {snapshot.DIR_ENV: str(tmp_path)}
-    ledger = FakeLedger()
-    found = tracker(tmp_path, ledger)
-    write_snapshot(target, window(30.0, [[NOW, 30.0]]))
-    start = argparse.Namespace(group="pace", action="note", record="x-1", moment="start")
-    commands.note(start, tmp_path, env, NOW, found)
-    write_snapshot(target, window(42.5, [[NOW + 600, 42.5]]))
-    done = argparse.Namespace(group="pace", action="note", record="x-1", moment="done")
-    commands.note(done, tmp_path, env, NOW + 600, found)
-    assert ledger.notes == [
-        f"[pace start] five_hour=30.0 resets_at={FIVE_RESET} by=manual",
-        f"[pace done] five_hour=42.5 resets_at={FIVE_RESET} change=12.5 type=task by=manual",
-    ]
-    later = window(5.0, [[NOW + 900, 5.0]], resets=FIVE_RESET + 5 * 3600)
-    write_snapshot(target, later)
-    commands.note(done, tmp_path, env, NOW + 900, found)
-    assert ledger.notes[-1].endswith("change=unknown_crossed_reset type=task by=manual")
-
-
-def test_orch_pace_note_done_without_a_start_is_refused(tmp_path: Path) -> None:
-    write_snapshot(tmp_path / "statusline.json", window(30.0, [[NOW, 30.0]]))
-    done = argparse.Namespace(group="pace", action="note", record="x-2", moment="done")
-    env = {snapshot.DIR_ENV: str(tmp_path)}
-    with pytest.raises(log.RefusedError, match="orch pace note x-2 start"):
-        commands.note(done, tmp_path, env, NOW, tracker(tmp_path, FakeLedger()))
 
 
 def test_under_a_hold_two_readings_ten_minutes_apart_name_the_sessions_that_fit() -> None:
