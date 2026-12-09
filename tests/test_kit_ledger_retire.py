@@ -88,3 +88,66 @@ def test_retire_refuses_an_archive_that_git_does_not_hold(
     assert "git does not hold" in json.loads(capsys.readouterr().out)["refused"]
     assert freeze.fingerprint(root / ARCHIVE) == before
     assert not freeze.retired(root / MARKER)
+
+
+@pytest.fixture
+def empty(tmp_path: Path, bare: Path, monkeypatch: pytest.MonkeyPatch) -> tuple[Path, Path]:
+    root = tmp_path / "project"
+    (root / ".basicly").mkdir(parents=True)
+    state = tmp_path / "state"
+    monkeypatch.setenv("BASICLY_TRACKER_STATE", str(state))
+    monkeypatch.setenv("BASICLY_TRACKER_SESSION", "freeze-control")
+    monkeypatch.delenv("CI", raising=False)
+    monkeypatch.delenv("BASICLY_TRACKER_EPHEMERAL", raising=False)
+    monkeypatch.chdir(root)
+    _git(root, "init", "-q", "-b", "main")
+    freeze.freeze(root / MARKER, str(bare), "demo", {})
+    _commit(root)
+    return root, state
+
+
+def test_retire_removes_the_empty_archive_of_a_project_that_began_on_the_vault(
+    empty: tuple[Path, Path], bare: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    root, state = empty
+    assert [p.name for p in (root / ARCHIVE).iterdir()] == [".keep"]
+    (root / ARCHIVE / ".events.lock").touch()
+    capsys.readouterr()
+
+    assert _move(root, state, bare, "--retire") == 0
+
+    report = json.loads(capsys.readouterr().out)
+    assert report["retired"] is True
+    assert report["events"] == 0
+    assert not (root / ARCHIVE).exists()
+    assert freeze.retired(root / MARKER)
+    assert json.loads((root / MARKER).read_text(encoding="utf-8"))["files"] == {}
+
+
+def test_retire_refuses_an_empty_archive_under_another_prefix(
+    empty: tuple[Path, Path], bare: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    root, state = empty
+    asked = ["--prefix", "other", "--vault", str(bare), "--state", str(state)]
+    capsys.readouterr()
+
+    assert cli.main(["migrate", str(root / MARKER), "--to-vault", "--retire", *asked]) != 0
+
+    assert "--prefix must name the vault prefix" in json.loads(capsys.readouterr().out)["refused"]
+    assert (root / ARCHIVE / ".keep").is_file()
+    assert not freeze.retired(root / MARKER)
+
+
+def test_retire_refuses_an_empty_marker_whose_archive_holds_another_file(
+    empty: tuple[Path, Path], bare: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    root, state = empty
+    (root / EXTRA).write_text("{}\n", encoding="utf-8")
+    _commit(root)
+    capsys.readouterr()
+
+    assert _move(root, state, bare, "--retire") != 0
+
+    assert "source holds no events" in json.loads(capsys.readouterr().out)["refused"]
+    assert (root / EXTRA).is_file()
+    assert not freeze.retired(root / MARKER)

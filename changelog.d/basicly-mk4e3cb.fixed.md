@@ -1,0 +1,1 @@
+- **`migrate --to-vault --retire` retires the empty archive of a project that began on the vault.** When the marker lists no files and the archive holds only `.keep`, the retire checks the vault configuration and removes the archive. It no longer refuses with "source holds no events". Any other archive still gets the full check against the vault (basicly-mk4e3cb).
