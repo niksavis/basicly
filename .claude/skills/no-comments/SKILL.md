@@ -65,11 +65,12 @@ The code is the only source of truth, so a change cannot leave a stale claim bes
   code, generated code and third-party code are examples. Write the rule code and that reason
   after the directive, as the rule "Keep each directive, with its code and a reason after it"
   asks.
-- **Turn a comment that says "do not change this" into a check.** Such a comment states a rule
-  that nothing checks. First learn why the code exists. Then write the cheapest check that
-  holds the rule: a type, a runtime check, a test or a lint. Then delete the comment. When
-  you cannot write the check now, delete the comment and record the rule as open work on the
-  tracker record.
+- **Turn a "do not change this" comment into a check.** Such a comment states a rule that no
+  tool checks. The rule "Put the fact where something checks it" applies to it. First learn why
+  the guarded code exists. Then write a check that fails by itself when someone breaks that
+  code. Choose the cheapest kind of check that works in this repository. Then delete the
+  comment. If you cannot build the check in this task, still delete the comment. Then record
+  the unchecked rule as open work on the tracker record.
 - **Fix the cause of the problem.** Do not add a guard that only hides the symptom. The
   defect stays in the code behind that guard.
 
