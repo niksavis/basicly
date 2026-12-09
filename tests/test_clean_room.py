@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import importlib.util
 import json
 import subprocess
 import sys
@@ -11,7 +12,7 @@ from basicly import clean_room
 
 REPO_ROOT = Path(__file__).parent.parent
 SCAN_SCRIPT = REPO_ROOT / ".basicly/core/skills/clean-room/scripts/similarity_scan.py"
-FROZEN_CEILING = 19
+FROZEN_CEILING = 14
 PASSING = {
     "threshold": {"max_run_words": 12, "shingle_words": 8, "max_share": 0.02},
     "passed": True,
@@ -149,3 +150,30 @@ def test_the_scan_script_and_the_gate_hash_a_skill_folder_alike(tmp_path: Path) 
         clean_room.folder_digest(folder)
     )
     assert clean_room.violations(tmp_path) == []
+
+
+def _load_scan_script():
+    spec = importlib.util.spec_from_file_location("clean_room_scan_under_test", SCAN_SCRIPT)
+    assert spec is not None
+    assert spec.loader is not None
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+def test_the_scan_script_and_the_gate_hash_the_same_file_suffixes() -> None:
+    assert _load_scan_script().TEXT_SUFFIXES == clean_room.TEXT_SUFFIXES
+
+
+def test_crlf_and_lf_line_ends_give_the_same_hash_in_the_script_and_the_gate(
+    tmp_path: Path,
+) -> None:
+    lf = tmp_path / "lf"
+    crlf = tmp_path / "crlf"
+    for folder, end in ((lf, "\n"), (crlf, "\r\n")):
+        folder.mkdir()
+        (folder / "skill.yaml").write_bytes(f"name: a{end}rule: b{end}".encode())
+    script = _load_scan_script()
+
+    assert clean_room.folder_digest(lf) == clean_room.folder_digest(crlf)
+    assert script.digest([lf]) == script.digest([crlf]) == clean_room.folder_digest(crlf)

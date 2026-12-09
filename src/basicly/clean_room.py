@@ -62,7 +62,8 @@ def folder_digest(folder: Path) -> str:
     found = (p for p in folder.rglob("*") if p.is_file() and p.suffix.lower() in TEXT_SUFFIXES)
     for path in sorted(found):
         name = path.relative_to(folder).as_posix()
-        hasher.update(name.encode("utf-8") + b"\0" + path.read_bytes() + b"\0")
+        body = path.read_bytes().replace(b"\r\n", b"\n")
+        hasher.update(name.encode("utf-8") + b"\0" + body + b"\0")
     return hasher.hexdigest()
 
 

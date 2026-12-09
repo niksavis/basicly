@@ -48,7 +48,8 @@ def digest(targets: list[Path]) -> str:
     for target in targets:
         for path in files([target]):
             name = path.name if target.is_file() else path.relative_to(target).as_posix()
-            hasher.update(name.encode("utf-8") + b"\0" + path.read_bytes() + b"\0")
+            body = path.read_bytes().replace(b"\r\n", b"\n")
+            hasher.update(name.encode("utf-8") + b"\0" + body + b"\0")
     return hasher.hexdigest()
 
 
