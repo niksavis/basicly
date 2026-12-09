@@ -12,7 +12,7 @@ from basicly import clean_room
 
 REPO_ROOT = Path(__file__).parent.parent
 SCAN_SCRIPT = REPO_ROOT / ".basicly/core/skills/clean-room/scripts/similarity_scan.py"
-FROZEN_CEILING = 10
+FROZEN_CEILING = 9
 PASSING = {
     "threshold": {"max_run_words": 12, "shingle_words": 8, "max_share": 0.02},
     "passed": True,
