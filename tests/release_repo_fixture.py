@@ -65,7 +65,8 @@ def seeded(tmp_path: Path) -> Path:
         "date = sys.argv[sys.argv.index('--date') + 1]\n"
         "from pathlib import Path\n"
         "p = Path('CHANGELOG.md')\n"
-        "p.write_text(p.read_text() + f'\\n## {tag} - {date}\\n')\n",
+        "head, mark, rest = p.read_text().partition('## [Unreleased]\\n')\n"
+        "p.write_text(head + mark + f'\\n## {tag} - {date}\\n' + rest)\n",
         encoding="utf-8",
     )
     (root / release.RELEASE_NOTES_SCRIPT).write_text("", encoding="utf-8")

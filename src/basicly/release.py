@@ -436,12 +436,10 @@ def blocking_reasons(repo_root: Path, plan: ReleasePlan, *, issue_id: str) -> tu
             f"unknown bead id {issue_id!r}: the committed ledger does not hold it — the "
             "tracker-commit-msg gate would reject the release commit"
         )
-    reasons.extend(_fragment_reasons(repo_root))
-    if (summary := _summary_missing(_changelog_lines(repo_root))) is not None:
-        reasons.append(summary)
-    reasons.extend(_release_note_reasons(repo_root))
+    if not _resuming(repo_root, plan):
+        reasons.extend(_cut_reasons(repo_root))
+        reasons.extend(lagging_pins(repo_root, plan.current_version))
     reasons.extend(stale_transcripts(repo_root, plan.version, plan.current_version))
-    reasons.extend(lagging_pins(repo_root, plan.current_version))
     if (macos := macos_gate.refusal(repo_root)) is not None:
         reasons.append(macos)
     if (proof := consumer_proof.open_issue_refusal(repo_root)) is not None:
@@ -449,6 +447,14 @@ def blocking_reasons(repo_root: Path, plan: ReleasePlan, *, issue_id: str) -> tu
     if (checked := release_checks.refusal(repo_root)) is not None:
         reasons.append(checked)
     return tuple(reasons)
+
+
+def _cut_reasons(repo_root: Path) -> list[str]:
+    reasons = list(_fragment_reasons(repo_root))
+    if (summary := _summary_missing(_changelog_lines(repo_root))) is not None:
+        reasons.append(summary)
+    reasons.extend(_release_note_reasons(repo_root))
+    return reasons
 
 
 def _version_reasons(repo_root: Path, plan: ReleasePlan) -> list[str]:

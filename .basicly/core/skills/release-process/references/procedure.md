@@ -49,7 +49,7 @@ Keep publication inside the version and scope the user requested.
 
 ### 6. Push and confirm
 
-Push the release branch, open a pull request and merge it once CI is green on its head. Then, on main after `git pull`, run the same command again. It tags the merge commit and prints the push:
+Push the release branch, open a pull request and merge it once CI is green on its head. Then, on main after `git pull`, run `uv run basicly release-checks` on the merge commit and the same release command again. The tag step skips the cut-only checks (notes, fragments and pins) and keeps the release-checks pass. It tags the merge commit and prints the push:
 
 ```sh
 uv run basicly release <version> --issue <record-id>
