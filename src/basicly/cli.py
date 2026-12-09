@@ -292,7 +292,7 @@ def _load_context(repo_root: Path, paths: ProjectPaths) -> tuple[list[Any], list
 
 
 def _budget_warnings(
-    targets: list[Target], item: PlannedOutput, content: str, repo_root: Path, feature: str
+    targets: list[Target], item: PlannedOutput, content: str, repo_root: Path, bare: str | None
 ) -> list[str]:
 
     out: list[str] = []
@@ -301,7 +301,8 @@ def _budget_warnings(
             continue
         where = item.output_path.relative_to(repo_root)
         measured = target.measure(content)
-        size_limit = target.max_size_warning + target.measure(feature)
+        growth = measured - target.measure(bare) if bare is not None else 0
+        size_limit = target.max_size_warning + growth
         if target.max_size_warning and measured > size_limit:
             out.append(f"Warning: {where} exceeds {size_limit} {target.max_size_unit} ({measured})")
         lines = content.count("\n") + 1
@@ -310,9 +311,9 @@ def _budget_warnings(
     return out
 
 
-def _feature_text(repo_root: Path, paths: ProjectPaths, item: PlannedOutput) -> str:
-    return instruction_limits.feature_text(
-        item, lambda one: _render_planned(repo_root, paths, one), __version__
+def _without_features(repo_root: Path, paths: ProjectPaths, item: PlannedOutput) -> str | None:
+    return instruction_limits.without_features(
+        item, lambda one: _render_planned(repo_root, paths, one)
     )
 
 
@@ -443,7 +444,7 @@ def cmd_build(args: argparse.Namespace) -> int:
             changed_count += 1
             ui.say(f"Wrote {item.output_path.relative_to(repo_root)}", style="ok")
         for line in _budget_warnings(
-            targets, item, content, repo_root, _feature_text(repo_root, paths, item)
+            targets, item, content, repo_root, _without_features(repo_root, paths, item)
         ):
             print(line, file=sys.stderr)
 
@@ -527,7 +528,7 @@ def cmd_check(_args: argparse.Namespace) -> int:
     for item in planned:
         content = _render_planned(repo_root, paths, item)
         for line in _budget_warnings(
-            targets, item, content, repo_root, _feature_text(repo_root, paths, item)
+            targets, item, content, repo_root, _without_features(repo_root, paths, item)
         ):
             print(line, file=sys.stderr)
         rel_path = item.output_path.relative_to(repo_root).as_posix()

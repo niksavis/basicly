@@ -101,3 +101,16 @@ def test_a_consumer_without_the_feature_sees_the_limits_unchanged() -> None:
     assert _breaches(*planned) == [
         "CLAUDE.md: the shared core is 4097 bytes, over the 4096-byte limit (core)"
     ]
+
+
+def test_the_file_limit_grows_by_exactly_the_bytes_the_feature_adds() -> None:
+    def headed(item: PlannedOutput) -> str:
+        return "## Rules\n" + "".join(fragment.body for fragment in item.fragments)
+
+    found = instruction_limits.breaches(
+        [_planned(_fragment("core", 6200), _fragment("session", 100, requires=("orchestration",)))],
+        headed,
+        VERSION,
+        lambda item: str(item.output_path),
+    )
+    assert "CLAUDE.md: the rendered file is 6309 bytes, over the 6244-byte limit" in found
