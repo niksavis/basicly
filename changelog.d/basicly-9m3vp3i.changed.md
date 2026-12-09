@@ -1,1 +1,0 @@
-- The `tired-engineer` output style follows the current Anthropic prompting guidance for Claude Fable 5.2: no hard sentence-length limit, a short paragraph for connected ideas, a one-line plan and updates in long work, and decision options that name the exact action.
