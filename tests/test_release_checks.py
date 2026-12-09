@@ -221,3 +221,64 @@ def test_a_release_with_a_broken_release_checks_result_exits_one_with_the_refusa
     assert code == 1
     assert "release-checks result for HEAD" in err and "is unreadable" in err
     assert "Traceback" not in err
+
+
+def _live_ledger_config(repo: Path) -> None:
+    config = repo / "basicly.toml"
+    before = config.read_text(encoding="utf-8") if config.exists() else ""
+    config.write_text(
+        before + f'\n[[verify.checks]]\nname = "{release_checks.LIVE_LEDGER}"\n'
+        'command = ["pytest", "-n", "{workers}", "-m", "live_ledger"]\n'
+        'modes = ["full"]\nlocal_only = true\ninputs = [".basicly/ledger/**"]\n',
+        encoding="utf-8",
+    )
+    _git(repo, "add", "-A")
+    _git(repo, "commit", "-m", "chore: declare the live-ledger tests")
+
+
+def _release_commit_after_a_ledger_change(repo: Path) -> None:
+    _live_ledger_config(repo)
+    (repo / ".basicly/ledger/extra.jsonl").write_text("x\n", encoding="utf-8")
+    _git(repo, "add", "-A")
+    _git(repo, "commit", "-m", "fix: a ledger change")
+    _git(repo, "tag", "-a", "v0.5.2", "-m", "v0.5.2")
+    (repo / "docs").mkdir(exist_ok=True)
+    (repo / "docs/notes.md").write_text("x\n", encoding="utf-8")
+    _git(repo, "add", "-A")
+    _git(repo, "commit", "-m", "docs: a change after the cut")
+
+
+def _live_line(repo: Path) -> str:
+    outcome = release_checks.run_checks(repo, lambda _argv, _cwd: 0)
+    return next(line for line in outcome.lines if line.startswith("live-ledger tests"))
+
+
+def test_release_checks_take_the_published_tag_as_base_and_not_an_unpushed_local_tag(
+    repo: Path,
+) -> None:
+    _release_commit_after_a_ledger_change(repo)
+
+    line = _live_line(repo)
+
+    assert line.startswith("live-ledger tests: run, ") and "since v0.5.1" in line
+
+
+def test_release_checks_take_a_tag_as_base_once_origin_publishes_it(repo: Path) -> None:
+    _release_commit_after_a_ledger_change(repo)
+    _git(repo, "push", "-q", "origin", "refs/tags/v0.5.2")
+
+    line = _live_line(repo)
+
+    assert line.startswith("live-ledger tests: skipped, ") and "since v0.5.2" in line
+
+
+def test_release_checks_count_every_input_as_changed_when_origin_cannot_be_read(
+    repo: Path, tmp_path: Path
+) -> None:
+    _release_commit_after_a_ledger_change(repo)
+    _git(repo, "push", "-q", "origin", "refs/tags/v0.5.2")
+    _git(repo, "remote", "set-url", "origin", str(tmp_path / "missing.git"))
+
+    line = _live_line(repo)
+
+    assert line.startswith("live-ledger tests: run, ") and "cannot read the tags of origin" in line

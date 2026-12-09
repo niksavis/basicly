@@ -11,6 +11,7 @@ from pathlib import Path
 from basicly.checkout import run as checkout_run
 from basicly.config import VerifyCheck, load_verify_config
 from basicly.hook_runtime import load
+from basicly.release_history import HistoryError, advertised, version_key
 
 LIVE_LEDGER = "pytest-live-ledger"
 WORKERS = "4"
@@ -53,13 +54,25 @@ def record_checks(checks: Sequence[VerifyCheck]) -> list[VerifyCheck]:
     ]
 
 
-def last_tag(root: Path) -> str:
-    found = _git(root, "describe", "--tags", "--abbrev=0", "--match", TAG_GLOB)
-    return found.strip() if found else ""
+def last_tag(root: Path) -> str | None:
+    try:
+        remote = advertised(root)
+    except HistoryError:
+        return None
+    listed = (_git(root, "tag", "--merged", "HEAD", "--list", TAG_GLOB) or "").split()
+    held = [
+        tag
+        for tag in listed
+        if tag in remote
+        and (_git(root, "rev-parse", f"{tag}^{{commit}}") or "").strip() == remote[tag]
+    ]
+    return max(held, key=version_key) if held else ""
 
 
 def live_ledger_reason(root: Path, check: VerifyCheck) -> tuple[bool, str]:
     tag = last_tag(root)
+    if tag is None:
+        return True, "cannot read the tags of origin, so every input counts as changed"
     if not tag:
         return True, "no release tag, so every input counts as changed"
     listed = _git(root, "diff", "--name-only", tag, "HEAD")
