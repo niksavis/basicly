@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+import subprocess
+import sys
 import time
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
@@ -54,3 +56,59 @@ def test_a_warm_pending_view_skips_the_projection_and_any_file_change_rebuilds_i
         stream.write("{}\n")
     vault_pending.present(reader, WANT, clock=time.time)
     assert _key(folder) != second
+
+
+EVENTS_PY = Path(str(vault_pending.__file__)).with_name("events.py")
+HOLDER = """
+import importlib.util, sys, time
+spec = importlib.util.spec_from_file_location("held_events", sys.argv[1])
+events = importlib.util.module_from_spec(spec)
+sys.modules["held_events"] = events
+spec.loader.exec_module(events)
+with events.LedgerLock(sys.argv[2]):
+    print("held", flush=True)
+    time.sleep(float(sys.argv[3]))
+"""
+
+
+def test_a_read_waits_for_a_view_lock_that_another_process_holds(
+    tmp_path: Path, bare: Path
+) -> None:
+    _push(tmp_path, bare, "m1", _carry(_record("acme-a1")))
+    reader, _state = _machine(tmp_path, bare, "reader")
+    folder = vault_pending.present(reader, WANT, clock=time.time)
+    holder = subprocess.Popen(
+        [sys.executable, "-c", HOLDER, str(EVENTS_PY), str(folder), "1.0"],
+        stdout=subprocess.PIPE,
+        text=True,
+    )
+    try:
+        assert holder.stdout is not None
+        assert holder.stdout.readline().strip() == "held"
+        started = time.monotonic()
+
+        assert vault_pending.present(reader, WANT, clock=time.time) == folder
+        assert time.monotonic() - started >= 0.5
+    finally:
+        holder.wait(timeout=30)
+
+
+def test_both_view_locks_wait_long_enough_for_a_tracker_write(
+    tmp_path: Path, bare: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    _push(tmp_path, bare, "m1", _carry(_record("acme-a1")))
+    reader, _state = _machine(tmp_path, bare, "reader")
+    waits: dict[str, float] = {}
+    real = vault_pending.events.LedgerLock
+
+    def recording(directory: Path | str, **options: Any) -> Any:
+        waits[Path(directory).name] = options.get("timeout_s", -1.0)
+        return real(directory, **options)
+
+    monkeypatch.setattr(vault_pending.events, "LedgerLock", recording)
+
+    folder = vault_pending.present(reader, WANT, clock=time.time)
+
+    view = vault_pending.vault_view.view_folder(reader, WANT).name
+    assert waits[folder.name] >= 30.0
+    assert waits[view] >= 30.0

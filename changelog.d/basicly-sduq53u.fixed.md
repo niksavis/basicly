@@ -1,0 +1,1 @@
+- A tracker read waits up to 30 s, not 5 s, for the vault view lock that another session's write holds, so release-checks and the live-ledger tests no longer fail with LockUnavailableError while another session writes to the tracker (basicly-sduq53u).
