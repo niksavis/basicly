@@ -1,1 +1,0 @@
-- **The find-skills skill now carries a stored clean-room scan.** Its search examples were rewritten with new requests, a made-up sample result and a new word list, since they shared runs of words with the pinned upstream. It passes the similarity scan and left the frozen list (basicly-a2b7awy).

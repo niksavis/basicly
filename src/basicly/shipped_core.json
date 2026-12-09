@@ -125,8 +125,36 @@
    "sha256:9ee4e512a6dd947643b646b1db2ad858c312df9b55179ddafd1f89a7c8c53583",
    "sha256:de093f0212c0e8c42ba744a7d63c4dcfc9364f99333831bd436818fa3ecc1ee6"
   ],
+  "clean-room/best-practices-audit--pstack.json": [
+   "sha256:b55ac61ea4e3dcd25bc9a7bcf081f14e63d442ffc0c3c981910a1170609b1847"
+  ],
+  "clean-room/blast-radius--pstack.json": [
+   "sha256:79a72dde993cec3376eaa445dc5e41096ac9ba191ee74c260f8714e9f6a24be2"
+  ],
+  "clean-room/correct--pstack.json": [
+   "sha256:eb04a696e0221a293fd302ee9f90ee4c48258171c5958e63c6bc41c3595cc68a"
+  ],
+  "clean-room/create-verification-skill--pstack.json": [
+   "sha256:414538c53b31fee69ba448e44c4c426096e06076fc278ed35fcf571c46314445"
+  ],
+  "clean-room/decompose-plan--pstack.json": [
+   "sha256:9de5a501a2a919879fb7661661566012c8b448a4d285135c34808528f744f6fe"
+  ],
   "clean-room/frozen.yaml": [
+   "sha256:cdb1a89977ef7f7c00ce1f9cb1be10cc1fbe63e00e4f42f09ff52c9da63d5091",
    "sha256:fc650f9b2633d24aa275c351a720a2e8b9f9a7e832012a5ec980d531b8e85da5"
+  ],
+  "clean-room/no-comments--pstack.json": [
+   "sha256:e285af3feb0b6955c7df0eb00ccf2cdb56956d03fa7e69154fd62c365d9ebfc1"
+  ],
+  "clean-room/python--pstack.json": [
+   "sha256:3499eeb08f054932c2316c19d6d4f0e41a0129e93ea6d0dda5230c630c335b9e"
+  ],
+  "clean-room/session-finish--pstack.json": [
+   "sha256:79d9040338241f829d431bfaa7d5aff94c8acb8fe1a1f7e1156b0763465f6772"
+  ],
+  "clean-room/skill-creator--pstack.json": [
+   "sha256:a75664686e8317b180750bf5ce06e564205cb74414e369dfe5fe321b50bf9e5a"
   ],
   "fragments/boundaries/ask-first.fragment.yaml": [
    "sha256:0d002bbb597194f950c0381c2f65172332de34beefa612490428a5124d5810e0"
@@ -432,6 +460,7 @@
    "sha256:d6e0b395e9df618d58ea1e4a070fe9998ae6a2cb50647b8a9b7c0ad0cda1f3cc",
    "sha256:eeda6f30a147f3fef121de1f18c25006c530b0b9ff14a45b3c6138460ea1b9f5",
    "sha256:f227efe16ea20f9637a6654b2d356be5db2c211cc5025bee3b7b4c94c68533a7",
+   "sha256:fbedc97d48ca85612b83227a625055e53cf93fc9d5d13db5769c206064a2963f",
    "sha256:fcdf8c6a8e50ae5747e68afb127a519e28465f87462f35c3c249ae497b1dc7cb"
   ],
   "hooks/affected_checks.py": [
@@ -662,6 +691,7 @@
    "sha256:927f7d43faf5581d6ac3d90fc86b3586ffa7a414c5779e30398b06239c673b15",
    "sha256:932a040498ad2fb1ff697ea7d6121f1d2d3b52b84891beff4fa423b2a9e6d0da",
    "sha256:95a9d5026741d00faec84ffbd2a116babd2ef49f59bfef973fb6c78b93c45b89",
+   "sha256:9ca95399f0425d318e3e19e8587f557d9e373d68ab5b1ad6fa8f367b99aa4fe4",
    "sha256:9ccb738feb7b611efb6c88c98d03edda09783ba536636a31d368378572eb2b05",
    "sha256:a20b3dd522481415448ba64cd604357028165812c58320e8275f2c46ba4bfe60",
    "sha256:b3bc85562b727da5ee324c6235b1940c8aa6ff539784e043e19c7c905367c841",
@@ -700,6 +730,9 @@
    "sha256:b5029021520d5c2cfcbcbac1f71d680b7d80538df1c92d6b48d435fd6a5b586d",
    "sha256:d0e0361c85075b31bdc7d59bb745b171016073ce446365efb073debafc8e4ce2",
    "sha256:d7456fa9da614120ad0642e1c711dc684ddad9232cef5bcbf0256fb2773e8d55"
+  ],
+  "hooks/lane-cleanup.py": [
+   "sha256:df09adb1717f518b72379651b2d6e7cdb001f18d5a65cdad436e10ac46ca0e9c"
   ],
   "hooks/lefthook-guard.py": [
    "sha256:35c8e47d9a76d7c6eb57d9f0fbbca62227958be3110e9d8264876666ff78cf53"
@@ -1126,6 +1159,7 @@
   ],
   "kit/orch/orch_pace/commands.py": [
    "sha256:0bfe05a1d908dc1b660adfa06fe7603c16d899ac8d99a4284a5833f2a822a19d",
+   "sha256:156a3384eafbc0ec1cee7c9f917cf25cc2da9d0a4cfcfffd96b034fed250091f",
    "sha256:170ed826631c05445f9f0105608bfd59810080e12d4721cb0453cc7579b5a3dc",
    "sha256:54fb1ff7887bede5e2563c1a1697088f8828d127230f49fd13418285493dd8ac",
    "sha256:75e99c782dd06ae7803ca8863b1c973a550664c76a70bfdd79a73c338c892a63",
@@ -1140,7 +1174,11 @@
   ],
   "kit/orch/orch_pace/costs.py": [
    "sha256:07774dd43770c55876603d07589d910c227503c3384e0c5d3fb1e2ddabca93d2",
-   "sha256:4ead7848e08a3b8a70f42d49f41810b7694c355657e46888c319578568eaf623"
+   "sha256:4ead7848e08a3b8a70f42d49f41810b7694c355657e46888c319578568eaf623",
+   "sha256:bc66f7cfeb54a1122ce4ecdfbfa26be33ec300824e69a05d8e84291d16b3fc8b"
+  ],
+  "kit/orch/orch_pace/pace_notes.py": [
+   "sha256:1ff6b0195d2dce0c3807f116d9d3f7c73d1571b4d5ab02a46bbd35050e85fed2"
   ],
   "kit/orch/orch_pace/plan.py": [
    "sha256:07373382063a30bc8fa735154db56b495d26e0fd938b121974fb106e6cc42005",
@@ -1152,7 +1190,8 @@
    "sha256:f46de1b573cbcdd97a490957855d7e955b3f4474b4ea86dc0bd1d527b5cc6d2e"
   ],
   "kit/orch/orch_pace/share.py": [
-   "sha256:13f7dc28e42180787e7bd1890a11f91bbc0ac0f954ff57a0efa3f5a2530ebd9b"
+   "sha256:13f7dc28e42180787e7bd1890a11f91bbc0ac0f954ff57a0efa3f5a2530ebd9b",
+   "sha256:7a27c8bf7418c2cef21f0b3e50a41d5380f9745c2e75e4a3a43e23b7c16d3dd7"
   ],
   "kit/orch/orch_pace/snapshot.py": [
    "sha256:9577bb2e2d7595a3c7d717cedc7b9e0672aea1312ecbbc49cc8750ef50d310ff",
@@ -1297,6 +1336,7 @@
   ],
   "kit/orch/orch_state/note.py": [
    "sha256:0c97500db659ee009d567ffa3babd146f54fb6f22e5bc668abfcc5b4f7d938fe",
+   "sha256:15dcc4b6688977932a2f4ec6fa9e762700070fa61c93b151bd2687d7f9562483",
    "sha256:164ace6798ab097a2e0ffcca3280f53cd028549fb1a29e03c42c195b4265c912",
    "sha256:18cf01114b1aa081eca0dcf92181f07caf682fe2444986113ee5f688f4bd7c48",
    "sha256:be8e2a644a7bfa88c11e32b43b89c1a0b4f6d35c4d707b090c64b5fd616d6f93"
@@ -1928,6 +1968,7 @@
    "sha256:8ec7c18c1ba9e42d23f3aedd7782fd80dc054c3ad61c727d86a0e3aeecb44d4a",
    "sha256:960a8be24dd2322820473be6a8faa07fbce936c137dcb5fb35932ab043fd88ac",
    "sha256:96c4de55c9c04bbdb06d2e64435fda93b0435c7fad9fab385133bbef813445fc",
+   "sha256:994a6994ddcef0e41ead37a06cde634be6f7454e7667ba5a246a549b8af64736",
    "sha256:9a57552e6981bcfb192c95165d1ae34e725b7a56c5f6dea9dd0b5b07b000e6d9",
    "sha256:9d224684ffac776c1102a5b29563826de952fadfda0d0186009ea1a44f2cb3bb",
    "sha256:9d9d2a8aabd754c1035f8be5571d92149c04c90019237733dd0dafbb84267d40",
@@ -2251,6 +2292,7 @@
   "kit/tracker/vault_pending.py": [
    "sha256:3132596fcf8249f373bacc06caa863c47a4d60452e307de6245aaec87e2d10f0",
    "sha256:3ff089c2a918ed5c2b226fe8960a013ed53984e61d351a8f1a4ff9c2a343c798",
+   "sha256:77fae69ec620200ffe8ff13e894d1cb34676014ce3090e0cd5b475185389c7ee",
    "sha256:e08ce62a3c03ea71436df42ea7aa58f6c0621db75f5fa999a39348e4ecb7193f",
    "sha256:f2386085b771b29dc9eb6ba045e115e05b5bbef658cea54114f67449d9e5fa33"
   ],
@@ -2309,6 +2351,7 @@
    "sha256:141f8ef6a8d4f0dd55b6bd8d4c1f25470b49bc67f9162dd3568378bddd1645fe",
    "sha256:205ee852dabade91a7161d55617b87d1ff9a614891bc400906409fd105f9baf9",
    "sha256:3a21ecbd92af3aa7fec9570c9041c31cf3f5bc35e253413a0e3e31f5a28d3f2d",
+   "sha256:c11dcac2236ceacae80d3a2e1285624c21b41221e55bc4d3893278d4b9b60ad9",
    "sha256:dabc303876657e0acbb1e9aafe149cb12e85bf70890555f2e038c86db68319ad"
   ],
   "kit/tracker/vault_write.py": [
@@ -2531,7 +2574,8 @@
    "sha256:eb9fbe0e1d99ac88b078f468fa8fcb18a41c1677e4fdc49d1cc980f73c23d4d2"
   ],
   "skills/best-practices-audit/references/prose-audit.md": [
-   "sha256:b5f4741921d099a6ebadb749546961cd749ca14461eb5e94a28b6cc8c2093c5d"
+   "sha256:b5f4741921d099a6ebadb749546961cd749ca14461eb5e94a28b6cc8c2093c5d",
+   "sha256:fd2212e76c6d4acedffccbf4a8d2dfcd600081c68b97c87555c6ef0f951fb528"
   ],
   "skills/best-practices-audit/scripts/fetch_docs.py": [
    "sha256:09b3ae21e0bf4ad4230d4d929653579d7690a522304dfbfdb92dc9c3d0e5b798",
@@ -2556,7 +2600,8 @@
   ],
   "skills/blast-radius/skill.yaml": [
    "sha256:a48e56d6b94878d0c29e5887f026942ac2ed66c2c6fed6e70465cfd14e6350de",
-   "sha256:ddcc08972769bd2637b0dcf0a19d1539226a9841c92e03826dca6160df7ebdb8"
+   "sha256:ddcc08972769bd2637b0dcf0a19d1539226a9841c92e03826dca6160df7ebdb8",
+   "sha256:e659652608d67a75fd715f5d42b24f181a5c96d7b252b3533b9982ffae5b96cb"
   ],
   "skills/catalog-authoring/evals.yaml": [
    "sha256:ab18f501528a3e3f302646fac16b911ccbe305058490665131cc3cfa4e276f5c",
@@ -2594,9 +2639,11 @@
    "sha256:b6f535097cfdb02e74853e926452e8914ca40a619df35d8193dc772fe5f4a08e"
   ],
   "skills/clean-room/scripts/similarity_scan.py": [
+   "sha256:1e19920e894bc7fdc579461cd9c6c3029c61b67d181df7bdb6c6c3eaa7a7a3d2",
    "sha256:ef92713e67be9e0eafbe0cb7e17fe331a11171cb60620dfb77da29592521f4f4"
   ],
   "skills/clean-room/skill.yaml": [
+   "sha256:b73c23eef75124eaa263858b4cacc835ad66e002f9e87c753b56bb71d5618f25",
    "sha256:ca47a8e121fb70cbdc23af0f611f9b0039faf8a138eb5d003e7abb02e2e1bf1a"
   ],
   "skills/cli-tools/evals.yaml": [
@@ -2741,6 +2788,7 @@
   ],
   "skills/correct/skill.yaml": [
    "sha256:1518e5697a906540562c4363d42e58ecd81dcb14e5023cb46edf7e1b1a3e746e",
+   "sha256:e3c0a8ee9e304fafbea0367300786d2c56cc5c3df87ff309f82066f2e93a5253",
    "sha256:f55af79e09a13dc478baca92995bd424a824929476ae9f030f99eba74fa25d90"
   ],
   "skills/council/assets/stances.md": [
@@ -2771,22 +2819,27 @@
   ],
   "skills/create-verification-skill/references/feature-create-note.md": [
    "sha256:a8cbacc63b5034ba9f76f91c1da9ca32c397a531b7fea9f72d883ace7672b36a",
-   "sha256:d03fd96b37e8af449e2b7a9bfaa07d77574ad1af6b0b526903fdc0ce8320ff81"
+   "sha256:d03fd96b37e8af449e2b7a9bfaa07d77574ad1af6b0b526903fdc0ce8320ff81",
+   "sha256:d12b671d527869d0c21af5fb10a4b3c6b42e1fb716336f5a55a3703f9ffd85aa"
   ],
   "skills/create-verification-skill/references/feature-map.md": [
    "sha256:572b7de29e12862d80726790a890b68153e2448b95281128072fd462d4672ef6",
-   "sha256:5c12a741ab26509fab5e4ab56d8d31d83dbe5be916a8b5299b42a25f46cc7ced"
+   "sha256:5c12a741ab26509fab5e4ab56d8d31d83dbe5be916a8b5299b42a25f46cc7ced",
+   "sha256:fbb4111353f8b8987f263ca3cf91d9ccff9f82fb59ea6bdee8ef71c6e00471be"
   ],
   "skills/create-verification-skill/references/feature-search.md": [
+   "sha256:2749300f4246ecd3e19d0388ce2b5597fb82aba284157c68de4cd6d4d0be8763",
    "sha256:ae8dbe41398735e1a49d48ff6884d8fdff4617a75896a535cdd1f924004534e0",
    "sha256:bdc156acaf0684592bd73be6d09414205209006ea78d35f54ff9f12abdf23b01"
   ],
   "skills/create-verification-skill/references/formal-verification.md": [
    "sha256:790de2cc71e12e372baae86163e921d35aebccdde96e68044501af03f08727ca",
+   "sha256:d182bf01076267e630dc2edfd7147d625fd63c3c25d9f6d00e729713d8f9c0b5",
    "sha256:e6a80089df9a76a6eef7af87fee8bf5671f15aed66b8b1d90fb1196045ff11b3"
   ],
   "skills/create-verification-skill/skill.yaml": [
    "sha256:29fe4e37743c66a6f8e83d681f116e1cf0fa168935eac0815b7bf7c84ad484a2",
+   "sha256:51131bbfe61bff85ebd45f4168248bf541261ce508364d398a0203853cb94859",
    "sha256:ae47bf6ad1ec59a79a76fbef040cd754d530f87f496fba5077bbfaccb746aaf5",
    "sha256:be93f504578e512c36e5503f5b14be5ba886ec465a3098a8004a9776870fdf56"
   ],
@@ -4124,6 +4177,7 @@
   "v0.66.0",
   "v0.67.0",
   "v0.68.0",
-  "v0.68.1"
+  "v0.68.1",
+  "v0.69.0"
  ]
 }
