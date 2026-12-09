@@ -1,0 +1,1 @@
+- **A stale clean-room scan now fails `basicly catalog lint`.** The scan script's `--json` output holds `target_sha256`, a hash of the scanned skill folder. The gate recomputes it and refuses a scan with no hash or a hash that no longer matches, so a skill edited after its scan must be scanned again (basicly-zejpfgx).

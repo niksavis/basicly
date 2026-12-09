@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import hashlib
 import json
 from pathlib import Path
 
@@ -16,6 +17,18 @@ SCAN_COMMAND = (
 MAX_RUN_WORDS = 12
 SHINGLE_WORDS = 8
 MAX_SHARE = 0.02
+TEXT_SUFFIXES = frozenset({
+    ".md",
+    ".py",
+    ".yaml",
+    ".yml",
+    ".html",
+    ".txt",
+    ".json",
+    ".js",
+    ".sh",
+    ".toml",
+})
 
 
 def scan_path(repo_root: Path, skill: str, source: str) -> Path:
@@ -44,6 +57,15 @@ def frozen(repo_root: Path) -> tuple[set[tuple[str, str]], list[str]]:
     return held, problems
 
 
+def folder_digest(folder: Path) -> str:
+    hasher = hashlib.sha256()
+    found = (p for p in folder.rglob("*") if p.is_file() and p.suffix.lower() in TEXT_SUFFIXES)
+    for path in sorted(found):
+        name = path.relative_to(folder).as_posix()
+        hasher.update(name.encode("utf-8") + b"\0" + path.read_bytes() + b"\0")
+    return hasher.hexdigest()
+
+
 def _number(value: object) -> float | None:
     if isinstance(value, bool) or not isinstance(value, int | float):
         return None
@@ -65,7 +87,7 @@ def _looser(limits: object) -> bool:
     )
 
 
-def _scan_problem(path: Path, repo_root: Path) -> str | None:
+def _scan_problem(path: Path, repo_root: Path, folder: Path) -> str | None:
     where = rel(path, repo_root)
     try:
         data = json.loads(path.read_text(encoding="utf-8"))
@@ -84,6 +106,14 @@ def _scan_problem(path: Path, repo_root: Path) -> str | None:
         or any(not isinstance(item, dict) or item.get("over") is not False for item in files)
     ):
         return f"{where}: the scan did not pass; rewrite the shared text clean-room and scan again"
+    stored = data.get("target_sha256")
+    if not isinstance(stored, str):
+        return f"{where}: holds no target_sha256; rerun {SCAN_COMMAND} {where}"
+    if stored != folder_digest(folder):
+        return (
+            f"{where}: is stale, because the skill folder changed after the scan; "
+            f"rerun {SCAN_COMMAND} {where}"
+        )
     return None
 
 
@@ -106,7 +136,7 @@ def violations(repo_root: Path) -> list[str]:
                 f"{where}: upstream {source!r} has no stored clean-room scan; "
                 f"run {SCAN_COMMAND} {target}"
             )
-        elif problem := _scan_problem(path, repo_root):
+        elif problem := _scan_problem(path, repo_root, repo_root / SKILLS_DIR / skill):
             problems.append(problem)
     for skill, source in sorted(held - pairs):
         problems.append(
