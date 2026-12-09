@@ -8,6 +8,7 @@ from pathlib import Path
 import pytest
 
 from basicly import markdownlint, skills, third_party_notices
+from tests.markdownlint_runtime_fixture import CLI_ENTRY, copy_locked_markdownlint_runtime
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 NOTICES = "THIRD_PARTY_NOTICES.md"
@@ -214,7 +215,7 @@ def test_the_notices_name_each_part_and_hold_each_licence_once(tmp_path: Path) -
         '- `own`: the section "Check the result", from kit `checker`; '
         'the words "Never guess the state", from kit `principle-state` and `checker`.'
     )
-    assert expected in notices
+    assert expected in " ".join(notices.split())
     assert "- `widget`, from kit `widget`" in notices
     assert all(line.count("- `") <= 1 for line in notices.splitlines())
 
@@ -279,3 +280,42 @@ def test_markdownlint_leaves_the_generated_consumer_notices_alone(tmp_path: Path
     config = markdownlint.config_text(tmp_path, Path(".basicly/core"), Path("manifest.json"))
 
     assert ".basicly/THIRD_PARTY_NOTICES.md" in config
+
+
+def test_every_notices_line_fits_the_markdownlint_line_length(tmp_path: Path) -> None:
+    long = "Never guess the state " * 8
+    parts = PARTS.replace("Never guess the state", long.strip())
+    text = f"# Own\n\n## Check the result\n\n{long}\n"
+    _catalog(
+        tmp_path, {"own": _skill("own", text, extra=parts), "widget": _skill("widget", extra=WHOLE)}
+    )
+
+    notices = third_party_notices.render(tmp_path)
+
+    assert notices and max(len(line) for line in notices.splitlines()) <= 80
+    assert third_party_notices.is_generated_text(notices)
+
+
+def _markdownlint(repo: Path, name: str) -> subprocess.CompletedProcess[str]:
+    return subprocess.run(  # nosec B603 B607
+        ["node", str(CLI_ENTRY), name],
+        cwd=repo,
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+
+
+def test_the_generated_notices_pass_markdownlint_in_a_new_consumer(tmp_path: Path) -> None:
+    consumer = tmp_path / "consumer"
+    copy_locked_markdownlint_runtime(consumer)
+    notices = consumer / ".basicly" / "THIRD_PARTY_NOTICES.md"
+    notices.parent.mkdir()
+    notices.write_text(third_party_notices.render(REPO_ROOT), encoding="utf-8")
+    long = consumer / "long.md"
+    long.write_text("# Long\n\n" + "word " * 30 + "\n", encoding="utf-8")
+
+    linted = _markdownlint(consumer, ".basicly/THIRD_PARTY_NOTICES.md")
+
+    assert linted.returncode == 0, linted.stdout + linted.stderr
+    assert "MD013" in _markdownlint(consumer, "long.md").stderr
