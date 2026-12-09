@@ -150,6 +150,13 @@ basicly-tracker init
 The [board README](packages/basicly-board/README.md) gives the board's commands. The kits
 reference below gives the commands of the other three kits.
 
+## Next release
+
+v0.69.1 is the current release. v0.69.2 is planned with these items:
+
+- The Overseer kit arms its own wake at each cadence tick, and it hands over with a record event id when it releases its seat (pull request 424).
+- The result of round 3 of the payoff measurement, which compares plain agents with two basicly releases on the same tasks.
+
 ## Documentation
 
 | Page | What it covers |
