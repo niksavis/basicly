@@ -47,3 +47,36 @@ def test_the_orchestration_skill_asks_for_citations_an_inventory_a_model_and_a_c
     calls = re.findall(r"Agent\([^)]*\)", text)
     assert calls, "the skill shows no Agent call"
     assert all("model=" in call for call in calls), calls
+
+
+def _section(title: str) -> str:
+    text = yaml.safe_load(SKILL_SOURCE.read_text(encoding="utf-8"))["instructions"]
+    found = re.search(rf"^## {re.escape(title)}\n(.*?)(?=^## |\Z)", text, re.MULTILINE | re.DOTALL)
+    return found.group(1) if found else ""
+
+
+def test_each_cleanup_step_runs_alone_in_its_own_tool_call() -> None:
+    cleanup = _section("Cleanup after a merge")
+
+    assert "Run each cleanup step alone in its own tool call" in cleanup
+    for step in ("tracker close", "local branch delete", "basicly worktree cleanup LANE"):
+        assert step in cleanup
+    assert "Never put two cleanup steps in one call or one script" in cleanup
+
+
+def test_a_gone_remote_branch_is_reported_and_not_deleted() -> None:
+    cleanup = _section("Cleanup after a merge")
+
+    assert "`git ls-remote --heads origin BRANCH` alone" in cleanup
+    assert "report it as gone and run no delete" in cleanup
+
+
+def test_an_existing_remote_branch_and_a_refused_step_go_to_the_principal() -> None:
+    cleanup = _section("Cleanup after a merge")
+
+    assert "List it for the principal" in cleanup
+    assert "A refused step goes to the principal" in cleanup
+
+
+def test_the_start_prompt_names_the_cleanup_steps() -> None:
+    assert "the cleanup steps after a merge" in _section("Sessions")
