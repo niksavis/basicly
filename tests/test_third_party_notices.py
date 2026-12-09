@@ -7,7 +7,7 @@ from pathlib import Path
 
 import pytest
 
-from basicly import skills, third_party_notices
+from basicly import markdownlint, skills, third_party_notices
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 NOTICES = "THIRD_PARTY_NOTICES.md"
@@ -270,3 +270,12 @@ def test_skills_build_writes_the_consumer_notices_for_projected_skills(tmp_path:
     assert skills.check_synced_skills(tmp_path, roots) == []
     consumer.write_text("edited\n", encoding="utf-8")
     assert (consumer, "content mismatch") in skills.check_synced_skills(tmp_path, roots)
+
+
+def test_markdownlint_leaves_the_generated_consumer_notices_alone(tmp_path: Path) -> None:
+    _catalog(tmp_path, {"widget": _skill("widget", extra=WHOLE)})
+    skills.sync_skills(tmp_path, [tmp_path / ".claude/skills"])
+
+    config = markdownlint.config_text(tmp_path, Path(".basicly/core"), Path("manifest.json"))
+
+    assert ".basicly/THIRD_PARTY_NOTICES.md" in config

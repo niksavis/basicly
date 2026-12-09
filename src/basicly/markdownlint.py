@@ -4,7 +4,7 @@ import json
 import sys
 from pathlib import Path
 
-from . import agents, checkout, output_styles, skills
+from . import agents, checkout, output_styles, skills, third_party_notices
 from .catalog import bundled_catalog_root
 from .hooks import load_hook_specs, selected_hook_specs
 
@@ -91,6 +91,7 @@ def config_text(repo_root: Path, core_root: Path, manifest: Path) -> str:
         for agent in agents.discover_agents(agents.default_agent_roots(repo_root))
         for root in agents.output_roots(agent)
     ]
+    files.append(repo_root / third_party_notices.CONSUMER_NOTICES)
     files += [
         root / f"{style.slug}.md"
         for style in output_styles.discover_styles(repo_root)
