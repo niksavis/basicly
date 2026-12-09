@@ -8,7 +8,7 @@ import queue
 import re
 import secrets
 import shutil
-import subprocess
+import subprocess  # nosec B404
 import sys
 import threading
 import time
@@ -213,7 +213,7 @@ def _stop(process: subprocess.Popen[str]) -> None:
 
 def _run_claude(prompt: str, probe: str, timeout: float, model: str | None) -> RunResult:
     env = {key: value for key, value in os.environ.items() if key != "CLAUDECODE"}
-    process = subprocess.Popen(
+    process = subprocess.Popen(  # nosec B603
         _command(prompt, model),
         stdin=subprocess.DEVNULL,
         stdout=subprocess.PIPE,
