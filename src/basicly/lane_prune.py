@@ -67,7 +67,11 @@ def prune(
 ) -> list[str]:
     if not in_main(main):
         return []
-    lanes = [s for s in worktree.list_sessions(main) if s.branch.startswith(worktree.BRANCH_PREFIX)]
+    lanes = [
+        s
+        for s in worktree.list_sessions(main)
+        if s.branch.startswith(worktree.BRANCH_PREFIX) and Path(s.worktree_path).is_dir()
+    ]
     if not lanes:
         return []
     ref = default_ref(main)
