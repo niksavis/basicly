@@ -6,7 +6,25 @@ to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## v0.68.1 - 2026-12-09
+
+Delta: v0.68.0..v0.68.1
+
 This release closes a gap in the Bash guards: a command inside a runner such as `trun`, `bash -c`, `env` or `timeout` is now checked as the bare command is, and a nest deeper than 8 runners is refused. It adds the `clean-room` skill and a catalog lint gate that refuses an outside source without a stored similarity scan. It also adds cleanup-after-merge rules to the `orchestration` skill, and stops the tier kit installer from writing a second Agent hook beside the guard.
+
+### Added
+
+- The `orchestration` skill gains a section on cleanup after a merge: one cleanup step per tool call, `git ls-remote` before a remote branch delete, a leftover remote branch listed for the principal, and a refused step sent to the principal; the start prompt of a worker names those steps (basicly-0mec7uq).
+
+- **New `clean-room` skill.** It brings an idea from another project into this repository without its words: source facts, a fit test, a requirement list, a writer who never read the source, and a similarity scan before review. The scan script moves into the skill as `scripts/similarity_scan.py`, so consumers get it. The `researcher` agent carries the skill (basicly-tfg6b6l.75627).
+
+- **`basicly catalog lint` refuses an upstream entry without a stored clean-room scan.** Each skill and source pair needs `.basicly/core/clean-room/SKILL--SOURCE.json`, the `--json` output of the clean-room skill's `scripts/similarity_scan.py`, passed at the default limits. The pairs that existed before the gate sit in a frozen list that can only shrink (basicly-tfg6b6l).
+
+### Fixed
+
+- The tier kit installer no longer writes a second Agent hook entry when the basicly guard already runs tier injection, so `basicly install` followed by `basicly hooks-build` leaves `.claude/settings.json` unchanged, and `basicly hooks-check` reports a direct tier entry beside the guard. (basicly-b7ucwr6)
+
+- The Bash guards now also check the command inside a runner: `trun`, `bash -c`, `sh -c`, `env` (with `-S`), `timeout`, `nice`, `taskset`, `nohup`, `exec`, `command`, `stdbuf` and `xargs`, nested up to 8 deep. A deeper nest is refused. A wrapped credential read, full local test run, discard or force-push is refused as the bare command is (basicly-xoc789i).
 
 ## v0.68.0 - 2026-12-09
 
