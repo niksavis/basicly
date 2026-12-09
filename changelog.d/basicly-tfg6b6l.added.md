@@ -1,0 +1,1 @@
+- **`basicly catalog lint` refuses an upstream entry without a stored clean-room scan.** Each skill and source pair needs `.basicly/core/clean-room/SKILL--SOURCE.json`, the `--json` output of `.scripts/similarity_scan.py`, passed at the default limits. The pairs that existed before the gate sit in a frozen list that can only shrink (basicly-tfg6b6l).
