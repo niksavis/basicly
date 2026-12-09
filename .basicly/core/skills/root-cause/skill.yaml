@@ -19,6 +19,8 @@ upstream:
         from: [principle-fix-root-causes, poteto-mode/playbooks/bug-fix.md]
       - text: When it does not reproduce, make the trigger
         from: [principle-fix-root-causes, poteto-mode/playbooks/bug-fix.md]
+      - text: When several causes are possible, list them and rule them out.
+        from: [principle-fix-root-causes, poteto-mode/playbooks/bug-fix.md]
       - text: Is the state that triggered the failure legitimate?
         from: [principle-fix-root-causes, poteto-mode/playbooks/bug-fix.md]
       - text: every other place with the same fault that a search found
