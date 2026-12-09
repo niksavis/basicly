@@ -52,7 +52,12 @@ For a second clone of an attached repository, run `git pull`.
 
 Existing history requires the migration procedure instead.
 A vault attachment uses `.basicly-tracker.toml` and a frozen `.basicly/ledger` guard.
-Keep that guard and `.basicly/ledger-archive/` intact.
+Keep that guard intact.
+Keep `.basicly/ledger-archive/` until you retire it.
+`migrate .basicly/ledger --to-vault --retire --prefix <prefix>` verifies every event against the vault again.
+It then marks the guard as retired and removes the archive.
+Commit both changes.
+After a retire, a check refuses the archive if it comes back.
 
 A repository can still use a local ledger.
 This command installs its Git claim gate and uses the user tool.
