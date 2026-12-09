@@ -1,1 +1,0 @@
-- Skill folders carry no licence file or credit line. Each adapted skill names its sources in an `upstream` entry of `skill.yaml`, `basicly skills-build` writes `.basicly/THIRD_PARTY_NOTICES.md` for the projected skills, and `basicly catalog lint` refuses a licence file, a credit line, a part that does not exist and a stale notices file (basicly-rdbsjnx).

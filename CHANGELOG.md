@@ -6,6 +6,33 @@ to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## v0.68.0 - 2026-12-09
+
+Delta: v0.67.0..v0.68.0
+
+This release lets `migrate --to-vault --retire` finish for a project that began on the vault, and lets `basicly release` resume a merged release: the cut makes no tag, and the same command on main tags the merge commit. It moves every third-party credit out of the skill folders into one generated notices file, adds a section on suppressions to `no-comments`, and refuses shell commands that read or write `.env` files.
+
+- Tracker: `migrate --to-vault --retire` removes the empty archive of a project that began on the vault instead of refusing with "source holds no events" (basicly-mk4e3cb).
+- Release: the cut makes no tag; after the merge, `basicly release X --issue ID` on main tags the merge commit and prints the push, and `release-checks` takes the newest tag that origin publishes as its base (basicly-sxbd313).
+- Skills and credits: skill folders carry no licence file or credit line, `basicly skills-build` writes `.basicly/THIRD_PARTY_NOTICES.md`, and `basicly catalog lint` refuses a stale notices file (basicly-rdbsjnx); `no-comments` gains a section on suppressions and warning comments (basicly-3cy6wa0.28529).
+- Guard: the credential-read guard refuses a Bash or PowerShell command that reads or writes a `.env` or `.env.*` file (basicly-57fwau1).
+
+### Added
+
+- The `no-comments` skill gains a section on suppressions and warning comments: fix the code behind a suppression of a correctness or security finding, keep a suppression only for code this repository cannot change, with its rule code and reason, and turn a "do not change this" comment into a check (basicly-3cy6wa0.28529).
+
+- The credential-read guard now refuses a Bash or PowerShell command that reads or writes a `.env` or `.env.*` file, because the Read and Edit deny rules for those files do not bind a shell command. (basicly-57fwau1)
+
+### Changed
+
+- Skill folders carry no licence file or credit line. Each adapted skill names its sources in an `upstream` entry of `skill.yaml`, `basicly skills-build` writes `.basicly/THIRD_PARTY_NOTICES.md` for the projected skills, and `basicly catalog lint` refuses a licence file, a credit line, a part that does not exist and a stale notices file (basicly-rdbsjnx).
+
+### Fixed
+
+- **`migrate --to-vault --retire` retires the empty archive of a project that began on the vault.** When the marker lists no files and the archive holds only `.keep`, the retire checks the vault configuration and removes the archive. It no longer refuses with "source holds no events". Any other archive still gets the full check against the vault (basicly-mk4e3cb).
+
+- **`basicly release` resumes a merged release.** The cut makes no tag. After the merge, the same command on main tags the merge commit and prints the push. It names `git tag -d` for a stale local tag that origin does not hold and never runs it. `release-checks` takes the newest tag that origin publishes as its base. (basicly-sxbd313)
+
 ## v0.67.0 - 2026-12-09
 
 Delta: v0.66.0..v0.67.0
