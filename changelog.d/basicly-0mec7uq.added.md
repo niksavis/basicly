@@ -1,1 +1,0 @@
-- The `orchestration` skill gains a section on cleanup after a merge: one cleanup step per tool call, `git ls-remote` before a remote branch delete, a leftover remote branch listed for the principal, and a refused step sent to the principal; the start prompt of a worker names those steps (basicly-0mec7uq).

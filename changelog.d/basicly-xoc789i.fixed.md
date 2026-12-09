@@ -1,1 +1,0 @@
-- The Bash guards now also check the command inside a runner: `trun`, `bash -c`, `sh -c`, `env` (with `-S`), `timeout`, `nice`, `taskset`, `nohup`, `exec`, `command`, `stdbuf` and `xargs`, nested up to 8 deep. A deeper nest is refused. A wrapped credential read, full local test run, discard or force-push is refused as the bare command is (basicly-xoc789i).
