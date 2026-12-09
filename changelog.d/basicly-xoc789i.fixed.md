@@ -1,0 +1,1 @@
+- The Bash guards now check the command inside a runner: `trun`, `bash -c`, `sh -c`, `env`, `timeout`, `nice` and `taskset`, nested to any depth. A wrapped credential read, full local test run, discard or force-push is refused as the bare command is, and a wrapped command that the bare form allows stays allowed (basicly-xoc789i).

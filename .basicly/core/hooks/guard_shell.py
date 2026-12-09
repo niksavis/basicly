@@ -27,7 +27,72 @@ def flat(command: str) -> str:
 _HEREDOC = re.compile(r"<<-?\s*\\?(['\"]?)(?P<tag>[A-Za-z_][A-Za-z0-9_]*)\1")
 
 
-def split_pipeline_segments(command: str) -> list[str]:
+SHELL_RUNNERS = frozenset({"bash", "sh", "zsh", "dash"})
+SHELL_VALUE_FLAGS = frozenset({"-o", "+o", "-O", "+O"})
+RUNNER_VALUE_FLAGS = {
+    "trun": frozenset({"-d", "-a"}),
+    "env": frozenset({"-u", "--unset", "-C", "--chdir", "-S", "--split-string"}),
+    "timeout": frozenset({"-s", "--signal", "-k", "--kill-after"}),
+    "nice": frozenset({"-n", "--adjustment"}),
+    "taskset": frozenset(),
+}
+RUNNER_POSITIONALS = {
+    "timeout": re.compile(r"^\d+(?:\.\d+)?[smhd]?$"),
+    "taskset": re.compile(r"^(?:0x)?[0-9a-fA-F,:-]+$"),
+}
+UNWRAP_DEPTH = 8
+
+
+def shell_runner_inner(arguments: list[str]) -> str | None:
+    index = 0
+    while index < len(arguments) and arguments[index][:1] in ("-", "+"):
+        option = arguments[index]
+        if option in SHELL_VALUE_FLAGS:
+            index += 2
+            continue
+        if not option.startswith("--") and "c" in option[1:]:
+            return arguments[index + 1] if index + 1 < len(arguments) else None
+        index += 1
+    return None
+
+
+def runner_inner(tokens: list[str]) -> str | None:
+    while tokens and "=" in tokens[0] and not tokens[0].startswith("-"):
+        tokens = tokens[1:]
+    name = Path(tokens[0]).name if tokens else ""
+    if name in SHELL_RUNNERS:
+        return shell_runner_inner(tokens[1:])
+    if name not in RUNNER_VALUE_FLAGS:
+        return None
+    rest = tokens[1:]
+    while rest:
+        head = rest[0]
+        if head == "--":
+            rest = rest[1:]
+            break
+        if head in RUNNER_VALUE_FLAGS[name]:
+            rest = rest[2:]
+        elif (head.startswith("-") and len(head) > 1) or (name == "env" and "=" in head):
+            rest = rest[1:]
+        else:
+            break
+    positional = RUNNER_POSITIONALS.get(name)
+    if positional and rest and positional.match(rest[0]):
+        rest = rest[1:]
+    if not rest:
+        return None
+    return rest[0] if len(rest) == 1 else shlex.join(rest)
+
+
+def split_pipeline_segments(command: str, depth: int = UNWRAP_DEPTH) -> list[str]:
+    segments: list[str] = []
+    for segment in raw_pipeline_segments(command):
+        inner = runner_inner(segment_tokens(segment)) if depth > 0 else None
+        segments.extend(split_pipeline_segments(inner, depth - 1) if inner else [segment])
+    return segments
+
+
+def raw_pipeline_segments(command: str) -> list[str]:
     segments: list[str] = []
     buf: list[str] = []
     quote: str | None = None
