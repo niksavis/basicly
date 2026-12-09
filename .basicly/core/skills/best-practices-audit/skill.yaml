@@ -1,17 +1,9 @@
 # yaml-language-server: $schema=../../schemas/skill.schema.json
-# Adapted in part from cursor/plugins pstack at fed69df5f88e94d4915417e88d6f7c37759625b6
-# (MIT, LICENSE.txt): skill no-prose, in references/prose-audit.md.
-# Modified by basicly 2026-12-08: plain English, the audit scopes, ask-first checks and kept guardrails.
 schema_version: 1
 token_cost:
   listing: 66
 name: best-practices-audit
 invocation: model
-metadata:
-  source: cursor/plugins pstack (no-prose)
-  source-commit: fed69df5f88e94d4915417e88d6f7c37759625b6
-  source-license: MIT, Copyright (c) 2026 Lauren Tan
-  modified-by: basicly 2026-12-08
 description: "Audits skills, instructions, hooks, agents and permissions against the newest vendor docs, and prunes instruction prose that a check could enforce. Use after a Claude Code release, or when asked if the harness still follows Anthropic guidance."
 claude:
   effort: high
@@ -128,5 +120,3 @@ instructions: |
 
   To check whether instruction text earns its place, read [prose audit](references/prose-audit.md).
   It classifies each claim, enforces what a check can refuse, keeps guardrails, and prunes the rest by a blinded ablation.
-
-  > Parts adapted from cursor/plugins pstack at fed69df5f88e94d4915417e88d6f7c37759625b6 (MIT, Copyright (c) 2026 Lauren Tan, see `LICENSE.txt`).

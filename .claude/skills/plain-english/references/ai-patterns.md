@@ -1,7 +1,5 @@
 # AI patterns
 
-> Adapted by basicly on 2026-12-08 from cursor/plugins pstack at fed69df5f88e94d4915417e88d6f7c37759625b6 (MIT, Copyright (c) 2026 Lauren Tan, see `../LICENSE.txt`). Source: `pstack/skills/unslop/SKILL.md`.
-
 Scan the text for each pattern below, then rewrite the match. Keep the meaning and the intended tone.
 
 ## Words

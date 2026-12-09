@@ -7,6 +7,7 @@ import shutil
 import subprocess
 import sys
 import tomllib
+from dataclasses import replace
 from pathlib import Path, PurePosixPath
 
 import pytest
@@ -242,6 +243,30 @@ def test_apply_fixes_scopes_to_staged_files_in_staged_mode(
     verify.run_fix(check, tmp_path, "staged")
 
     assert captured == ["ruff", "format", "a.py"]
+
+
+def test_the_staged_mode_type_checks_a_staged_python_file(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    staged = [
+        check
+        for check in load_verify_config(_REPO_ROOT).for_mode("staged")
+        if ".scripts/check_changed_types.py" in check.command
+    ]
+    assert staged, "no staged check type-checks the staged Python files"
+    (check,) = staged
+    assert check.staged_suffix == ".py"
+    (tmp_path / "pyproject.toml").write_text('[tool.pyright]\ninclude = ["src"]\n', "utf-8")
+    (tmp_path / "src").mkdir()
+    (tmp_path / "src/bad.py").write_text('def f() -> int:\n    return "x"\n', "utf-8")
+    monkeypatch.setattr(verify, "staged_files", lambda _root, _suffix: ["src/bad.py"])
+    script = _REPO_ROOT / ".scripts/check_changed_types.py"
+    runnable = replace(check, command=(sys.executable, str(script)))
+
+    result = verify.run_check(runnable, tmp_path, "staged", capture=True)
+
+    assert result.status == "fail"
+    assert "bad.py" in result.output
 
 
 def test_report_gate_without_a_tracker(tmp_path: Path) -> None:

@@ -1,17 +1,9 @@
 # yaml-language-server: $schema=../../schemas/skill.schema.json
-# Adapted in part from cursor/plugins pstack at fed69df5f88e94d4915417e88d6f7c37759625b6
-# (MIT, LICENSE.txt): skills unslop and technical-writing.
-# Modified by basicly 2026-12-08: plain English, merged into these rules, repository terms kept.
 schema_version: 1
 token_cost:
   listing: 53
 name: plain-english
 invocation: model
-metadata:
-  source: cursor/plugins pstack (unslop, technical-writing)
-  source-commit: fed69df5f88e94d4915417e88d6f7c37759625b6
-  source-license: MIT, Copyright (c) 2026 Lauren Tan
-  modified-by: basicly 2026-12-08
 description: "Writes plain prose for readers of any language: READMEs, docs pages, release notes, design docs, pull request bodies, records. Use when writing or editing text for a person, or to remove the signs of AI writing."
 instructions: |
   # Plain English
@@ -95,5 +87,3 @@ instructions: |
   1. Read each sentence as a person with a different first language. Replace a word that works only in your culture.
   2. Check each claim. Every quoted command must exist, every path must resolve, and every transcript must be one you ran.
   3. Scan the text for the [AI patterns](references/ai-patterns.md) and rewrite each match.
-
-  > Parts adapted from cursor/plugins pstack at fed69df5f88e94d4915417e88d6f7c37759625b6 (MIT, Copyright (c) 2026 Lauren Tan, see `LICENSE.txt`).
