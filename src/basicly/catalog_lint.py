@@ -15,6 +15,7 @@ from . import (
     skill_coverage,
     skill_source,
     skills,
+    third_party_notices,
 )
 from .catalog_source import (
     AGENTS_DIR,
@@ -208,6 +209,8 @@ def lint_catalog(repo_root: Path) -> list[str]:
     violations.extend(catalog_token_cost.violations(repo_root))
 
     violations.extend(catalog_emphasis.violations(repo_root))
+
+    violations.extend(third_party_notices.violations(repo_root))
 
     return violations
 
