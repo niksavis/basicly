@@ -9,6 +9,7 @@ from . import (
     agents,
     catalog_emphasis,
     catalog_token_cost,
+    clean_room,
     config,
     routing_evals,
     rubrics,
@@ -211,6 +212,8 @@ def lint_catalog(repo_root: Path) -> list[str]:
     violations.extend(catalog_emphasis.violations(repo_root))
 
     violations.extend(third_party_notices.violations(repo_root))
+
+    violations.extend(clean_room.violations(repo_root))
 
     return violations
 
