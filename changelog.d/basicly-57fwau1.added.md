@@ -1,0 +1,1 @@
+- The credential-read guard now refuses a Bash or PowerShell command that reads or writes a `.env` or `.env.*` file, because the Read and Edit deny rules for those files do not bind a shell command.
