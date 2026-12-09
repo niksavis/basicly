@@ -6,6 +6,14 @@ to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+This release makes `skill-creator` basicly's own MIT text and moves every pstack credit into one `THIRD_PARTY_NOTICES.md` file. A default install now projects fewer skills: four skills are opt-in, and the technology skills follow the files in the repository. It also adds the formal verification and prose audit references from pstack, follows the Claude Fable 5.2 prompting guidance in `plain-english` and the tired-engineer style, and fixes a lost acceptance criterion in the tracker and a stray `uv.lock` in new lanes.
+
+- Skills and credits: `skill-creator` is rewritten clean-room, with its own trigger and benchmark scripts and no Apache-2.0 text (basicly-r83o2ld); the 13 skills with pstack parts carry no licence file, and `THIRD_PARTY_NOTICES.md` names each adapted part (basicly-rdbsjnx).
+- Smaller installs: agent-mail, harness-client, repair-in-place and retention-probe ship only when `[catalog] skills` lists them (basicly-uw6i7ek); python and node ship only beside their project file (basicly-uw6i7ek).
+- New references: formal verification in the verification skills (basicly-3cy6wa0.56978), a prose audit in `best-practices-audit` (basicly-3cy6wa0.81660), reflect steps in `session-finish` (basicly-3cy6wa0.65739), and document modes in `plain-english` (basicly-3cy6wa0.96043).
+- Writing rules: `plain-english` asks for one fact in each short sentence instead of a word limit (basicly-eelmcz4), and the tired-engineer style follows the Fable 5.2 guidance (basicly-9m3vp3i).
+- Fixes: the tracker keeps every repeated `--acceptance` and `--requirements` flag (basicly-ycyvxbd); `basicly worktree create` leaves no untracked `uv.lock` (basicly-q5hmx58); `basicly check` counts feature fragments in their own budget (basicly-tj5xzir); the tracker README describes the ledger archive retire (basicly-02qz7ek).
+
 ## v0.66.0 - 2026-12-08
 
 Delta: v0.65.0..v0.66.0
