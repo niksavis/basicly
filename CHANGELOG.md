@@ -6,6 +6,8 @@ to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+This release closes a gap in the Bash guards: a command inside a runner such as `trun`, `bash -c`, `env` or `timeout` is now checked as the bare command is, and a nest deeper than 8 runners is refused. It adds the `clean-room` skill and a catalog lint gate that refuses an outside source without a stored similarity scan. It also adds cleanup-after-merge rules to the `orchestration` skill, and stops the tier kit installer from writing a second Agent hook beside the guard.
+
 ## v0.68.0 - 2026-12-09
 
 Delta: v0.67.0..v0.68.0
