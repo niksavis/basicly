@@ -1,0 +1,1 @@
+- **Merged lanes are removed by a git hook, not by an agent.** After a pull moves main, the post-merge hook and `basicly session start` remove each lane that is merged into origin's default branch, clean, not live, held by no open record and has commits of its own. Removal is local only and never forced. Each kept lane gets one line (basicly-ras5uap).

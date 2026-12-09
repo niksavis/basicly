@@ -116,7 +116,7 @@ Hooks
 ┏━━━━━━━━━┳━━━━━━━┳━━━━━━━━━━━━┳━━━━━━━━━━━━┓
 ┃ manager ┃ specs ┃ projection ┃ activation ┃
 ┡━━━━━━━━━╇━━━━━━━╇━━━━━━━━━━━━╇━━━━━━━━━━━━┩
-│ git     │ 18    │ in sync    │ installed  │
+│ git     │ 19    │ in sync    │ installed  │
 │ claude  │ 15    │ in sync    │ active     │
 │ copilot │ 4     │ in sync    │ active     │
 └─────────┴───────┴────────────┴────────────┘

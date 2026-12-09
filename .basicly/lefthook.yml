@@ -12,7 +12,10 @@ post-merge:
         PYTHONIOENCODING: utf-8
         BASICLY_HOOK_SPECS: '[{"id": "tracker-fold", "script": ".basicly/core/hooks/tracker-fold.py",
           "stage": "post-merge", "pass_filenames": false, "always_run": true, "files":
-          "", "manager": "git", "technologies": [], "matcher": ""}]'
+          "", "manager": "git", "technologies": [], "matcher": ""}, {"id": "lane-cleanup",
+          "script": ".basicly/core/hooks/lane-cleanup.py", "stage": "post-merge",
+          "pass_filenames": false, "always_run": true, "files": "", "manager": "git",
+          "technologies": [], "matcher": ""}]'
         BASICLY_FOLD_COMMAND: '["uvx", "--from", "https://github.com/niksavis/basicly/releases/download/v0.68.1/basicly-0.68.1-py3-none-any.whl",
           "basicly", "tracker", "fold"]'
   follow: true
