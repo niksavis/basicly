@@ -42,7 +42,7 @@ Each arm runs live model sessions. Run this step only when the remediation autho
    - Arm B has only the instructions for the domain of the task.
    - Arm C has the minimal root instructions, with no skill and no other document.
    - Every arm keeps the guardrails.
-4. Read the transcript of each run. Separate the files that the agent opened from the files that were only in its system prompt. Flag each run that read across arms, for example in git history, in sibling branches or in the output of other runs.
+4. Read the transcript of each run. Separate the files that the agent opened from the files that were only in its system prompt. Flag each run that read across arms, for example in git history, in sibling branches, or in other runs or their output.
 5. Grade only the blinded diffs and the built artifacts. Remove branch names, commit ids and agent notes first. Score with the automated checks, then with a separate judge. A judge from another vendor is optional. For a comparison of two outputs, swap their order across two passes.
 
 ## 4. Report and prune
