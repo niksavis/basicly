@@ -9,7 +9,10 @@ from basicly.upstreams import SKILLS_DIR, all_entries, rel
 
 CLEAN_ROOM_DIR = Path(".basicly/core/clean-room")
 FROZEN_FILE = CLEAN_ROOM_DIR / "frozen.yaml"
-SCAN_COMMAND = ".scripts/similarity_scan.py --source UPSTREAM_TEXT --target SKILL_FOLDER --json"
+SCAN_COMMAND = (
+    ".basicly/core/skills/clean-room/scripts/similarity_scan.py"
+    " --source UPSTREAM_TEXT --target SKILL_FOLDER --json"
+)
 MAX_RUN_WORDS = 12
 SHINGLE_WORDS = 8
 MAX_SHARE = 0.02
