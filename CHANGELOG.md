@@ -6,6 +6,13 @@ to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+This release lets `migrate --to-vault --retire` finish for a project that began on the vault, and lets `basicly release` resume a merged release: the cut makes no tag, and the same command on main tags the merge commit. It moves every third-party credit out of the skill folders into one generated notices file, adds a section on suppressions to `no-comments`, and refuses shell commands that read or write `.env` files.
+
+- Tracker: `migrate --to-vault --retire` removes the empty archive of a project that began on the vault instead of refusing with "source holds no events" (basicly-mk4e3cb).
+- Release: the cut makes no tag; after the merge, `basicly release X --issue ID` on main tags the merge commit and prints the push, and `release-checks` takes the newest tag that origin publishes as its base (basicly-sxbd313).
+- Skills and credits: skill folders carry no licence file or credit line, `basicly skills-build` writes `.basicly/THIRD_PARTY_NOTICES.md`, and `basicly catalog lint` refuses a stale notices file (basicly-rdbsjnx); `no-comments` gains a section on suppressions and warning comments (basicly-3cy6wa0.28529).
+- Guard: the credential-read guard refuses a Bash or PowerShell command that reads or writes a `.env` or `.env.*` file (basicly-57fwau1).
+
 ## v0.67.0 - 2026-12-09
 
 Delta: v0.66.0..v0.67.0
