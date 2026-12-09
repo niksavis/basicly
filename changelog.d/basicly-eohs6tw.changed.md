@@ -1,1 +1,0 @@
-- **Five catalog skills now carry a stored clean-room scan, and the scan hash is stable across line ends.** decompose-plan, no-comments, python, session-finish and skill-creator passed the similarity scan and left the frozen list, which now holds 14 pairs. The scan hash reads CRLF as LF, so a Windows checkout does not make a stored scan stale (basicly-eohs6tw, basicly-kwel8f4).
