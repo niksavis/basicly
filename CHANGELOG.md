@@ -6,7 +6,7 @@ to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
-This release removes merged lanes without an agent: after a pull moves main, a post-merge git hook and `basicly session start` remove each local lane that is merged, clean and held by no open record, and never force it (basicly-ras5uap). A stale clean-room scan now fails `basicly catalog lint`, the scan hash ignores line ends, and eight more catalog skills carry a stored scan (basicly-zejpfgx, basicly-eohs6tw, basicly-ip4g9jo, basicly-e04to87, basicly-hi6gg00). `orch pace` keeps its usage notes on this machine, and a tracker read waits up to 30 s for another session's write (basicly-6opyzp1, basicly-sduq53u).
+This release removes merged lanes without an agent: after a pull moves main, a post-merge git hook and `basicly session start` remove each local lane that is merged, clean and held by no open record, and never force it (basicly-ras5uap). A stale clean-room scan now fails `basicly catalog lint`, the scan hash ignores line ends, and nine more catalog skills carry a stored scan (basicly-zejpfgx, basicly-eohs6tw, basicly-ip4g9jo, basicly-e04to87, basicly-hi6gg00, basicly-k8b7l8m). `orch pace` keeps its usage notes on this machine, and a tracker read waits up to 30 s for another session's write (basicly-6opyzp1, basicly-sduq53u).
 
 ## v0.68.1 - 2026-12-09
 
