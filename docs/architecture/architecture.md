@@ -3951,7 +3951,7 @@ appended to `basicly.toml`'s own list rather than replacing it.
 
 | Mode | Checks | Where it runs |
 | --- | --- | --- |
-| fast | 20 | pre-commit and a local pre-push: format, lint and scans of the changed files, the layering contract and the document citations when their inputs change (basicly-2p7rfbd), the count check of this table when the verify configuration changes (basicly-hn4lhis), the whole-tree dead-code check when staged Python changes (basicly-bbvlqj5), plus the `local_only` checks that read records, which CI cannot run (basicly-1513mc2) |
+| fast | 19 | pre-commit and a local pre-push: format, lint and scans of the changed files, the layering contract and the document citations when their inputs change (basicly-2p7rfbd), the count check of this table when the verify configuration changes (basicly-hn4lhis), plus the `local_only` checks that read records, which CI cannot run (basicly-1513mc2) |
 | full | 50 | continuous integration runs it with `--ci`, which skips the ten `local_only` checks that read tracker records; `basicly release-checks` runs those checks before a cut |
 | staged | 6 | default direct verification of staged contents, including a type check of the staged Python files and their importers (basicly-qxbbb12) and the whole-tree dead-code check when staged Python changes (basicly-ic69a6k), and the count check of this table when the verify configuration changes (basicly-hn4lhis) |
 

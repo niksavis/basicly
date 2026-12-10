@@ -13,8 +13,6 @@ from typing import Any
 
 import pytest
 
-from basicly import lefthook_binary, lefthook_config
-
 ROOT = Path(__file__).resolve().parents[1]
 RUNNER = ROOT / ".basicly" / "core" / "hooks" / "check_runner.py"
 CI_COMMAND = ["vulture", "--min-confidence", "60", "src", ".scripts"]
@@ -34,10 +32,10 @@ def _runner() -> Any:
     return module
 
 
-def test_vulture_runs_at_commit_in_the_staged_verify_and_in_full_with_the_ci_command() -> None:
+def test_vulture_runs_in_the_staged_verify_and_in_full_with_the_ci_command() -> None:
     check = _vulture()
 
-    assert set(check["modes"]) == {"fast", "staged", "full"}
+    assert set(check["modes"]) == {"staged", "full"}
     assert check["command"] == CI_COMMAND
 
 
@@ -118,80 +116,3 @@ def test_the_same_field_read_by_name_passes_the_staged_verify(tmp_path: Path) ->
     )
 
     assert done.returncode == 0, done.stdout[-600:]
-
-
-SEED_USER = "print('use')\n"
-DROPPED = ("BASICLY_", "CI", "CLAUDE_CODE_SESSION_ID", "ORCH_SESSION_ID", "VIRTUAL_ENV")
-
-
-def _hook_env() -> dict[str, str]:
-    env = {
-        key: value
-        for key, value in os.environ.items()
-        if not key.startswith("GIT_") and not key.startswith(DROPPED)
-    }
-    env["PATH"] = os.pathsep.join([sysconfig.get_path("scripts"), env.get("PATH", "")])
-    return env
-
-
-def _git(repo: Path, *args: str) -> subprocess.CompletedProcess[str]:
-    return subprocess.run(
-        ["git", "-c", "user.name=Test", "-c", "user.email=test@example.invalid", *args],
-        cwd=repo,
-        capture_output=True,
-        text=True,
-        check=False,
-        env=_hook_env(),
-    )
-
-
-def _hooked_commit(tmp_path: Path, read: str) -> subprocess.CompletedProcess[str]:
-    shutil.copytree(
-        ROOT / ".basicly" / "core" / "hooks",
-        tmp_path / ".basicly" / "core" / "hooks",
-        ignore=shutil.ignore_patterns("__pycache__"),
-    )
-    shutil.copytree(ROOT / ".basicly" / "core" / "kit", tmp_path / ".basicly" / "core" / "kit")
-    shutil.copy(ROOT / ".basicly" / "lefthook.yml", tmp_path / ".basicly" / "lefthook.yml")
-    shutil.copy(ROOT / "lefthook.yml", tmp_path / "lefthook.yml")
-    (tmp_path / "src" / "pkg").mkdir(parents=True)
-    (tmp_path / ".scripts").mkdir()
-    (tmp_path / ".scripts" / "tool.py").write_text("print('tool')\n")
-    (tmp_path / "src" / "pkg" / "use.py").write_text(SEED_USER)
-    (tmp_path / "basicly.toml").write_text(_toml(_vulture()))
-    for args in (
-        ["init", "-q", "-b", "main"],
-        ["add", "-A"],
-        ["commit", "-q", "-m", "chore: seed"],
-    ):
-        assert _git(tmp_path, *args).returncode == 0, args
-    lefthook_binary.sync_binary(tmp_path)
-    hook = tmp_path / ".git" / "hooks" / "pre-commit"
-    hook.write_bytes(
-        lefthook_config.render_git_launcher("pre-commit", Path(".basicly/core/hooks"), b"")
-    )
-    hook.chmod(0o755)
-    (tmp_path / "src" / "pkg" / "mod.py").write_text(MODULE.replace("{READ}", read))
-    (tmp_path / "src" / "pkg" / "use.py").write_text(USER)
-    assert _git(tmp_path, "add", "-A").returncode == 0
-    return _git(tmp_path, "commit", "-m", "feat: add an entry")
-
-
-@pytest.mark.skipif(sys.platform == "win32", reason="the git hook launcher is a POSIX shell script")
-def test_a_real_commit_of_a_field_read_only_through_asdict_is_refused(tmp_path: Path) -> None:
-    done = _hooked_commit(tmp_path, '{"kind": entry.kind, **asdict(entry)}')
-
-    assert done.returncode != 0, done.stdout[-800:]
-    assert "unused variable 'branch_deleted'" in done.stdout + done.stderr
-    assert _git(tmp_path, "rev-list", "--count", "HEAD").stdout.strip() == "1"
-
-
-@pytest.mark.skipif(sys.platform == "win32", reason="the git hook launcher is a POSIX shell script")
-def test_a_real_commit_of_the_field_read_by_name_passes(tmp_path: Path) -> None:
-    done = _hooked_commit(
-        tmp_path, '{"kind": entry.kind, "branch_deleted": entry.branch_deleted, **asdict(entry)}'
-    )
-
-    assert done.returncode == 0, (done.stdout + done.stderr)[-800:]
-    assert "==> vulture" in done.stdout + done.stderr
-    assert _git(tmp_path, "rev-list", "--count", "HEAD").stdout.strip() == "2"
