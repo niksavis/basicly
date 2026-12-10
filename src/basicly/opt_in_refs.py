@@ -10,6 +10,7 @@ if TYPE_CHECKING:
     from pathlib import Path
 
 PROJECTED_SUFFIXES = frozenset({".md"})
+SCRIPT_SUFFIXES = frozenset({".py"})
 
 
 def _pattern(names: list[str], *, quoted: bool) -> re.Pattern[str] | None:
@@ -27,7 +28,7 @@ def _texts(source: Path, folder: Path | None) -> list[Path]:
         paths.extend(
             path
             for path in sorted(folder.rglob("*"))
-            if path.is_file() and path.suffix in PROJECTED_SUFFIXES
+            if path.is_file() and path.suffix in PROJECTED_SUFFIXES | SCRIPT_SUFFIXES
         )
     return paths
 
@@ -49,7 +50,10 @@ def violations(repo_root: Path) -> list[str]:
         for path in _texts(source, folder):
             text = path.read_text(encoding="utf-8")
             found = set()
-            for pattern in (skill_names, agent_names):
+            patterns = (
+                (skill_names,) if path.suffix in SCRIPT_SUFFIXES else (skill_names, agent_names)
+            )
+            for pattern in patterns:
                 if pattern is not None:
                     found.update(match.group(1) for match in pattern.finditer(text))
             for name in sorted(found):
