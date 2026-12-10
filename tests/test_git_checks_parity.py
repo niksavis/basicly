@@ -62,6 +62,19 @@ def test_parity_a_prose_comment_is_refused_the_same(tmp_path: Path) -> None:
     assert "no-comments:" in text
 
 
+def test_parity_a_commit_with_several_faults_names_all_of_them_the_same(tmp_path: Path) -> None:
+    repo = repository(tmp_path)
+    stage_file(repo, "creds.txt", f"aws = {AWS_KEY}\n")
+    stage_file(repo, "b.py", PROSE)
+
+    code, text = _both(repo, "pre-commit")
+
+    assert code == 1
+    assert "aws-access-key-id" in text
+    assert "no-comments:" in text
+    assert "commit refused by" in text
+
+
 def test_parity_a_wrong_git_identity_is_refused_the_same(tmp_path: Path) -> None:
     repo = repository(tmp_path)
     git(repo, "config", "user.email", "dev@laptop.local")
