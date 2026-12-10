@@ -82,6 +82,7 @@
   ],
   "agents/overseer/agent.yaml": [
    "sha256:6da09015d56a4207d62cb8e4b82136e228515f9dedae51efa10fac358b52cf9d",
+   "sha256:b1e33156ece115f156bf856412d3d4f5661f14dd18fd622b5974b378bb1b9226",
    "sha256:d90620e4fa35e5202e73f18ece252a2b941da892bcfed50406ce97c87978f40a"
   ],
   "agents/researcher/agent.yaml": [
@@ -140,13 +141,20 @@
   "clean-room/decompose-plan--pstack.json": [
    "sha256:9de5a501a2a919879fb7661661566012c8b448a4d285135c34808528f744f6fe"
   ],
+  "clean-room/falsify-first--pstack.json": [
+   "sha256:e2c500a0fb92c9e52deb7b8047c39f51d41648c40ceb0c01dd674888ca8a89d5"
+  ],
   "clean-room/find-skills--vercel-skills.json": [
    "sha256:fb9c2e6b3d6ebf6bfb9b0eb54ec6d0f75110f0b50ee74c8a94a83d4b05b242f1"
   ],
   "clean-room/frozen.yaml": [
    "sha256:3928fc92a0c385dc7ca3d1a5ece67107f477c88a07497d43ae55ec3946081b1d",
+   "sha256:6b444b0cf51a139e80dfbd24ffda81e5a0787c016590fef305ecb57905af14b7",
    "sha256:cdb1a89977ef7f7c00ce1f9cb1be10cc1fbe63e00e4f42f09ff52c9da63d5091",
    "sha256:fc650f9b2633d24aa275c351a720a2e8b9f9a7e832012a5ec980d531b8e85da5"
+  ],
+  "clean-room/hill-climb--pstack.json": [
+   "sha256:b2f2c7d1b03f03946b1f0edd5db83e6362aec784f2a0a47cd97adad78bfe29b6"
   ],
   "clean-room/no-comments--pstack.json": [
    "sha256:e285af3feb0b6955c7df0eb00ccf2cdb56956d03fa7e69154fd62c365d9ebfc1"
@@ -648,7 +656,8 @@
    "sha256:83504043ae6389277fce427ed31a58f226c86245dfd8ae0fec7bf60d77ad6f06"
   ],
   "hooks/guard_rules.json": [
-   "sha256:1f12b3f318b7926de27acf94b6c5568ca3555ac15aa754ca042541b4fc4acd44"
+   "sha256:1f12b3f318b7926de27acf94b6c5568ca3555ac15aa754ca042541b4fc4acd44",
+   "sha256:8eec4c45368a712964aaeaecab62a47dc038e48fb04a7188115a6116e1134163"
   ],
   "hooks/guard_scripts.py": [
    "sha256:47e3c697f88ae5ef72950a7b8d7f14e9fe4a9589c1eec9e9b9dbed8140d26b43"
@@ -1095,12 +1104,14 @@
    "sha256:e275bcb5681f2ab929f3f2b4258cbb7d9d6a7e37fdad5de890d76f4e301027dc"
   ],
   "kit/orch/orch_guard/overseer.py": [
-   "sha256:c5519d55974d591b059d99d92123ed63eefb42e987217add17df909c5fd6ada3"
+   "sha256:c5519d55974d591b059d99d92123ed63eefb42e987217add17df909c5fd6ada3",
+   "sha256:d227056b29a11d6b0e4e67a3b9b483f1959b9f19d06647c201e566fe5ef63726"
   ],
   "kit/orch/orch_guard/places.py": [
    "sha256:9c96d49d22b24f1499a029c26d48b96095dce66cbd0d74e1f8981aaf4d5c6e06"
   ],
   "kit/orch/orch_guard/shell.py": [
+   "sha256:2621436b9496ed4ea36806d5d43ff1faa606c8dea95c75d95fc218f49d097665",
    "sha256:a636951ececa162118418ba13db723f0437e245c708400ad7474ec6498eec1b5"
   ],
   "kit/orch/orch_lessons/__init__.py": [
@@ -1346,7 +1357,8 @@
    "sha256:be8e2a644a7bfa88c11e32b43b89c1a0b4f6d35c4d707b090c64b5fd616d6f93"
   ],
   "kit/orch/orch_state/overseer.py": [
-   "sha256:61a113e61b2b096a844a1bfbc6c228b6a8c066d0c102e62f16f5fc63db4f0a00"
+   "sha256:61a113e61b2b096a844a1bfbc6c228b6a8c066d0c102e62f16f5fc63db4f0a00",
+   "sha256:f69b46133db432cc6f054205b79ed2cc368a24cadb4abd04802b432bb2dbdf18"
   ],
   "kit/orch/orch_state/overseer_hook.py": [
    "sha256:9fe6650d3c665d28f0e519e7f0157fe0e634b003194b3a9aa70fc67b82cfad1b"
@@ -2019,6 +2031,7 @@
    "sha256:eaeec7b4189041be27fb2148f0d3d8464a2532325e7cc09dd92dbf0f7712174d",
    "sha256:eb6da6293eba45e05b6ce2f1b6836c669d9bcc45650d3423e698422ed27e5b10",
    "sha256:eb78db362b7b22464727f9b273b69a2fe187b833fedeb83e33f25e2f17c6213d",
+   "sha256:ed4b9865e0b7e66c162e3b5583894fe37f9a973df2345a7f7a3ed8e33ccb9122",
    "sha256:ef069be8d5781362c5a8f81fed154894c1954711fc27dbcb3d4bb78b069c102e",
    "sha256:efb43fd2569ae7c3b02f1edd6bcb79729588b4b07f026b8697e310e65946748c",
    "sha256:f0394ccabc43ce4e6493d5e4d3755978d935a0e29b54ab4772c5e9ef3c39cd53",
@@ -2886,6 +2899,7 @@
   ],
   "skills/falsify-first/references/measurement.md": [
    "sha256:10259cdfe13d1ae1590d208a5f8ec802b50129a861a462993b54782030035d84",
+   "sha256:106409e895200d87014b9b5e353c5fe60ffb1c58eb9645a6d5e17cd6ff06e70a",
    "sha256:3fb0a32899b69f8cef0eac831a760f027c8ae856a024c37324892368abf62310",
    "sha256:a19b01cb61e4e87288feabc5d2124a4afabd3b0933d4a0a9f5ee9806edceeda5"
   ],
@@ -2904,6 +2918,7 @@
    "sha256:a3d5d0a954c304f61347ad72c827377fa4c91663c6a850343a9d31a95d5a9331",
    "sha256:e5f5e8980ffbb0cfa87aa9002a1aafb24cde6426f7abd45e7d6081ec2113e5f7",
    "sha256:fab5d1d928d140bd0c9c0eefac9b8a863b525024dd70e5acc999673eb8d96790",
+   "sha256:fc7b83b7209908e3ae2781527350331942aedff7fafaa61b2f4e980f3bea2369",
    "sha256:fe4868440a0fc8d3c950b88c705964536fb2a30c4ffb535b19784abd2b4215b8",
    "sha256:ffd5c8883ff07c44e202531a2795e8078a6bb8a3a46645c8b4877f2c2471535a"
   ],
@@ -3012,6 +3027,7 @@
    "sha256:b40c263a8eb032ef092bdbe30812e7c67dfe584d6b276ffd8337d9c8e52a5730"
   ],
   "skills/hill-climb/references/metric-climb.md": [
+   "sha256:52ed51ba94f5145ed72e63fbe11c399c4b421353c0976ab263e877434a565415",
    "sha256:997d6343b08416452bc78c9559aac4334947645671284a8188b10f2fa005ed10",
    "sha256:ebf8c07133a3184243f7c1c1d3a55161fe57e119c0873bc2e3da5bd9e8157a89"
   ],
@@ -3104,6 +3120,7 @@
   ],
   "skills/orchestration/references/overseer.md": [
    "sha256:2cb43c989eb42d86be0e928b8da999439480b8922de5780849701a84e8f58be5",
+   "sha256:56360bee32d5f6f1d0ad55f87d7b9d84ff32a050f701f81484c64b71163dbc7b",
    "sha256:a168b850d3f5ca613599ba528e562dc1c9478a097414abb97bc4caaf09a75e53",
    "sha256:d4aa2b5bc0742e3257f73712b942dfa414313ed06a377e4cd2e6667ec3e51ed9",
    "sha256:fb846b83ed531102a3b14908433fd965fc3530a9e4414c981314a25cdbada2ea"
@@ -4185,6 +4202,7 @@
   "v0.68.0",
   "v0.68.1",
   "v0.69.0",
-  "v0.69.1"
+  "v0.69.1",
+  "v0.69.2"
  ]
 }

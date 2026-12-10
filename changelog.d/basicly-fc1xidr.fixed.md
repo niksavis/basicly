@@ -1,1 +1,0 @@
-- **local-test-guard follows every leading `cd` of a command.** A command that starts with `cd A && cd B &&`, as a Code Mode `$` with `.cwd()` sends, is judged in folder B, so a test file changed in a lane worktree is no longer refused as unchanged (basicly-fc1xidr).

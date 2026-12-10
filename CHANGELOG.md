@@ -6,6 +6,22 @@ to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## v0.69.3 - 2026-12-10
+
+Delta: v0.69.2..v0.69.3
+
+This release fixes two false refusals of the local-test-guard: it follows every leading `cd` of a command, so a test file changed in a lane worktree is judged in that lane (basicly-fc1xidr), and it reads the holder from `BASICLY_HOLDER` before `git config basicly.holder`, so a held record's planned test file runs on a clone that names its holder only in the environment (basicly-7vkmjx3). `basicly worktree prune-merged` removes more merged lanes and old scratch folders, and `basicly worktree scratch RECORD` makes a registered scratch folder (basicly-7wd1aiv).
+
+### Changed
+
+- `basicly worktree prune-merged` now removes merged lanes that hold only Python caches or nested dependency folders, lanes with no session file, registered scratch folders of closed records and preserved archives older than 7 days. `basicly worktree scratch RECORD` makes a registered scratch folder. A record close removes its scratch folders. (basicly-7wd1aiv)
+
+### Fixed
+
+- **local-test-guard reads the holder from `BASICLY_HOLDER` before `git config basicly.holder`, as the tracker does.** A clone that names its holder only in the environment can now run a test file that a held record plans in its review (basicly-7vkmjx3).
+
+- **local-test-guard follows every leading `cd` of a command.** A command that starts with `cd A && cd B &&`, as a Code Mode `$` with `.cwd()` sends, is judged in folder B, so a test file changed in a lane worktree is no longer refused as unchanged (basicly-fc1xidr).
+
 ## v0.69.2 - 2026-12-10
 
 Delta: v0.69.1..v0.69.2
