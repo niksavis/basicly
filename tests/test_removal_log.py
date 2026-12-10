@@ -1,0 +1,128 @@
+from __future__ import annotations
+
+import argparse
+import json
+from datetime import datetime
+from pathlib import Path
+from typing import TYPE_CHECKING
+
+from basicly import cleanup_registry, lane_prune
+from tests import own_cleanup_fixture as own
+from tests.lane_prune_fixture import git, make_repo, no_records
+
+if TYPE_CHECKING:
+    import pytest
+
+LOG = "basicly-removals.jsonl"
+
+
+def _common(main: Path) -> Path:
+    return Path(git(main, "rev-parse", "--path-format=absolute", "--git-common-dir"))
+
+
+def _entries(main: Path) -> list[dict[str, str]]:
+    text = (_common(main) / LOG).read_text(encoding="utf-8")
+    return [json.loads(line) for line in text.splitlines()]
+
+
+def test_prune_merged_logs_the_removed_lane_with_its_branch_commit_time_and_remover(
+    tmp_path: Path,
+) -> None:
+    repo = make_repo(tmp_path)
+    repo.lane("x1-done")
+    head = git(repo.main, "rev-parse", "harness/x1-done")
+    repo.land("x1-done")
+    repo.pull()
+
+    lane_prune.prune(repo.main, {"BASICLY_TRACKER_SESSION": "s-1"}, records=no_records)
+
+    [entry] = _entries(repo.main)
+    assert entry["kind"] == "worktree"
+    assert entry["path"] == "proj.worktrees/x1-done"
+    assert entry["branch"] == "harness/x1-done"
+    assert entry["commit"] == head
+    assert entry["remover"] == "basicly worktree prune-merged session s-1"
+    assert datetime.fromisoformat(entry["at"]).utcoffset() is not None
+
+
+def test_a_kept_lane_writes_no_log_line(tmp_path: Path) -> None:
+    repo = make_repo(tmp_path)
+    repo.lane("x2-open")
+
+    lane_prune.prune(repo.main, {}, records=no_records)
+
+    assert not (_common(repo.main) / LOG).exists()
+
+
+def test_prune_merged_output_names_the_log_after_a_removal(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    repo = make_repo(tmp_path)
+    repo.lane("x3-done")
+    repo.land("x3-done")
+    repo.pull()
+    real = lane_prune.prune
+    monkeypatch.setattr(lane_prune, "prune", lambda main, env: real(main, env, records=no_records))
+
+    lane_prune.cmd_prune(argparse.Namespace(), repo.main, {})
+
+    shown = capsys.readouterr().out
+    assert f"lane cleanup: removals logged to {_common(repo.main) / LOG}" in shown
+
+
+def test_a_registry_removal_after_a_record_close_is_logged_with_its_remover(
+    tmp_path: Path,
+) -> None:
+    repo = make_repo(tmp_path)
+    owner = cleanup_registry.Owner("scratch", record="r-1")
+    cleanup_registry.make(repo.main, cleanup_registry.SCRATCH, "n1", owner)
+
+    cleanup_registry.prune(
+        _common(repo.main), {"r-1"}, lambda _name: "", remover="basicly tracker write close"
+    )
+
+    [entry] = _entries(repo.main)
+    assert entry["kind"] == "scratch"
+    assert entry["path"] == "basicly-scratch/n1"
+    assert entry["remover"] == "basicly tracker write close"
+    assert entry["branch"] == ""
+    assert entry["commit"] == ""
+
+
+def test_basicly_cleanup_logs_each_lane_it_deletes_and_names_the_log(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    own.install_ledger(monkeypatch)
+    main = own.make_repo(tmp_path)
+    _path, head = own.make_lane(main, "lane")
+    own.land(main, head)
+
+    lines = own.cleanup(main, tmp_path / "home")
+
+    [entry] = _entries(main)
+    assert entry["kind"] == "worktree"
+    assert entry["path"] == "repo.worktrees/lane"
+    assert entry["branch"] == "harness/lane"
+    assert entry["branch_deleted"] is True
+    assert entry["commit"] == head
+    assert entry["remover"] == f"basicly cleanup session {own.SESSION}"
+    assert f"basicly cleanup: removals logged to {_common(main) / LOG}" in lines
+
+
+def test_worktree_cleanup_by_name_logs_the_removal(tmp_path: Path) -> None:
+    repo = make_repo(tmp_path)
+    repo.lane("x4-done")
+    head = git(repo.main, "rev-parse", "harness/x4-done")
+    repo.land("x4-done")
+    repo.pull()
+
+    lane_prune.cleanup_named(
+        "x4-done", force=False, repo_root=repo.main, environ={"BASICLY_TRACKER_SESSION": "s-2"}
+    )
+
+    [entry] = _entries(repo.main)
+    assert entry["path"] == "proj.worktrees/x4-done"
+    assert entry["branch"] == "harness/x4-done"
+    assert entry["branch_deleted"] is True
+    assert entry["commit"] == head
+    assert entry["remover"] == "basicly worktree cleanup session s-2"

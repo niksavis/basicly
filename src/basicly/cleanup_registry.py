@@ -10,6 +10,7 @@ from dataclasses import asdict, dataclass
 from datetime import UTC, datetime, timedelta
 from pathlib import Path, PurePosixPath
 
+from . import removal_log
 from .checkout import git_common_dir
 
 FILE = "basicly-cleanup.jsonl"
@@ -135,6 +136,7 @@ def prune(
     closed: Iterable[str],
     lane_reason: LaneReason,
     now: datetime | None = None,
+    remover: str = "",
 ) -> list[str]:
     moment = now or datetime.now(UTC)
     ids = set(closed)
@@ -145,10 +147,21 @@ def prune(
     lines: list[str] = []
     for entry in found:
         try:
-            lines.append(_settle(common, entry, ids, lane_reason, moment))
+            line = _settle(common, entry, ids, lane_reason, moment)
+            if line.startswith(f"{PREFIX}: removed "):
+                line += _logged(common, entry, remover)
+            lines.append(line)
         except (OSError, ValueError, RuntimeError) as exc:
             lines.append(f"{PREFIX}: kept {entry.path}: could not remove it: {exc}")
     return lines
+
+
+def _logged(common: Path, entry: Entry, remover: str) -> str:
+    try:
+        removal_log.write(common, removal_log.Removal(entry.kind, entry.path, remover=remover))
+    except OSError as exc:
+        return f"; could not log it: {exc}"
+    return ""
 
 
 def _settle(

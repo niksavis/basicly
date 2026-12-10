@@ -5,12 +5,13 @@ import json
 from pathlib import Path
 from typing import TYPE_CHECKING
 
-from . import cleanup_registry, own_cleanup, tracker, tracker_argv, ui
+from . import cleanup_registry, own_cleanup, removal_log, tracker, tracker_argv, ui
 
 if TYPE_CHECKING:
     import argparse
 
 LANE_WAITS = "its lane waits for the post-merge cleanup"
+CLOSE_COMMAND = "basicly tracker write close"
 
 
 def cmd_write(args: argparse.Namespace) -> int:
@@ -60,7 +61,8 @@ def _cleanup_after_close() -> None:
         if common is None:
             return
         done = own_cleanup.closed_records(cwd)
-        for line in cleanup_registry.prune(common, done, lambda _name: LANE_WAITS):
+        remover = removal_log.remover(CLOSE_COMMAND)
+        for line in cleanup_registry.prune(common, done, lambda _name: LANE_WAITS, remover=remover):
             ui.say(line)
 
 
