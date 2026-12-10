@@ -82,3 +82,24 @@ def test_a_bare_pytest_after_a_cd_into_a_sibling_lane_is_refused(sibling_lane: P
 
     assert done.returncode == 2
     assert "local-test-guard: refusing" in done.stderr
+
+
+def test_a_changed_file_after_two_leading_cds_into_a_sibling_lane_is_admitted(
+    sibling_lane: Path,
+) -> None:
+    command = f"cd '{sibling_lane}' && cd '../lane' && uv run pytest tests/test_a.py -q"
+
+    done = _guard(command, sibling_lane)
+
+    assert done.returncode == 0, done.stderr
+
+
+def test_an_unchanged_file_after_two_leading_cds_into_a_sibling_lane_is_refused(
+    sibling_lane: Path,
+) -> None:
+    command = f"cd '{sibling_lane}' && cd '../lane' && uv run pytest tests/test_b.py -q"
+
+    done = _guard(command, sibling_lane)
+
+    assert done.returncode == 2
+    assert "refusing pytest over the unchanged test file tests/test_b.py" in done.stderr

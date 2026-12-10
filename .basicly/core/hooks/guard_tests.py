@@ -248,14 +248,16 @@ def lt_planned_files(cwd: Path) -> frozenset[str]:
 
 
 def lt_directory(command: str, cwd: Path) -> Path:
-    found = LT_LEADING_CD.match(command)
-    if found is None:
-        return cwd
-    try:
-        named = shlex.split(found["dir"])
-    except ValueError:
-        return cwd
-    return cwd / Path(named[0]).expanduser() if named else cwd
+    rest = command
+    while found := LT_LEADING_CD.match(rest):
+        try:
+            named = shlex.split(found["dir"])
+        except ValueError:
+            return cwd
+        if named:
+            cwd = cwd / Path(named[0]).expanduser()
+        rest = rest[found.end() :]
+    return cwd
 
 
 def lt_command(payload: dict) -> str | None:
