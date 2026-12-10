@@ -73,14 +73,4 @@ def release(target: Target, record: str, *, take: bool) -> dict[str, object]:
     queued = vault_queue.write(clone, drafts, state=target.state, origin=target.origin())
     shared = vault_hooks.due_share(clone, target.state, target.clock, now=True)
     made = queued["events"]
-    if vault_claim.holder(clone, record) is not None:
-        why = f"the release of {record} is queued but not shared yet"
-        return {
-            "exit": vault_claim.UNSETTLED,
-            "record": record,
-            "unsettled": why,
-            "unassign": made[-1],
-            "shared": shared,
-            "next": [vault_queue.share_command(clone.url)],
-        }
     return {"exit": vault_claim.LANDED, "record": record, "unassign": made[-1], "shared": shared}
