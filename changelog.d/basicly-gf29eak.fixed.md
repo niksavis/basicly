@@ -1,0 +1,1 @@
+- **A tracker comment no longer moves a record's holder, and `unassign` releases at once.** In vault mode, `tracker show` dates the holder from the claim. `unassign` and `unassign --take` share the release before they answer, so `show` and the commit-msg check see no holder. An unshared release answers unsettled with the share command (basicly-gf29eak).

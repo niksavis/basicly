@@ -7,6 +7,7 @@ import json
 import sys
 from collections.abc import Callable, Iterable, Mapping, Sequence
 from dataclasses import dataclass
+from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 
@@ -117,6 +118,35 @@ def carried(vault_events: Iterable[Mapping[str, object]], want: Want) -> list[An
     return found
 
 
+def _since(holder: Sequence[object] | None) -> str:
+    at = holder[3] if holder is not None and len(holder) > 3 else None
+    if not isinstance(at, (int, float)) or isinstance(at, bool):
+        return ""
+    return datetime.fromtimestamp(at, tz=timezone.utc).isoformat().replace("+00:00", "Z")  # noqa: UP017 — 3.11+ alias
+
+
+def _instant(stamp: str) -> tuple[str, str]:
+    whole, _, fraction = stamp.rstrip("Z").partition(".")
+    return whole, fraction.ljust(9, "0")
+
+
+def _in_time(found: Sequence[Any], held: Mapping[str, Any]) -> list[Any]:
+    waiting = dict(held)
+    seen: set[str] = set()
+    ordered: list[Any] = []
+    for event in found:
+        event_held = waiting.get(event.record)
+        if (
+            event_held is not None
+            and event.record in seen
+            and _instant(event_held.ts) < _instant(event.ts)
+        ):
+            ordered.append(waiting.pop(event.record))
+        seen.add(event.record)
+        ordered.append(event)
+    return [*ordered, *waiting.values()]
+
+
 def renumbered(found: Sequence[Any], holders: Mapping[str, Sequence[str]]) -> list[Any]:
 
     seqs: dict[str, int] = {}
@@ -133,9 +163,9 @@ def renumbered(found: Sequence[Any], holders: Mapping[str, Sequence[str]]) -> li
         stamps[event.record] = event.ts
         return dataclasses.replace(event, seq=seq, totals=total)
 
-    shown = [placed(event) for event in found]
-    states = events.fold(shown).records
-    taken = {event.id for event in shown}
+    states = events.fold([placed(event) for event in found]).records
+    taken = {event.id for event in found}
+    made_events: dict[str, Any] = {}
     for record in list(seqs):
         holder = holders.get(record)
         desired = holder_name(holder)
@@ -145,14 +175,13 @@ def renumbered(found: Sequence[Any], holders: Mapping[str, Sequence[str]]) -> li
             generation = events.available_generation(record, events.KIND_FIELD, payload, taken)
             made = events.event_id_for(record, events.KIND_FIELD, payload, generation=generation)
             taken.add(made)
-            shown.append(
-                placed(
-                    events.Event(
-                        made, record, 0, events.KIND_FIELD, HOLDER_ACTOR, stamps[record], payload
-                    )
-                )
+            stamp = _since(holder) or stamps[record]
+            made_events[record] = events.Event(
+                made, record, 0, events.KIND_FIELD, HOLDER_ACTOR, stamp, payload
             )
-    return shown
+    seqs.clear()
+    totals.clear()
+    return [placed(event) for event in _in_time(found, made_events)]
 
 
 TEMPLATE_CACHE = "template-cache.json"
@@ -199,7 +228,7 @@ def build(clone: Any, want: Want, key: str, template: Mapping[str, object]) -> P
     vault_clone.private(folder)
     valid = vault_clone.valid_events(clone)
     held = {
-        name: (*state.holder, state.name)
+        name: (*state.holder, state.name, state.since)
         for name, state in vault_fold.fold(valid).records.items()
         if state.holder is not None
     }
