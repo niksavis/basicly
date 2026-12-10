@@ -1,0 +1,1 @@
+- **local-test-guard reads the holder from `BASICLY_HOLDER` before `git config basicly.holder`, as the tracker does.** A clone that names its holder only in the environment can now run a test file that a held record plans in its review (basicly-7vkmjx3).
