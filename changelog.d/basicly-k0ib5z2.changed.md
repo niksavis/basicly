@@ -1,0 +1,1 @@
+- **Install pins move only after the release publishes.** `basicly release` no longer rewrites the install pins; `basicly release-pins VERSION` moves them once `gh` shows the release published, and an install-pins workflow fails a change that pins an unpublished release (basicly-k0ib5z2).

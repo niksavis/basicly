@@ -23,7 +23,7 @@ layers =
     cli
     entry
     grant_spend
-    supervise | usage_report | release_report
+    supervise | usage_report | release_report | release_pins
     loop | release
     release_preview | consumer_proof | release_checks | release_resume
     claude_user_settings

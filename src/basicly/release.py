@@ -236,7 +236,18 @@ def plan_release(repo_root: Path, version: str, *, date: str | None = None) -> R
     if not SEMVER_RE.match(version):
         raise SystemExit(f"version must be X.Y.Z, got {version!r}")
     current = read_version(repo_root)
-    pin_re = _pin_re(current)
+    fragments, _misnamed = scan_fragments(repo_root)
+    return ReleasePlan(
+        current_version=current,
+        version=version,
+        date=date or datetime.now(UTC).date().isoformat(),
+        pins=pin_sites(repo_root, current),
+        fragments=fragments,
+    )
+
+
+def pin_sites(repo_root: Path, version: str) -> tuple[PinSite, ...]:
+    pin_re = _pin_re(version)
     pins = []
     for rel in pin_paths(repo_root):
         path = repo_root / rel
@@ -245,14 +256,7 @@ def plan_release(repo_root: Path, version: str, *, date: str | None = None) -> R
         hits = len(pin_re.findall(path.read_text(encoding="utf-8")))
         if hits:
             pins.append(PinSite(path=rel, occurrences=hits))
-    fragments, _misnamed = scan_fragments(repo_root)
-    return ReleasePlan(
-        current_version=current,
-        version=version,
-        date=date or datetime.now(UTC).date().isoformat(),
-        pins=tuple(pins),
-        fragments=fragments,
-    )
+    return tuple(pins)
 
 
 def _unreleased_bounds(lines: list[str]) -> tuple[int, int] | None:
@@ -504,8 +508,8 @@ def lagging_pins(repo_root: Path, current: str) -> tuple[str, ...]:
         for number, line in enumerate(path.read_text(encoding="utf-8").splitlines(), start=1):
             reasons.extend(
                 f"{rel.as_posix()}:{number}: the install pin names v{found.group('version')}, "
-                f"not the current v{current}; the pin rewrite moves only v{current}, so set "
-                f"this pin to v{current} before cutting"
+                f"not the current v{current}; run basicly release-pins {current} once "
+                f"v{current} is published, or set this pin to v{current} before cutting"
                 for found in INSTALL_PIN_RE.finditer(line)
                 if found.group("version") != current
             )
@@ -650,7 +654,6 @@ def _assemble_release(repo_root: Path, plan: ReleasePlan, tags: dict[str, str]) 
     release_history.write(repo_root, tags)
     _bump_version_file(repo_root, plan)
     _regenerate(repo_root)
-    _rewrite_pins(repo_root, plan)
     _rewrite_transcripts(repo_root, plan.current_version, plan.version)
     _assemble_fragments(repo_root, plan)
     _write_changelog(repo_root, plan)
@@ -695,7 +698,8 @@ def run_release(  # noqa: PLR0913 — mirrors the CLI surface
         f"regenerate {shipped_core.SOURCE_DIGESTS_FILE.as_posix()} "
         "from canonical published releases",
         "regenerate projected files so their headers carry the new version",
-        f"rewrite install pins {plan.current_tag} -> {plan.tag}: {pins or '(none found)'}",
+        f"keep install pins on {plan.current_tag} until {plan.tag} is published, then run "
+        f"basicly release-pins {plan.version}: {pins or '(none found)'}",
     ]
     if plan.fragments:
         names = ", ".join(fragment.path.name for fragment in plan.fragments)

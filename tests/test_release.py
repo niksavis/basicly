@@ -2,7 +2,6 @@ from __future__ import annotations
 
 import json
 import os
-import re
 import subprocess
 from pathlib import Path
 
@@ -14,7 +13,6 @@ from basicly import (
     release,
     release_history,
     shipped_core,
-    tracker_agent,
 )
 from basicly import policy as policy_mod
 from basicly.config import PolicyConfig
@@ -81,35 +79,10 @@ def test_a_release_produces_the_version_and_the_changelog_and_no_tag(repo: Path)
     assert "## v0.6.0 - 2026-07-26" in (repo / "CHANGELOG.md").read_text(encoding="utf-8")
     for rel in release.pin_paths(repo):
         text = (repo / rel).read_text(encoding="utf-8")
-        assert "v0.6.0" in text and f"v{CURRENT}" not in text
+        assert "v0.6.0" not in text and f"v{CURRENT}" in text
     assert _git(repo, "tag", "--list", "v0.6.0").strip() == ""
     assert _git(repo, "log", "--format=%s", "-1").strip() == f"{release.COMMIT_SUBJECT} (fx-1)"
     assert "fx-1" in _git(repo, "log", "--format=%B", "-1")
-    assert _git(repo, "status", "--porcelain").strip() == ""
-
-
-@pytest.mark.usefixtures("no_regen")
-def test_release_repins_the_committed_tracker_bootstrap_without_changing_runtime(
-    repo: Path,
-) -> None:
-    launcher = tracker_agent.write_launch(repo, version=CURRENT, tool="basicly")
-    before = launcher.read_text(encoding="utf-8")
-    _git(repo, "add", ".basicly/tracker-bootstrap.py")
-    _git(repo, "commit", "-qm", "chore: configure repository bootstrap")
-    plan = release.plan_release(repo, "0.6.0", date="2026-07-26")
-
-    preview = release.run_release(repo, plan, issue_id="fx-1", dry_run=True)
-    assert not preview.refused
-    assert launcher.read_text(encoding="utf-8") == before
-    assert _git(repo, "status", "--porcelain").strip() == ""
-
-    result = release.run_release(repo, plan, issue_id="fx-1")
-
-    assert not result.refused and not result.tagged
-    after = launcher.read_text(encoding="utf-8")
-    assert after == before.replace(CURRENT, "0.6.0")
-    assert "/releases/download/v0.6.0/basicly-0.6.0-py3-none-any.whl" in after
-    assert _git(repo, "show", "HEAD:.basicly/tracker-bootstrap.py") == after
     assert _git(repo, "status", "--porcelain").strip() == ""
 
 
@@ -179,32 +152,13 @@ def test_a_lagging_pin_refuses_the_cut(repo: Path) -> None:
 
     assert any(
         reason.startswith("packages/basicly-tracker/README.md:1: the install pin names v0.5.0")
+        and f"basicly release-pins {CURRENT}" in reason
         for reason in reasons
     ), reasons
 
 
 def test_current_pins_raise_no_lagging_pin(repo: Path) -> None:
     assert release.lagging_pins(repo, CURRENT) == ()
-
-
-@pytest.mark.usefixtures("no_regen")
-def test_release_updates_both_wheel_tag_and_filename_and_detects_stale_filenames(
-    repo: Path,
-) -> None:
-    readme = repo / "README.md"
-    readme.write_text(
-        f"https://github.com/niksavis/basicly/releases/download/v{CURRENT}/"
-        f"basicly-{CURRENT}-py3-none-any.whl\n",
-        encoding="utf-8",
-    )
-    _git(repo, "add", "README.md")
-    _git(repo, "commit", "-qm", "test wheel install pin")
-    plan = release.plan_release(repo, "0.6.0", date="2026-07-26")
-    result = release.run_release(repo, plan, issue_id="fx-1")
-    assert not result.refused
-    assert readme.read_text().endswith("/v0.6.0/basicly-0.6.0-py3-none-any.whl\n")
-    readme.write_text(readme.read_text().replace("basicly-0.6.0-", "basicly-0.5.0-"))
-    assert any("v0.5.0" in reason for reason in release.lagging_pins(repo, "0.6.0"))
 
 
 def test_an_existing_tag_is_refused(repo: Path) -> None:
@@ -656,20 +610,6 @@ def test_a_failure_after_the_first_write_restores_the_tree(
     assert release.read_version(repo) == CURRENT
     assert _git(repo, "status", "--porcelain").strip() == ""
     assert "v0.6.0" not in _git(repo, "tag", "--list")
-
-
-def test_a_stale_pin_left_behind_is_caught_rather_than_shipped(
-    repo: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    monkeypatch.setattr(release, "_regenerate", lambda _root: None)
-    plan = release.plan_release(repo, "0.6.0", date="2026-07-26")
-    assert plan.pins, "the plan must find pins for this test to mean anything"
-    monkeypatch.setattr(release, "_pin_re", lambda _v: re.compile(r"(?!x)x"))
-
-    with pytest.raises(SystemExit, match="tree was restored"):
-        release.run_release(repo, plan, issue_id="fx-1")
-
-    assert _git(repo, "status", "--porcelain").strip() == ""
 
 
 def test_the_pin_pattern_matches_prose_and_not_a_longer_version() -> None:

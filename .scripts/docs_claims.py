@@ -265,27 +265,32 @@ def _cli_subcommands_covered(root: Path) -> list[str]:
     return problems
 
 
-def _released_version(root: Path) -> str:
-    found = _RELEASE_HEADING.search(read_text(root / CHANGELOG_MD))
-    if found is None:
+def _released_versions(root: Path) -> list[str]:
+    found = [
+        match.group("version")
+        for match in _RELEASE_HEADING.finditer(read_text(root / CHANGELOG_MD))
+    ]
+    if not found:
         raise ClaimError(f"{CHANGELOG_MD}: no `## vX.Y.Z - YYYY-MM-DD` release heading found")
-    return found.group("version")
+    return found
 
 
 def _tutorial_versions_current(root: Path) -> list[str]:
 
-    version = _released_version(root)
+    versions = _released_versions(root)
+    version = versions[0]
+    allowed = (set(versions[:2]), {version})
     problems: list[str] = []
     for path in sorted((root / TUTORIAL_DIR).glob("*.md")):
         name = path.relative_to(root).as_posix()
         for number, line in enumerate(read_text(path).splitlines(), start=1):
-            for pattern, shape in _TUTORIAL_VERSIONS:
+            for (pattern, shape), accepted in zip(_TUTORIAL_VERSIONS, allowed, strict=True):
                 problems.extend(
                     f"{name}:{number}: "
                     f"{shape.format(found=found.group('version'), released=version)}"
                     " — re-record the page against it"
                     for found in pattern.finditer(line)
-                    if found.group("version") != version
+                    if found.group("version") not in accepted
                 )
     return problems
 

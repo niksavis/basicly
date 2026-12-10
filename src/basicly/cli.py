@@ -65,6 +65,7 @@ from . import (
     projection,
     release,
     release_checks,
+    release_pins,
     release_report,
     retention,
     review,
@@ -5250,6 +5251,12 @@ def _add_release_parser(subparsers: argparse._SubParsersAction) -> None:
         help="Run the record checks alone, the live-ledger tests when their inputs "
         "changed since the last release tag, and the tutorial walk on a built wheel",
     )
+    pins_parser = subparsers.add_parser(
+        "release-pins",
+        help="Move the install pins to a release once it is published, on a branch (never pushes)",
+    )
+    pins_parser.add_argument("version", help="The published version, e.g. 0.6.0")
+    pins_parser.add_argument("--issue", required=True, help="Record id for the pin commit")
     release_parser = subparsers.add_parser(
         "release",
         help="Produce a release up to the annotated tag (never pushes; component 9)",
@@ -5928,6 +5935,7 @@ def _handlers() -> dict[str, Callable[[argparse.Namespace], int]]:
         "release": cmd_release,
         "consumer-proof": cmd_consumer_proof,
         "release-checks": cmd_release_checks,
+        "release-pins": release_pins.cmd_release_pins,
         "loop": cmd_loop,
         "runner": cmd_runner,
         "rubric": cmd_rubric,
