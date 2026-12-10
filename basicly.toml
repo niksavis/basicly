@@ -322,6 +322,17 @@ command = ["vulture", "--min-confidence", "60", "src", ".scripts"]
 modes = ["staged", "full"]
 inputs = ["src/**/*.py", ".scripts/**/*.py", "pyproject.toml", "uv.lock"]
 
+# The architecture states the check count per mode and in total (section 36.2), and
+# tests/test_docs_drift.py holds it to the configuration only in CI. This check runs the
+# same comparison in `fast`, which the pre-commit hook runs, and in `staged`, when the
+# configuration or that document is staged (basicly-hn4lhis), so a mode change without the
+# document update is refused at commit.
+[[verify.checks]]
+name = "verify-counts"
+command = ["uv", "run", "python", ".scripts/check_verify_counts.py"]
+modes = ["fast", "staged"]
+inputs = ["basicly.toml", "basicly.d/*.toml", "docs/architecture/architecture.md", ".scripts/check_verify_counts.py", "uv.lock"]
+
 # Wired-or-deleted (basicly-uexy): nothing merges with references only inside its own
 # module and under `tests/`. Covers the three surfaces vulture cannot see — a CLI
 # subcommand no hook, check, workflow or catalog instruction invokes (`permissions-check`
