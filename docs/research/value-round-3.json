@@ -6970,5 +6970,194 @@
    "tool_calls": 6
   }
  ],
- "case_sha256": "28304d383bbe2ca9ef7a9852f06ecfed5e5257c247615bd32203c4058881d53f"
+ "case_sha256": "28304d383bbe2ca9ef7a9852f06ecfed5e5257c247615bd32203c4058881d53f",
+ "agent_time": {
+  "overall": {
+   "P": {
+    "agent_median_s": 12.1,
+    "setup_median_s": 0,
+    "total_median_s": 12.5
+   },
+   "O": {
+    "agent_median_s": 20.9,
+    "setup_median_s": 8.2,
+    "total_median_s": 29.1
+   },
+   "N": {
+    "agent_median_s": 21.4,
+    "setup_median_s": 8.5,
+    "total_median_s": 30.9
+   },
+   "N-bash": {
+    "agent_median_s": 23.1,
+    "setup_median_s": 8.5,
+    "total_median_s": 31.5
+   }
+  },
+  "per_case": {
+   "small-bug": {
+    "P": {
+     "agent_median_s": 11.3,
+     "agent_slowest_s": 11.5
+    },
+    "O": {
+     "agent_median_s": 20.6,
+     "agent_slowest_s": 35.3
+    },
+    "N": {
+     "agent_median_s": 23.4,
+     "agent_slowest_s": 24.1
+    },
+    "N-bash": {
+     "agent_median_s": 22.9,
+     "agent_slowest_s": 34.2
+    }
+   },
+   "cross-file": {
+    "P": {
+     "agent_median_s": 24.8,
+     "agent_slowest_s": 29.5
+    },
+    "O": {
+     "agent_median_s": 41.9,
+     "agent_slowest_s": 45.7
+    },
+    "N": {
+     "agent_median_s": 40.2,
+     "agent_slowest_s": 48.3
+    },
+    "N-bash": {
+     "agent_median_s": 45.9,
+     "agent_slowest_s": 48.7
+    }
+   },
+   "docs-only": {
+    "P": {
+     "agent_median_s": 8.7,
+     "agent_slowest_s": 10
+    },
+    "O": {
+     "agent_median_s": 11.9,
+     "agent_slowest_s": 14.4
+    },
+    "N": {
+     "agent_median_s": 11.6,
+     "agent_slowest_s": 14.4
+    },
+    "N-bash": {
+     "agent_median_s": 14.2,
+     "agent_slowest_s": 18.5
+    }
+   },
+   "repair": {
+    "P": {
+     "agent_median_s": 8.2,
+     "agent_slowest_s": 9
+    },
+    "O": {
+     "agent_median_s": 11.1,
+     "agent_slowest_s": 11.3
+    },
+    "N": {
+     "agent_median_s": 9.9,
+     "agent_slowest_s": 12.1
+    },
+    "N-bash": {
+     "agent_median_s": 12.9,
+     "agent_slowest_s": 15.6
+    }
+   },
+   "parallel-independent": {
+    "P": {
+     "agent_median_s": 12.4,
+     "agent_slowest_s": 16
+    },
+    "O": {
+     "agent_median_s": 18,
+     "agent_slowest_s": 28.4
+    },
+    "N": {
+     "agent_median_s": 16.5,
+     "agent_slowest_s": 19.3
+    },
+    "N-bash": {
+     "agent_median_s": 22.6,
+     "agent_slowest_s": 24.7
+    }
+   },
+   "overlap": {
+    "P": {
+     "agent_median_s": 11.8,
+     "agent_slowest_s": 13
+    },
+    "O": {
+     "agent_median_s": 15.7,
+     "agent_slowest_s": 27.2
+    },
+    "N": {
+     "agent_median_s": 20.2,
+     "agent_slowest_s": 25.4
+    },
+    "N-bash": {
+     "agent_median_s": 21.8,
+     "agent_slowest_s": 45.5
+    }
+   },
+   "interrupted-resume": {
+    "P": {
+     "agent_median_s": 26.7,
+     "agent_slowest_s": 28.5
+    },
+    "O": {
+     "agent_median_s": 30.4,
+     "agent_slowest_s": 37.4
+    },
+    "N": {
+     "agent_median_s": 29.8,
+     "agent_slowest_s": 42.4
+    },
+    "N-bash": {
+     "agent_median_s": 29.6,
+     "agent_slowest_s": 41.5
+    }
+   },
+   "masked-bug": {
+    "P": {
+     "agent_median_s": 13,
+     "agent_slowest_s": 14.9
+    },
+    "O": {
+     "agent_median_s": 16.8,
+     "agent_slowest_s": 26.7
+    },
+    "N": {
+     "agent_median_s": 16.6,
+     "agent_slowest_s": 27.8
+    },
+    "N-bash": {
+     "agent_median_s": 23.1,
+     "agent_slowest_s": 28.7
+    }
+   },
+   "flaky-test": {
+    "P": {
+     "agent_median_s": 12.8,
+     "agent_slowest_s": 13.4
+    },
+    "O": {
+     "agent_median_s": 22.2,
+     "agent_slowest_s": 22.9
+    },
+    "N": {
+     "agent_median_s": 24.1,
+     "agent_slowest_s": 24.9
+    },
+    "N-bash": {
+     "agent_median_s": 27.6,
+     "agent_slowest_s": 28.9
+    }
+   }
+  },
+  "note": "total_duration_s includes setup; setup installs the arm wheel and is about 0 s for P and 8 s for the installed arms"
+ }
 }

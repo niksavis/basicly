@@ -35,13 +35,23 @@ Round 2 is in [one-tool-round-2.md](one-tool-round-2.md).
 | N | 45/45 | 30.9 s | 48.1 s | 207236 | $0.243 |
 | N-bash | 40/45 | 31.5 s | 51.1 s | 137791 | $0.208 |
 
-- Times are the total trial time, setup included.
+- Times are the total trial time, setup included. Setup installs the arm's basicly wheel, so it differs by arm.
+
+Agent time, without setup:
+
+| Arm | Median agent time | Median setup time | Median total time |
+| --- | --- | --- | --- |
+| P | 12.1 s | 0 s | 12.5 s |
+| O | 20.9 s | 8.2 s | 29.1 s |
+| N | 21.4 s | 8.5 s | 30.9 s |
+| N-bash | 23.1 s | 8.5 s | 31.5 s |
+
 - Cost per accepted task covers 8 cases. The evaluator records no cost for `interrupted-resume`, because it has several stages.
 - Cost per accepted task includes the cost of failed attempts.
 
 ## Per case
 
-Each cell: accepted, median time (s), slowest time (s), tokens per accepted task, cost per accepted task.
+Each cell: accepted, median and slowest total time (s, setup included), tokens per accepted task, cost per accepted task. The JSON report holds the agent time of every trial.
 
 ### small-bug
 
@@ -153,7 +163,7 @@ The per-case table above uses the rerun.
 
 ## What this shows and what it does not
 
-- Tradeoff: on these tasks, basicly (O and N) costs about twice as much per accepted task as a plain agent, and takes about 2.4 times as long at the median. It did not raise the accepted rate, because P already accepted 44 of 45.
+- Tradeoff: on these tasks, basicly (O and N) costs about twice as much per accepted task as a plain agent, and takes about 2.4 times as long at the median. About 8.5 s of that is the wheel install in setup. The agent alone takes about 1.8 times as long as the plain agent (21.4 s against 12.1 s for N). It did not raise the accepted rate, because P already accepted 44 of 45.
 - N against O: N cost 4% more per accepted task and accepted one more task. Both differences are inside the noise of 5 repetitions.
 - N-bash against N: N-bash used 34% fewer tokens and cost 14% less per accepted task. But it accepted 5 fewer tasks, 4 of them in `masked-bug`. Round 2 did not include `masked-bug`, so it could not see this loss.
 - The tasks are small, so a plain agent already solves them. They cannot show a benefit that only appears on long or risky work, such as a caught regression, a blocked unsafe action or a resumed handover.
