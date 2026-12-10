@@ -1288,7 +1288,7 @@ destructive git commands are denied on no target, and still need a human confirm
 
 ## 19. Catalog verification
 
-Two layers, deterministic always first.
+Every check in this table is deterministic.
 
 | Check | Where it runs |
 | --- | --- |
@@ -1299,12 +1299,11 @@ Two layers, deterministic always first.
 | Composition rules: block references resolve, every tool resolves, a read-only posture grants no write tool, the composed body stays under the strictest reader's prompt ceiling | `basicly catalog lint` |
 | Routing: positive top-k, pairwise negatives, a description-collision ceiling, a ratcheting rank-1 floor | `basicly catalog lint` |
 | Duplicate or near-duplicate bodies, contradictions from a curated pair dictionary, vague phrases, scope overlaps | `basicly catalog verify` |
-| Semantic review: an agent reads the rendered files for contradiction and ambiguity | `basicly catalog review`, advisory, always exits zero |
 
 **A deterministic check catches a large class cheaply.** That class is a duplicate id, a
 missing field and an unknown vocabulary value. A semantic problem needs a capable reader.
-An example is a contradiction that parses fine and reads badly to a model. Both layers run
-against the same merged fragment set. The judged layer is never a merge gate.
+An example is a contradiction that parses fine and reads badly to a model. No check in this
+table reads for that kind of problem.
 
 **The routing gate is the deterministic, lexical, free tier of the evidence layer.** Its
 assertion is that the declared owner must **outrank** the entry. A bare "must not rank

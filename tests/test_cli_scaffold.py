@@ -22,7 +22,6 @@ def test_catalog_group_exposes_the_authoring_verbs() -> None:
     assert set(_catalog_subparser().choices) == {
         "lint",
         "verify",
-        "review",
         "new",
         "list",
         "dump",

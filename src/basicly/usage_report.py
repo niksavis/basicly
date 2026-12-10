@@ -5,7 +5,6 @@ from pathlib import Path
 from typing import TYPE_CHECKING
 
 from . import (
-    decompose,
     run_record,
     skill_coverage,
     skill_source,
@@ -13,110 +12,10 @@ from . import (
     ui,
     usage,
 )
-from .config import load_sizing_config
 
 if TYPE_CHECKING:
     import argparse
     from collections.abc import Sequence
-
-
-def _spend_accuracy_report(repo_root: Path) -> None:
-
-    accuracy = decompose.spend_accuracy(repo_root, load_sizing_config(repo_root))
-    if not accuracy.pairs:
-        ui.say(
-            "No dispatch can be held to a spend forecast yet, so the band below is "
-            "unmeasured rather than met.",
-            style="warn",
-        )
-        return
-    median = accuracy.median_ratio
-    bases = ", ".join(
-        f"{sum(pair.basis == basis for pair in accuracy.pairs)} {basis}"
-        for basis in sorted({pair.basis for pair in accuracy.pairs})
-    )
-    ui.say(
-        f"Actual/forecast spend: median {median:.2f}x over {len(accuracy.pairs)} pair(s) "
-        f"({bases}), band {1 / decompose.SPEND_RATIO_BAND:.1f}x-"
-        f"{decompose.SPEND_RATIO_BAND:.0f}x."
-    )
-    for violation in accuracy.violations:
-        ui.say(violation, style="warn")
-    ui.say(
-        f"Not held to a spend forecast: {accuracy.unsized} metered write dispatch(es) "
-        f"with no forecast at all, {accuracy.unmetered} with no measured actual, "
-        f"{accuracy.aborted} the runner reported as failed.",
-        style="muted",
-    )
-    if accuracy.unscoped:
-        ui.say(
-            "Not comparable, their forecast came from the `assumed:` fallback rather "
-            f"than a declared scope: {', '.join(accuracy.unscoped)}.",
-            style="muted",
-        )
-    if accuracy.incomparable:
-        ui.say(
-            "Not comparable, their recorded working-set forecast is above the band's "
-            f"ceiling: {', '.join(accuracy.incomparable)}.",
-            style="muted",
-        )
-    if accuracy.unfinished:
-        ui.say(
-            "Not scored yet, the ledger still holds them open so their fold is a part "
-            f"of the lane: {', '.join(accuracy.unfinished)}.",
-            style="muted",
-        )
-
-
-def cmd_forecast(_args: argparse.Namespace) -> int:
-
-    report = run_record.forecast_errors(Path.cwd())
-    if report.errors:
-        ui.table(
-            f"Forecast error per dispatch ({report.paired})",
-            ["bead", "class", "model", "forecast", "actual", "ratio", "source"],
-            [
-                [
-                    error.bead,
-                    error.task_class or "-",
-                    error.model or "-",
-                    str(error.forecast_tokens),
-                    str(error.actual_tokens) + (" (est)" if error.estimated else ""),
-                    f"{error.ratio:.2f}x",
-                    error.forecast_source or "-",
-                ]
-                for error in report.errors
-            ],
-        )
-        median = report.median_ratio
-        if median is not None:
-            ui.say(f"Median actual/forecast: {median:.2f}x over {report.paired} pair(s).")
-            ui.say(
-                "The forecast is a working set and the actual is total spend, which an "
-                "agentic loop re-sends every turn — so this ratio carries the turn "
-                "multiplier as well as any estimator error (basicly-jr0l.21).",
-                style="muted",
-            )
-        for task_class, errors in report.by_task_class().items():
-            ratios = sorted(error.ratio for error in errors)
-            ui.say(
-                f"  {task_class}: {len(errors)} pair(s), {ratios[0]:.2f}x-{ratios[-1]:.2f}x",
-                style="muted",
-            )
-    else:
-        ui.say(
-            "No dispatch carries both a forecast and a measured actual, so no "
-            "forecast error is computable yet.",
-            style="warn",
-        )
-    ui.say(
-        f"Unpaired: {report.forecast_only} forecast with no actual, "
-        f"{report.actual_only} actual with no forecast, "
-        f"{report.unmetered} with neither (handoffs and un-sized helper dispatches).",
-        style="muted",
-    )
-    _spend_accuracy_report(Path.cwd())
-    return 0
 
 
 def _census_text(counts: dict[str, int]) -> str:

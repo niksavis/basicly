@@ -4,7 +4,6 @@ import contextlib
 import hashlib
 import json
 import os
-import statistics
 import threading
 from collections.abc import Iterable, Mapping
 from dataclasses import asdict, dataclass, fields
@@ -500,27 +499,6 @@ class ForecastError:
 @dataclass(frozen=True)
 class ForecastErrorReport:
     errors: tuple[ForecastError, ...] = ()
-    forecast_only: int = 0
-    actual_only: int = 0
-    unmetered: int = 0
-
-    @property
-    def paired(self) -> int:
-        return len(self.errors)
-
-    @property
-    def median_ratio(self) -> float | None:
-
-        if not self.errors:
-            return None
-        return statistics.median(error.ratio for error in self.errors)
-
-    def by_task_class(self) -> dict[str, tuple[ForecastError, ...]]:
-        grouped: dict[str, list[ForecastError]] = {}
-        for error in self.errors:
-            if error.task_class:
-                grouped.setdefault(error.task_class, []).append(error)
-        return {name: tuple(items) for name, items in sorted(grouped.items())}
 
 
 MEASURED = "measured"
@@ -553,7 +531,6 @@ def positive_int(entry: Mapping[str, object], key: str) -> int | None:
 def forecast_errors(repo_root: Path) -> ForecastErrorReport:
 
     errors: list[ForecastError] = []
-    forecast_only = actual_only = unmetered = 0
     for bead_id, history in sorted(dispatch_history(repo_root).items()):
         for entry in history:
             if not isinstance(entry, Mapping):
@@ -561,12 +538,6 @@ def forecast_errors(repo_root: Path) -> ForecastErrorReport:
             forecast = positive_int(entry, "forecast_tokens")
             actual = positive_int(entry, "tokens")
             if forecast is None or actual is None:
-                if forecast is not None:
-                    forecast_only += 1
-                elif actual is not None:
-                    actual_only += 1
-                else:
-                    unmetered += 1
                 continue
             errors.append(
                 ForecastError(
@@ -585,9 +556,6 @@ def forecast_errors(repo_root: Path) -> ForecastErrorReport:
             )
     return ForecastErrorReport(
         errors=tuple(sorted(errors, key=lambda error: (error.timestamp, error.bead))),
-        forecast_only=forecast_only,
-        actual_only=actual_only,
-        unmetered=unmetered,
     )
 
 

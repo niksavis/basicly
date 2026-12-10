@@ -104,50 +104,6 @@ def _run_records(work_repo: Path, records: dict) -> None:
             log.write_text("", encoding="utf-8")
 
 
-def test_cli_usage_forecast_reports_the_ratio_per_paired_dispatch(work_repo: Path) -> None:
-    _run_records(
-        work_repo,
-        {
-            "b-1": [
-                {
-                    "agent": "claude",
-                    "outcome": "executed",
-                    "timestamp": "2026-07-26T09:00:00+00:00",
-                    "forecast_tokens": 50_000,
-                    "tokens": 200_000,
-                    "task_class": "task",
-                    "forecast_source": "dispatch",
-                }
-            ]
-        },
-    )
-    result = run_basicly(work_repo, "usage", "forecast")
-    assert result.returncode == 0, result.stderr
-    assert "b-1" in result.stdout and "4.00x" in result.stdout
-    assert "Median actual/forecast" in result.stdout
-    assert "turn multiplier" in result.stdout
-
-
-def test_cli_usage_forecast_explains_an_empty_report(work_repo: Path) -> None:
-    _run_records(
-        work_repo,
-        {
-            "b-1": [
-                {
-                    "agent": "claude",
-                    "outcome": "executed",
-                    "timestamp": "2026-07-26T09:00:00+00:00",
-                    "tokens": 200_000,
-                }
-            ]
-        },
-    )
-    result = run_basicly(work_repo, "usage", "forecast")
-    assert result.returncode == 0, result.stderr
-    assert "no forecast error is computable yet" in result.stdout
-    assert "1 actual with no forecast" in result.stdout
-
-
 def _lane_records(count: int) -> dict:
     return {
         "b-1": [

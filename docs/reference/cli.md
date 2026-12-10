@@ -17,15 +17,15 @@ records which gate binds where.
 table row here, takes the command from the first cell and nothing from the second. So a
 command belongs in the first cell, and prose about it in the second.
 
-**29 top-level commands. Ten of them are subcommand groups** [measured 2026-08-28, count
-`subparsers(cli._build_parser()).choices`].
+**35 top-level commands. Eight of them are subcommand groups** [measured 2026-12-10, count
+`subparsers(cli._build_parser()).choices` and the choices that hold their own subparsers].
 
 They fall into three surfaces.
 
 | Surface | For | Commands |
 | --- | --- | --- |
-| lifecycle | a consumer repository | install, uninstall, status, health, brief |
-| catalog | an author of catalog sources | build, check, the four build/check pairs, usage, catalog, rubric |
+| lifecycle | a consumer repository | install, uninstall, status, brief |
+| catalog | an author of catalog sources | build, check, the four build/check pairs, usage, catalog |
 | harness | the development loop, in either repository | session, worktree, cleanup, verify, policy, decompose, loop, commit, runner, tracker, board, release |
 
 **Lifecycle.**
@@ -35,7 +35,6 @@ They fall into three surfaces.
 | `basicly install [--dry-run] [--lane NAME] [--profile full\|gates-only]` | Idempotent converge: materialize or sync the core, migrate legacy layouts, scaffold overlay and config without overwriting, then build, skills-build across all default roots, styles-build, agents-build, hooks-build with activation. First install and every upgrade. `--dry-run` names every path the run would create, overwrite or delete, and every hand-edited core file it would keep, then writes nothing and exits 0. `--profile NAME` records the profile in `basicly.toml` and projects only its catalog families; `gates-only` keeps hooks and permissions and projects no instructions, skills, agents or output styles. `--lane NAME --dry-run` first refuses a lane worktree that holds uncommitted changes, naming the lane and the command to inspect it, then names the lane path and the release wheel URL before the dry run; without `--dry-run` it refuses and names `orch install --release X.Y.Z --repo NAME=RECORD`, which installs and commits in a lane from the workspace |
 | `basicly uninstall [--purge]` | Remove everything managed, preserve the overlay and config unless purging, refuse in the authoring repo |
 | `basicly status [--json] [--fleet]` | Read-only snapshot: installed catalog version against running engine version, drift summary, per-manager hook state, technology selection, overlay counts. Never writes, always exits zero. The fleet flag rolls it across the housed repositories as one JSON payload |
-| `basicly health [--json] [--window N] [--fleet]` | Deprecated. Read-only per-agent health scoring and behavioural drift from the run-record log: dispatch failure rate, a rework signal, a bounded score, and a rolling-baseline drift flag. Never writes, always exits zero |
 | `basicly brief <issue-id>` | Print one task's instructions, requirements, acceptance criteria, source locations, completion condition and valid recorded artifacts without dispatching. Uses the dispatch brief renderer. |
 
 **Catalog.**
@@ -54,7 +53,6 @@ They fall into three surfaces.
 | `basicly hooks-build [--no-install]` / `hooks-check` | Materialize hook scripts, merge a managed block into the hook config preserving foreign hooks, then install the git hooks so the gates are active. The check reports projection drift and warns when the git hooks are not installed |
 | `basicly permissions-build` / `permissions-check` | Project the agent-permissions allow and deny lists into the co-owned settings file, and remove the Codex permission policy that an earlier version generated. `--codex-user` extends that removal to `$CODEX_HOME/config.toml`, after a private backup. It adds each missing managed pattern and removes nothing, so every entry the repository wrote itself stays, a blanket `Bash` allow included. It also sets `promptCacheTtl` (the main conversation) and `subagentPromptCacheTtl` (subagents, forks and compaction) to `1h` when a key is absent, and keeps a value you set; both need Claude Code v2.1.242 or later. The check reports a missing managed pattern. It also reads `~/.claude/settings.json` and warns when `autoMode.environment` has no `"$defaults"` and its trusted repo or source control entry names one repository, because auto mode then reads every other repository as external. The warning prints the fix. The check never writes that file |
 | `basicly usage report` | The tool and skill counts the telemetry hook recorded, and the catalog skills never used: the culling input |
-| `basicly usage forecast` | Deprecated; use `basicly usage outcomes`. Forecast error per dispatch, over local run records and committed markers. Refuses to compute an error for a record missing either half and reports those as unpaired, so an empty report explains itself |
 | `basicly usage tuning` | Advise every governed factory parameter from the recorded dispatches: the value in force, the outcome distribution under it, and a recommendation labelled measured or seeded. Advisory only; it writes nothing |
 | `basicly usage lane-split` | Split each persisted lane transcript into a context-acquisition share and an implementation share |
 | `basicly usage outcomes` | How every recorded dispatch ended, with the failure share as an explicit rate |
@@ -64,9 +62,7 @@ They fall into three surfaces.
 | `basicly catalog new <fragment\|skill\|agent> NAME [--category C] [--description D]` | Scaffold a new source in the correct format |
 | `basicly catalog lint` | Source-format and composition gate; wired as a pre-commit hook and a CI step |
 | `basicly catalog verify` | Deterministic content checks beyond the load path: duplicate bodies, contradictions, ambiguity, scope overlaps |
-| `basicly catalog review [--runner NAME] [--dry-run]` | Deprecated; use `basicly catalog verify`. Advisory agent-assisted semantic review; always exits zero |
 | `basicly catalog dump` | The composed selection the build would make: the technology axis and every fragment root in load order, each overlay-over-core override beside the core source it shadows, then every planned output with the axes it declares and every item it selected with that item's own origin |
-| `basicly rubric eval <issue> [--runner NAME] [--dry-run]` | Deprecated with no replacement. Evaluate the issue's work-type behavioural rubric: deterministic checks through the verify runner, judged checks through one agent prompt. Reports an advisory gate, promotable by naming it in the required set |
 
 The names above are the whole authoring surface. Of the two planned reporting views, the conflict
 one was cut from scope and the `basicly catalog verify` output covers that need; the override one
@@ -90,7 +86,7 @@ is `basicly catalog dump`.
 | `basicly loop session\|watch\|decisions\|answer\|decide\|kill` | A second session observes a live run and clears what a lane is blocked on. Answer records a human answer, decide invokes the confined decider agent, and kill closes a lane with a recorded reason behind a one-time confirm code that no grant and no terminal substitutes for |
 | `basicly loop improve [--dry-run]` | The second loop shape, taking no issue: run the repository's improvement controller, which measures one declared property, selects one target deterministically and files at most one lane |
 | `basicly commit <description>` | Assemble the conventional-commit envelope from engine state and commit the staged change. Only the description is authored; the commit-message hooks stay the gate |
-| `basicly runner list\|dry-run\|run` | `run` is deprecated; use `basicly loop run <id>`. Agent-agnostic headless runner adapters; the dry run prints the exact command an adapter would execute before any live invocation |
+| `basicly runner list\|dry-run` | Agent-agnostic headless runner adapters; the dry run prints the exact command an adapter would execute before any live invocation |
 | `basicly tracker ready\|blocked\|stats\|show\|list` | The backlog, read out of the owned ledger: ready is the ranked set that can be worked now, blocked names what holds each record that is not ready, stats totals the graph by status, and show and list read one record and the set. The engine resolves the ledger's location, so a consumer never retypes it. A read loads only the tracker kit inside the installed basicly and runs no Python from the repository, so it is safe in an untrusted clone |
 | `basicly tracker items --json [--status S]...` | Print each record that is not tombstoned as one item of the adapter contract v1: `id`, `title`, `status` (`open`, `in_progress`, `blocked`, `deferred`, `closed` or `other`), `rawStatus`, `priority`, `type`, `assignee`, `updatedAt` and `source`. `--status` repeats; the default is every status except `closed` and `other`. It exits 1 when the repository has no ledger. It runs no repository code |
 | `basicly tracker describe --json [--vault-folder]` | Print the adapter description of contract v1: `name`, `version`, `contract`, the `watch` globs, the `writes` argv prefixes and the `statusMap`. `--vault-folder` adds the folder of the repository's vault on this machine as `folder`, and refuses where no vault is named. It runs no repository code |

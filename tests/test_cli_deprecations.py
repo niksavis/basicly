@@ -1,28 +1,21 @@
 from __future__ import annotations
 
-import pytest
+from typing import TYPE_CHECKING
 
 from basicly import cli
 
-ARGV = {
-    ("catalog", "review"): ["catalog", "review"],
-    ("health",): ["health"],
-    ("rubric", "eval"): ["rubric", "eval", "x"],
-    ("runner", "run"): ["runner", "run", "--prompt", "p"],
-    ("usage", "forecast"): ["usage", "forecast"],
-}
+if TYPE_CHECKING:
+    import pytest
+
+ARGV: dict[tuple[str, ...], list[str]] = {}
+
+REPLACED = ("usage", "report")
+UNREPLACED = ("status",)
 
 
-def test_every_deprecated_command_has_an_invocation_here() -> None:
-    assert set(ARGV) == set(cli.DEPRECATED_COMMANDS)
-
-
-@pytest.mark.parametrize("path", sorted(cli.DEPRECATED_COMMANDS))
-def test_a_deprecated_command_warns_and_names_a_replacement_that_parses(
-    path: tuple[str, ...],
-) -> None:
+def _assert_warns(path: tuple[str, ...], argv: list[str]) -> None:
     parser = cli._build_parser()
-    warning = cli.deprecation_warning(parser.parse_args(ARGV[path]))
+    warning = cli.deprecation_warning(parser.parse_args(argv))
     assert warning is not None
     assert warning.startswith(f"basicly {' '.join(path)}: deprecated")
     replacement = cli.DEPRECATED_COMMANDS[path]
@@ -34,6 +27,27 @@ def test_a_deprecated_command_warns_and_names_a_replacement_that_parses(
     assert cli.deprecation_warning(parser.parse_args(words)) is None
 
 
+def test_every_deprecated_command_has_an_invocation_here() -> None:
+    assert set(ARGV) == set(cli.DEPRECATED_COMMANDS)
+
+
+def test_every_deprecated_command_warns_and_names_a_replacement_that_parses() -> None:
+    for path, argv in ARGV.items():
+        _assert_warns(path, argv)
+
+
+def test_a_deprecated_subcommand_names_its_replacement(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setitem(cli.DEPRECATED_COMMANDS, REPLACED, "basicly usage outcomes")
+    _assert_warns(REPLACED, list(REPLACED))
+
+
+def test_a_deprecated_command_without_a_replacement_says_so(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setitem(cli.DEPRECATED_COMMANDS, UNREPLACED, "")
+    _assert_warns(UNREPLACED, list(UNREPLACED))
+
+
 def test_a_wired_command_carries_no_warning() -> None:
     args = cli._build_parser().parse_args(["catalog", "list", "skill"])
     assert cli.deprecation_warning(args) is None
@@ -42,8 +56,9 @@ def test_a_wired_command_carries_no_warning() -> None:
 def test_the_warning_goes_to_stderr_before_the_command_runs(
     monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:
+    monkeypatch.setitem(cli.DEPRECATED_COMMANDS, REPLACED, "basicly usage outcomes")
     monkeypatch.setattr(cli, "_handlers", lambda: {"usage": lambda _args: 0})
-    assert cli.main(["usage", "forecast"]) == 0
+    assert cli.main(list(REPLACED)) == 0
     captured = capsys.readouterr()
-    assert captured.err.startswith("basicly usage forecast: deprecated")
-    assert "basicly usage forecast" not in captured.out
+    assert captured.err.startswith("basicly usage report: deprecated")
+    assert "basicly usage report" not in captured.out

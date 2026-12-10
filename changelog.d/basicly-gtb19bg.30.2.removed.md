@@ -1,0 +1,1 @@
+- **Five commands deprecated in v0.42.0 are removed:** `basicly catalog review` (use `catalog verify`), `basicly health`, `basicly rubric eval`, `basicly runner run` (use `loop run`) and `basicly usage forecast` (use `usage outcomes`). Each now exits 2 as an unknown command (basicly-gtb19bg.30.2).

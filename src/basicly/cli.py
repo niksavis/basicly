@@ -41,7 +41,6 @@ from . import (
     dispatch_brief,
     fleet,
     grant_spend,
-    health,
     install_lane,
     installed_files,
     instruction_limits,
@@ -68,9 +67,7 @@ from . import (
     release_pins,
     release_report,
     retention,
-    review,
     routing_evals,
-    rubrics,
     run_record,
     runner,
     scaffold_write,
@@ -865,47 +862,6 @@ def cmd_status(args: argparse.Namespace) -> int:
         ui.say(f"technologies: {', '.join(technologies)}")
     overlays = report["overlays"]
     ui.say(f"overlays: {overlays['fragments']} fragment(s), {overlays['agents']} agent(s)")
-    return 0
-
-
-def cmd_health(args: argparse.Namespace) -> int:
-    repo_root = _repo_root()
-    if args.window < 1:
-        ui.warn("--window must be at least 1")
-        return 2
-    if args.fleet:
-        root = Path(args.root).expanduser() if args.root else repo_root.parent
-        print(json.dumps(health.fleet_health(root, window=args.window), indent=2))
-        return 0
-    report = health.health_report(repo_root, window=args.window)
-    if args.json:
-        print(json.dumps(report, indent=2))
-        return 0
-
-    agents = report["agents"]
-    if not agents:
-        ui.say("health: no run-records yet", style="ok")
-        return 0
-    scored = health.agent_health(run_record.load_run_records(repo_root) or {})
-    rows = [
-        [
-            agent.agent,
-            str(agent.runs),
-            f"{agent.failure_rate:.0%}",
-            f"{agent.rework_rate:.0%}",
-            f"{agent.health_score:.2f}",
-        ]
-        for agent in scored
-    ]
-    ui.table("Agent health", ["agent", "runs", "fail", "rework", "score"], rows)
-    if report["regressions"]:
-        ui.say(
-            f"drift: behavioral regression flagged for {', '.join(report['regressions'])} "
-            f"(recent {args.window}-run failure rate up ≥ {health.REGRESSION_DELTA:.0%})",
-            style="warn",
-        )
-    else:
-        ui.say("drift: no behavioral regression against the rolling baseline", style="ok")
     return 0
 
 
@@ -2544,7 +2500,6 @@ def cmd_brief(args: argparse.Namespace) -> int:
 def cmd_usage(args: argparse.Namespace) -> int:
     handlers = {
         "report": usage_report.cmd_report,
-        "forecast": usage_report.cmd_forecast,
         "tuning": usage_report.cmd_tuning,
         "lane-split": _cmd_usage_lane_split,
         "outcomes": usage_report.cmd_outcomes,
@@ -3011,52 +2966,6 @@ def cmd_catalog_verify(_args: argparse.Namespace) -> int:
     return 0
 
 
-def _review_materials(repo_root: Path, paths: ProjectPaths) -> list[review.ReviewMaterial]:
-    fragments, targets = _load_context(repo_root, paths)
-    return [
-        review.ReviewMaterial(
-            _format_path(item.output_path, repo_root),
-            _render_planned(repo_root, paths, item),
-        )
-        for item in plan_outputs(fragments, targets, repo_root)
-    ]
-
-
-def cmd_review(args: argparse.Namespace) -> int:
-
-    repo_root = _repo_root()
-    paths = load_project_paths(repo_root)
-    prompt = review.build_review_prompt(_review_materials(repo_root, paths))
-
-    if args.dry_run:
-        print(prompt)
-        return 0
-
-    config = load_runner_config(repo_root)
-    spec = runner.select_runner(config.specs, args.runner or config.default)
-    with runner.process_budget().slot(runner.HELPER):
-        result = runner.run(spec, prompt, repo_root)
-    if result.handoff:
-        print(
-            f"review [handoff]: no agent CLI available via runner '{spec.name}' — run the "
-            "semantic review yourself (see the prompt with --dry-run) and act on the findings. "
-            "Advisory only; nothing blocks."
-        )
-        return 0
-    if result.stdout:
-        print(result.stdout, end="")
-    if result.stderr:
-        print(result.stderr, end="", file=sys.stderr)
-    if result.returncode:
-        print(
-            f"Warning: review runner '{spec.name}' exited {result.returncode}; "
-            "the advisory review may be incomplete (non-blocking).",
-            file=sys.stderr,
-        )
-    print("[review] advisory pass complete (non-blocking)")
-    return 0
-
-
 def _issue_record(repo_root: Path, issue_id: str) -> dict[str, object] | None:
     return tracker.read_record(repo_root, issue_id)
 
@@ -3073,52 +2982,6 @@ def _issue_description(repo_root: Path, issue_id: str) -> str:
     record = _issue_record(repo_root, issue_id)
     body = record.get("description") if record else None
     return body if isinstance(body, str) else ""
-
-
-def _cmd_rubric_eval(args: argparse.Namespace) -> int:
-    repo_root = _repo_root()
-    work_type = _issue_work_type(repo_root, args.issue)
-    if work_type is None:
-        print(f"could not read the work type for {args.issue!r}", file=sys.stderr)
-        return 1
-    selected = rubrics.select_rubrics(rubrics.load_rubrics(), work_type)
-    if not selected:
-        ui.say(f"No rubric applies to work type {work_type!r}; nothing to evaluate.", style="muted")
-        return 0
-
-    if args.dry_run:
-        for rubric in selected:
-            judged = [c for c in rubric.checks if c.kind == rubrics.JUDGED]
-            if judged:
-                print(rubrics.build_judge_prompt(args.issue, rubric, judged))
-        return 0
-
-    verdicts: list[rubrics.CheckVerdict] = []
-    for rubric in selected:
-        rubric_verdicts = rubrics.evaluate(args.issue, rubric, repo_root, args.runner)
-        verdicts.extend(rubric_verdicts)
-        for verdict in rubric_verdicts:
-            print(
-                f"  [{rubric.id}] {verdict.check_id}: {verdict.answer} "
-                f"({verdict.kind}) — {verdict.evidence}"
-            )
-
-    guard = verify.linked_worktree_guard(repo_root)
-    if guard:
-        print(f"rubric gate not recorded: {guard}", file=sys.stderr)
-        return 0
-    ok, message = rubrics.report_gate(repo_root, args.issue, verdicts)
-    (ui.say if ok else ui.fail)(message)
-    ui.say(
-        "[rubric] advisory gate reported (non-blocking unless 'rubric' is in "
-        "[policy] required_gates).",
-        style="muted",
-    )
-    return 0
-
-
-def cmd_rubric(args: argparse.Namespace) -> int:
-    return _dispatch(args, "rubric_command", {"eval": _cmd_rubric_eval}, group="rubric")
 
 
 def cmd_release(args: argparse.Namespace) -> int:
@@ -3187,7 +3050,6 @@ def cmd_catalog(args: argparse.Namespace) -> int:
     handlers = {
         "lint": cmd_catalog_lint,
         "verify": cmd_catalog_verify,
-        "review": cmd_review,
         "new": _cmd_catalog_new,
         "list": _cmd_catalog_list,
         "dump": _cmd_catalog_dump,
@@ -4725,7 +4587,6 @@ def cmd_runner(args: argparse.Namespace) -> int:
     handlers = {
         "list": _cmd_runner_list,
         "dry-run": _cmd_runner_dry_run,
-        "run": _cmd_runner_run,
     }
     return _dispatch(args, "runner_command", handlers, group="runner")
 
@@ -4788,23 +4649,6 @@ def _cmd_runner_dry_run(args: argparse.Namespace) -> int:
             print(f"  guardrail: {problem}", file=sys.stderr)
         return 1
     return 0
-
-
-def _cmd_runner_run(args: argparse.Namespace) -> int:
-    spec = _resolve_runner(args)
-    cwd = Path(args.cwd) if args.cwd else _repo_root()
-    result = runner.run(spec, args.prompt, cwd)
-    if result.handoff:
-        print(
-            f"runner '{spec.name}' [handoff]: no agent CLI available — do the work described in "
-            f"the prompt in {cwd}, then re-invoke the loop."
-        )
-        return 0
-    if result.stdout:
-        print(result.stdout, end="")
-    if result.stderr:
-        print(result.stderr, end="", file=sys.stderr)
-    return result.returncode if result.returncode is not None else 0
 
 
 def cmd_worktree(args: argparse.Namespace) -> int:
@@ -5044,19 +4888,6 @@ def _add_catalog_parser(subparsers: argparse._SubParsersAction) -> None:
         "verify",
         help="Verify catalog content (lint + duplicate/contradiction/ambiguity/scope checks)",
     )
-    c_review = catalog_sub.add_parser(
-        "review",
-        help="Advisory agent-assisted semantic review of the rendered files (never blocks)",
-    )
-    c_review.add_argument(
-        "--runner", help="Runner name or 'auto' (default: the configured [runner].default)"
-    )
-    c_review.add_argument(
-        "--dry-run",
-        action="store_true",
-        help="Print the assembled review prompt without invoking any agent",
-    )
-
     c_new = catalog_sub.add_parser("new", help="Scaffold a new fragment/skill/agent source")
     c_new.add_argument("kind", choices=_CATALOG_KINDS, help="Source kind to scaffold")
     c_new.add_argument("name", help="Source name (fragment id, or skill/agent slug)")
@@ -5345,23 +5176,6 @@ def _add_policy_parser(subparsers: argparse._SubParsersAction) -> None:
     )
 
 
-def _add_rubric_parser(subparsers: argparse._SubParsersAction) -> None:
-    rubric_parser = subparsers.add_parser(
-        "rubric", help="Evaluate work-type behavioral rubrics (advisory gate)"
-    )
-    rubric_sub = rubric_parser.add_subparsers(dest="rubric_command", required=True)
-    r_eval = rubric_sub.add_parser(
-        "eval", help="Evaluate the issue's work-type rubric and report the advisory rubric gate"
-    )
-    r_eval.add_argument("issue")
-    r_eval.add_argument(
-        "--runner", help="Runner name or 'auto' for judged checks (default: [runner].default)"
-    )
-    r_eval.add_argument(
-        "--dry-run", action="store_true", help="Print the judged-check prompt without dispatching"
-    )
-
-
 def _add_session_override_args(parser: argparse.ArgumentParser) -> None:
 
     parser.add_argument(
@@ -5447,14 +5261,6 @@ def _add_runner_parser(subparsers: argparse._SubParsersAction) -> None:
         "--runner", help="Runner name or 'auto' (default: the configured [runner].default)"
     )
     r_dry.add_argument("--prompt", required=True, help="Prompt the runner would send to the agent")
-    r_run = runner_sub.add_parser(
-        "run", help="Invoke a runner headless and stream its captured output"
-    )
-    r_run.add_argument(
-        "--runner", help="Runner name or 'auto' (default: the configured [runner].default)"
-    )
-    r_run.add_argument("--prompt", required=True, help="Prompt to send to the agent")
-    r_run.add_argument("--cwd", help="Working directory to run in (default: repo root)")
 
 
 def _add_loop_decision_parsers(loop_sub: argparse._SubParsersAction) -> None:
@@ -5634,36 +5440,6 @@ def _add_status_parser(subparsers: argparse._SubParsersAction) -> None:
     )
 
 
-def _add_health_parser(subparsers: argparse._SubParsersAction) -> None:
-    health_parser = subparsers.add_parser(
-        "health",
-        help="Per-agent health scoring and behavioral drift from run-records (read-only)",
-    )
-    health_parser.add_argument(
-        "--json",
-        action="store_true",
-        help="Emit the health report as JSON (stable schema)",
-    )
-    health_parser.add_argument(
-        "--fleet",
-        action="store_true",
-        help="Roll up per-repo health across the housed workspace repos as JSON "
-        "(read-only, exit 0); implies JSON output",
-    )
-    health_parser.add_argument(
-        "--root",
-        metavar="PATH",
-        help="Workspace root to scan for --fleet (default: the parent of this repo)",
-    )
-    health_parser.add_argument(
-        "--window",
-        type=int,
-        default=health.DEFAULT_WINDOW,
-        metavar="N",
-        help=f"Recent-window size for drift (default: {health.DEFAULT_WINDOW})",
-    )
-
-
 def _add_usage_parser(subparsers: argparse._SubParsersAction) -> None:
     usage_parser = subparsers.add_parser(
         "usage", help="Tool/skill usage telemetry recorded by the tool-usage hook"
@@ -5671,10 +5447,6 @@ def _add_usage_parser(subparsers: argparse._SubParsersAction) -> None:
     usage_sub = usage_parser.add_subparsers(dest="usage_command", required=True)
     usage_sub.add_parser(
         "report", help="Report recorded tool/skill counts and never-used catalog skills"
-    )
-    usage_sub.add_parser(
-        "forecast",
-        help="Report the forecast error per dispatch, and the records that cannot be paired",
     )
     usage_sub.add_parser(
         "tuning",
@@ -5802,8 +5574,6 @@ def _build_parser() -> argparse.ArgumentParser:
 
     _add_status_parser(subparsers)
 
-    _add_health_parser(subparsers)
-
     _add_usage_parser(subparsers)
 
     _add_session_parser(subparsers)
@@ -5897,7 +5667,7 @@ def _build_parser() -> argparse.ArgumentParser:
     _add_decompose_parser(subparsers)
     _add_release_parser(subparsers)
     _add_loop_parser(subparsers)
-    for add in (_add_runner_parser, _add_rubric_parser, own_cleanup_run.add_parser):
+    for add in (_add_runner_parser, own_cleanup_run.add_parser):
         add(subparsers)
 
     return parser
@@ -5911,7 +5681,6 @@ def _handlers() -> dict[str, Callable[[argparse.Namespace], int]]:
         "build": cmd_build,
         "check": cmd_check,
         "status": cmd_status,
-        "health": cmd_health,
         "skills-build": cmd_skills_build,
         "skills-check": cmd_skills_check,
         "skills-user": user_skills.cmd_skills_user,
@@ -5938,7 +5707,6 @@ def _handlers() -> dict[str, Callable[[argparse.Namespace], int]]:
         "release-pins": release_pins.cmd_release_pins,
         "loop": cmd_loop,
         "runner": cmd_runner,
-        "rubric": cmd_rubric,
         "usage": cmd_usage,
         "brief": cmd_brief,
         "skill-read": cmd_skill_read,
@@ -5947,13 +5715,7 @@ def _handlers() -> dict[str, Callable[[argparse.Namespace], int]]:
     }
 
 
-DEPRECATED_COMMANDS: dict[tuple[str, ...], str] = {
-    ("catalog", "review"): "basicly catalog verify",
-    ("health",): "",
-    ("rubric", "eval"): "",
-    ("runner", "run"): "basicly loop run <id>",
-    ("usage", "forecast"): "basicly usage outcomes",
-}
+DEPRECATED_COMMANDS: dict[tuple[str, ...], str] = {}
 
 
 def deprecation_warning(args: argparse.Namespace) -> str | None:
