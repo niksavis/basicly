@@ -312,14 +312,15 @@ inputs = [".basicly/core/hooks/**/*.py"]
 # report only unreachable code, and every real finding on this tree — a record field
 # written and never read, a helper only a test calls — sits at 60.
 #
-# It runs in `staged` too (basicly-ic69a6k): a field read only through `asdict` passed
-# every local check and failed CI. The staged run is the CI command over the whole tree,
-# about 1 s, because vulture run on the staged files alone reports names whose callers
-# sit in other modules; `inputs` keeps it off commits with no Python under src or .scripts.
+# It runs in `fast`, which the pre-commit hook runs, and in `staged` too (basicly-ic69a6k,
+# basicly-bbvlqj5): a field read only through `asdict` passed every local check and failed
+# CI. The local run is the CI command over the whole tree, about 1 s, because vulture run on
+# the staged files alone reports names whose callers sit in other modules; `inputs` keeps it
+# off commits with no Python under src or .scripts.
 [[verify.checks]]
 name = "vulture"
 command = ["vulture", "--min-confidence", "60", "src", ".scripts"]
-modes = ["staged", "full"]
+modes = ["fast", "staged", "full"]
 inputs = ["src/**/*.py", ".scripts/**/*.py", "pyproject.toml", "uv.lock"]
 
 # The architecture states the check count per mode and in total (section 36.2), and

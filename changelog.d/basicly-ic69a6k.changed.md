@@ -1,1 +1,1 @@
-- **This repository's pre-commit verify runs vulture.** When a staged file under `src` or `.scripts` changes, the staged verify runs the CI command `vulture --min-confidence 60 src .scripts`, about 1 s, so a name read only through `asdict` is refused before the push (basicly-ic69a6k).
+- **This repository's pre-commit hook runs vulture.** When a commit stages Python under `src` or `.scripts`, the hook runs the CI command `vulture --min-confidence 60 src .scripts`, about 1 s, so a name read only through `asdict` is refused at commit, not in CI (basicly-ic69a6k).
