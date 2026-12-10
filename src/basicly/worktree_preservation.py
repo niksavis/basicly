@@ -7,7 +7,7 @@ import uuid
 from pathlib import Path
 from typing import TYPE_CHECKING
 
-from . import lane_owner
+from . import cleanup_registry, lane_owner
 from .checkout import git_common_dir
 
 ARCHIVE_LIMIT_BYTES = 500 * 1024 * 1024
@@ -19,7 +19,7 @@ if TYPE_CHECKING:
 def preserve(main: Path, worktree: Path, paths: tuple[Path, ...]) -> Path | None:
     if not paths:
         return None
-    parent = git_common_dir(main) / "basicly-preserved"
+    parent = git_common_dir(main) / cleanup_registry.PRESERVED
     if parent.is_symlink():
         raise RuntimeError("generated artifact preservation directory must not be a symlink")
     held = sum(path.stat().st_size for path in parent.rglob("*") if path.is_file())
@@ -34,8 +34,14 @@ def preserve(main: Path, worktree: Path, paths: tuple[Path, ...]) -> Path | None
             f"adds {incoming // mebibyte} MB, over the {ARCHIVE_LIMIT_BYTES // mebibyte} MB limit; "
             "inspect it, move or remove the archives you no longer need, then run the cleanup again"
         )
-    destination = parent / f"{worktree.name}-{uuid.uuid4().hex}"
-    destination.mkdir(parents=True, exist_ok=False)
+    destination = cleanup_registry.make(
+        main,
+        cleanup_registry.PRESERVED,
+        f"{worktree.name}-{uuid.uuid4().hex}",
+        cleanup_registry.Owner(
+            "preserved", lane=worktree.name, keep_days=cleanup_registry.PRESERVED_DAYS
+        ),
+    )
     try:
         manifest = _copy(worktree, destination, paths)
     except BaseException:

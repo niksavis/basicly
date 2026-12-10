@@ -5,10 +5,12 @@ import json
 from pathlib import Path
 from typing import TYPE_CHECKING
 
-from . import tracker, tracker_argv, ui
+from . import cleanup_registry, own_cleanup, tracker, tracker_argv, ui
 
 if TYPE_CHECKING:
     import argparse
+
+LANE_WAITS = "its lane waits for the post-merge cleanup"
 
 
 def cmd_write(args: argparse.Namespace) -> int:
@@ -39,6 +41,8 @@ def _record(argv: list[str]) -> int:
         ui.say(f"recorded: {'; '.join(receipt.landed)}")
         if receipt.replayed:
             ui.say(f"  and {receipt.replayed} fact(s) the ledger already held")
+        if argv[0] == "close":
+            _cleanup_after_close()
         return 0
     ui.say(f"already recorded, so nothing was appended: {' '.join(argv)}")
     ui.say("  the ledger already holds this exact event; the record still reads as it did")
@@ -47,6 +51,17 @@ def _record(argv: list[str]) -> int:
         f"appends once more every time it is run, and is not idempotent"
     )
     return 1
+
+
+def _cleanup_after_close() -> None:
+    cwd = Path.cwd()
+    with contextlib.suppress(RuntimeError, ValueError, OSError):
+        common = cleanup_registry.common_dir(cwd)
+        if common is None:
+            return
+        done = own_cleanup.closed_records(cwd)
+        for line in cleanup_registry.prune(common, done, lambda _name: LANE_WAITS):
+            ui.say(line)
 
 
 def _warn_owed(record: str) -> None:

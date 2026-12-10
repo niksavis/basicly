@@ -56,7 +56,7 @@ jobs:
           tests/test_git_hooks/test_hook_subprocess_encoding.py
           tests/test_git_hooks/test_staged_snapshot_link.py
           tests/test_lefthook_config.py tests/test_lefthook_migration.py
-          tests/test_verify_progress.py
+          tests/test_verify_progress.py tests/test_cleanup_registry.py
           -n 4 -q
       - name: Run the generated Claude guard command through Git Bash
         if: runner.os == 'Windows'

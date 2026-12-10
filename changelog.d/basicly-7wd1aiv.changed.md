@@ -1,0 +1,1 @@
+- `basicly worktree prune-merged` now removes merged lanes that hold only Python caches or nested dependency folders, lanes with no session file, registered scratch folders of closed records and preserved archives older than 7 days. `basicly worktree scratch RECORD` makes a registered scratch folder. A record close removes its scratch folders.
