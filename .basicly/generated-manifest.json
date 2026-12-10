@@ -2,7 +2,7 @@
   "version": "1",
   "outputs": {
     ".claude/CLAUDE.md": {
-      "hash": "sha256:735393305c2f9f11925e4b25ba5ea3fcaef45893cfbd2da9bcd980029f079dcd",
+      "hash": "sha256:648997e3696d0dcea0f0674ffff11199383e5dce4f03eda8e2dc992d2f8946b8",
       "source_fragments": [
         "working-rules",
         "never",
@@ -14,7 +14,7 @@
       ]
     },
     "AGENTS.md": {
-      "hash": "sha256:efdf087916f634a65a53b1dd33733225792b2dfe5136517a74f7027d040322d2",
+      "hash": "sha256:f1ef8e59a8d2b4235170ca6a843f639ecc14289c72ac53b6f178fcd9ac2d33a7",
       "source_fragments": [
         "working-rules",
         "never",
