@@ -111,7 +111,7 @@ def _age_days(entry: Entry, now: datetime) -> float | None:
 
 
 def refusal(
-    common: Path, entry: Entry, open_ids: Iterable[str], lane_reason: LaneReason, now: datetime
+    common: Path, entry: Entry, closed: Iterable[str], lane_reason: LaneReason, now: datetime
 ) -> str:
     found = _outside(common, entry)
     if found:
@@ -120,8 +120,8 @@ def refusal(
         found = lane_reason(entry.lane)
         if found:
             return found
-    if entry.record and entry.record in set(open_ids):
-        return f"its record {entry.record} is open"
+    if entry.record and entry.record not in set(closed):
+        return f"its record {entry.record} is not closed in this ledger"
     age = _age_days(entry, now)
     if age is None:
         return "its creation time is not readable"
@@ -131,32 +131,60 @@ def refusal(
 
 
 def prune(
-    main: Path,
-    open_ids: Iterable[str],
+    common: Path,
+    closed: Iterable[str],
     lane_reason: LaneReason,
     now: datetime | None = None,
 ) -> list[str]:
-    common = git_common_dir(main)
     moment = now or datetime.now(UTC)
-    ids = set(open_ids)
+    ids = set(closed)
+    try:
+        found = entries(common)
+    except OSError as exc:
+        return [f"{PREFIX}: kept every entry: the registry is not readable: {exc}"]
     lines: list[str] = []
-    for entry in entries(common):
-        reason = refusal(common, entry, ids, lane_reason, moment)
-        if reason:
-            lines.append(f"{PREFIX}: kept {entry.path}: {reason}")
-            continue
-        target = common / entry.path
-        age = _age_days(entry, moment) or 0.0
-        if target.is_dir():
-            shutil.rmtree(target)
-            lines.append(f"{PREFIX}: removed {entry.path} ({entry.kind}, age {age:.1f} days)")
-        elif target.exists():
-            lines.append(f"{PREFIX}: kept {entry.path}: not a folder")
-            continue
-        else:
-            lines.append(f"{PREFIX}: forgot {entry.path}: already gone")
-        _append(common, {"removed": entry.path, "at": moment.isoformat()})
+    for entry in found:
+        try:
+            lines.append(_settle(common, entry, ids, lane_reason, moment))
+        except (OSError, ValueError, RuntimeError) as exc:
+            lines.append(f"{PREFIX}: kept {entry.path}: could not remove it: {exc}")
     return lines
+
+
+def _settle(
+    common: Path, entry: Entry, closed: set[str], lane_reason: LaneReason, moment: datetime
+) -> str:
+    reason = refusal(common, entry, closed, lane_reason, moment)
+    if reason:
+        return f"{PREFIX}: kept {entry.path}: {reason}"
+    target = common / entry.path
+    age = _age_days(entry, moment) or 0.0
+    if target.is_dir():
+        shutil.rmtree(target)
+        line = f"{PREFIX}: removed {entry.path} ({entry.kind}, age {age:.1f} days)"
+    elif target.exists():
+        return f"{PREFIX}: kept {entry.path}: not a folder"
+    else:
+        line = f"{PREFIX}: forgot {entry.path}: already gone"
+    _append(common, {"removed": entry.path, "at": moment.isoformat()})
+    return line
+
+
+def common_dir(start: Path) -> Path | None:
+    for folder in (start, *start.parents):
+        marker = folder / ".git"
+        if marker.is_dir():
+            return marker.resolve()
+        if marker.is_file():
+            text = marker.read_text(encoding="utf-8").strip()
+            if not text.startswith("gitdir:"):
+                return None
+            own = (folder / text.removeprefix("gitdir:").strip()).resolve()
+            pointer = own / "commondir"
+            if not pointer.is_file():
+                return own
+            return (own / pointer.read_text(encoding="utf-8").strip()).resolve()
+    return None
 
 
 def add_parser(worktree_sub: argparse._SubParsersAction) -> None:
@@ -168,7 +196,10 @@ def add_parser(worktree_sub: argparse._SubParsersAction) -> None:
     parser.add_argument("record")
 
 
-def cmd_scratch(args: argparse.Namespace, main: Path) -> int:
+def cmd_scratch(args: argparse.Namespace, main: Path, held: Callable[[str], bool]) -> int:
+    if not held(args.record):
+        print(f"worktree scratch: no record {args.record} in this ledger; name a record you hold")
+        return 2
     name = f"{args.record}-{uuid.uuid4().hex[:8]}"
     print(make(main, SCRATCH, name, Owner("scratch", record=args.record)))
     return 0

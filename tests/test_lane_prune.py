@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+import importlib.util
+import py_compile
 from pathlib import Path
 from typing import TYPE_CHECKING
 
@@ -131,3 +133,25 @@ def test_an_unmerged_or_dirty_lane_without_a_session_file_is_kept(tmp_path: Path
     ]
     assert open_path.exists()
     assert dirty_path.exists()
+
+
+def test_a_merged_lane_holding_only_ignored_caches_is_removed(tmp_path: Path) -> None:
+    repo = make_repo(tmp_path)
+    path = repo.lane("x9-caches")
+    repo.land("x9-caches")
+    repo.pull()
+    (repo.main / ".git" / "info" / "exclude").write_text(
+        "__pycache__/\nnode_modules/\n", encoding="utf-8"
+    )
+    source = path / "gone.py"
+    source.write_text("value = 1\n", encoding="utf-8")
+    py_compile.compile(str(source), doraise=True)
+    assert Path(importlib.util.cache_from_source(str(source))).is_file()
+    source.unlink()
+    (path / "web" / "node_modules" / "pkg").mkdir(parents=True)
+    (path / "web" / "node_modules" / "pkg" / "index.js").write_text("x\n", encoding="utf-8")
+
+    lines = lane_prune.prune(repo.main, ENV, records=no_records)
+
+    assert lines == ["lane cleanup: removed x9-caches (merged, clean, no record found)"]
+    assert not path.exists()

@@ -18,6 +18,7 @@ OWN_COMMITS = 200
 
 type Cleanup = Callable[..., None]
 type Records = Callable[[Path], tuple[dict[str, str], tuple[tuple[str, str], ...]]]
+type Closed = Callable[[Path], set[str]]
 
 
 def _out(args: list[str], cwd: Path) -> tuple[int, str]:
@@ -104,6 +105,7 @@ def prune(
     environ: Mapping[str, str],
     cleanup: Cleanup = worktree.cleanup,
     records: Records = own_cleanup.open_records,
+    closed: Closed = own_cleanup.closed_records,
 ) -> list[str]:
     if not in_main(main):
         return []
@@ -122,6 +124,7 @@ def prune(
         return lines
     try:
         bound, texts = records(main)
+        done = closed(main) if registered else set()
     except FAILURES as exc:
         lines += [f"{PREFIX}: kept {s.name}: tracker not read: {exc}" for s in survivors]
         if registered:
@@ -141,7 +144,7 @@ def prune(
         lines.append(f"{PREFIX}: removed {lane.name} (merged, clean, no record found)")
     if registered:
         lines += cleanup_registry.prune(
-            main, ids, lambda name: lane_reason(main, name, ref, chain, ctx)
+            git_common_dir(main), done, lambda name: lane_reason(main, name, ref, chain, ctx)
         )
     return lines
 

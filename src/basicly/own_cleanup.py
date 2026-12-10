@@ -75,6 +75,18 @@ def open_records(main: Path) -> tuple[dict[str, str], tuple[tuple[str, str], ...
     return bound, tuple(texts)
 
 
+def holds_record(main: Path, record: str) -> bool:
+    return tracker.read_record(main, record) is not None
+
+
+def closed_records(main: Path) -> set[str]:
+    return {
+        str(record.get("id"))
+        for record in tracker.all_records(main)
+        if record.get("status") == "closed"
+    }
+
+
 def _store(main: Path, environ: Mapping[str, str]) -> Path | None:
     named = environ.get(STORE_ENV, "")
     if named:

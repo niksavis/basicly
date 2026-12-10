@@ -2,14 +2,15 @@ from __future__ import annotations
 
 import contextlib
 import json
-import os
 from pathlib import Path
 from typing import TYPE_CHECKING
 
-from . import lane_prune, tracker, tracker_argv, ui
+from . import cleanup_registry, own_cleanup, tracker, tracker_argv, ui
 
 if TYPE_CHECKING:
     import argparse
+
+LANE_WAITS = "its lane waits for the post-merge cleanup"
 
 
 def cmd_write(args: argparse.Namespace) -> int:
@@ -54,13 +55,12 @@ def _record(argv: list[str]) -> int:
 
 def _cleanup_after_close() -> None:
     cwd = Path.cwd()
-    if not lane_prune.in_main(cwd):
-        ui.say(
-            f"{lane_prune.PREFIX}: skipped on a close inside a lane; the post-merge hook runs it"
-        )
-        return
-    with contextlib.suppress(*lane_prune.FAILURES):
-        for line in lane_prune.prune(cwd, os.environ):
+    with contextlib.suppress(RuntimeError, ValueError, OSError):
+        common = cleanup_registry.common_dir(cwd)
+        if common is None:
+            return
+        done = own_cleanup.closed_records(cwd)
+        for line in cleanup_registry.prune(common, done, lambda _name: LANE_WAITS):
             ui.say(line)
 
 
