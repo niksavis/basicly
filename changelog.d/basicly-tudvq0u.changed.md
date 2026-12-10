@@ -1,1 +1,0 @@
-- **The falsify-first skill now carries a stored clean-room scan.** Its measurement reference and one skill passage were reworded where they shared runs of words with the pinned upstream. It passes the similarity scan and left the frozen list (basicly-tudvq0u).
