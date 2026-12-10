@@ -1,1 +1,0 @@
-- **This repository's `basicly verify` runs vulture.** When a staged file under `src` or `.scripts` changes, `basicly verify` runs the CI command `vulture --min-confidence 60 src .scripts`, about 1 s, so a name read only through `asdict` is found before the push when you run it. The pre-commit hook does not run vulture, and CI still does (basicly-ic69a6k).

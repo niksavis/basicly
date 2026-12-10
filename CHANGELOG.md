@@ -6,11 +6,31 @@ to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## v0.70.0 - 2026-12-10
+
+Delta: v0.69.4..v0.70.0
+
 This release cuts what a basicly session loads before it starts work. Eleven maintainer and engine skills and the six engine role agents are now opt-in, so a newly installed consumer loads 17 skills instead of 28 and 6 agents instead of 12; a repository that uses one of them names it under `[catalog] skills` or `[catalog] agents` in basicly.toml (basicly-4gtwwsw.47359, basicly-4gtwwsw.42071). A tracker comment no longer moves a record's holder, and `unassign` releases at once (basicly-gf29eak).
 
 - **Leaner sessions:** opt-in maintainer skills (basicly-4gtwwsw.47359) and opt-in engine role agents (basicly-4gtwwsw.42071).
 - **Tracker:** a stable holder date and an immediate `unassign` (basicly-gf29eak).
 - **This repository's checks:** `basicly verify` runs vulture (basicly-ic69a6k), and the pre-commit check `verify-counts` compares the architecture check counts (basicly-hn4lhis).
+
+### Added
+
+- **This repository's pre-commit verify checks the architecture check counts.** When `basicly.toml`, a `basicly.d` fragment or `docs/architecture/architecture.md` is staged, the pre-commit check `verify-counts` compares the check count per mode and in total with section 36.2 and names each stale count (basicly-hn4lhis).
+
+### Changed
+
+- **The six engine role agents are now opt-in.** curator, decider, decomposer, implementer, retrospector and validator ship only when `[catalog] agents` in basicly.toml names them, which halves the agent list a session loads. Without them the loop runs each phase with no role agent (basicly-4gtwwsw.42071).
+
+- **Eleven maintainer and engine skills are now opt-in.** best-practices-audit, catalog-authoring, clean-room, create-verification-skill, decompose-plan, harness-loop, hill-climb, maintain-verification-skill, release-process, skill-creator and tier-injection ship only when `[catalog] skills` in basicly.toml names them, which cuts the skill list a session loads by 39% (basicly-4gtwwsw.47359).
+
+- **This repository's `basicly verify` runs vulture.** When a staged file under `src` or `.scripts` changes, `basicly verify` runs the CI command `vulture --min-confidence 60 src .scripts`, about 1 s, so a name read only through `asdict` is found before the push when you run it. The pre-commit hook does not run vulture, and CI still does (basicly-ic69a6k).
+
+### Fixed
+
+- **A tracker comment no longer moves a record's holder, and `unassign` releases at once.** In vault mode, `tracker show` dates the holder from the claim, so a comment no longer resets its `since`. `unassign` and `unassign --take` share the release before they answer, so `show` and the commit-msg check see no holder (basicly-gf29eak).
 
 ## v0.69.4 - 2026-12-10
 
