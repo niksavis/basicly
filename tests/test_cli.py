@@ -281,14 +281,14 @@ def test_upgrade_preflights_incoming_skill_content_before_updating_its_owned_sou
     consumer.mkdir()
     provision_markdownlint_double(consumer)
     assert run_basicly_consumer(consumer, "install").returncode == 0
-    source = consumer / ".basicly/core/skills/harness-loop/skill.yaml"
+    source = consumer / ".basicly/core/skills/work-tracker/skill.yaml"
     source.write_text(
-        source.read_text(encoding="utf-8").replace("# Harness Loop", "# Earlier Loop"),
+        source.read_text(encoding="utf-8").replace("# Work Tracker", "# Earlier Tracker"),
         encoding="utf-8",
     )
     state_path = consumer / ".basicly/state/install.json"
     provenance = json.loads(state_path.read_text(encoding="utf-8"))
-    provenance["core"]["skills/harness-loop/skill.yaml"] = (
+    provenance["core"]["skills/work-tracker/skill.yaml"] = (
         "sha256:" + hashlib.sha256(source.read_bytes()).hexdigest()
     )
     state_path.write_text(json.dumps(provenance), encoding="utf-8")
@@ -309,7 +309,7 @@ def test_upgrade_preflights_incoming_skill_content_before_updating_its_owned_sou
     monkeypatch.setattr(cli, "_repo_root", lambda: consumer)
     monkeypatch.setattr(sys, "argv", ["basicly", "install"])
     assert cli.main(["install"]) == 1
-    assert ".agents/skills/harness-loop/SKILL.md" in capsys.readouterr().err
+    assert ".agents/skills/work-tracker/SKILL.md" in capsys.readouterr().err
     assert {
         path.relative_to(consumer): hashlib.sha256(path.read_bytes()).hexdigest()
         for path in consumer.rglob("*")

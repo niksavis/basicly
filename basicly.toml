@@ -17,7 +17,23 @@ manifest = ".basicly/generated-manifest.json"
 # but not selected here, staying available to repos that opt in.
 [catalog]
 technologies = ["python", "node"]
-skills = ["agent-mail", "harness-client", "repair-in-place", "retention-probe"]
+skills = [
+  "agent-mail",
+  "best-practices-audit",
+  "catalog-authoring",
+  "clean-room",
+  "create-verification-skill",
+  "decompose-plan",
+  "harness-client",
+  "harness-loop",
+  "hill-climb",
+  "maintain-verification-skill",
+  "release-process",
+  "repair-in-place",
+  "retention-probe",
+  "skill-creator",
+  "tier-injection",
+]
 
 # The Tier-2 routing floor (basicly-m4zv.2). `basicly catalog lint` ranks every
 # entry's positive eval prompts against
