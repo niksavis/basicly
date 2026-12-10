@@ -266,6 +266,9 @@ evidence for the tool-set choice, not a specification. [Round 2](../research/one
 adds five repetitions, the tool-definition share of the token gap and a migration recommendation
 (basicly-0rco7fd).
 
+The [value comparison, round 3](../research/value-round-3.md) and its JSON compare a plain agent,
+basicly v0.65.0, basicly main and basicly main with Bash only, on 9 cases with 5 repetitions each (basicly-gtb19bg.2).
+
 **Three companion files sit beside the architecture document, and none is reference
 material.**
 
