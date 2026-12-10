@@ -27,7 +27,18 @@ def _gate() -> ModuleType:
 @pytest.fixture
 def gate(monkeypatch: pytest.MonkeyPatch) -> ModuleType:
     monkeypatch.chdir(REPO_ROOT)
+    monkeypatch.setenv("GIT_CONFIG_COUNT", "1")
+    monkeypatch.setenv("GIT_CONFIG_KEY_0", "basicly.holder")
+    monkeypatch.setenv("GIT_CONFIG_VALUE_0", "")
     return _gate()
+
+
+def test_the_gate_fixture_leaves_the_guard_no_held_record_to_read(gate: ModuleType) -> None:
+    gate.load_guard()
+
+    planned = sys.modules["guard_tests"].lt_planned_files(REPO_ROOT)
+
+    assert planned == frozenset()
 
 
 def test_every_refusal_is_refused_by_every_agent_that_has_its_tool(gate: ModuleType) -> None:
