@@ -6,6 +6,8 @@ to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+This release fixes two false refusals of the local-test-guard: it follows every leading `cd` of a command, so a test file changed in a lane worktree is judged in that lane (basicly-fc1xidr), and it reads the holder from `BASICLY_HOLDER` before `git config basicly.holder`, so a held record's planned test file runs on a clone that names its holder only in the environment (basicly-7vkmjx3). `basicly worktree prune-merged` removes more merged lanes and old scratch folders, and `basicly worktree scratch RECORD` makes a registered scratch folder (basicly-7wd1aiv).
+
 ## v0.69.2 - 2026-12-10
 
 Delta: v0.69.1..v0.69.2
