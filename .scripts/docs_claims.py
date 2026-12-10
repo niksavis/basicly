@@ -36,6 +36,7 @@ SRC_DIR = "src/basicly"
 TUTORIAL_DIR = "docs/tutorial"
 CLI_MD = "docs/reference/cli.md"
 CHANGELOG_MD = "CHANGELOG.md"
+README_MD = "README.md"
 
 _RELEASE_HEADING = re.compile(
     r"^## v(?P<version>\d+\.\d+\.\d+) - \d{4}-\d{2}-\d{2}[ \t]*$", re.MULTILINE
@@ -275,22 +276,34 @@ def _released_versions(root: Path) -> list[str]:
     return found
 
 
+def _readme_pin_version(root: Path) -> str | None:
+    readme = root / README_MD
+    if not readme.is_file():
+        return None
+    found = {
+        match.group("version") for match in _TUTORIAL_VERSIONS[0][0].finditer(read_text(readme))
+    }
+    return found.pop() if len(found) == 1 else None
+
+
 def _tutorial_versions_current(root: Path) -> list[str]:
 
     versions = _released_versions(root)
     version = versions[0]
-    allowed = (set(versions[:2]), {version})
+    readme = _readme_pin_version(root)
+    pinned = readme if readme in versions[:2] else version
+    expected = (pinned, version)
     problems: list[str] = []
     for path in sorted((root / TUTORIAL_DIR).glob("*.md")):
         name = path.relative_to(root).as_posix()
         for number, line in enumerate(read_text(path).splitlines(), start=1):
-            for (pattern, shape), accepted in zip(_TUTORIAL_VERSIONS, allowed, strict=True):
+            for (pattern, shape), wanted in zip(_TUTORIAL_VERSIONS, expected, strict=True):
                 problems.extend(
                     f"{name}:{number}: "
-                    f"{shape.format(found=found.group('version'), released=version)}"
+                    f"{shape.format(found=found.group('version'), released=wanted)}"
                     " — re-record the page against it"
                     for found in pattern.finditer(line)
-                    if found.group("version") not in accepted
+                    if found.group("version") != wanted
                 )
     return problems
 
