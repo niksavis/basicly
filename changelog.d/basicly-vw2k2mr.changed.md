@@ -1,0 +1,1 @@
+- **The swarm skill names the principal, and says when `collect.py` keeps an agent-written file.** The orchestration skill calls the delete script a principal script (basicly-vw2k2mr).
