@@ -76,7 +76,10 @@ def test_cleanup_archives_every_hook_pass_cache_before_removal(
     assert archived[worktree_contents.CHECK_PASSES.as_posix()] == json.dumps(body).encode()
 
 
-@pytest.mark.parametrize("contents", ["bytecode", "unexpected", "symlink", "outside", "directory"])
+@pytest.mark.parametrize(
+    "contents",
+    ["bytecode", "orphan", "garbage", "unexpected", "symlink", "outside", "directory"],
+)
 def test_cleanup_recognizes_only_regular_bytecode_in_owned_python_cache(
     safety_repo: Path, contents: str
 ) -> None:
@@ -95,16 +98,18 @@ def test_cleanup_recognizes_only_regular_bytecode_in_owned_python_cache(
     generated = Path(importlib.util.cache_from_source(str(source)))
     py_compile.compile(str(source), doraise=True)
     bytecode = cache / generated.name
+    if contents in {"orphan", "garbage"}:
+        bytecode = cache / generated.name.replace("hook.", "removed_test.", 1)
     if contents == "symlink":
         bytecode.unlink()
         bytecode.symlink_to(session.path / "README.md")
     else:
-        bytecode.write_bytes(generated.read_bytes())
+        bytecode.write_bytes(b"not bytecode" if contents == "garbage" else generated.read_bytes())
     if contents == "unexpected":
         (cache / "notes.txt").write_text("retain this", encoding="utf-8")
     if contents == "directory":
         (cache / "nested.pyc").mkdir()
-    if contents == "bytecode":
+    if contents in {"bytecode", "orphan", "outside"}:
         worktree.cleanup("cache", repo_root=safety_repo)
         assert not session.path.exists()
     else:

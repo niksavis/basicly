@@ -106,20 +106,17 @@ def owned_bytecode_cache(worktree: Path, line: str) -> bool:
     ):
         return False
     children = tuple(candidate.iterdir())
-    return bool(children) and all(_source_bytecode(child, worktree) for child in children)
+    return bool(children) and all(
+        _source_bytecode(child, worktree) or _orphan_bytecode(child, worktree) for child in children
+    )
 
 
 def _bytecode_source(cache: Path, worktree: Path) -> Path | None:
     if cache.is_symlink() or not cache.is_file() or cache.suffix != ".pyc":
         return None
-    pattern = (
-        rf"(.+)\.{re.escape(str(sys.implementation.cache_tag))}"
-        r"(?:\.opt-[12]|-pytest-[0-9A-Za-z.+-]+)?\.pyc"
-    )
-    match = re.fullmatch(pattern, cache.name)
-    if match is None:
+    source = _named_source(cache)
+    if source is None:
         return None
-    source = cache.parent.parent / (match.group(1) + ".py")
     if any(part.startswith(".env") for part in source.relative_to(worktree).parts):
         return None
     if not source.is_file() or any(
@@ -129,10 +126,36 @@ def _bytecode_source(cache: Path, worktree: Path) -> Path | None:
     return source
 
 
+def _named_source(cache: Path) -> Path | None:
+    pattern = (
+        rf"(.+)\.{re.escape(str(sys.implementation.cache_tag))}"
+        r"(?:\.opt-[12]|-pytest-[0-9A-Za-z.+-]+)?\.pyc"
+    )
+    match = re.fullmatch(pattern, cache.name)
+    return None if match is None else cache.parent.parent / (match.group(1) + ".py")
+
+
+def _orphan_bytecode(cache: Path, worktree: Path) -> bool:
+    if cache.is_symlink() or not cache.is_file() or cache.suffix != ".pyc":
+        return False
+    source = _named_source(cache)
+    if source is None:
+        return False
+    if source.exists() or source.is_symlink():
+        return False
+    if any(part.startswith(".env") for part in source.relative_to(worktree).parts):
+        return False
+    return _bytecode_header(cache)
+
+
 def _source_bytecode(cache: Path, worktree: Path) -> bool:
     source = _bytecode_source(cache, worktree)
     if source is None:
         return False
+    return _bytecode_header(cache)
+
+
+def _bytecode_header(cache: Path) -> bool:
     with cache.open("rb") as artifact:
         header = artifact.read(17)
     return (
