@@ -158,7 +158,12 @@ def test_the_release_state_reads_gh(
 ) -> None:
     returncode, stdout, stderr = answer
     done = subprocess.CompletedProcess([], returncode, stdout=stdout, stderr=stderr)
-    monkeypatch.setattr(release_pins.shutil, "which", lambda _name: "/usr/bin/gh")
-    monkeypatch.setattr(release_pins.subprocess, "run", lambda *_args, **_kwargs: done)
+    monkeypatch.setattr(release_pins.gh_cli, "completed", lambda *_args, **_kwargs: done)
 
     assert release_pins.release_state(tmp_path, "v0.6.0") == expected
+
+
+def test_a_missing_gh_is_an_error(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(release_pins.gh_cli, "completed", lambda *_args, **_kwargs: None)
+
+    assert release_pins.release_state(tmp_path, "v0.6.0") == "error"

@@ -2,14 +2,12 @@ from __future__ import annotations
 
 import argparse
 import json
-import shutil
-import subprocess  # nosec B404
 import sys
 from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
 
-from . import release
+from . import gh_cli, release
 
 SUBJECT = "chore(release): move install pins to v{version} ({issue})"
 
@@ -21,16 +19,9 @@ class PinMove:
 
 
 def release_state(repo_root: Path, tag: str) -> str:
-    gh = shutil.which("gh")
-    if gh is None:
+    shown = gh_cli.completed(["release", "view", tag, "--json", "isDraft"], cwd=repo_root)
+    if shown is None:
         return "error"
-    shown = subprocess.run(  # noqa: S603 — resolved gh receives a literal argv and a tag; no shell  # nosec B603
-        [gh, "release", "view", tag, "--json", "isDraft"],
-        cwd=repo_root,
-        capture_output=True,
-        text=True,
-        check=False,
-    )
     if shown.returncode != 0:
         return "unpublished" if "release not found" in shown.stderr + shown.stdout else "error"
     try:
