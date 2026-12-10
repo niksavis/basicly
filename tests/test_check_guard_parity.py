@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import fnmatch
 import importlib.util
 import json
 import subprocess
@@ -80,3 +81,53 @@ def test_guard_refuses_a_credential_read_from_the_claude_powershell_tool(tmp_pat
 
     assert run.returncode == 2
     assert "credential-read-guard: refusing" in run.stderr
+
+
+ADMITTED_LANE_LINES = [
+    "git -C ../repo.worktrees/x-falsify-clean log -1 --format=%s",
+    "git -C ../repo.worktrees/x-clean merge --ff-only origin/main",
+    "git show 'abc:.basicly/core/clean-room/falsify-first.json'",
+    "git log --oneline harness/x-falsify-clean --diff-filter=A",
+]
+REFUSED_CLEAN_LINES = [
+    "git clean -fd",
+    "git -C x clean -f",
+    "git -C x clean -d --force",
+    "git clean --force",
+    "git clean -xdf",
+    "git -C x clean -df",
+]
+
+
+def _claude_globs() -> list[str]:
+    rules = sys.modules["guard_shell"].RULES
+    return [
+        pattern[5:-1]
+        for family in rules.values()
+        if isinstance(family, dict)
+        for pattern in family.get("claude", [])
+        if pattern.startswith("Bash(")
+    ]
+
+
+@pytest.mark.parametrize("command", ADMITTED_LANE_LINES)
+def test_a_git_line_that_holds_the_word_only_in_a_path_matches_no_claude_deny_pattern(
+    gate: ModuleType, command: str
+) -> None:
+    gate.load_guard()
+
+    matched = [glob for glob in _claude_globs() if fnmatch.fnmatchcase(command, glob)]
+
+    assert matched == []
+
+
+@pytest.mark.parametrize("command", REFUSED_CLEAN_LINES)
+def test_a_git_clean_with_a_force_flag_is_refused_by_a_claude_deny_pattern_and_the_hook(
+    gate: ModuleType, command: str
+) -> None:
+    guard = gate.load_guard()
+
+    matched = [glob for glob in _claude_globs() if fnmatch.fnmatchcase(command, glob)]
+
+    assert matched != []
+    assert gate.claude_blocks(guard, gate.bash(command))

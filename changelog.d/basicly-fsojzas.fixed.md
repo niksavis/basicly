@@ -1,0 +1,1 @@
+- **The Claude deny rule for `git clean -f` no longer refuses a git line whose lane path holds the word clean.** The rule now matches only a `clean` subcommand with a force flag (basicly-fsojzas).
