@@ -1,0 +1,1 @@
+- The Overseer kit now prints a one-shot wake at `orch overseer sleep`, requires `orch overseer release --handover RECORD#ev-ID` after the done message, and `orch overseer stop --wait` prints that handover. The Overseer guard admits only that release form and reads `#` inside a word as part of the word.

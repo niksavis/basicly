@@ -1,1 +1,0 @@
-- **The correct skill now carries a stored clean-room scan.** Its instructions were reworded where they shared runs of words with the pinned upstream, and it now says "kind" of mistake throughout. It passes the similarity scan and left the frozen list (basicly-hi6gg00).

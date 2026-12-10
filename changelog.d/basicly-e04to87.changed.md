@@ -1,1 +1,0 @@
-- **The blast-radius skill now carries a stored clean-room scan.** Five sentences of its skill text were reworded where they shared runs of words with the pinned upstream, so it passes the similarity scan and left the frozen list (basicly-e04to87).

@@ -1,1 +1,0 @@
-- **The best-practices-audit skill now carries a stored clean-room scan.** Its prose-audit reference was reworded where it shared runs of words with the pinned upstream, so it passes the similarity scan and left the frozen list, which now holds 13 pairs (basicly-ip4g9jo).

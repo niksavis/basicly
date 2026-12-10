@@ -1,1 +1,0 @@
-- **The create-verification-skill skill now carries a stored clean-room scan.** Its text and its formal verification reference are rewritten, and its example map uses a new made-up app, Pantry. It passes the similarity scan and left the frozen list (basicly-k8b7l8m).
