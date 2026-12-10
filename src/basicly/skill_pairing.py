@@ -25,6 +25,7 @@ UNPAIRED_EXEMPTIONS: dict[str, str] = {
     "find-skills": "operator: the user approves each search and install in the session",
     "tier-injection": "operator: installing the tier kit is host setup, not lane work",
     "agent-mail": "operator: a top-level session talks to peer sessions, a lane role never does",
+    "clean-room": "operator: an outside adoption is planned in the session; the skill is opt-in",
     "retention-probe": (
         "diagnostic: any role runs it on itself when guidance looks missing, so it belongs "
         "to no single role"

@@ -11,6 +11,7 @@ from . import (
     catalog_token_cost,
     clean_room,
     config,
+    opt_in_refs,
     routing_evals,
     rubrics,
     skill_coverage,
@@ -195,6 +196,7 @@ def lint_catalog(repo_root: Path) -> list[str]:
     violations.extend(_technology_selection_violations(repo_root))
     violations.extend(_opt_in_skill_violations(repo_root))
     violations.extend(_opt_in_agent_violations(repo_root))
+    violations.extend(opt_in_refs.violations(repo_root))
 
     violations.extend(_check_skill_spec(repo_root))
 

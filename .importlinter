@@ -55,7 +55,7 @@ layers =
     claude_settings | codex_hooks | codex_permissions | runner
     context_window
     markdownlint
-    instruction_limits
+    instruction_limits | opt_in_refs
     agents | catalog_verify | copilot_store | fleet | hooks | kit_load | loader | models | permissions | output_styles | planner | renderers | shipped_core | skills | state
     clean_room | release_history | skill_pairing | skill_standard | third_party_notices
     upstreams
