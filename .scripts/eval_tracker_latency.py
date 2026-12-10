@@ -157,7 +157,7 @@ def _cli_seconds(script: Path, verb: str, ledger: Path, *rest: str) -> float:
     return time.perf_counter() - started
 
 
-def _cli(repo: Path, ledger: Path, samples: int) -> dict[str, Any]:
+def _cli(repo: Path, fresh: list[Path], ledger: Path, samples: int) -> dict[str, Any]:
     script = Path(tracker_query.board_kit(repo).tracker_cli().__file__)
     listing = checkout.run(
         [sys.executable, str(script), "list", str(ledger), "--limit", "1", "--summary"],
@@ -169,8 +169,8 @@ def _cli(repo: Path, ledger: Path, samples: int) -> dict[str, Any]:
         raise ValueError("CLI latency measurement requires a nonempty record set")
     record = str(records[0]["record"])
     cold = {
-        "show": _cli_seconds(script, "show", ledger, record),
-        "ready": _cli_seconds(script, "ready", ledger),
+        "show": _cli_seconds(script, "show", fresh[0], record),
+        "ready": _cli_seconds(script, "ready", fresh[1]),
     }
     warm = {
         "show": _distribution([
@@ -188,7 +188,10 @@ def _cli(repo: Path, ledger: Path, samples: int) -> dict[str, Any]:
                 name: math.ceil(row["p95_s"] * 2000) / 1000 for name, row in warm.items()
             },
         },
-        "scope": "one python process per call on a private ledger copy, interpreter start included",
+        "scope": (
+            "kit CLI in ledger mode, one python process per call on a private copy, "
+            "interpreter start included; each cold read has its own copy with no derived snapshot"
+        ),
     }
 
 
@@ -197,7 +200,9 @@ def _measure(repo: Path, ledger: Path, samples: int) -> dict[str, Any]:
         raise ValueError("samples must be an integer from 1 through 1000")
     before = _inputs(ledger)
     with tempfile.TemporaryDirectory(prefix="basicly-tracker-latency-") as temporary:
-        cli_timing = _cli(repo, _copy(ledger, before, Path(temporary) / "cli"), samples)
+        base = Path(temporary)
+        fresh = [_copy(ledger, before, base / f"cold-{n}") for n in range(2)]
+        cli_timing = _cli(repo, fresh, _copy(ledger, before, base / "cli"), samples)
         copied = _copy(ledger, before, Path(temporary) / "ledger")
         started = time.perf_counter()
         server = tracker_query.board_kit(repo)

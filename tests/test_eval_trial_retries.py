@@ -34,7 +34,7 @@ def test_counts_denials_refusals_retries_and_resends_once_per_call() -> None:
         _use("a", "Bash", "cd x && ls"),
         _result("a", "Permission for this tool use was denied. It requires approval", True),
         _use("b", "Bash", "ls x"),
-        _result("b", "PreToolUse:Bash hook error: refused", True),
+        _result("b", "PreToolUse:Bash hook error: [g]: local-test-guard: refusing pytest", True),
         _use("c", "Read", "x"),
         _result("c", "ok", False),
         {"type": "api-request", "requestDigest": "d1"},
@@ -47,12 +47,49 @@ def test_counts_denials_refusals_retries_and_resends_once_per_call() -> None:
         "prompts": 1,
         "tool_calls": 3,
         "tool_errors": 2,
-        "hook_refusals": 1,
         "approval_denials": 1,
+        "guard_refusals": 1,
+        "refusals_by_source": {"approval-denial": 1, "local-test-guard": 1},
         "tool_retries": 1,
         "exact_repeats": 0,
         "api_resends": 1,
+        "input_tokens": 0,
+        "output_tokens": 0,
+        "cache_read_input_tokens": 0,
+        "cache_creation_input_tokens": 0,
     }
+
+
+def test_a_call_issued_beside_the_failed_one_is_not_its_retry() -> None:
+    records = [
+        {
+            "type": "assistant",
+            "message": {
+                "content": [
+                    {"type": "tool_use", "id": "a", "name": "Bash", "input": {"command": "x"}},
+                    {"type": "tool_use", "id": "b", "name": "Bash", "input": {"command": "y"}},
+                ]
+            },
+        },
+        _result("a", "Permission for this tool use was denied", True),
+        _result("b", "ok", False),
+        _use("c", "Read", "z"),
+        _result("c", "ok", False),
+    ]
+
+    counts = counter().count(records)
+
+    assert (counts["tool_errors"], counts["tool_retries"]) == (1, 0)
+
+
+def test_usage_counts_each_assistant_message_once() -> None:
+    usage = {"input_tokens": 1, "output_tokens": 2, "cache_read_input_tokens": 30}
+    message = {"id": "m1", "content": [], "usage": usage}
+    records = [{"type": "assistant", "message": message}] * 2
+
+    counts = counter().count(records)
+
+    assert (counts["cache_read_input_tokens"], counts["output_tokens"]) == (30, 2)
 
 
 def test_a_multi_stage_trial_takes_the_session_of_its_run(tmp_path: Path) -> None:
@@ -74,7 +111,19 @@ def test_a_multi_stage_trial_takes_the_session_of_its_run(tmp_path: Path) -> Non
     rerun = module.trial_counts(trial, tmp_path, "-trials-", False)
 
     assert (first["prompts"], rerun["prompts"]) == (1, 2)
-    assert first["interventions"] == 0
+    assert (first["interventions"], rerun["interventions"]) == (0, 0)
+
+
+def test_a_multi_stage_folder_with_one_session_is_unavailable(tmp_path: Path) -> None:
+    folder = tmp_path / "-trials-interrupted-resume-trial-0001-workspace"
+    folder.mkdir()
+    line = {"type": "user", "timestamp": "2026-12-10T14:00:00Z", "message": {"content": "go"}}
+    (folder / "only.jsonl").write_text(json.dumps(line))
+    trial = {"id": "trial-0001", "case": "interrupted-resume", "arm": "P"}
+
+    row = counter().trial_counts(trial, tmp_path, "-trials-", True)
+
+    assert row["unavailable"] == f"expected 2 session(s) in {folder.name}, found 1"
 
 
 def test_a_trial_with_no_transcript_is_marked_unavailable(tmp_path: Path) -> None:
@@ -82,4 +131,4 @@ def test_a_trial_with_no_transcript_is_marked_unavailable(tmp_path: Path) -> Non
 
     row = counter().trial_counts(trial, tmp_path, "-trials-", False)
 
-    assert row["unavailable"].startswith("expected 1 session")
+    assert row["unavailable"].startswith("expected 1 session(s)")
