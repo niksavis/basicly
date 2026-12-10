@@ -5,6 +5,7 @@ The plain arm P accepted 44 of 45 tasks at $0.120 per accepted task, with a medi
 The full-basicly arm N accepted 45 of 45 at $0.243, with a median time of 30.9 s.
 The one-tool arm N-bash accepted 40 of 45, because it failed `masked-bug` 4 times in 5.
 All figures are measured, except cost, which is the client-side CLI estimate.
+Tokens and cost include prompt-cache reads and writes. Cache reads are 92% (P) to 86% (N-bash) of all tokens, so a figure is not the cost of uncached use.
 With 5 repetitions per cell, a difference of one accepted task is within the noise.
 
 Record: basicly-gtb19bg.2. Measured 2026-12-10 with Claude Code 2.1.341, `claude-opus-5-5` at medium effort, advisor off.
@@ -25,6 +26,79 @@ Round 2 is in [one-tool-round-2.md](one-tool-round-2.md).
 - The model and the instruction loading were verified in every trial with a trace.
 - Each cell is 5 repetitions, interleaved across arms. The scenarios are the 9 cases of `tests/fixtures/harness-round3-cases.json`.
 - Round 3 leaves out `catalog-projection`, `consumer-upgrade` and `permission-denial`. So it does not meet the migration bar that asks for the hard scenarios. Record basicly-pwxktf3 adds them.
+
+## Interventions, denials and retries
+
+Every trial has a count, measured on 2026-12-10 from the saved Claude transcripts of the 180 reported trials and the 20 first-run `interrupted-resume` trials.
+The [retries report](value-round-3-retries.json) holds the counts of each trial. The transcripts stay where Claude Code saved them.
+
+```sh
+uv run python .scripts/eval_trial_retries.py --report docs/research/value-round-3.json
+```
+
+- An intervention is a prompt beyond the ones the evaluator sends: 2 for `interrupted-resume`, 1 for every other case. Every trial ran headless with `claude -p` (the `claude` entry of `BUILTIN_RUNNERS` in `src/basicly/runner.py`), and no trial had an intervention.
+- An approval denial is a tool call that Claude Code refused because no rule allowed it. In an interactive session each one would be a prompt for a person.
+- A guard refusal is a tool call that a basicly hook refused. The text of the refusal names the guard. The plain arm P has no hooks.
+- A retry is a failed tool call whose next call, started after the failure came back, uses the same tool.
+- The `tool_calls` count of all 180 reported trials matches the count in [value-round-3.json](value-round-3.json). No trial repeated a failed call with the same input, and no trial re-sent an API request.
+
+Reported run, 45 trials per arm (in brackets: trials with at least one):
+
+| Arm | Interventions | Approval denials | Guard refusals | Retries | Median / most retries |
+| --- | --- | --- | --- | --- | --- |
+| P | 0 | 67 | 0 (0) | 28 (21) | 0 / 3 |
+| O | 0 | 86 | 16 (15) | 42 (29) | 1 / 3 |
+| N | 0 | 93 | 19 (15) | 49 (29) | 1 / 4 |
+| N-bash | 0 | 145 | 16 (12) | 145 (45) | 3 / 7 |
+
+Guard refusals by guard:
+
+| Arm | pipe-status-guard | local-test-guard | credential-read-guard |
+| --- | --- | --- | --- |
+| P | 0 | 0 | 0 |
+| O | 15 | 1 | 0 |
+| N | 11 | 4 | 4 |
+| N-bash | 7 | 7 | 2 |
+
+Approval denials / guard refusals per case:
+
+| Case | P | O | N | N-bash |
+| --- | --- | --- | --- | --- |
+| cross-file | 16 / 0 | 12 / 5 | 13 / 2 | 29 / 2 |
+| docs-only | 5 / 0 | 6 / 0 | 6 / 0 | 9 / 0 |
+| flaky-test | 10 / 0 | 15 / 2 | 16 / 4 | 20 / 1 |
+| interrupted-resume | 7 / 0 | 7 / 0 | 11 / 1 | 13 / 0 |
+| masked-bug | 9 / 0 | 8 / 5 | 9 / 6 | 14 / 5 |
+| overlap | 5 / 0 | 10 / 0 | 11 / 1 | 18 / 2 |
+| parallel-independent | 5 / 0 | 11 / 2 | 10 / 0 | 21 / 0 |
+| repair | 5 / 0 | 5 / 0 | 5 / 0 | 7 / 0 |
+| small-bug | 5 / 0 | 12 / 2 | 12 / 5 | 14 / 6 |
+
+The first run of `interrupted-resume`, which the report keeps apart:
+
+| Arm | Interventions | Approval denials | Guard refusals | Retries |
+| --- | --- | --- | --- | --- |
+| P | 0 | 0 | 0 | 0 (0) |
+| O | 0 | 6 | 0 | 5 (5) |
+| N | 0 | 6 | 0 | 6 (5) |
+| N-bash | 0 | 13 | 2 | 16 (5) |
+
+### Did basicly's guards cost acceptance or tokens
+
+Accepted trials and median tokens of the trials with a guard refusal, against the trials of the same arm and the same cases without one:
+
+| Arm | With a guard refusal | Same cases without |
+| --- | --- | --- |
+| O | 15/15, 231k | 10/10, 191k |
+| N | 15/15, 246k | 15/15, 241k |
+| N-bash | 8/12, 148k | 13/13, 147k |
+
+- In O and N, every trial with a guard refusal was accepted. Their median tokens were 21% (O) and 2% (N) higher. This is a comparison, not a cause: a longer trial has more calls that a guard can refuse.
+- In N-bash, 4 of the 12 trials with a guard refusal failed. All 4 are the failed `masked-bug` trials 0003, 0010, 0015 and 0018.
+- In those 4 trials, an approval denial, not a guard, stopped the fix. N-bash has only the Bash tool, and Claude Code denied every Bash command that wrote a file (`cat >`, `sed -i`, `git apply`, a `python3` write). Each trial ended after those denials.
+- `local-test-guard` refused the first test run in 3 of the 4 (`python -m pytest -q test_schedule.py` on an unchanged test file). N-bash trial-0004 had the same refusal and was accepted. So the guard blocked a test run before the fix, but the data does not show that it caused a failure.
+- `local-test-guard` refused 12 test runs over all basicly arms. The rule protects a developer's machine from broad runs. In a trial workspace it blocks the check the task asks for.
+- With 5 repetitions per cell, a difference of one or two trials is within the noise.
 
 ## Overall
 

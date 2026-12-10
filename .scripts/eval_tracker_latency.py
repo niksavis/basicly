@@ -138,17 +138,72 @@ def measure(repo: Path, ledger: Path, samples: int) -> dict[str, Any]:
     return json.loads(done.stdout)
 
 
+def _copy(ledger: Path, before: dict[str, str], target: Path) -> Path:
+    target.mkdir()
+    for name in before:
+        shutil.copyfile(ledger / name, target / name)
+    if _inputs(ledger) != before or _inputs(target) != before:
+        raise ValueError("source ledger changed during snapshot copy")
+    return target
+
+
+def _cli_seconds(script: Path, verb: str, ledger: Path, *rest: str) -> float:
+    started = time.perf_counter()
+    done = checkout.run(
+        [sys.executable, str(script), verb, str(ledger), *rest], check=False, timeout=300
+    )
+    if done.returncode != 0:
+        raise ValueError(f"tracker CLI {verb} failed with exit {done.returncode}")
+    return time.perf_counter() - started
+
+
+def _cli(repo: Path, fresh: list[Path], ledger: Path, samples: int) -> dict[str, Any]:
+    script = Path(tracker_query.board_kit(repo).tracker_cli().__file__)
+    listing = checkout.run(
+        [sys.executable, str(script), "list", str(ledger), "--limit", "1", "--summary"],
+        check=False,
+        timeout=300,
+    )
+    records = json.loads(listing.stdout).get("records") if listing.returncode == 0 else None
+    if not records:
+        raise ValueError("CLI latency measurement requires a nonempty record set")
+    record = str(records[0]["record"])
+    cold = {
+        "show": _cli_seconds(script, "show", fresh[0], record),
+        "ready": _cli_seconds(script, "ready", fresh[1]),
+    }
+    warm = {
+        "show": _distribution([
+            _cli_seconds(script, "show", ledger, record) for _ in range(samples)
+        ]),
+        "ready": _distribution([_cli_seconds(script, "ready", ledger) for _ in range(samples)]),
+    }
+    return {
+        "cold_s": cold,
+        "warm": warm,
+        "budgets": {
+            "status": "proposed",
+            "derivation": "twice observed warm p95, rounded up to milliseconds",
+            "warm_cli_s": {
+                name: math.ceil(row["p95_s"] * 2000) / 1000 for name, row in warm.items()
+            },
+        },
+        "scope": (
+            "kit CLI in ledger mode, one python process per call on a private copy, "
+            "interpreter start included; each cold read has its own copy with no derived snapshot"
+        ),
+    }
+
+
 def _measure(repo: Path, ledger: Path, samples: int) -> dict[str, Any]:
     if type(samples) is not int or not 1 <= samples <= 1000:
         raise ValueError("samples must be an integer from 1 through 1000")
     before = _inputs(ledger)
     with tempfile.TemporaryDirectory(prefix="basicly-tracker-latency-") as temporary:
-        copied = Path(temporary) / "ledger"
-        copied.mkdir()
-        for name in before:
-            shutil.copyfile(ledger / name, copied / name)
-        if _inputs(ledger) != before or _inputs(copied) != before:
-            raise ValueError("source ledger changed during snapshot copy")
+        base = Path(temporary)
+        fresh = [_copy(ledger, before, base / f"cold-{n}") for n in range(2)]
+        cli_timing = _cli(repo, fresh, _copy(ledger, before, base / "cli"), samples)
+        copied = _copy(ledger, before, Path(temporary) / "ledger")
         started = time.perf_counter()
         server = tracker_query.board_kit(repo)
         served = server.make_server(copied, "127.0.0.1", 0)
@@ -175,6 +230,7 @@ def _measure(repo: Path, ledger: Path, samples: int) -> dict[str, Any]:
         "schema_version": 1,
         **result,
         "server_startup_s": startup,
+        "cli": cli_timing,
         "source_sha256": hashlib.sha256(json.dumps(before, sort_keys=True).encode()).hexdigest(),
         "source_files": len(before),
         "api_python_sha256": implementation,
@@ -191,13 +247,17 @@ def main() -> int:
         description="Measure tracker HTTP latency on a private ledger copy."
     )
     parser.add_argument("--repo", type=Path, default=ROOT)
+    parser.add_argument(
+        "--ledger", type=Path, help="the ledger folder to copy; default: the repository ledger"
+    )
     parser.add_argument("--samples", type=int, default=30)
     parser.add_argument("--out", type=Path, required=True)
     args = parser.parse_args()
     try:
         if any(part.casefold().startswith(".env") for part in args.out.resolve().parts):
             parser.error("protected output path")
-        result = measure(args.repo.resolve(), tracker.ledger_dir(args.repo), args.samples)
+        ledger = args.ledger or tracker.ledger_dir(args.repo)
+        result = measure(args.repo.resolve(), ledger, args.samples)
         args.out.parent.mkdir(parents=True, exist_ok=True)
         args.out.write_text(json.dumps(result, indent=2, allow_nan=False) + "\n")
     except (OSError, ValueError, RuntimeError) as error:
@@ -206,7 +266,7 @@ def main() -> int:
         json.dumps(
             {
                 key: result[key]
-                for key in ("records", "cold_stats_s", "warm", "freshness", "budgets")
+                for key in ("records", "cold_stats_s", "warm", "freshness", "budgets", "cli")
             },
             indent=2,
         )

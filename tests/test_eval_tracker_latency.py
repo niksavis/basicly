@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import hashlib
 import importlib.util
+import json
 import sys
 from pathlib import Path
 from types import ModuleType
@@ -43,6 +44,25 @@ def test_tracker_latency_measures_real_http_without_writing_the_source(tmp_path:
     assert result["warm"]["stats"]["samples"] == 3
     assert result["warm"]["record"]["samples"] == 3
     assert result["budgets"]["status"] == "proposed"
+    assert set(result["cli"]["cold_s"]) == {"show", "ready"}
+    assert result["cli"]["warm"]["show"]["samples"] == 3
+    assert result["cli"]["warm"]["ready"]["samples"] == 3
+    assert result["cli"]["budgets"]["status"] == "proposed"
+
+
+def test_the_ledger_option_measures_a_named_folder_and_writes_the_report(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    cli = tracker_query.board_kit(ROOT).tracker_cli()
+    ledger = tmp_path / "named"
+    assert cli.main(["create", str(ledger), "--prefix", "demo", "--title", "seed"]) == 0
+    out = tmp_path / "report.json"
+    module = evaluator()
+    argv = ["eval", "--ledger", str(ledger), "--samples", "1", "--out", str(out)]
+    monkeypatch.setattr(sys, "argv", argv)
+
+    assert module.main() == 0
+    assert json.loads(out.read_text(encoding="utf-8"))["records"] == 1
 
 
 @pytest.mark.parametrize("samples", [0, -1, 1001])
