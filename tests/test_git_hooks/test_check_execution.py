@@ -33,7 +33,7 @@ def _runner():
 def _configure(repo: Path, verify: str, checks: list[tuple[str, str]]) -> None:
     body = verify + "".join(
         f"[[verify.checks]]\nname = {json.dumps(name)}\n"
-        f'command = {json.dumps([sys.executable, "-c", code])}\nmodes = ["fast"]\n'
+        f'command = {json.dumps([sys.executable, "-c", code])}\nmodes = ["fast", "staged"]\n'
         for name, code in checks
     )
     (repo / "basicly.toml").write_text(body, encoding="utf-8")
@@ -90,7 +90,7 @@ def test_a_parallel_failure_under_fail_fast_starts_no_queued_check(
         ],
     )
 
-    assert _runner().run_checks(tmp_path, "fast") == 1
+    assert _runner().run_checks(tmp_path, "staged") == 1
 
     captured = capsys.readouterr()
     assert not (tmp_path / "queued").exists()

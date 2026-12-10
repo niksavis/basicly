@@ -352,7 +352,9 @@ and `check_reasons`, the reason each check ran instead of reusing a proof.
 Set `fail_fast = true` in the `[verify]` table to stop after the first failed check in the
 configured order. Later selected checks are reported as not run, and the
 operation still fails. Both the engine and installed Git hooks honor the
-setting. It defaults to false; every selected check still runs when earlier
+setting, except the commit hooks: the `fast` checks of the pre-commit hook and
+the commit-msg hook run every check, and a refused commit names every failed
+check in one line, so one repair round fixes it. It defaults to false; every selected check still runs when earlier
 checks pass. Set it to false in `basicly.local.toml` to collect all failures.
 Incomplete runs cannot supply successful verification receipts, and retrying
 them includes checks that were blocked by the failure.
