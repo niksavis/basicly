@@ -6,6 +6,8 @@ to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+This release refuses a forced discard hidden behind a git alias: the discard-guard expands `git -c alias.NAME=VALUE NAME` before it judges the command (basicly-vm2phe3). Each scripted removal by `basicly worktree prune-merged`, `basicly worktree cleanup NAME`, `basicly cleanup` or a record close now adds one line to `basicly-removals.jsonl` in the git common dir (basicly-4eygvlc). The swarm and orchestration skills carry three wording items from the workspace copies (basicly-vw2k2mr).
+
 ## v0.69.3 - 2026-12-10
 
 Delta: v0.69.2..v0.69.3

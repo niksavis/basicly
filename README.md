@@ -152,7 +152,7 @@ reference below gives the commands of the other three kits.
 
 ## Next release
 
-v0.69.3 is the current release. v0.69.4 is planned with this item:
+v0.69.4 is the current release. v0.69.5 is planned with this item:
 
 - The result of round 3 of the payoff measurement, which compares plain agents with two basicly releases on the same tasks.
 
