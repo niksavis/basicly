@@ -20,6 +20,7 @@ from harness_trial_results import summarize
 from harness_trial_runner import execute_trial, schedule, validate_paths
 from harness_trial_value import (
     bind_arm_wheel,
+    case_runs,
     check_value_modes,
     require_arm_wheels,
     value_controls,
@@ -241,7 +242,11 @@ def run_batch(args: argparse.Namespace) -> list[dict[str, Any]]:
         for mode in modes.values():
             select_setup(case, mode)
     require_arm_wheels(by_id.values(), modes, controls)
-    planned = schedule(requested, list(arms), args.repetitions, seed=args.seed)
+    planned = [
+        entry
+        for entry in schedule(requested, list(arms), args.repetitions, seed=args.seed)
+        if case_runs(by_id[entry[1]], modes[entry[2]])
+    ]
     spec = make_spec(args.family, args.model, args.effort, advisor_model)
     configuration_files = getattr(args, "host_config", [])
     for case_id in requested:
