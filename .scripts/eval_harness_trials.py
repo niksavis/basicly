@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import argparse
+import functools
 import hashlib
 import json
 import os
@@ -13,6 +14,7 @@ from pathlib import Path
 from typing import Any
 
 from harness_trial_arms import VALUE_MODES, select_setup
+from harness_trial_billing import BILLINGS, bill, manifest, run_billed
 from harness_trial_models import EFFORT_LEVELS, make_spec, validate_environment
 from harness_trial_permissions import require_permission_parity
 from harness_trial_protocols import configuration_inputs
@@ -104,6 +106,7 @@ def runtime_manifest(spec: runner.RunnerSpec, configuration_files: list[Path]) -
                 "harness_trial_evidence.py",
                 "harness_trial_results.py",
                 "harness_trial_arms.py",
+                "harness_trial_billing.py",
                 "harness_trial_runner.py",
                 "harness_trial_protocols.py",
                 "harness_trial_transcripts.py",
@@ -248,6 +251,7 @@ def run_batch(args: argparse.Namespace) -> list[dict[str, Any]]:
         if case_runs(by_id[entry[1]], modes[entry[2]])
     ]
     spec = make_spec(args.family, args.model, args.effort, advisor_model)
+    billing, spec = bill(args, spec, [c["environment"] for c in controls.values()], len(planned))
     configuration_files = getattr(args, "host_config", [])
     for case_id in requested:
         for files in arms.values():
@@ -272,6 +276,7 @@ def run_batch(args: argparse.Namespace) -> list[dict[str, Any]]:
         "arms": {name: digest for name, _, digest, _ in loaded},
         "schedule": planned,
         "dry_run": args.dry_run,
+        "billing": manifest(billing),
         "runtime": runtime_manifest(spec, configuration_files),
         "host_configuration": "Inherited host defaults; record and reconcile before causal claims.",
     }
@@ -300,8 +305,17 @@ def run_batch(args: argparse.Namespace) -> list[dict[str, Any]]:
         }
         interrupted = False
         try:
-            report = execute_trial(
-                spec, case, args.output / identifier, identity, timeout=args.timeout
+            report = run_billed(
+                billing,
+                identifier,
+                functools.partial(
+                    execute_trial,
+                    spec,
+                    case,
+                    args.output / identifier,
+                    identity,
+                    timeout=args.timeout,
+                ),
             )
         except KeyboardInterrupt:
             interrupted = True
@@ -350,6 +364,9 @@ def main() -> int:
     parser.add_argument("--host-config", type=Path, action="append", default=[])
     parser.add_argument("--baseline-wheel", type=Path)
     parser.add_argument("--candidate-wheel", type=Path)
+    parser.add_argument("--billing", choices=BILLINGS, default="subscription")
+    parser.add_argument("--tier", help="Console tier for --billing console")
+    parser.add_argument("--record", help="record the Console spend belongs to")
     args = parser.parse_args()
     try:
         reports = run_batch(args)
