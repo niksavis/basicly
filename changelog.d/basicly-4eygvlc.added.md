@@ -1,0 +1,1 @@
+- **`basicly worktree prune-merged` and a record close log each removal.** Each removed lane or scratch folder adds one JSON line to `basicly-removals.jsonl` in the git common dir, with the path, the branch, the last commit, the UTC time and the remover. prune-merged prints the file after a removal (basicly-4eygvlc).

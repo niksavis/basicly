@@ -1,0 +1,51 @@
+from __future__ import annotations
+
+import json
+import os
+from collections.abc import Mapping
+from dataclasses import asdict, dataclass
+from datetime import UTC, datetime
+from pathlib import Path
+
+from .lane_owner import session_id
+
+FILE = "basicly-removals.jsonl"
+UNKNOWN = "unknown"
+
+
+@dataclass(frozen=True)
+class Removal:
+    kind: str
+    path: str
+    branch: str = ""
+    commit: str = ""
+    remover: str = ""
+    branch_deleted: bool = False
+
+
+def remover(command: str, environ: Mapping[str, str] = os.environ) -> str:
+    session = session_id(environ)
+    return f"{command} session {session}" if session else command
+
+
+def location(common: Path) -> Path:
+    return common / FILE
+
+
+def relative(path: Path, main: Path) -> str:
+    try:
+        return path.resolve().relative_to(main.resolve().parent).as_posix()
+    except ValueError:
+        return path.name
+
+
+def write(common: Path, removal: Removal) -> Path:
+    entry = {
+        "at": datetime.now(UTC).isoformat(),
+        **asdict(removal),
+        "remover": removal.remover or UNKNOWN,
+    }
+    target = location(common)
+    with target.open("a", encoding="utf-8") as out:
+        out.write(json.dumps(entry, sort_keys=True) + "\n")
+    return target

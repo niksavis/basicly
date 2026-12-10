@@ -6,12 +6,13 @@ import subprocess  # nosec B404
 from collections.abc import Callable, Mapping
 from pathlib import Path
 
-from . import cleanup_registry, own_cleanup, worktree
+from . import cleanup_registry, own_cleanup, removal_log, worktree
 from .checkout import git, git_common_dir, registered_worktrees, run
 
 REMOTE = "origin"
 PULL_TIMEOUT_S = 60
 PREFIX = "lane cleanup"
+COMMAND = "basicly worktree prune-merged"
 FAILURES = (SystemExit, OSError, ValueError, RuntimeError, subprocess.SubprocessError)
 SUBJECT_IDS = re.compile(r"\(([^()]*)\)\s*$")
 OWN_COMMITS = 200
@@ -136,17 +137,38 @@ def prune(
         if record:
             lines.append(f"{PREFIX}: kept {lane.name}: its record {record} is open")
             continue
+        head = own_cleanup.branch_head(main, lane.branch)
         try:
             cleanup(lane.name, force=False, repo_root=main, local_only=True)
         except FAILURES as exc:
             lines.append(f"{PREFIX}: kept {lane.name}: cleanup refused: {exc}")
             continue
         lines.append(f"{PREFIX}: removed {lane.name} (merged, clean, no record found)")
+        lines += logged(main, lane, head, environ)
     if registered:
         lines += cleanup_registry.prune(
-            git_common_dir(main), done, lambda name: lane_reason(main, name, ref, chain, ctx)
+            git_common_dir(main),
+            done,
+            lambda name: lane_reason(main, name, ref, chain, ctx),
+            remover=removal_log.remover(COMMAND, environ),
         )
     return lines
+
+
+def logged(main: Path, lane: worktree.Session, head: str, environ: Mapping[str, str]) -> list[str]:
+    try:
+        removal = removal_log.Removal(
+            "worktree",
+            removal_log.relative(lane.path, main),
+            branch=lane.branch,
+            commit=head,
+            remover=removal_log.remover(COMMAND, environ),
+            branch_deleted=not own_cleanup.branch_head(main, lane.branch),
+        )
+        removal_log.write(git_common_dir(main), removal)
+    except OSError as exc:
+        return [f"{PREFIX}: removed {lane.name} but could not log it: {exc}"]
+    return []
 
 
 def survey(
@@ -209,6 +231,9 @@ def add_parser(worktree_sub: argparse._SubParsersAction) -> None:
 
 
 def cmd_prune(_args: argparse.Namespace, main: Path, environ: Mapping[str, str]) -> int:
-    for line in prune(main, environ):
+    lines = prune(main, environ)
+    for line in lines:
         print(line)
+    if any(": removed " in line for line in lines):
+        print(f"{PREFIX}: removals logged to {removal_log.location(git_common_dir(main))}")
     return 0
