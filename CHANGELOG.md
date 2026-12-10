@@ -6,6 +6,11 @@ to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+This patch release fixes a v0.70.0 defect. Default skills and agents named skills that v0.70.0 made opt-in, so a consumer agent that followed such a name found nothing; `basicly catalog lint` now refuses that reference (basicly-4gtwwsw.50650). A refused commit now names every failed check at once (basicly-gtb19bg.26323).
+
+- **Fixed:** no shipped skill or agent names an opt-in skill (basicly-4gtwwsw.50650).
+- **Changed:** the commit hooks report all failed checks together (basicly-gtb19bg.26323).
+
 ## v0.70.0 - 2026-12-10
 
 Delta: v0.69.4..v0.70.0
