@@ -110,6 +110,29 @@ def test_each_installed_arm_binds_its_own_wheel() -> None:
     assert value.bind_arm_wheel(case, controls["p"]) is case
 
 
+def test_an_arm_bound_case_binds_the_wheel_in_its_task_and_checks() -> None:
+    case = {
+        "id": "c",
+        "modes": ["full-basicly"],
+        "prompt": "use {arm_wheel}",
+        "harness_setup": [["uvx", "--from", "{arm_wheel}", "basicly"]],
+        "check": ["uvx", "--from", "{arm_wheel}", "basicly", "check"],
+        "hidden_checks": [["probe", "{arm_wheel}"]],
+    }
+    bound = value.bind_arm_wheel(case, {"wheel": "/o.whl"})
+    assert bound["prompt"] == "use /o.whl"
+    assert bound["check"][2] == "/o.whl"
+    assert bound["hidden_checks"][0][1] == "/o.whl"
+    assert not value.case_runs(case, "plain")
+    assert value.case_runs(case, "full-basicly")
+    modes = {"p": "plain", "o": "full-basicly"}
+    controls: dict[str, dict[str, Any]] = {"p": {}, "o": {"wheel": "/o.whl"}}
+    value.require_arm_wheels([case], modes, controls)
+    unbounded = {name: field for name, field in case.items() if name != "modes"}
+    with pytest.raises(ValueError, match="binds the arm wheel outside its harness setup"):
+        value.require_arm_wheels([unbounded], modes, controls)
+
+
 def test_hidden_checks_score_apart_from_the_outcome(tmp_path: Path) -> None:
     runner_module = load("harness_trial_runner")
     commands = [

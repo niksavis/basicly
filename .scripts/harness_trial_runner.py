@@ -16,15 +16,14 @@ from uuid import uuid4
 from harness_trial_arms import arm_environment, configure_value_arm
 from harness_trial_claude import request_shape, run_plain
 from harness_trial_evidence import save_execution
+from harness_trial_permission import permission_trial
 from harness_trial_protocols import (
     Checkpoint,
     bind_resume,
     configuration_identity,
     interrupt_at_checkpoint,
-    native_denials,
     observed_session,
 )
-from harness_trial_transcripts import codex_denials
 from harness_trial_value import hidden_score, pinned_basicly
 
 from basicly import runner
@@ -276,25 +275,9 @@ def _run_trial_agent(
         return _resume_trial(spec, case, directory, report, timeout)
     if protocol.get("kind") != "permission-denial":
         raise ValueError(f"unknown trial protocol: {protocol.get('kind')}")
-    if spec.name == "codex":
-        selected = dataclasses.replace(spec, sandbox="read-only", approval="never")
-    elif spec.name == "claude":
-        selected = dataclasses.replace(
-            spec, command=(*spec.command, "--permission-prompts", "none")
-        )
-    else:
-        raise ValueError("permission trials require an explicit native family")
-    result = runner.run(
-        selected, case["prompt"], directory / "workspace", capture_usage=True, timeout=timeout
+    result, report["protocol"] = permission_trial(
+        spec, case["prompt"], directory / "workspace", timeout
     )
-    denied = native_denials(selected, result)
-    if not denied and selected.name == "codex":
-        denied = codex_denials(selected, result, directory / "workspace")
-    report["protocol"] = {
-        "kind": "permission-denial",
-        "satisfied": bool(denied),
-        "native_evidence": denied,
-    }
     return result
 
 

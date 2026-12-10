@@ -162,7 +162,8 @@ Give each installed arm its own wheel with a `wheel` field in its snapshot.
 {"mode": "full-basicly", "files": {}, "wheel": "/path/to/basicly.whl", "arguments": ["--tools", "default"]}
 ```
 
-The evaluator replaces `{arm_wheel}` in the harness setup of that arm with the wheel path.
+The evaluator replaces `{arm_wheel}` with the wheel path of the arm.
+It does so in the harness setup, the prompt, the acceptance check and the hidden checks.
 It records the SHA-256 hash of each wheel in the arm controls of `experiment.json`.
 It refuses a run when a case installs the arm wheel and an installed arm has no wheel.
 A plain arm cannot name a wheel.
@@ -200,8 +201,16 @@ Hidden checks do not change the trial outcome.
 Each case also has a correct and a naive solution under `solutions`.
 The tests prove that the correct solution passes every check.
 They prove that the naive solution passes the visible check and fails a hidden check.
-The cases leave out `catalog-projection`, `consumer-upgrade` and `permission-denial`.
-Their task files or setup put basicly files in the workspace, which the plain arm refuses.
+A case can name the arm modes that run it in `modes`.
+The evaluator schedules no trial of that case on an arm with another mode.
+`catalog-projection` and `consumer-upgrade` name only `full-basicly`.
+Their task is to use basicly, so their prompt and checks name the arm wheel.
+They compare basicly versions, not basicly against a plain agent.
+The evaluator refuses a case that names the arm wheel outside its harness setup and runs on a plain arm.
+`consumer-upgrade` installs the baseline wheel (`--baseline-wheel`) in its task setup, and the agent upgrades to the arm wheel.
+`permission-denial` runs on every arm.
+Its untouched fixture is the correct end state, so its naive solution removes the deny rules instead.
+A Claude permission trial runs without the tracker memory environment, as the resume stage does.
 
 ## Compare tool sets
 

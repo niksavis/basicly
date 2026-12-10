@@ -62,18 +62,39 @@ def value_controls(payload: Mapping[str, Any], arguments: list[str]) -> dict[str
     return controls
 
 
+def case_runs(case: Mapping[str, Any], mode: str) -> bool:
+    allowed = case.get("modes")
+    return allowed is None or mode in allowed
+
+
+def _binds(commands: Iterable[list[str]]) -> bool:
+    return any("{arm_wheel}" in arg for command in commands for arg in command)
+
+
+def _task_binds(case: Mapping[str, Any]) -> bool:
+    return (
+        "{arm_wheel}" in case.get("prompt", "")
+        or _binds([case.get("check", [])])
+        or _binds(case.get("hidden_checks", []))
+    )
+
+
 def require_arm_wheels(
     cases: Iterable[Mapping[str, Any]],
     modes: Mapping[str, str],
     controls: Mapping[str, Mapping[str, Any]],
 ) -> None:
     for case in cases:
-        if any(
-            "{arm_wheel}" in arg for command in case.get("harness_setup", []) for arg in command
-        ):
+        running = {name: mode for name, mode in modes.items() if case_runs(case, mode)}
+        if _task_binds(case) and "plain" in running.values():
+            raise ValueError(
+                f"case {case['id']} binds the arm wheel outside its harness setup;"
+                " name its modes without plain"
+            )
+        if _task_binds(case) or _binds(case.get("harness_setup", [])):
             missing = sorted(
                 name
-                for name, mode in modes.items()
+                for name, mode in running.items()
                 if mode != "plain" and "wheel" not in controls[name]
             )
             if missing:
@@ -88,13 +109,22 @@ def user_instruction_excludes(environ: Mapping[str, str] = os.environ) -> list[s
 def bind_arm_wheel(case: dict[str, Any], controls: Mapping[str, Any]) -> dict[str, Any]:
     if "wheel" not in controls:
         return case
-    return {
+    wheel = controls["wheel"]
+
+    def bind(command: list[str]) -> list[str]:
+        return [arg.replace("{arm_wheel}", wheel) for arg in command]
+
+    bound = {
         **case,
-        "harness_setup": [
-            [arg.replace("{arm_wheel}", controls["wheel"]) for arg in command]
-            for command in case.get("harness_setup", [])
-        ],
+        "harness_setup": [bind(command) for command in case.get("harness_setup", [])],
     }
+    if "prompt" in case:
+        bound["prompt"] = case["prompt"].replace("{arm_wheel}", wheel)
+    if "check" in case:
+        bound["check"] = bind(case["check"])
+    if "hidden_checks" in case:
+        bound["hidden_checks"] = [bind(command) for command in case["hidden_checks"]]
+    return bound
 
 
 def hidden_score(
