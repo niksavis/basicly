@@ -11,6 +11,7 @@ from basicly.skills import (
     GENERATED_MARKER,
     RETIRED_REASON_PREFIX,
     UNMANAGED_REASON_PREFIX,
+    Enabled,
     check_synced_skills,
     resolve_skill_roots,
     sync_skills,
@@ -138,7 +139,8 @@ def test_selective_procedures_are_retrievable_in_a_fresh_consumer(
     tmp_path: Path, host_root: str
 ) -> None:
     consumer_root = tmp_path / host_root
-    result, pruned = sync_skills(REPO_ROOT, [consumer_root])
+    opted = frozenset({"catalog-authoring", "harness-loop", "skill-creator"})
+    result, pruned = sync_skills(REPO_ROOT, [consumer_root], enabled=Enabled(skills=opted))
     assert result.written
     assert not pruned
     for slug in (
