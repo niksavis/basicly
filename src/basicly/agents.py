@@ -96,6 +96,7 @@ class AgentDefinition:
     technologies: tuple[str, ...] = ()
     requires: tuple[str, ...] = ()
     codex_role: bool = False
+    opt_in: bool = False
 
     def slot(self, name: str) -> tuple[SlotItem, ...]:
         return dict(self.slots)[name]
@@ -234,6 +235,9 @@ def _parse_agent(slug: str, data: dict, path: Path, source: str) -> AgentDefinit
 
     technologies = validate_technologies(data.get("technologies") or [], path)
     requires = validate_requires(data.get("requires") or [], path)
+    opt_in = data.get("opt_in", False)
+    if not isinstance(opt_in, bool):
+        raise ValidationError("field 'opt_in' must be true or false", path)
 
     return AgentDefinition(
         slug=slug,
@@ -252,6 +256,7 @@ def _parse_agent(slug: str, data: dict, path: Path, source: str) -> AgentDefinit
         technologies=tuple(technologies),
         requires=tuple(requires),
         codex_role=bool(data.get("codex_role", False)),
+        opt_in=opt_in,
     )
 
 
@@ -367,9 +372,30 @@ class HandWrittenAgentError(Exception):
 
 
 def agent_selected(
-    agent: AgentDefinition, selection: frozenset[str] | None, features: frozenset[str]
+    agent: AgentDefinition,
+    selection: frozenset[str] | None,
+    features: frozenset[str],
+    opted: frozenset[str] = frozenset(),
 ) -> bool:
+    if agent.opt_in and agent.slug not in opted:
+        return False
     return catalog_item_selected(agent.technologies, agent.requires, selection, features)
+
+
+def opt_in_violations(opted: frozenset[str], agents: list[AgentDefinition]) -> list[str]:
+    known = sorted(agent.slug for agent in agents if agent.opt_in)
+    return [
+        f"basicly.toml: [catalog] agents names {name!r}, which is not an opt-in agent "
+        f"(opt-in agents: {', '.join(known) or 'none'})"
+        for name in sorted(opted - set(known))
+    ]
+
+
+def _checked(opted: frozenset[str], sources: list[AgentDefinition]) -> frozenset[str]:
+    violations = opt_in_violations(opted, sources)
+    if violations:
+        raise ValueError("; ".join(violations))
+    return opted
 
 
 def output_roots(agent: AgentDefinition) -> tuple[AgentOutputRoot, ...]:
@@ -381,12 +407,13 @@ def hand_written_targets(
     sources: list[AgentDefinition],
     selection: frozenset[str] | None,
     features: frozenset[str] = frozenset(),
+    opted: frozenset[str] = frozenset(),
 ) -> list[Path]:
     found: list[Path] = []
     if not catalog_profile.includes(repo_root, "agents"):
         return found
     for agent in sources:
-        if not agent_selected(agent, selection, features):
+        if not agent_selected(agent, selection, features, _checked(opted, sources)):
             continue
         for out_root in output_roots(agent):
             target = out_root.target(repo_root, agent.slug)
@@ -413,19 +440,21 @@ def sync_agents(
     repo_root: Path,
     selection: frozenset[str] | None = None,
     features: frozenset[str] = frozenset(),
+    opted: frozenset[str] = frozenset(),
 ) -> tuple[SyncResult, list[Path]]:
 
     roots = default_agent_roots(repo_root)
     blocks = discover_blocks(roots)
     sources = discover_agents(roots)
-    hand_written = hand_written_targets(repo_root, sources, selection, features)
+    opted = _checked(opted, sources)
+    hand_written = hand_written_targets(repo_root, sources, selection, features, opted)
     if hand_written:
         raise HandWrittenAgentError(hand_written)
     enabled = catalog_profile.includes(repo_root, "agents")
     result = SyncResult()
     pruned: list[Path] = []
     for agent in sources:
-        selected = enabled and agent_selected(agent, selection, features)
+        selected = enabled and agent_selected(agent, selection, features, opted)
         for out_root in output_roots(agent):
             target_path = out_root.target(repo_root, agent.slug)
             if selected:
@@ -448,15 +477,17 @@ def check_synced_agents(
     repo_root: Path,
     selection: frozenset[str] | None = None,
     features: frozenset[str] = frozenset(),
+    opted: frozenset[str] = frozenset(),
 ) -> list[tuple[Path, str]]:
     roots = default_agent_roots(repo_root)
     blocks = discover_blocks(roots)
     sources = discover_agents(roots)
+    opted = _checked(opted, sources)
     enabled = catalog_profile.includes(repo_root, "agents")
     reason = "excluded by technology selection" if enabled else catalog_profile.EXCLUDED
     mismatches: list[tuple[Path, str]] = []
     for agent in sources:
-        selected = enabled and agent_selected(agent, selection, features)
+        selected = enabled and agent_selected(agent, selection, features, opted)
         for out_root in output_roots(agent):
             target_path = out_root.target(repo_root, agent.slug)
             if not selected:

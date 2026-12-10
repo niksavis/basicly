@@ -133,17 +133,23 @@ repository holds that technology's marker file: `pyproject.toml` for python and
 only when you select it. A Python repository without `pyproject.toml` gets the
 python skill only after you select python.
 
-Some skills are opt-in: they ship in the catalog, but an install projects them
-only when `basicly.toml` lists them by name. The opt-in skills are agent-mail,
-harness-client, repair-in-place and retention-probe:
+Some skills and agents are opt-in: they ship in the catalog, but an install
+projects them only when `basicly.toml` lists them by name. The opt-in skills
+are agent-mail, best-practices-audit, catalog-authoring, clean-room,
+create-verification-skill, decompose-plan, harness-client, harness-loop,
+hill-climb, maintain-verification-skill, release-process, repair-in-place,
+retention-probe, skill-creator and tier-injection. The opt-in agents are the
+engine roles curator, decider, decomposer, implementer, retrospector and
+validator. Without them the loop runs each phase with no role agent.
 
 ```toml
 [catalog]
 skills = ["agent-mail", "repair-in-place"]
+agents = ["implementer", "validator"]
 ```
 
-A name that is not an opt-in skill stops the install and fails `basicly catalog
-lint`, and the error lists the opt-in skills.
+A name that is not an opt-in skill or agent stops the install and fails
+`basicly catalog lint`, and the error lists the opt-in names.
 
 ## Never edit these
 
