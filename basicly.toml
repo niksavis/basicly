@@ -331,7 +331,7 @@ inputs = ["src/**/*.py", ".scripts/**/*.py", "pyproject.toml", "uv.lock"]
 name = "verify-counts"
 command = ["uv", "run", "python", ".scripts/check_verify_counts.py"]
 modes = ["fast", "staged"]
-inputs = ["basicly.toml", "basicly.d/*.toml", "docs/architecture/architecture.md", ".scripts/check_verify_counts.py"]
+inputs = ["basicly.toml", "basicly.d/*.toml", "docs/architecture/architecture.md", ".scripts/check_verify_counts.py", "uv.lock"]
 
 # Wired-or-deleted (basicly-uexy): nothing merges with references only inside its own
 # module and under `tests/`. Covers the three surfaces vulture cannot see — a CLI
