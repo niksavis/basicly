@@ -1,9 +1,12 @@
 from __future__ import annotations
 
 import importlib.util
+import json
+import os
 import shutil
 import subprocess
 import sys
+import sysconfig
 import tomllib
 from pathlib import Path
 from types import ModuleType
@@ -94,3 +97,64 @@ def test_a_stale_total_is_refused_and_named(tmp_path: Path) -> None:
 
     assert done.returncode == 1
     assert f"total: the text says {total + 1}, the configuration has {total}" in done.stderr
+
+
+TABLE = """# Architecture
+
+### 36.2 The verify pipeline
+
+| Mode | Checks | Where it runs |
+| --- | --- | --- |
+| fast | 1 | the pre-commit hook |
+| full | 0 | continuous integration |
+| staged | {staged} | basicly verify |
+
+The configuration declares 1 checks in total.
+
+## 37 Next
+"""
+
+
+def _toml(check: dict[str, Any]) -> str:
+    lines = [f"{key} = {json.dumps(value)}" for key, value in check.items()]
+    return "[[verify.checks]]\n" + "\n".join(lines) + "\n"
+
+
+def _staged_verify(tmp_path: Path, staged: int) -> subprocess.CompletedProcess[str]:
+    basicly = shutil.which("basicly", path=sysconfig.get_path("scripts"))
+    assert basicly is not None
+    env = {key: value for key, value in os.environ.items() if not key.startswith("GIT_")}
+    env["UV_PYTHON"] = sys.executable
+    git = ["git", "-c", "user.name=test", "-c", "user.email=test@example.invalid"]
+    subprocess.run([*git, "init", "-q", "-b", "main"], cwd=tmp_path, check=True, env=env)
+    subprocess.run(
+        [*git, "commit", "-q", "--allow-empty", "-m", "start"], cwd=tmp_path, check=True, env=env
+    )
+    (tmp_path / ".scripts").mkdir()
+    shutil.copy(SCRIPT, tmp_path / ".scripts" / SCRIPT.name)
+    (tmp_path / "basicly.toml").write_text(_toml(_check()), encoding="utf-8")
+    (tmp_path / ARCHITECTURE).parent.mkdir(parents=True)
+    (tmp_path / ARCHITECTURE).write_text(TABLE.format(staged=staged), encoding="utf-8")
+    subprocess.run([*git, "add", "-A"], cwd=tmp_path, check=True, env=env)
+    return subprocess.run(
+        [basicly, "verify", "--mode", "staged"],
+        cwd=tmp_path,
+        capture_output=True,
+        text=True,
+        check=False,
+        env=env,
+    )
+
+
+def test_the_staged_verify_refuses_a_stale_count_and_names_it(tmp_path: Path) -> None:
+    done = _staged_verify(tmp_path, staged=2)
+
+    assert done.returncode == 1, done.stdout[-600:]
+    assert "staged: the table says 2, the configuration has 1" in done.stdout + done.stderr
+
+
+def test_the_staged_verify_passes_when_the_counts_match(tmp_path: Path) -> None:
+    done = _staged_verify(tmp_path, staged=1)
+
+    assert done.returncode == 0, done.stdout[-600:]
+    assert "verify-counts: PASS" in done.stdout
