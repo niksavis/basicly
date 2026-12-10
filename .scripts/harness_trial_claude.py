@@ -17,6 +17,8 @@ from harness_trial_value import user_instruction_excludes
 from basicly import runner
 from basicly.redact import redact_secrets
 
+SETTING_SOURCES = "project,local"
+
 
 def configure(
     spec: runner.RunnerSpec, mode: str, extra: dict[str, Any] | None = None
@@ -26,7 +28,15 @@ def configure(
         "autoMemoryEnabled": False,
         "claudeMdExcludes": user_instruction_excludes(),
     }
-    command = (*spec.command, "--permission-mode", "acceptEdits", "--permission-prompts", "none")
+    command = (
+        *spec.command,
+        "--permission-mode",
+        "acceptEdits",
+        "--permission-prompts",
+        "none",
+        "--setting-sources",
+        SETTING_SOURCES,
+    )
     if mode != "full-basicly":
         settings["claudeMdExcludes"] = ["**"]
         command = (*command, "--disable-slash-commands")

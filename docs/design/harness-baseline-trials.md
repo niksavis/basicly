@@ -175,6 +175,21 @@ Every Claude arm excludes the user-level `CLAUDE.md` and `rules` files.
 The installed arm that loads guidance still loads the project instructions.
 When `--tools` leaves out the `Skill` tool, the evaluator does not require the skill listing.
 It records `skill_tool: false` in the arm conditions.
+Every Claude value arm runs with `--setting-sources project,local`.
+So no arm loads user skills, plugin skills or user hooks.
+
+The evaluator refuses a trial output under the Claude Code temp folder.
+That folder is `claude-<number>` in the system temp folder, or `CLAUDE_CODE_TMPDIR` when it is set.
+A workspace there loads no `CLAUDE.md`, so every `full-basicly` arm would fail its loading check.
+
+`.scripts/harness_round3_arms.py` writes the four round-3 arm snapshots and prints their `--arm` flags.
+
+| Arm | Mode | Wheel | Tools |
+| --- | --- | --- | --- |
+| P | plain | none | default |
+| O | full-basicly | old (`--old-wheel`) | default |
+| N | full-basicly | new (`--new-wheel`) | default |
+| N-bash | full-basicly | new (`--new-wheel`) | Bash |
 
 The cases in `tests/fixtures/harness-round3-cases.json` install the arm wheel with `uvx --offline`.
 They commit the installed files with a `Record: none` trailer and claim no task.

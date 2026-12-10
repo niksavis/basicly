@@ -7,6 +7,8 @@ import os
 import platform
 import re
 import shutil
+import tempfile
+from collections.abc import Mapping
 from pathlib import Path
 from typing import Any
 
@@ -129,7 +131,29 @@ def load_arm(value: str) -> tuple[str, dict[str, str], str, str]:
     return name, files, hashlib.sha256(raw).hexdigest(), mode
 
 
-def validate_trial_location(output: Path) -> None:
+CLAUDE_TEMP = re.compile(r"claude-\d+")
+
+
+def claude_temp_roots(environ: Mapping[str, str]) -> list[Path]:
+    roots = [Path(environ[name]).resolve() for name in ["CLAUDE_CODE_TMPDIR"] if environ.get(name)]
+    temp = Path(tempfile.gettempdir()).resolve()
+    if temp.is_dir():
+        roots += [path.resolve() for path in temp.iterdir() if CLAUDE_TEMP.fullmatch(path.name)]
+    return roots
+
+
+def validate_trial_location(output: Path, environ: Mapping[str, str] | None = None) -> None:
+    resolved = output.resolve()
+    temp = Path(tempfile.gettempdir()).resolve()
+    first = resolved.relative_to(temp).parts[:1] if resolved.is_relative_to(temp) else ()
+    held = claude_temp_roots(os.environ if environ is None else environ)
+    if (first and CLAUDE_TEMP.fullmatch(first[0])) or any(
+        resolved == root or resolved.is_relative_to(root) for root in held
+    ):
+        raise ValueError(
+            f"trial output {resolved} is under the Claude Code temp folder, where Claude Code "
+            "loads no CLAUDE.md; choose a directory outside it, for example under your home folder"
+        )
     markers = (
         ".git",
         "AGENTS.md",
@@ -139,7 +163,7 @@ def validate_trial_location(output: Path) -> None:
         ".claude",
         ".agents",
     )
-    for parent in output.resolve().parents:
+    for parent in resolved.parents:
         found = [marker for marker in markers if (parent / marker).exists()]
         if found:
             raise ValueError(
