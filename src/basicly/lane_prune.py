@@ -7,12 +7,13 @@ from collections.abc import Callable, Mapping
 from pathlib import Path
 
 from . import cleanup_registry, own_cleanup, removal_log, worktree
-from .checkout import git, git_common_dir, registered_worktrees, run
+from .checkout import git, git_common_dir, main_checkout, registered_worktrees, run
 
 REMOTE = "origin"
 PULL_TIMEOUT_S = 60
 PREFIX = "lane cleanup"
 COMMAND = "basicly worktree prune-merged"
+CLEANUP_COMMAND = "basicly worktree cleanup"
 FAILURES = (SystemExit, OSError, ValueError, RuntimeError, subprocess.SubprocessError)
 SUBJECT_IDS = re.compile(r"\(([^()]*)\)\s*$")
 OWN_COMMITS = 200
@@ -194,6 +195,27 @@ def lane_reason(main: Path, name: str, ref: str, chain: set[str], ctx: own_clean
     if head and _out(["merge-base", "--is-ancestor", head, ref], main)[0] != 0:
         return f"its lane is not merged into {ref.removeprefix('refs/remotes/')}"
     return ""
+
+
+def cleanup_named(name: str, *, force: bool, repo_root: Path, environ: Mapping[str, str]) -> None:
+    main = main_checkout(repo_root)
+    found = worktree._resolve_worktree(name, main, repo_root, missing_ok=True)
+    path, branch = found or (None, None)
+    head = own_cleanup.branch_head(main, branch) if branch else ""
+    existed = bool(path and path.exists())
+    worktree.cleanup(name, force=force, repo_root=repo_root)
+    deleted = bool(branch and head) and not own_cleanup.branch_head(main, branch or "")
+    if not deleted and not (existed and path is not None and not path.exists()):
+        return
+    removal = removal_log.Removal(
+        "worktree",
+        removal_log.relative(path, main) if path else name,
+        branch=branch or "",
+        commit=head,
+        remover=removal_log.remover(CLEANUP_COMMAND, environ),
+        branch_deleted=deleted,
+    )
+    print(f"  removal logged to {removal_log.write(git_common_dir(main), removal)}")
 
 
 def pull_main(main: Path) -> str:

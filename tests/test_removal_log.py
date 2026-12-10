@@ -7,6 +7,7 @@ from pathlib import Path
 from typing import TYPE_CHECKING
 
 from basicly import cleanup_registry, lane_prune
+from tests import own_cleanup_fixture as own
 from tests.lane_prune_fixture import git, make_repo, no_records
 
 if TYPE_CHECKING:
@@ -86,3 +87,42 @@ def test_a_registry_removal_after_a_record_close_is_logged_with_its_remover(
     assert entry["remover"] == "basicly tracker write close"
     assert entry["branch"] == ""
     assert entry["commit"] == ""
+
+
+def test_basicly_cleanup_logs_each_lane_it_deletes_and_names_the_log(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    own.install_ledger(monkeypatch)
+    main = own.make_repo(tmp_path)
+    _path, head = own.make_lane(main, "lane")
+    own.land(main, head)
+
+    lines = own.cleanup(main, tmp_path / "home")
+
+    [entry] = _entries(main)
+    assert entry["kind"] == "worktree"
+    assert entry["path"] == "repo.worktrees/lane"
+    assert entry["branch"] == "harness/lane"
+    assert entry["branch_deleted"] is True
+    assert entry["commit"] == head
+    assert entry["remover"] == f"basicly cleanup session {own.SESSION}"
+    assert f"basicly cleanup: removals logged to {_common(main) / LOG}" in lines
+
+
+def test_worktree_cleanup_by_name_logs_the_removal(tmp_path: Path) -> None:
+    repo = make_repo(tmp_path)
+    repo.lane("x4-done")
+    head = git(repo.main, "rev-parse", "harness/x4-done")
+    repo.land("x4-done")
+    repo.pull()
+
+    lane_prune.cleanup_named(
+        "x4-done", force=False, repo_root=repo.main, environ={"BASICLY_TRACKER_SESSION": "s-2"}
+    )
+
+    [entry] = _entries(repo.main)
+    assert entry["path"] == "proj.worktrees/x4-done"
+    assert entry["branch"] == "harness/x4-done"
+    assert entry["branch_deleted"] is True
+    assert entry["commit"] == head
+    assert entry["remover"] == "basicly worktree cleanup session s-2"

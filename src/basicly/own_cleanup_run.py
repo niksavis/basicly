@@ -15,11 +15,12 @@ from . import (
     own_backups,
     own_cleanup,
     remote_branches,
+    removal_log,
     tracker,
     worktree,
     worktree_preservation,
 )
-from .checkout import git, main_checkout
+from .checkout import git, git_common_dir, main_checkout
 from .own_cleanup import Context, Item
 
 KNOWN_LIMIT = (
@@ -35,6 +36,7 @@ BACKUPS_OFF = (
     "basicly cleanup --backups only lists for now and deletes nothing; "
     "run it with --dry-run, or run basicly cleanup --record RECORD without --backups"
 )
+COMMAND = "basicly cleanup"
 NO_CHANGE = "--backups needs --record RECORD, the closed record of the merged change"
 NO_RECORD = (
     "basicly cleanup deletes only with --record RECORD, which lists each delete; "
@@ -197,6 +199,28 @@ def _delete(ctx: Context, item: Item) -> str:
     return note
 
 
+def _logged_delete(ctx: Context, item: Item) -> tuple[str, bool]:
+    path = Path(item.path) if item.path else None
+    existed = bool(path and path.exists())
+    note = _delete(ctx, item)
+    removed = note.startswith("deleted ") or (existed and path is not None and not path.exists())
+    if not removed:
+        return note, False
+    removal = removal_log.Removal(
+        item.kind,
+        removal_log.relative(path, ctx.main) if path else item.name,
+        branch=item.branch,
+        commit=item.head,
+        remover=f"{COMMAND} session {ctx.session}",
+        branch_deleted=bool(item.branch) and not own_cleanup.branch_head(ctx.main, item.branch),
+    )
+    try:
+        removal_log.write(git_common_dir(ctx.main), removal)
+    except OSError as exc:
+        return f"{note}; could not log it: {exc}", False
+    return note, True
+
+
 @dataclass(frozen=True)
 class Options:
     dry_run: bool
@@ -244,9 +268,12 @@ def run(
     tracker.add_comment(
         main, record, "\n".join([f"basicly cleanup by session {session}:", *entries])
     )
-    notes = [_delete(ctx, item) for item in chosen]
+    done = [_logged_delete(ctx, item) for item in chosen]
+    notes = [note for note, _ in done]
     for note in notes:
         out(note)
+    if any(logged for _, logged in done):
+        out(f"{COMMAND}: removals logged to {removal_log.location(git_common_dir(main))}")
     kept = [note for note in notes if note.startswith("kept ")]
     if kept:
         lines = ["basicly cleanup did not delete these listed items:", *kept]

@@ -4859,7 +4859,7 @@ def _bind_provisioned_worktree(repo_root: Path, issue_id: str, session: worktree
 
 def _cmd_worktree_cleanup(args: argparse.Namespace) -> int:
     root = _repo_root()
-    worktree.cleanup(args.name, force=args.force, repo_root=root)
+    lane_prune.cleanup_named(args.name, force=args.force, repo_root=root, environ=os.environ)
     return 0
 
 
