@@ -333,7 +333,11 @@ def bind_value_arm(
     timeout: float,
 ) -> runner.RunnerSpec:
     selected, conditions = configure_value_arm(
-        spec, case.get("arm_mode", "guidance"), workspace, case.get("arm_value")
+        spec,
+        case.get("arm_mode", "guidance"),
+        workspace,
+        case.get("arm_value"),
+        task_files=case.get("files", {}),
     )
     if not conditions:
         return selected
