@@ -24,6 +24,7 @@ from harness_trial_protocols import (
     interrupt_at_checkpoint,
     observed_session,
 )
+from harness_trial_repository import install_hidden, materialize
 from harness_trial_value import hidden_score, pinned_basicly
 
 from basicly import runner
@@ -307,6 +308,8 @@ def _save_acceptance(
     preserved: dict[str, str],
     timeout: float,
 ) -> None:
+    if "repository" in case:
+        install_hidden(case, workspace)
     checked = grade_preserved(workspace, case, preserved, timeout)
     if report.get("model_mismatch"):
         checked.update(model_matches=False, outcome="failed")
@@ -353,6 +356,19 @@ def bind_value_arm(
     return selected
 
 
+def start_workspace(workspace: Path, case: dict[str, Any]) -> None:
+    if "repository" in case:
+        materialize(case, workspace, "plain" if case.get("arm_mode") == "plain" else "installed")
+        return
+    write_fixture(workspace, case["files"])
+    subprocess.run(  # nosec B603 B607 # Fixed Git command in a newly created fixture.
+        ["git", "init", "-q", str(workspace)],
+        env=runner.sanitised_git_env(os.environ),
+        check=True,
+        capture_output=True,
+    )
+
+
 def execute_trial(
     spec: runner.RunnerSpec,
     case: dict[str, Any],
@@ -366,13 +382,7 @@ def execute_trial(
     preparation_started = time.perf_counter()
     directory.mkdir(parents=True, exist_ok=False)
     workspace = directory / "workspace"
-    write_fixture(workspace, case["files"])
-    subprocess.run(  # nosec B603 B607 # Fixed Git command in a newly created fixture.
-        ["git", "init", "-q", str(workspace)],
-        env=runner.sanitised_git_env(os.environ),
-        check=True,
-        capture_output=True,
-    )
+    start_workspace(workspace, case)
     started = time.perf_counter()
     report: dict[str, Any] = {
         **identity,
