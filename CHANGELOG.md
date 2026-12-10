@@ -6,6 +6,8 @@ to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+This release fixes the Claude deny rule for `git clean -f`, which also refused git lines whose lane path holds the word clean; it now matches only a `clean` subcommand with a force flag (basicly-fsojzas). The falsify-first and hill-climb skills now carry stored clean-room scans, so 7 pairs remain frozen (basicly-tudvq0u, basicly-qz5fbm1). `orch overseer sleep` prints the one-shot wake for the next cadence tick, and the Overseer releases its seat with a handover record event id (basicly-z8trf0y).
+
 ## v0.69.1 - 2026-12-09
 
 Delta: v0.69.0..v0.69.1

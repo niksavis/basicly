@@ -152,9 +152,8 @@ reference below gives the commands of the other three kits.
 
 ## Next release
 
-v0.69.1 is the current release. v0.69.2 is planned with these items:
+v0.69.2 is the current release. v0.69.3 is planned with this item:
 
-- `orch overseer sleep` prints the one-shot wake for the next cadence tick, which the Overseer arms, and the Overseer hands over with a record event id when it releases its seat (pull request 424).
 - The result of round 3 of the payoff measurement, which compares plain agents with two basicly releases on the same tasks.
 
 ## Documentation
