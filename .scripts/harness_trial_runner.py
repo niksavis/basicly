@@ -232,7 +232,11 @@ def _resume_trial(
         resumed = bind_resume(
             spec, recorded, _resume_binding(spec, case, workspace, session), workspace
         )
-        result = runner.run(resumed, case["prompt"], workspace, capture_usage=True, timeout=timeout)
+        result = (
+            run_plain(resumed, case["prompt"], workspace, timeout)
+            if resumed.name == "claude"
+            else runner.run(resumed, case["prompt"], workspace, capture_usage=True, timeout=timeout)
+        )
         report["stages"].append({
             "command": result.command,
             "returncode": result.returncode,
