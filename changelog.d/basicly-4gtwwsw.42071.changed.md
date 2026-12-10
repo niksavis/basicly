@@ -1,0 +1,1 @@
+- **The six engine role agents are now opt-in.** curator, decider, decomposer, implementer, retrospector and validator ship only when `[catalog] agents` in basicly.toml names them, which halves the agent list a session loads. Without them the loop runs each phase with no role agent (basicly-4gtwwsw.42071).

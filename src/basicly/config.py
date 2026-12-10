@@ -351,6 +351,7 @@ CONFIG_SCHEMA: dict[str, Table] = {
         keys=frozenset({
             "technologies",
             "skills",
+            "agents",
             "profile",
             "rank1_floor",
             "rank1_floor_high_water",
@@ -1138,6 +1139,18 @@ def load_opt_in_skills(repo_root: Path) -> frozenset[str]:
     raw = section["skills"]
     if not isinstance(raw, list) or not all(isinstance(item, str) for item in raw):
         raise ValueError("[catalog] skills must be a list of skill names")
+    return frozenset(item.strip() for item in raw if item.strip())
+
+
+def load_opt_in_agents(repo_root: Path) -> frozenset[str]:
+
+    data = _validated_documents(repo_root).get(CONFIG_FILE) or {}
+    section = data.get("catalog", {})
+    if not isinstance(section, dict) or "agents" not in section:
+        return frozenset()
+    raw = section["agents"]
+    if not isinstance(raw, list) or not all(isinstance(item, str) for item in raw):
+        raise ValueError("[catalog] agents must be a list of agent names")
     return frozenset(item.strip() for item in raw if item.strip())
 
 

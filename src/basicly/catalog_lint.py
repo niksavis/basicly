@@ -194,6 +194,7 @@ def lint_catalog(repo_root: Path) -> list[str]:
     violations.extend(_check_technology_vocabulary(repo_root))
     violations.extend(_technology_selection_violations(repo_root))
     violations.extend(_opt_in_skill_violations(repo_root))
+    violations.extend(_opt_in_agent_violations(repo_root))
 
     violations.extend(_check_skill_spec(repo_root))
 
@@ -367,6 +368,17 @@ def _opt_in_skill_violations(repo_root: Path) -> list[str]:
     except ValueError as exc:
         return [f"{config.CONFIG_FILE}: {exc}"]
     return skills.opt_in_violations(opted, definitions)
+
+
+def _opt_in_agent_violations(repo_root: Path) -> list[str]:
+    try:
+        definitions = agents.discover_agents(agents.default_agent_roots(repo_root))
+        opted = config.load_opt_in_agents(repo_root)
+    except ValidationError:
+        return []
+    except ValueError as exc:
+        return [f"{config.CONFIG_FILE}: {exc}"]
+    return agents.opt_in_violations(opted, definitions)
 
 
 def _technology_selection_violations(repo_root: Path) -> list[str]:

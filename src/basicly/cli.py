@@ -114,6 +114,7 @@ from .config import (
     installed_kit_version,
     legacy_tracker_prefix,
     load_enabled_features,
+    load_opt_in_agents,
     load_opt_in_skills,
     load_policy_config,
     load_project_paths,
@@ -488,7 +489,10 @@ def _stale_projections(repo_root: Path) -> list[tuple[str, str]]:
             "Agents",
             "agents-build",
             lambda: agents.check_synced_agents(
-                repo_root, selection, load_enabled_features(repo_root)
+                repo_root,
+                selection,
+                load_enabled_features(repo_root),
+                load_opt_in_agents(repo_root),
             ),
         ),
         ("Hooks", "hooks-build", lambda: _hook_mismatches(repo_root)),
@@ -2863,7 +2867,10 @@ def cmd_agents_build(_args: argparse.Namespace) -> int:
     repo_root = _repo_root()
     try:
         result, pruned = agents.sync_agents(
-            repo_root, load_technology_selection(repo_root), load_enabled_features(repo_root)
+            repo_root,
+            load_technology_selection(repo_root),
+            load_enabled_features(repo_root),
+            load_opt_in_agents(repo_root),
         )
     except agents.HandWrittenAgentError as refusal:
         print(f"basicly agents-build: {refusal}", file=sys.stderr)
@@ -2877,7 +2884,10 @@ def cmd_agents_build(_args: argparse.Namespace) -> int:
 def cmd_agents_check(_args: argparse.Namespace) -> int:
     repo_root = _repo_root()
     mismatches = agents.check_synced_agents(
-        repo_root, load_technology_selection(repo_root), load_enabled_features(repo_root)
+        repo_root,
+        load_technology_selection(repo_root),
+        load_enabled_features(repo_root),
+        load_opt_in_agents(repo_root),
     )
     stale = "Stale agent projection detected. Run `basicly agents-build` to sync agent files."
     if _report_mismatches(mismatches, repo_root, stale_message=stale):

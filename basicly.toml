@@ -34,6 +34,7 @@ skills = [
   "skill-creator",
   "tier-injection",
 ]
+agents = ["curator", "decider", "decomposer", "implementer", "retrospector", "validator"]
 
 # The Tier-2 routing floor (basicly-m4zv.2). `basicly catalog lint` ranks every
 # entry's positive eval prompts against
