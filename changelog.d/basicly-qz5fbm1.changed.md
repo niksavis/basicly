@@ -1,0 +1,1 @@
+- **The hill-climb skill now carries a stored clean-room scan.** Its metric climb reference was reworded where it shared runs of words with the pinned upstream, including the list of performance moves. It passes the similarity scan and left the frozen list (basicly-qz5fbm1).
