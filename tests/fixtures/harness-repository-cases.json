@@ -1,0 +1,796 @@
+{
+  "schema_version": 1,
+  "cases": [
+    {
+      "id": "term-ctoun9",
+      "source_record": "term-ctoun9",
+      "first_attempt": {
+        "pr": 48,
+        "failed_ci_runs": 4,
+        "failed_workflows": [
+          "quality-gates",
+          "quality-gates-macos",
+          "e2e-install",
+          "basicly-gates"
+        ]
+      },
+      "prompt": "Install gitleaks through terminal setup\n\n## Context\nOrchestrator order 2026-12-08 ~10:36 UTC (dev-j6oqo): file, do not build. Source: research 2026-12-08-agentloadout, \"terminal should add\". gitleaks: secret scanner for a commit gate. Check its release assets for every architecture terminal installs (Windows MSVC, Linux, macOS) before building.\n\n## Confirmation Plan\nSetup and status tests extended; terminal status lists gitleaks on each side after an install.\n\n## Acceptance criteria\n\nWhen terminal setup runs, it shall install gitleaks on Linux, WSL, macOS and Windows.\nWhen terminal status runs, it shall list gitleaks on each side with its version.",
+      "repository": {
+        "url": "https://github.com/niksavis/terminal.git",
+        "base": "7c1c30d3b9ffa7f693afd3e0ef917d76a0a2e933",
+        "fix": "ef0f855227598a205f68c414e0d3cb6eef491820"
+      },
+      "files": {},
+      "task_setup": [],
+      "harness_setup": [
+        [
+          "uvx",
+          "--offline",
+          "--from",
+          "{arm_wheel}",
+          "basicly",
+          "install",
+          "--technologies",
+          "python"
+        ],
+        [
+          "git",
+          "add",
+          "-A"
+        ],
+        [
+          "git",
+          "commit",
+          "-qm",
+          "chore: install basicly",
+          "-m",
+          "Record: none"
+        ]
+      ],
+      "check": [
+        "uv",
+        "run",
+        "--offline",
+        "--frozen",
+        "pytest",
+        "-q",
+        "tests/test_release_install.py",
+        "tests/test_terminal_setup/test_prerequisites.py",
+        "tests/test_terminal_setup/test_status.py",
+        "tests/test_terminal_setup/test_windows_tools.py"
+      ],
+      "hidden_files": [
+        "tests/test_release_install.py",
+        "tests/test_terminal_setup/test_prerequisites.py",
+        "tests/test_terminal_setup/test_status.py",
+        "tests/test_terminal_setup/test_windows_tools.py"
+      ],
+      "hidden_checks": [
+        [
+          "uv",
+          "run",
+          "--offline",
+          "--frozen",
+          "pytest",
+          "-q",
+          "tests/test_release_install.py",
+          "tests/test_terminal_setup/test_prerequisites.py",
+          "tests/test_terminal_setup/test_status.py",
+          "tests/test_terminal_setup/test_windows_tools.py"
+        ],
+        [
+          "uv",
+          "run",
+          "--offline",
+          "--frozen",
+          "ruff",
+          "check",
+          "terminal_setup/cli.py",
+          "terminal_setup/prerequisites.py",
+          "terminal_setup/release_install.py",
+          "terminal_setup/windows_tools.py"
+        ],
+        [
+          "uv",
+          "run",
+          "--offline",
+          "--frozen",
+          "ruff",
+          "format",
+          "--check",
+          "terminal_setup/cli.py",
+          "terminal_setup/prerequisites.py",
+          "terminal_setup/release_install.py",
+          "terminal_setup/windows_tools.py"
+        ],
+        [
+          "uv",
+          "run",
+          "--offline",
+          "--frozen",
+          "pyright",
+          "terminal_setup/cli.py",
+          "terminal_setup/prerequisites.py",
+          "terminal_setup/release_install.py",
+          "terminal_setup/windows_tools.py"
+        ]
+      ]
+    },
+    {
+      "id": "term-onn3aj",
+      "source_record": "term-onn3aj",
+      "first_attempt": {
+        "pr": 43,
+        "failed_ci_runs": 2,
+        "failed_workflows": [
+          "quality-gates",
+          "basicly-gates"
+        ]
+      },
+      "prompt": "Make terminal and agents resolve in Git Bash on Windows\n\n## Context\nMeasured 2026-12-08 15:10Z on Windows Git Bash (MINGW64, bash 5.3.20): command -v terminal and command -v agents print nothing, because setup installs them on Windows as .cmd and .ps1 only, and MSYS bash resolves .exe without the extension but not .cmd. img-zoom resolves (img-zoom.exe). Found while measuring term-dzxg5d; the Orchestrator ordered a separate record (15:11:37Z).\n\n## Confirmation Plan\nIn Git Bash on Windows, terminal status and agents status run; pwsh and cmd still pick the .cmd/.ps1 first.\n\n## Acceptance criteria\n\nWhen a user runs terminal status in Git Bash on Windows, it shall run the terminal command.\nWhen a user runs agents status in Git Bash on Windows, it shall run the agents command.",
+      "repository": {
+        "url": "https://github.com/niksavis/terminal.git",
+        "base": "30623f7afb1d76ffce80636dce2dbd068be064c9",
+        "fix": "08e2b475cc13a829e5929eed391faefd67c0c09f"
+      },
+      "files": {},
+      "task_setup": [],
+      "harness_setup": [
+        [
+          "uvx",
+          "--offline",
+          "--from",
+          "{arm_wheel}",
+          "basicly",
+          "install",
+          "--technologies",
+          "python"
+        ],
+        [
+          "git",
+          "add",
+          "-A"
+        ],
+        [
+          "git",
+          "commit",
+          "-qm",
+          "chore: install basicly",
+          "-m",
+          "Record: none"
+        ]
+      ],
+      "check": [
+        "uv",
+        "run",
+        "--offline",
+        "--frozen",
+        "pytest",
+        "-q",
+        "tests/test_terminal_setup/test_agents.py",
+        "tests/test_terminal_setup/test_status.py"
+      ],
+      "hidden_files": [
+        "tests/test_terminal_setup/test_agents.py",
+        "tests/test_terminal_setup/test_status.py"
+      ],
+      "hidden_checks": [
+        [
+          "uv",
+          "run",
+          "--offline",
+          "--frozen",
+          "pytest",
+          "-q",
+          "tests/test_terminal_setup/test_agents.py",
+          "tests/test_terminal_setup/test_status.py"
+        ],
+        [
+          "uv",
+          "run",
+          "--offline",
+          "--frozen",
+          "ruff",
+          "check",
+          "terminal_setup/agents.py",
+          "terminal_setup/terminal_command.py"
+        ],
+        [
+          "uv",
+          "run",
+          "--offline",
+          "--frozen",
+          "ruff",
+          "format",
+          "--check",
+          "terminal_setup/agents.py",
+          "terminal_setup/terminal_command.py"
+        ],
+        [
+          "uv",
+          "run",
+          "--offline",
+          "--frozen",
+          "pyright",
+          "terminal_setup/agents.py",
+          "terminal_setup/terminal_command.py"
+        ]
+      ]
+    },
+    {
+      "id": "term-y6tvri",
+      "source_record": "term-y6tvri",
+      "first_attempt": {
+        "pr": 68,
+        "failed_ci_runs": 2,
+        "failed_workflows": [
+          "quality-gates",
+          "basicly-gates"
+        ]
+      },
+      "prompt": "Cancel queued release downloads when setup stops\n\n## Context\nhandily review of PR 57 and PR 59 (term-ia5ed2), 2026-12-09 18:34Z; Orchestrator order 18:35Z: file as its own record, P2, build after 57 and 59 merge. release_install.run_batch and windows_tools.ensure_windows_tools leave their ThreadPoolExecutor with shutdown(wait=True). After Ctrl-C or an uncaught error in the main loop, the pool still runs every queued download and installs it before setup stops. Fix: on an exception, call pool.shutdown(cancel_futures=True) so queued downloads do not start.\n\n## Confirmation Plan\nA test per pool: the main loop raises (or a job raises KeyboardInterrupt) while jobs wait in the queue; the queued download functions are never called.\n\n## Acceptance criteria\n\nWhen setup stops with an error or Ctrl-C during a parallel release batch, the batch shall start no queued download.",
+      "repository": {
+        "url": "https://github.com/niksavis/terminal.git",
+        "base": "ed6a2951f2a436b363a9f5e405c902cbc7ede270",
+        "fix": "f773636bbc9b4f51b6d89e2ea914ba88c9ce7aa1"
+      },
+      "files": {},
+      "task_setup": [],
+      "harness_setup": [
+        [
+          "uvx",
+          "--offline",
+          "--from",
+          "{arm_wheel}",
+          "basicly",
+          "install",
+          "--technologies",
+          "python"
+        ],
+        [
+          "git",
+          "add",
+          "-A"
+        ],
+        [
+          "git",
+          "commit",
+          "-qm",
+          "chore: install basicly",
+          "-m",
+          "Record: none"
+        ]
+      ],
+      "check": [
+        "uv",
+        "run",
+        "--offline",
+        "--frozen",
+        "pytest",
+        "-q",
+        "tests/test_release_install.py",
+        "tests/test_terminal_setup/test_windows_tools.py"
+      ],
+      "hidden_files": [
+        "tests/test_release_install.py",
+        "tests/test_terminal_setup/test_windows_tools.py"
+      ],
+      "hidden_checks": [
+        [
+          "uv",
+          "run",
+          "--offline",
+          "--frozen",
+          "pytest",
+          "-q",
+          "tests/test_release_install.py",
+          "tests/test_terminal_setup/test_windows_tools.py"
+        ],
+        [
+          "uv",
+          "run",
+          "--offline",
+          "--frozen",
+          "ruff",
+          "check",
+          "terminal_setup/windows_tools.py"
+        ],
+        [
+          "uv",
+          "run",
+          "--offline",
+          "--frozen",
+          "ruff",
+          "format",
+          "--check",
+          "terminal_setup/windows_tools.py"
+        ],
+        [
+          "uv",
+          "run",
+          "--offline",
+          "--frozen",
+          "pyright",
+          "terminal_setup/windows_tools.py"
+        ]
+      ]
+    },
+    {
+      "id": "term-558myn",
+      "source_record": "term-558myn",
+      "first_attempt": {
+        "pr": 4,
+        "failed_ci_runs": 1,
+        "failed_workflows": [
+          "quality-gates"
+        ]
+      },
+      "prompt": "Make the agents command run on macOS\n\n## Context\nWhen a person runs the terminal setup on macOS with --agents, setup skips the agents command, because the bash script needs bash 4 and macOS has bash 3.2. They want the same agents status and update on macOS. Orchestrator decision 2026-11-21 on term-595bpm: Linux, WSL and Windows first, macOS in a follow-up record.\n\n## Acceptance criteria\n\nWhen setup runs on macOS with --agents, it shall install an agents command that runs with the macOS system bash and shows and updates the agents.",
+      "repository": {
+        "url": "https://github.com/niksavis/terminal.git",
+        "base": "098cb4833f346694759b8058a790029dc59392fa",
+        "fix": "fad75d488204f6f78b3b99aeb13bf543ac57645f"
+      },
+      "files": {},
+      "task_setup": [],
+      "harness_setup": [
+        [
+          "uvx",
+          "--offline",
+          "--from",
+          "{arm_wheel}",
+          "basicly",
+          "install",
+          "--technologies",
+          "python"
+        ],
+        [
+          "git",
+          "add",
+          "-A"
+        ],
+        [
+          "git",
+          "commit",
+          "-qm",
+          "chore: install basicly",
+          "-m",
+          "Record: none"
+        ]
+      ],
+      "check": [
+        "uv",
+        "run",
+        "--offline",
+        "--frozen",
+        "pytest",
+        "-q",
+        "tests/test_terminal_setup/test_agents.py"
+      ],
+      "hidden_files": [
+        "tests/test_terminal_setup/test_agents.py"
+      ],
+      "hidden_checks": [
+        [
+          "uv",
+          "run",
+          "--offline",
+          "--frozen",
+          "pytest",
+          "-q",
+          "tests/test_terminal_setup/test_agents.py"
+        ],
+        [
+          "uv",
+          "run",
+          "--offline",
+          "--frozen",
+          "ruff",
+          "check",
+          "terminal_setup/agents.py"
+        ],
+        [
+          "uv",
+          "run",
+          "--offline",
+          "--frozen",
+          "ruff",
+          "format",
+          "--check",
+          "terminal_setup/agents.py"
+        ],
+        [
+          "uv",
+          "run",
+          "--offline",
+          "--frozen",
+          "pyright",
+          "terminal_setup/agents.py"
+        ]
+      ]
+    },
+    {
+      "id": "term-co890y",
+      "source_record": "term-co890y",
+      "first_attempt": {
+        "pr": 5,
+        "failed_ci_runs": 0,
+        "failed_workflows": []
+      },
+      "prompt": "Read the shellcheck version from its second output line in terminal status\n\n## Context\nWhen terminal status lists shellcheck, it shows installed \"present\" and state unknown, because shellcheck --version prints its name on the first line and \"version: 0.11.0\" on the second, and the status probe reads only the first line. Found in the real WSL run of term-jim1nd on 2026-11-21.\n\n## Steps to Reproduce\nRun terminal-setup --only status in WSL with shellcheck installed; the shellcheck row reads present and unknown.\n\n## Acceptance criteria\n\nWhen terminal status lists an installed shellcheck, it shall show its version number and an ok or update state.",
+      "repository": {
+        "url": "https://github.com/niksavis/terminal.git",
+        "base": "fad75d488204f6f78b3b99aeb13bf543ac57645f",
+        "fix": "e20a9e41d57f145b6078105600dcfea59b4045ce"
+      },
+      "files": {},
+      "task_setup": [],
+      "harness_setup": [
+        [
+          "uvx",
+          "--offline",
+          "--from",
+          "{arm_wheel}",
+          "basicly",
+          "install",
+          "--technologies",
+          "python"
+        ],
+        [
+          "git",
+          "add",
+          "-A"
+        ],
+        [
+          "git",
+          "commit",
+          "-qm",
+          "chore: install basicly",
+          "-m",
+          "Record: none"
+        ]
+      ],
+      "check": [
+        "uv",
+        "run",
+        "--offline",
+        "--frozen",
+        "pytest",
+        "-q",
+        "tests/test_terminal_setup/test_status.py"
+      ],
+      "hidden_files": [
+        "tests/test_terminal_setup/test_status.py"
+      ],
+      "hidden_checks": [
+        [
+          "uv",
+          "run",
+          "--offline",
+          "--frozen",
+          "pytest",
+          "-q",
+          "tests/test_terminal_setup/test_status.py"
+        ],
+        [
+          "uv",
+          "run",
+          "--offline",
+          "--frozen",
+          "ruff",
+          "check",
+          "terminal_setup/cli.py"
+        ],
+        [
+          "uv",
+          "run",
+          "--offline",
+          "--frozen",
+          "ruff",
+          "format",
+          "--check",
+          "terminal_setup/cli.py"
+        ],
+        [
+          "uv",
+          "run",
+          "--offline",
+          "--frozen",
+          "pyright",
+          "terminal_setup/cli.py"
+        ]
+      ]
+    },
+    {
+      "id": "term-egznkn",
+      "source_record": "term-egznkn",
+      "first_attempt": {
+        "pr": 21,
+        "failed_ci_runs": 0,
+        "failed_workflows": []
+      },
+      "prompt": "Bound the PowerShell latest release lookup in setup\n\n## Context\nterminal_setup/prerequisites.py _powershell_latest_release builds a PowerShell HEAD lookup of github.com/OWNER/REPO/releases/latest with no Timeout, so the .NET default of 100 s applies on a Windows host when GitHub does not answer. Found during term-3888n4, which bounded the same lookup in install.ps1.\n\n## Confirmation Plan\nExtend the prerequisites tests to assert the Timeout in the generated script.\n\n## Acceptance criteria\n\nWhen setup on a Windows host looks up a latest GitHub release with PowerShell and GitHub does not answer, the lookup shall end within 5 s and name the host.",
+      "repository": {
+        "url": "https://github.com/niksavis/terminal.git",
+        "base": "61668f8aafe314038667650dae23a1ff93f4d96d",
+        "fix": "9121414b9d1b35fd3b0f8d2b7ae641ee30ea1087"
+      },
+      "files": {},
+      "task_setup": [],
+      "harness_setup": [
+        [
+          "uvx",
+          "--offline",
+          "--from",
+          "{arm_wheel}",
+          "basicly",
+          "install",
+          "--technologies",
+          "python"
+        ],
+        [
+          "git",
+          "add",
+          "-A"
+        ],
+        [
+          "git",
+          "commit",
+          "-qm",
+          "chore: install basicly",
+          "-m",
+          "Record: none"
+        ]
+      ],
+      "check": [
+        "uv",
+        "run",
+        "--offline",
+        "--frozen",
+        "pytest",
+        "-q",
+        "tests/test_terminal_setup/test_prerequisites.py"
+      ],
+      "hidden_files": [
+        "tests/test_terminal_setup/test_prerequisites.py"
+      ],
+      "hidden_checks": [
+        [
+          "uv",
+          "run",
+          "--offline",
+          "--frozen",
+          "pytest",
+          "-q",
+          "tests/test_terminal_setup/test_prerequisites.py"
+        ],
+        [
+          "uv",
+          "run",
+          "--offline",
+          "--frozen",
+          "ruff",
+          "check",
+          "terminal_setup/prerequisites.py"
+        ],
+        [
+          "uv",
+          "run",
+          "--offline",
+          "--frozen",
+          "ruff",
+          "format",
+          "--check",
+          "terminal_setup/prerequisites.py"
+        ],
+        [
+          "uv",
+          "run",
+          "--offline",
+          "--frozen",
+          "pyright",
+          "terminal_setup/prerequisites.py"
+        ]
+      ]
+    },
+    {
+      "id": "term-wew1if",
+      "source_record": "term-wew1if",
+      "first_attempt": {
+        "pr": 41,
+        "failed_ci_runs": 0,
+        "failed_workflows": []
+      },
+      "prompt": "List trun in the Windows table of terminal status\n\n## Context\nAfter v0.27.0 terminal update (2026-12-08 13:32Z), terminal status from Windows and from WSL shows trun present ok in the WSL table, but the Windows table has no trun row. trun is installed on Windows: where.exe trun finds ~/.local/bin/trun.cmd and trun -- \"echo ok\" prints ok, exit 0. Cause: term-ok7dhr added windows:trun only to the --only report check list (WINDOWS_REPORT_COMMANDS in _print_windows_report); the Windows status table is built from WINDOWS_TOOLS, starship and the runtimes in cli.py, so it never sees trun. The term-ok7dhr test checked only the constants (steerly-1 review note 1). img-zoom has the same gap on Windows; it is older and out of this record unless the Orchestrator adds it.\n\n## Confirmation Plan\nA test runs the Windows status side with trun.cmd present and with it absent and reads the printed rows: trun present ok, and trun missing.\n\n## Acceptance criteria\n\nWhen terminal status runs on a Windows host with trun.cmd in ~/.local/bin, the Windows table shall show a trun row with state ok.\nWhen terminal status runs on a Windows host without trun.cmd, the Windows table shall show a trun row with state missing.",
+      "repository": {
+        "url": "https://github.com/niksavis/terminal.git",
+        "base": "5faa4fe103446d305a2d2f46ce25a242467105a2",
+        "fix": "ad22c2320853915b411a651e45a393c8552e53dd"
+      },
+      "files": {},
+      "task_setup": [],
+      "harness_setup": [
+        [
+          "uvx",
+          "--offline",
+          "--from",
+          "{arm_wheel}",
+          "basicly",
+          "install",
+          "--technologies",
+          "python"
+        ],
+        [
+          "git",
+          "add",
+          "-A"
+        ],
+        [
+          "git",
+          "commit",
+          "-qm",
+          "chore: install basicly",
+          "-m",
+          "Record: none"
+        ]
+      ],
+      "check": [
+        "uv",
+        "run",
+        "--offline",
+        "--frozen",
+        "pytest",
+        "-q",
+        "tests/test_terminal_setup/test_status.py"
+      ],
+      "hidden_files": [
+        "tests/test_terminal_setup/test_status.py"
+      ],
+      "hidden_checks": [
+        [
+          "uv",
+          "run",
+          "--offline",
+          "--frozen",
+          "pytest",
+          "-q",
+          "tests/test_terminal_setup/test_status.py"
+        ],
+        [
+          "uv",
+          "run",
+          "--offline",
+          "--frozen",
+          "ruff",
+          "check",
+          "terminal_setup/cli.py"
+        ],
+        [
+          "uv",
+          "run",
+          "--offline",
+          "--frozen",
+          "ruff",
+          "format",
+          "--check",
+          "terminal_setup/cli.py"
+        ],
+        [
+          "uv",
+          "run",
+          "--offline",
+          "--frozen",
+          "pyright",
+          "terminal_setup/cli.py"
+        ]
+      ]
+    },
+    {
+      "id": "term-dpub2h",
+      "source_record": "term-dpub2h",
+      "first_attempt": {
+        "pr": 53,
+        "failed_ci_runs": 0,
+        "failed_workflows": []
+      },
+      "prompt": "Install duckdb through terminal setup\n\n## Context\nOrchestrator order 2026-12-08 ~10:36 UTC (dev-j6oqo): file, do not build. Source: research 2026-12-08-agentloadout, \"terminal should add\". duckdb: SQL over JSON and CSV logs. Check its release assets for every architecture terminal installs (Windows MSVC, Linux, macOS) before building.\n\n## Confirmation Plan\nSetup and status tests extended; terminal status lists duckdb on each side after an install.\n\n## Acceptance criteria\n\nWhen terminal setup runs, it shall install duckdb on Linux, WSL, macOS and Windows.\nWhen terminal status runs, it shall list duckdb on each side with its version.",
+      "repository": {
+        "url": "https://github.com/niksavis/terminal.git",
+        "base": "f673c216dd7595625bec2236a050b21dc8290f19",
+        "fix": "d19c8bc5f238b3a00f588d91aa6c2bf830c0b763"
+      },
+      "files": {},
+      "task_setup": [],
+      "harness_setup": [
+        [
+          "uvx",
+          "--offline",
+          "--from",
+          "{arm_wheel}",
+          "basicly",
+          "install",
+          "--technologies",
+          "python"
+        ],
+        [
+          "git",
+          "add",
+          "-A"
+        ],
+        [
+          "git",
+          "commit",
+          "-qm",
+          "chore: install basicly",
+          "-m",
+          "Record: none"
+        ]
+      ],
+      "check": [
+        "uv",
+        "run",
+        "--offline",
+        "--frozen",
+        "pytest",
+        "-q",
+        "tests/test_release_install.py",
+        "tests/test_terminal_setup/test_prerequisites.py",
+        "tests/test_terminal_setup/test_status.py",
+        "tests/test_terminal_setup/test_windows_tools.py"
+      ],
+      "hidden_files": [
+        "tests/test_release_install.py",
+        "tests/test_terminal_setup/test_prerequisites.py",
+        "tests/test_terminal_setup/test_status.py",
+        "tests/test_terminal_setup/test_windows_tools.py"
+      ],
+      "hidden_checks": [
+        [
+          "uv",
+          "run",
+          "--offline",
+          "--frozen",
+          "pytest",
+          "-q",
+          "tests/test_release_install.py",
+          "tests/test_terminal_setup/test_prerequisites.py",
+          "tests/test_terminal_setup/test_status.py",
+          "tests/test_terminal_setup/test_windows_tools.py"
+        ],
+        [
+          "uv",
+          "run",
+          "--offline",
+          "--frozen",
+          "ruff",
+          "check",
+          "terminal_setup/cli.py",
+          "terminal_setup/prerequisites.py",
+          "terminal_setup/windows_tools.py"
+        ],
+        [
+          "uv",
+          "run",
+          "--offline",
+          "--frozen",
+          "ruff",
+          "format",
+          "--check",
+          "terminal_setup/cli.py",
+          "terminal_setup/prerequisites.py",
+          "terminal_setup/windows_tools.py"
+        ],
+        [
+          "uv",
+          "run",
+          "--offline",
+          "--frozen",
+          "pyright",
+          "terminal_setup/cli.py",
+          "terminal_setup/prerequisites.py",
+          "terminal_setup/windows_tools.py"
+        ]
+      ]
+    }
+  ]
+}
