@@ -1,0 +1,1 @@
+- **Shipped skills and agents no longer name an opt-in skill.** find-skills, plain-english, session-finish, work-tracker, swarm, root-cause, blast-radius and the architect and researcher agents named skills a consumer does not get by default. `basicly catalog lint` now refuses such a reference (basicly-4gtwwsw.50650).
