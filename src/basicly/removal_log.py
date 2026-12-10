@@ -3,7 +3,7 @@ from __future__ import annotations
 import json
 import os
 from collections.abc import Mapping
-from dataclasses import asdict, dataclass
+from dataclasses import dataclass
 from datetime import UTC, datetime
 from pathlib import Path
 
@@ -42,7 +42,11 @@ def relative(path: Path, main: Path) -> str:
 def write(common: Path, removal: Removal) -> Path:
     entry = {
         "at": datetime.now(UTC).isoformat(),
-        **asdict(removal),
+        "kind": removal.kind,
+        "path": removal.path,
+        "branch": removal.branch,
+        "branch_deleted": removal.branch_deleted,
+        "commit": removal.commit,
         "remover": removal.remover or UNKNOWN,
     }
     target = location(common)
