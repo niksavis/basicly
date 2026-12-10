@@ -5,6 +5,7 @@ The plain arm P accepted 44 of 45 tasks at $0.120 per accepted task, with a medi
 The full-basicly arm N accepted 45 of 45 at $0.243, with a median time of 30.9 s.
 The one-tool arm N-bash accepted 40 of 45, because it failed `masked-bug` 4 times in 5.
 All figures are measured, except cost, which is the client-side CLI estimate.
+Cost and tokens include prompt-cache reads and writes (cache reads were 90,958 of the 101,431 tokens of the first P trial), and the runs used a subscription login, so a cost figure is a list-price estimate, not a billed amount.
 With 5 repetitions per cell, a difference of one accepted task is within the noise.
 
 Record: basicly-gtb19bg.2. Measured 2026-12-10 with Claude Code 2.1.341, `claude-opus-5-5` at medium effort, advisor off.
@@ -25,6 +26,43 @@ Round 2 is in [one-tool-round-2.md](one-tool-round-2.md).
 - The model and the instruction loading were verified in every trial with a trace.
 - Each cell is 5 repetitions, interleaved across arms. The scenarios are the 9 cases of `tests/fixtures/harness-round3-cases.json`.
 - Round 3 leaves out `catalog-projection`, `consumer-upgrade` and `permission-denial`. So it does not meet the migration bar that asks for the hard scenarios. Record basicly-pwxktf3 adds them.
+
+## Interventions and retries
+
+Every trial has a count, measured on 2026-12-10 from the saved Claude transcripts of the 180 reported trials and the 20 first-run `interrupted-resume` trials.
+The [retries report](value-round-3-retries.json) holds the count of each trial.
+The transcripts stay where Claude Code saved them. The report holds counts only.
+
+```sh
+uv run python .scripts/eval_trial_retries.py --report docs/research/value-round-3.json
+```
+
+- An intervention is a turn that a person types into a running trial. Every trial ran headless with `claude -p`, and the evaluator sent every prompt, so each trial has 0 interventions.
+- An approval denial is a tool call that the headless run refused, because it needed an approval that no rule gave. In an interactive session each one would be a prompt for a person. Most were Bash commands that start with `cd` (329 of 416 over all transcripts).
+- A hook refusal is a tool call that a basicly hook refused. The plain arm P has no hooks.
+- A retry is a failed tool call whose next tool call uses the same tool. An exact repeat also has the same input.
+- An API resend is a request whose digest repeats in the same session.
+- The `tool_calls` count of all 180 reported trials matches the evaluator's count in [value-round-3.json](value-round-3.json).
+
+| Arm | Trials | Interventions | Approval denials | Hook refusals | Failed calls | Retries | Trials with a retry | Median retries | Most retries | Exact repeats | API resends |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| P | 45 | 0 | 67 | 0 | 74 | 28 | 21 | 0 | 3 | 0 | 0 |
+| O | 45 | 0 | 86 | 16 | 108 | 42 | 29 | 1 | 3 | 0 | 0 |
+| N | 45 | 0 | 93 | 19 | 117 | 49 | 29 | 1 | 4 | 0 | 0 |
+| N-bash | 45 | 0 | 145 | 16 | 162 | 145 | 45 | 3 | 7 | 0 | 0 |
+
+The first run of `interrupted-resume`, which the report keeps apart, has these counts:
+
+| Arm | Trials | Interventions | Approval denials | Hook refusals | Failed calls | Retries | Trials with a retry |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| P | 5 | 0 | 0 | 0 | 1 | 0 | 0 |
+| O | 5 | 0 | 6 | 0 | 6 | 5 | 5 |
+| N | 5 | 0 | 6 | 0 | 7 | 6 | 5 |
+| N-bash | 5 | 0 | 13 | 2 | 16 | 16 | 5 |
+
+- The first run and the rerun of `interrupted-resume` used the same workspace folder names. Each folder holds one session of each run. The script takes the earlier session for the first run.
+- N-bash retries most, because a refused Bash command leaves it no other tool.
+- No trial re-sent an API request and no trial repeated a failed call unchanged.
 
 ## Overall
 
