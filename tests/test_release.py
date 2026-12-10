@@ -157,6 +157,16 @@ def test_a_lagging_pin_refuses_the_cut(repo: Path) -> None:
     ), reasons
 
 
+def test_a_stale_wheel_filename_is_a_lagging_pin(repo: Path) -> None:
+    (repo / "README.md").write_text(
+        f"https://github.com/niksavis/basicly/releases/download/v{CURRENT}/"
+        "basicly-0.5.0-py3-none-any.whl\n",
+        encoding="utf-8",
+    )
+
+    assert any("v0.5.0" in reason for reason in release.lagging_pins(repo, CURRENT))
+
+
 def test_current_pins_raise_no_lagging_pin(repo: Path) -> None:
     assert release.lagging_pins(repo, CURRENT) == ()
 
