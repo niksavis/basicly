@@ -33,9 +33,25 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  pins:
+    name: Check that the install pins name published releases
+    if: github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success'
+    runs-on: ubuntu-latest
+    outputs:
+      published: ${{ steps.pins.outputs.published }}
+    steps:
+      - uses: actions/checkout@v7
+      - id: pins
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 .scripts/check_published_pins.py --repo "$GITHUB_REPOSITORY" site/index.html
+
   deploy:
     name: Deploy site to Pages
-    if: github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success'
+    needs: pins
+    if: >-
+      (github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success')
+      && needs.pins.outputs.published == 'true'
     runs-on: ubuntu-latest
     environment:
       name: github-pages
