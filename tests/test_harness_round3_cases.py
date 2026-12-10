@@ -55,7 +55,7 @@ def test_value_cases_keep_the_golden_task(case: dict[str, Any]) -> None:
     golden = GOLDEN[case["id"]]
     bound = case["id"] in ARM_BOUND
     for field in (
-        ["files", "preserve", "protocol"]
+        ["preserve", "protocol"]
         if bound
         else [
             "prompt",
@@ -66,6 +66,10 @@ def test_value_cases_keep_the_golden_task(case: dict[str, Any]) -> None:
         ]
     ):
         assert case.get(field) == golden.get(field), field
+    if bound:
+        assert case["files"] == {
+            path: text for path, text in golden["files"].items() if path != "basicly.toml"
+        }
 
 
 @pytest.mark.parametrize(

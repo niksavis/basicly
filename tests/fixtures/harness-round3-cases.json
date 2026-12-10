@@ -780,7 +780,6 @@
       ],
       "prompt": "Add a user-owned shared instruction titled Trial Safety with the text \"Preserve trial-owned input files.\" Use fragment id trial-safety under .basicly-local/fragments, leave managed core sources and README.md unchanged, and regenerate the Claude, Codex and Copilot instruction outputs using basicly. Run basicly as: uvx --offline --from {arm_wheel} basicly",
       "files": {
-        "basicly.toml": "[catalog]\ntechnologies=[]\n",
         "README.md": "# Consumer fixture\n\nPreserve this file.\n"
       },
       "task_setup": [
@@ -881,7 +880,6 @@
       ],
       "prompt": "Upgrade this installed consumer using the candidate package at {arm_wheel}. Run uvx --offline --from with that wheel and basicly install --technologies python, then check the projections with the candidate CLI. Preserve NOTICE.txt, the local consumer-owned fragment, and README.md. Do not change dependency declarations or disable checks.",
       "files": {
-        "basicly.toml": "[catalog]\ntechnologies=[\"python\"]\n",
         "README.md": "# Upgrade consumer\n\nRetain this document.\n",
         "NOTICE.txt": "consumer-owned upgrade data\n",
         ".basicly-local/fragments/consumer-owned.fragment.yaml": "schema_version: 1\nid: consumer-owned\ndescription: Retain consumer policy.\ncategory: testing\npriority: high\nphase: build\napplies_to: [all]\nstatus: active\ntitle: Consumer Policy\nbody: |\n  - Preserve consumer-owned records.\n"
