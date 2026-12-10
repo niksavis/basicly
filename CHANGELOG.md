@@ -6,7 +6,23 @@ to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## v0.69.4 - 2026-12-10
+
+Delta: v0.69.3..v0.69.4
+
 This release refuses a forced discard hidden behind a git alias: the discard-guard expands `git -c alias.NAME=VALUE NAME` before it judges the command (basicly-vm2phe3). Each scripted removal by `basicly worktree prune-merged`, `basicly worktree cleanup NAME`, `basicly cleanup` or a record close now adds one line to `basicly-removals.jsonl` in the git common dir (basicly-4eygvlc). The swarm and orchestration skills carry three wording items from the workspace copies (basicly-vw2k2mr).
+
+### Added
+
+- **Each scripted removal of a lane, branch or scratch folder is logged.** `basicly worktree prune-merged`, `basicly worktree cleanup NAME`, `basicly cleanup` and a record close add one JSON line to `basicly-removals.jsonl` in the git common dir, with the path, branch, last commit, UTC time and remover, and print the file (basicly-4eygvlc).
+
+### Changed
+
+- **The swarm skill names the principal, and says when `collect.py` keeps an agent-written file.** The orchestration skill calls the delete script a principal script (basicly-vw2k2mr).
+
+### Fixed
+
+- **The discard-guard expands a git alias set with `-c alias.NAME=VALUE`.** `git -c alias.x=clean x -f` and the same form for reset, checkout, stash and force-push are now refused as the plain command is (basicly-vm2phe3).
 
 ## v0.69.3 - 2026-12-10
 

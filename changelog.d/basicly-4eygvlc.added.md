@@ -1,1 +1,0 @@
-- **Each scripted removal of a lane, branch or scratch folder is logged.** `basicly worktree prune-merged`, `basicly worktree cleanup NAME`, `basicly cleanup` and a record close add one JSON line to `basicly-removals.jsonl` in the git common dir, with the path, branch, last commit, UTC time and remover, and print the file (basicly-4eygvlc).
