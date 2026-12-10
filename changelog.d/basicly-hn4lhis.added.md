@@ -1,1 +1,0 @@
-- **This repository's pre-commit verify checks the architecture check counts.** When `basicly.toml`, a `basicly.d` fragment or `docs/architecture/architecture.md` is staged, the pre-commit check `verify-counts` compares the check count per mode and in total with section 36.2 and names each stale count (basicly-hn4lhis).
