@@ -6,7 +6,6 @@ import hashlib
 import json
 import math
 import re
-import statistics
 import tomllib
 from collections.abc import Iterable
 from dataclasses import asdict, dataclass, replace
@@ -793,13 +792,6 @@ class SpendAccuracy:
     aborted: int = 0
     unscoped: tuple[str, ...] = ()
     unfinished: tuple[str, ...] = ()
-
-    @property
-    def median_ratio(self) -> float | None:
-
-        if not self.pairs:
-            return None
-        return statistics.median(pair.ratio for pair in self.pairs)
 
     @property
     def violations(self) -> tuple[str, ...]:

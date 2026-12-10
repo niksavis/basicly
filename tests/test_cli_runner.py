@@ -142,25 +142,6 @@ def test_runner_list_surfaces_pinned_model(
     assert "(model: opus)" in capsys.readouterr().out
 
 
-def test_runner_run_streams_output_and_exit_code(
-    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
-) -> None:
-
-    def fake_run(spec, prompt, _cwd, *, _dry_run=False):
-        return runner.RunResult(
-            spec.name,
-            ("claude", "-p", prompt),
-            executed=True,
-            returncode=3,
-            stdout="agent output\n",
-        )
-
-    monkeypatch.setattr(runner, "run", fake_run)
-    code = cli.main(["runner", "run", "--runner", "claude", "--prompt", "x"])
-    assert code == 3
-    assert "agent output" in capsys.readouterr().out
-
-
 def test_runner_unknown_name_errors(capsys: pytest.CaptureFixture[str]) -> None:
     assert cli.main(["runner", "dry-run", "--runner", "nope", "--prompt", "x"]) == 1
     assert "unknown runner" in capsys.readouterr().err

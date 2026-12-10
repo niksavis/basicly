@@ -4,7 +4,7 @@ from dataclasses import asdict, dataclass
 from pathlib import Path
 from typing import Any
 
-from . import fleet, run_record
+from . import run_record
 from .run_record import EXECUTED, FAILED
 
 HEALTH_SCHEMA_VERSION = 2
@@ -167,20 +167,4 @@ def health_report(repo_root: Path, *, window: int = DEFAULT_WINDOW) -> dict[str,
         "agents": [asdict(h) for h in agent_health(records)],
         "drift": [asdict(d) for d in drift],
         "regressions": [d.agent for d in drift if d.regressed],
-    }
-
-
-def fleet_health(root: Path, *, window: int = DEFAULT_WINDOW) -> dict[str, Any]:
-
-    repos: list[dict[str, Any]] = []
-    total_regressions = 0
-    for repo_root in fleet.discover_repos(root):
-        report = health_report(repo_root, window=window)
-        total_regressions += len(report["regressions"])
-        repos.append({"name": repo_root.name, "health": report})
-    return {
-        "schema_version": HEALTH_SCHEMA_VERSION,
-        "workspace_root": str(root),
-        "repos": repos,
-        "totals": {"repos": len(repos), "regressions": total_regressions},
     }

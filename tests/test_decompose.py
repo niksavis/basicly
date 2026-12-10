@@ -1914,8 +1914,7 @@ def test_the_spend_gate_measures_a_populated_ledger() -> None:
 
     assert len(accuracy.pairs) >= 20
     assert "basicly-gczc" in {pair.bead for pair in accuracy.pairs}
-    median = accuracy.median_ratio
-    assert median is not None
+    median = statistics.median(pair.ratio for pair in accuracy.pairs)
     assert 0.1 <= median <= 10
 
 

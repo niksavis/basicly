@@ -106,6 +106,7 @@ ignore_names = [
   "do_POST",
   "error_tokens",
   "fallback_sort",
+  "health_score",
   "landed_package_cost",
   "load_fragments",
   "log_message",

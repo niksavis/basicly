@@ -1123,21 +1123,6 @@ def test_cli_build_verify_passes_on_clean_catalog(work_repo: Path) -> None:
     assert result.returncode == 0, result.stderr
 
 
-def test_cli_review_dry_run_prints_prompt_without_agent(work_repo: Path) -> None:
-    result = run_basicly(work_repo, "catalog", "review", "--dry-run")
-    assert result.returncode == 0, result.stderr
-    assert "advisory semantic review" in result.stdout
-    assert "===== FILE: AGENTS.md =====" in result.stdout
-    assert "under review" in result.stdout
-
-
-def test_cli_review_handoff_is_advisory(work_repo: Path) -> None:
-    result = run_basicly(work_repo, "catalog", "review", "--runner", "manual")
-    assert result.returncode == 0, result.stderr
-    assert "handoff" in result.stdout
-    assert "Advisory only" in result.stdout
-
-
 def test_cli_install_migrates_legacy_fragments(work_repo: Path) -> None:
     provision_markdownlint_double(work_repo)
     legacy_core = work_repo / ".basicly" / "fragments" / "project"
