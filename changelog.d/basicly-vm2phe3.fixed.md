@@ -1,0 +1,1 @@
+- **The discard-guard expands a git alias set with `-c alias.NAME=VALUE`.** `git -c alias.x=clean x -f` and the same form for reset, checkout, stash and force-push are now refused as the plain command is (basicly-vm2phe3).
