@@ -268,6 +268,8 @@ adds five repetitions, the tool-definition share of the token gap and a migratio
 
 The [value comparison, round 3](../research/value-round-3.md) and its JSON compare a plain agent,
 basicly v0.65.0, basicly main and basicly main with Bash only, on 9 cases with 5 repetitions each (basicly-gtb19bg.2).
+The [payoff evidence](../research/payoff-evidence.md) gives the Copilot finding and the tracker and board
+latency on the basicly ledger, and points to the round-3 counts of denials, guard refusals and retries (basicly-q64tj6q).
 
 **Three companion files sit beside the architecture document, and none is reference
 material.**
