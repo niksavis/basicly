@@ -25,13 +25,14 @@ class Repo:
     main: Path
     other: Path
 
-    def lane(self, name: str, commits: int = 1, push: bool = True) -> Path:
+    def lane(self, name: str, commits: int = 1, push: bool = True, saved: bool = True) -> Path:
         path = self.main.parent / f"{self.main.name}.worktrees" / name
         base = git(self.main, "rev-parse", "HEAD")
         git(self.main, "worktree", "add", "-q", "-b", f"harness/{name}", str(path), base)
-        worktree.save_session(
-            worktree.Session(name, f"harness/{name}", "main", base, str(path), ""), self.main
-        )
+        if saved:
+            worktree.save_session(
+                worktree.Session(name, f"harness/{name}", "main", base, str(path), ""), self.main
+            )
         for number in range(commits):
             (path / f"{name}-{number}.txt").write_text(f"{number}\n", encoding="utf-8")
             git(path, "add", ".")

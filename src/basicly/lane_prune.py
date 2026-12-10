@@ -7,7 +7,7 @@ from collections.abc import Callable, Mapping
 from pathlib import Path
 
 from . import own_cleanup, worktree
-from .checkout import git, run
+from .checkout import git, registered_worktrees, run
 
 REMOTE = "origin"
 PULL_TIMEOUT_S = 60
@@ -36,6 +36,27 @@ def default_ref(main: Path) -> str:
     ref = ref if code == 0 and ref else f"refs/remotes/{REMOTE}/main"
     found, _ = _out(["rev-parse", "--verify", "--quiet", ref], main)
     return ref if found == 0 else ""
+
+
+def all_lanes(main: Path) -> list[worktree.Session]:
+    saved = [
+        s
+        for s in worktree.list_sessions(main)
+        if s.branch.startswith(worktree.BRANCH_PREFIX) and Path(s.worktree_path).is_dir()
+    ]
+    known = {s.path.resolve() for s in saved}
+    root = worktree.worktrees_root(main).resolve()
+    for path, branch in registered_worktrees(main).items():
+        target = path.resolve()
+        if (
+            branch
+            and branch.startswith(worktree.BRANCH_PREFIX)
+            and target.parent == root
+            and target not in known
+            and target.is_dir()
+        ):
+            saved.append(worktree.Session(path.name, branch, "", "", str(path), ""))
+    return saved
 
 
 def git_reason(main: Path, lane: worktree.Session, ref: str, chain: set[str], live: str) -> str:
@@ -86,11 +107,7 @@ def prune(
 ) -> list[str]:
     if not in_main(main):
         return []
-    lanes = [
-        s
-        for s in worktree.list_sessions(main)
-        if s.branch.startswith(worktree.BRANCH_PREFIX) and Path(s.worktree_path).is_dir()
-    ]
+    lanes = all_lanes(main)
     if not lanes:
         return []
     ref = default_ref(main)

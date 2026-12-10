@@ -100,3 +100,34 @@ def test_the_prune_makes_no_remote_call_and_no_force(
     assert not {word for args in own for word in args} & (remote | {"--force", "-D"})
     assert not {word for args in inner for word in args} & (remote | {"-D"})
     assert ["branch", "-d", "harness/x5-done"] in inner
+
+
+def test_a_merged_lane_without_a_session_file_is_removed(tmp_path: Path) -> None:
+    repo = make_repo(tmp_path)
+    path = repo.lane("x6-bare", saved=False)
+    repo.land("x6-bare")
+    repo.pull()
+
+    lines = lane_prune.prune(repo.main, ENV, records=no_records)
+
+    assert lines == ["lane cleanup: removed x6-bare (merged, clean, no record found)"]
+    assert not path.exists()
+    assert repo.branches() == ""
+
+
+def test_an_unmerged_or_dirty_lane_without_a_session_file_is_kept(tmp_path: Path) -> None:
+    repo = make_repo(tmp_path)
+    open_path = repo.lane("x7-open", saved=False)
+    dirty_path = repo.lane("x8-dirty", saved=False)
+    repo.land("x8-dirty")
+    repo.pull()
+    (dirty_path / "notes.txt").write_text("keep me\n", encoding="utf-8")
+
+    lines = lane_prune.prune(repo.main, ENV, records=no_records)
+
+    assert lines == [
+        "lane cleanup: kept x7-open: not merged into origin/main",
+        "lane cleanup: kept x8-dirty: not clean: git status --porcelain lists 1 path(s)",
+    ]
+    assert open_path.exists()
+    assert dirty_path.exists()
