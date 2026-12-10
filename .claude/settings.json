@@ -91,7 +91,6 @@
       "Bash(gh repo delete*)",
       "Bash(gh run delete*)",
       "Bash(git *reset*--hard*)",
-      "Bash(git *clean*-f*)",
       "Bash(git *push* origin +*)",
       "Bash(git *push* upstream +*)",
       "Bash(git *push -d *)",
@@ -101,7 +100,10 @@
       "Read(~/.config/gh/hosts.yml)",
       "Read(~/.claude/.credentials.json)",
       "Read(~/.codex/auth.json)",
-      "Bash(basicly cleanup *--force*)"
+      "Bash(basicly cleanup *--force*)",
+      "Bash(git * clean *-f*)",
+      "Bash(git clean -*f*)",
+      "Bash(git * clean -*f*)"
     ]
   },
   "worktree": {
