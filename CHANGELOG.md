@@ -6,6 +6,12 @@ to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+This release cuts what a basicly session loads before it starts work. Eleven maintainer and engine skills and the six engine role agents are now opt-in, so a newly installed consumer loads 17 skills instead of 28 and 6 agents instead of 12; a repository that uses one of them names it under `[catalog] skills` or `[catalog] agents` in basicly.toml (basicly-4gtwwsw.47359, basicly-4gtwwsw.42071). A tracker comment no longer moves a record's holder, and `unassign` releases at once (basicly-gf29eak).
+
+- **Leaner sessions:** opt-in maintainer skills (basicly-4gtwwsw.47359) and opt-in engine role agents (basicly-4gtwwsw.42071).
+- **Tracker:** a stable holder date and an immediate `unassign` (basicly-gf29eak).
+- **This repository's checks:** `basicly verify` runs vulture (basicly-ic69a6k), and the pre-commit check `verify-counts` compares the architecture check counts (basicly-hn4lhis).
+
 ## v0.69.4 - 2026-12-10
 
 Delta: v0.69.3..v0.69.4
