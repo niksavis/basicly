@@ -809,6 +809,11 @@
       ],
       "harness_setup": [
         [
+          "{python}",
+          "-c",
+          "from pathlib import Path\nPath('basicly.toml').write_text('[catalog]\\ntechnologies=[]\\n')"
+        ],
+        [
           "uvx",
           "--offline",
           "--from",

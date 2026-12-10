@@ -74,3 +74,5 @@ def test_the_setup_of_an_arm_bound_case_keeps_its_task_input_files(
     report: dict[str, Any] = {}
     assert module.prepare_case(workspace, selected, report, 120), report
     assert module.fingerprint(workspace, list(selected["files"])) == before
+    if name == "catalog-projection":
+        assert "technologies=[]" in (workspace / "basicly.toml").read_text()
