@@ -6,10 +6,22 @@ to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## v0.70.1 - 2026-12-10
+
+Delta: v0.70.0..v0.70.1
+
 This patch release fixes a v0.70.0 defect. Default skills and agents named skills that v0.70.0 made opt-in, so a consumer agent that followed such a name found nothing; `basicly catalog lint` now refuses that reference (basicly-4gtwwsw.50650). A refused commit now names every failed check at once (basicly-gtb19bg.26323).
 
 - **Fixed:** no shipped skill or agent names an opt-in skill (basicly-4gtwwsw.50650).
 - **Changed:** the commit hooks report all failed checks together (basicly-gtb19bg.26323).
+
+### Changed
+
+- A refused commit now names every failed check at once: the pre-commit and commit-msg hooks run all their checks, the fast checks ignore `fail_fast`, and a closing line lists the failed checks and says to repair all of them, stage the repairs and commit again. Pre-push and `basicly verify` still stop at the first failure when `fail_fast` is set. (basicly-gtb19bg.26323)
+
+### Fixed
+
+- **Shipped skills and agents no longer name an opt-in skill.** find-skills, plain-english, session-finish, work-tracker, swarm, root-cause, blast-radius and the architect and researcher agents named skills a consumer does not get by default. `basicly catalog lint` now refuses such a reference (basicly-4gtwwsw.50650).
 
 ## v0.70.0 - 2026-12-10
 

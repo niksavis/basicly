@@ -94,13 +94,13 @@ startup file, such as `~/.bashrc` or `~/.zshrc`. Put the version you installed i
 the [releases page](https://github.com/niksavis/basicly/releases) lists each version:
 
 ```sh
-basicly() { uvx --python '>=3.14' --from https://github.com/niksavis/basicly/releases/download/v0.70.0/basicly-0.70.0-py3-none-any.whl basicly "$@"; }
+basicly() { uvx --python '>=3.14' --from https://github.com/niksavis/basicly/releases/download/v0.70.1/basicly-0.70.1-py3-none-any.whl basicly "$@"; }
 ```
 
 In PowerShell, add this function to your profile:
 
 ```powershell
-function basicly { uvx --python '>=3.14' --from https://github.com/niksavis/basicly/releases/download/v0.70.0/basicly-0.70.0-py3-none-any.whl basicly @args }
+function basicly { uvx --python '>=3.14' --from https://github.com/niksavis/basicly/releases/download/v0.70.1/basicly-0.70.1-py3-none-any.whl basicly @args }
 ```
 
 After you edit a rule in `.basicly-local/`, write the instruction files again, then check
@@ -142,7 +142,7 @@ no dependencies and needs Python 3.9 or later.
 For example, to add the tracker:
 
 ```sh
-uv tool install 'git+https://github.com/niksavis/basicly@v0.70.0#subdirectory=packages/basicly-tracker'
+uv tool install 'git+https://github.com/niksavis/basicly@v0.70.1#subdirectory=packages/basicly-tracker'
 basicly-tracker init
 ```
 
@@ -152,7 +152,7 @@ reference below gives the commands of the other three kits.
 
 ## Next release
 
-v0.70.0 is the current release. v0.69.5 is planned with this item:
+v0.70.1 is the current release. v0.69.5 is planned with this item:
 
 - The result of round 3 of the payoff measurement, which compares plain agents with two basicly releases on the same tasks.
 

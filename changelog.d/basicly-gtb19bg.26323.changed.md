@@ -1,1 +1,0 @@
-- A refused commit now names every failed check at once: the pre-commit and commit-msg hooks run all their checks, the fast checks ignore `fail_fast`, and a closing line lists the failed checks and says to repair all of them, stage the repairs and commit again. Pre-push and `basicly verify` still stop at the first failure when `fail_fast` is set.
