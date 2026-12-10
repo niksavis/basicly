@@ -45,10 +45,10 @@ def _run(tree: Path) -> subprocess.CompletedProcess[str]:
     )
 
 
-def test_the_count_check_runs_in_the_staged_verify_on_the_verify_configuration() -> None:
+def test_the_count_check_runs_at_commit_and_in_the_staged_verify() -> None:
     check = _check()
 
-    assert check["modes"] == ["staged"]
+    assert check["modes"] == ["fast", "staged"]
     assert check["command"] == ["uv", "run", "python", ".scripts/check_verify_counts.py"]
     assert {"basicly.toml", "basicly.d/*.toml"} <= set(check["inputs"])
 
@@ -56,9 +56,10 @@ def test_the_count_check_runs_in_the_staged_verify_on_the_verify_configuration()
 def test_a_staged_verify_configuration_change_selects_the_count_check() -> None:
     runner = _load(RUNNER, "verify_counts_check_runner")
 
-    for path in ("basicly.toml", "basicly.d/extra.toml", str(ARCHITECTURE)):
-        assert "verify-counts" not in runner.scoped_skips(ROOT, "staged", [path]), path
-    assert "verify-counts" in runner.scoped_skips(ROOT, "staged", ["src/basicly/cli.py"])
+    for mode in ("fast", "staged"):
+        for path in ("basicly.toml", "basicly.d/extra.toml", str(ARCHITECTURE)):
+            assert "verify-counts" not in runner.scoped_skips(ROOT, mode, [path]), (mode, path)
+        assert "verify-counts" in runner.scoped_skips(ROOT, mode, ["src/basicly/cli.py"]), mode
 
 
 def test_the_architecture_table_matches_the_configuration_on_this_tree(tmp_path: Path) -> None:

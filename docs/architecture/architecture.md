@@ -3951,9 +3951,9 @@ appended to `basicly.toml`'s own list rather than replacing it.
 
 | Mode | Checks | Where it runs |
 | --- | --- | --- |
-| fast | 18 | pre-commit and a local pre-push: format, lint and scans of the changed files, the layering contract and the document citations when their inputs change (basicly-2p7rfbd), plus the `local_only` checks that read records, which CI cannot run (basicly-1513mc2) |
+| fast | 19 | pre-commit and a local pre-push: format, lint and scans of the changed files, the layering contract and the document citations when their inputs change (basicly-2p7rfbd), the count check of this table when the verify configuration changes (basicly-hn4lhis), plus the `local_only` checks that read records, which CI cannot run (basicly-1513mc2) |
 | full | 50 | continuous integration runs it with `--ci`, which skips the ten `local_only` checks that read tracker records; `basicly release-checks` runs those checks before a cut |
-| staged | 5 | default direct verification of staged contents, including a type check of the staged Python files and their importers (basicly-qxbbb12) and the whole-tree dead-code check when staged Python changes (basicly-ic69a6k), and the count check of this table when the verify configuration changes (basicly-hn4lhis) |
+| staged | 6 | default direct verification of staged contents, including a type check of the staged Python files and their importers (basicly-qxbbb12) and the whole-tree dead-code check when staged Python changes (basicly-ic69a6k), and the count check of this table when the verify configuration changes (basicly-hn4lhis) |
 
 The configuration declares 53 checks in total. They cover lint, format, three
 platform-specific type-check passes, scoped hidden-tooling checks, a security scan, dead code, a wiring gate, the kit
@@ -3964,8 +3964,8 @@ edit selects, and the ratchets.
 **The four counts above are a tripwire, not a reading.** `tests/test_docs_drift.py` re-derives
 them from `config.load_verify_config` and fails when this table drifts from the configuration,
 so a check added to `basicly.toml` or to a `basicly.d` fragment moves the table in the same
-change. The staged check `verify-counts` (`.scripts/check_verify_counts.py`, basicly-hn4lhis)
-makes the same comparison at commit when `basicly.toml`, a `basicly.d` fragment or this
+change. The check `verify-counts` (`.scripts/check_verify_counts.py`, basicly-hn4lhis), in `fast`
+and `staged`, makes the same comparison at commit when `basicly.toml`, a `basicly.d` fragment or this
 document is staged, so a stale count is refused before the push.
 
 **A check whose repair is purely mechanical and lossless declares a fix command.** The

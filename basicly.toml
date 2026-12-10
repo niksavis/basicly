@@ -323,13 +323,14 @@ modes = ["staged", "full"]
 inputs = ["src/**/*.py", ".scripts/**/*.py", "pyproject.toml", "uv.lock"]
 
 # The architecture states the check count per mode and in total (section 36.2), and
-# tests/test_docs_drift.py holds it to the configuration only in CI. This staged check runs
-# the same comparison at commit when the configuration or that document is staged
-# (basicly-hn4lhis), so a mode change without the document update is refused locally.
+# tests/test_docs_drift.py holds it to the configuration only in CI. This check runs the
+# same comparison in `fast`, which the pre-commit hook runs, and in `staged`, when the
+# configuration or that document is staged (basicly-hn4lhis), so a mode change without the
+# document update is refused at commit.
 [[verify.checks]]
 name = "verify-counts"
 command = ["uv", "run", "python", ".scripts/check_verify_counts.py"]
-modes = ["staged"]
+modes = ["fast", "staged"]
 inputs = ["basicly.toml", "basicly.d/*.toml", "docs/architecture/architecture.md", ".scripts/check_verify_counts.py"]
 
 # Wired-or-deleted (basicly-uexy): nothing merges with references only inside its own
