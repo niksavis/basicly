@@ -29,6 +29,7 @@ from . import (
     checkout,
     claude_settings,
     claude_user_settings,
+    cleanup_registry,
     codex_hooks,
     codex_permissions,
     comment_rows,
@@ -4802,6 +4803,7 @@ def cmd_worktree(args: argparse.Namespace) -> int:
         "bg-isolation": _cmd_worktree_bg_isolation,
         "merge": _cmd_worktree_merge,
         "prune-merged": lambda a: lane_prune.cmd_prune(a, _repo_root(), os.environ),
+        "scratch": lambda a: cleanup_registry.cmd_scratch(a, _repo_root()),
     }
     return _dispatch(args, "worktree_command", handlers, group="worktree")
 
@@ -5095,6 +5097,7 @@ def _add_worktree_parser(subparsers: argparse._SubParsersAction) -> None:
     )
     worktree_sub.add_parser("list", help="List worktree sessions (marks stale ones)")
     lane_prune.add_parser(worktree_sub)
+    cleanup_registry.add_parser(worktree_sub)
     wt_bg = worktree_sub.add_parser(
         "bg-isolation",
         help="Set Claude's worktree.bgIsolation=none so the harness isolates itself",

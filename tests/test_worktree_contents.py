@@ -318,3 +318,56 @@ def test_cleanup_of_a_worktree_with_a_symlink_to_an_outside_folder_keeps_the_tar
 
     assert (outside / "keep.txt").read_text(encoding="utf-8") == "keep"
     assert (outside / "nested" / "deep.txt").read_text(encoding="utf-8") == "deep"
+
+
+def test_a_merged_lane_with_ignored_caches_and_nested_dependencies_is_removed(
+    safety_repo: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    session = worktree.create("caches", repo_root=safety_repo)
+    _git(session.path, "config", "core.excludesFile", str(safety_repo / "cache-ignore"))
+    (safety_repo / "cache-ignore").write_text(
+        "__pycache__/\nnode_modules/\n.venv/\n", encoding="utf-8"
+    )
+    orphan = session.path / "tests" / "__pycache__"
+    orphan.mkdir(parents=True)
+    source = session.path / "gone.py"
+    source.write_text("value = 1\n", encoding="utf-8")
+    py_compile.compile(
+        str(source),
+        cfile=str(
+            orphan
+            / Path(importlib.util.cache_from_source(str(source))).name.replace(
+                "gone.", "gone_test.", 1
+            )
+        ),
+        doraise=True,
+    )
+    source.unlink()
+    for nested in ("mods/board/node_modules/pkg", "tools/x/.venv/lib"):
+        folder = session.path / nested
+        folder.mkdir(parents=True)
+        (folder / "file.js").write_text("x\n", encoding="utf-8")
+
+    worktree.cleanup("caches", repo_root=safety_repo)
+
+    assert not session.path.exists()
+    assert "inventory: " not in capsys.readouterr().out
+
+
+def test_python_never_imports_bytecode_from_a_cache_whose_source_is_gone(tmp_path: Path) -> None:
+    source = tmp_path / "orphan_probe.py"
+    source.write_text("value = 1\n", encoding="utf-8")
+    py_compile.compile(str(source), doraise=True)
+    source.unlink()
+    assert any((tmp_path / "__pycache__").iterdir())
+
+    done = subprocess.run(
+        [sys.executable, "-c", "import orphan_probe"],
+        cwd=tmp_path,
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+
+    assert done.returncode != 0
+    assert "ModuleNotFoundError" in done.stderr

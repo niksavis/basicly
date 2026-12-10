@@ -6,8 +6,8 @@ import subprocess  # nosec B404
 from collections.abc import Callable, Mapping
 from pathlib import Path
 
-from . import own_cleanup, worktree
-from .checkout import git, registered_worktrees, run
+from . import cleanup_registry, own_cleanup, worktree
+from .checkout import git, git_common_dir, registered_worktrees, run
 
 REMOTE = "origin"
 PULL_TIMEOUT_S = 60
@@ -108,7 +108,8 @@ def prune(
     if not in_main(main):
         return []
     lanes = all_lanes(main)
-    if not lanes:
+    registered = cleanup_registry.entries(git_common_dir(main))
+    if not lanes and not registered:
         return []
     ref = default_ref(main)
     if not ref:
@@ -116,20 +117,16 @@ def prune(
     _, chain_text = _out(["rev-list", "--first-parent", ref], main)
     chain = set(chain_text.split())
     ctx = own_cleanup.Context(main, "", "", live=own_cleanup.live_sessions(main, environ))
-    lines: list[str] = []
-    survivors: list[worktree.Session] = []
-    for lane in lanes:
-        reason = git_reason(main, lane, ref, chain, own_cleanup.live(ctx, lane))
-        if reason:
-            lines.append(f"{PREFIX}: kept {lane.name}: {reason}")
-        else:
-            survivors.append(lane)
-    if not survivors:
+    lines, survivors = survey(main, lanes, ref, chain, ctx)
+    if not survivors and not registered:
         return lines
     try:
         bound, texts = records(main)
     except FAILURES as exc:
-        return [*lines, *(f"{PREFIX}: kept {s.name}: tracker not read: {exc}" for s in survivors)]
+        lines += [f"{PREFIX}: kept {s.name}: tracker not read: {exc}" for s in survivors]
+        if registered:
+            lines.append(f"{cleanup_registry.PREFIX}: kept every entry: tracker not read: {exc}")
+        return lines
     ids = [ident for ident, _ in texts]
     for lane in survivors:
         record = lane_record(lane, bound, ids) or named_record(main, lane, chain, ids)
@@ -142,7 +139,36 @@ def prune(
             lines.append(f"{PREFIX}: kept {lane.name}: cleanup refused: {exc}")
             continue
         lines.append(f"{PREFIX}: removed {lane.name} (merged, clean, no record found)")
+    if registered:
+        lines += cleanup_registry.prune(
+            main, ids, lambda name: lane_reason(main, name, ref, chain, ctx)
+        )
     return lines
+
+
+def survey(
+    main: Path, lanes: list[worktree.Session], ref: str, chain: set[str], ctx: own_cleanup.Context
+) -> tuple[list[str], list[worktree.Session]]:
+    lines: list[str] = []
+    survivors: list[worktree.Session] = []
+    for lane in lanes:
+        reason = git_reason(main, lane, ref, chain, own_cleanup.live(ctx, lane))
+        if reason:
+            lines.append(f"{PREFIX}: kept {lane.name}: {reason}")
+        else:
+            survivors.append(lane)
+    return lines, survivors
+
+
+def lane_reason(main: Path, name: str, ref: str, chain: set[str], ctx: own_cleanup.Context) -> str:
+    lane = next((s for s in all_lanes(main) if s.name == name), None)
+    if lane is not None:
+        found = git_reason(main, lane, ref, chain, own_cleanup.live(ctx, lane))
+        return found or "its lane folder still exists"
+    head = own_cleanup.branch_head(main, f"{worktree.BRANCH_PREFIX}{name}")
+    if head and _out(["merge-base", "--is-ancestor", head, ref], main)[0] != 0:
+        return f"its lane is not merged into {ref.removeprefix('refs/remotes/')}"
+    return ""
 
 
 def pull_main(main: Path) -> str:

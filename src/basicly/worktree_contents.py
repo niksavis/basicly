@@ -74,6 +74,8 @@ def classify_worktree_tree(returncode: int, stdout: str) -> RemovalVerdict:
             path in expected_noise or path in known_artifacts or path.startswith(noise_prefixes)
         ):
             continue
+        if line[:2] == "!!" and nested_dependency_dir(path):
+            continue
         pending.append(line)
     if unparsable:
         return RemovalVerdict(
@@ -87,6 +89,10 @@ def classify_worktree_tree(returncode: int, stdout: str) -> RemovalVerdict:
     if pending:
         return RemovalVerdict(may_remove=False, holds="\n".join(pending))
     return RemovalVerdict(may_remove=True, holds="")
+
+
+def nested_dependency_dir(path: str) -> bool:
+    return any(part in DEP_DIRS for part in PurePosixPath(path.rstrip("/")).parts)
 
 
 def owned_bytecode_cache(worktree: Path, line: str) -> bool:
@@ -308,6 +314,8 @@ def ignored_files(worktree: Path, line: str) -> tuple[Path, ...] | None:
     relative = _relative(line)
     shown = relative.as_posix()
     if shown in DEP_DIRS or shown.startswith((*(f"{d}/" for d in DEP_DIRS), ".basicly/bin")):
+        return None
+    if nested_dependency_dir(shown):
         return None
     candidate = worktree / relative
     found = [candidate] if candidate.is_file() else sorted(candidate.rglob("*"))

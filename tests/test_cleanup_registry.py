@@ -1,0 +1,250 @@
+from __future__ import annotations
+
+import json
+import os
+import shutil
+import subprocess
+import sys
+from datetime import UTC, datetime, timedelta
+from pathlib import Path
+from types import SimpleNamespace
+
+import pytest
+
+from basicly import cleanup_registry, lane_prune, tracker_write
+from basicly.checkout import git_common_dir
+from tests.lane_prune_fixture import Repo, git, make_repo, no_records
+
+HOOK = Path(__file__).resolve().parent.parent / ".basicly/core/hooks/lane-cleanup.py"
+ENV: dict[str, str] = {}
+PREFIX = cleanup_registry.PREFIX
+
+
+def open_record(_main: Path) -> tuple[dict[str, str], tuple[tuple[str, str], ...]]:
+    return {}, (("acme-open", "{}"),)
+
+
+def scratch(repo: Repo, record: str) -> Path:
+    owner = cleanup_registry.Owner("scratch", record=record)
+    folder = cleanup_registry.make(repo.main, cleanup_registry.SCRATCH, f"{record}-1", owner)
+    (folder / "notes.txt").write_text("temp\n", encoding="utf-8")
+    return folder
+
+
+def preserved(repo: Repo, lane: str) -> Path:
+    owner = cleanup_registry.Owner("preserved", lane=lane, keep_days=7)
+    return cleanup_registry.make(repo.main, cleanup_registry.PRESERVED, f"{lane}-1", owner)
+
+
+def test_a_scratch_folder_is_removed_once_its_record_is_closed(tmp_path: Path) -> None:
+    repo = make_repo(tmp_path)
+    folder = scratch(repo, "acme-done")
+
+    lines = lane_prune.prune(repo.main, ENV, records=no_records)
+
+    assert lines == [f"{PREFIX}: removed basicly-scratch/acme-done-1 (scratch, age 0.0 days)"]
+    assert not folder.exists()
+    assert cleanup_registry.entries(git_common_dir(repo.main)) == []
+
+
+def test_a_scratch_folder_of_an_open_record_is_kept(tmp_path: Path) -> None:
+    repo = make_repo(tmp_path)
+    folder = scratch(repo, "acme-open")
+
+    lines = lane_prune.prune(repo.main, ENV, records=open_record)
+
+    assert lines == [f"{PREFIX}: kept basicly-scratch/acme-open-1: its record acme-open is open"]
+    assert folder.exists()
+
+
+def test_a_preserved_archive_is_kept_for_seven_days_then_removed(tmp_path: Path) -> None:
+    repo = make_repo(tmp_path)
+    folder = preserved(repo, "gone-lane")
+    now = datetime.now(UTC)
+
+    young = cleanup_registry.prune(repo.main, [], lambda _name: "", now + timedelta(days=6))
+    assert young == [
+        f"{PREFIX}: kept basicly-preserved/gone-lane-1: younger than 7 days (age 6.0 days)"
+    ]
+    assert folder.exists()
+
+    old = cleanup_registry.prune(repo.main, [], lambda _name: "", now + timedelta(days=8))
+    assert old == [f"{PREFIX}: removed basicly-preserved/gone-lane-1 (preserved, age 8.0 days)"]
+    assert not folder.exists()
+
+
+def test_an_entry_outside_the_allowed_roots_is_kept(tmp_path: Path) -> None:
+    repo = make_repo(tmp_path)
+    common = git_common_dir(repo.main)
+    outside = repo.root / "outside"
+    outside.mkdir()
+    entry = {
+        "path": "../../outside",
+        "kind": "scratch",
+        "record": "",
+        "lane": "",
+        "keep_days": 0,
+        "created": "2020-01-01T00:00:00+00:00",
+    }
+    (common / cleanup_registry.FILE).write_text(json.dumps(entry) + "\n", encoding="utf-8")
+
+    lines = lane_prune.prune(repo.main, ENV, records=no_records)
+
+    assert lines == [f"{PREFIX}: kept ../../outside: outside the allowed roots"]
+    assert outside.exists()
+
+
+def test_a_registered_path_that_became_a_symlink_is_kept(tmp_path: Path) -> None:
+    repo = make_repo(tmp_path)
+    folder = scratch(repo, "acme-done")
+    target = repo.root / "target"
+    target.mkdir()
+    (target / "keep.txt").write_text("keep\n", encoding="utf-8")
+    shutil.rmtree(folder)
+    try:
+        folder.symlink_to(target, target_is_directory=True)
+    except OSError:
+        pytest.skip("this system cannot make a symlink")
+
+    lines = lane_prune.prune(repo.main, ENV, records=no_records)
+
+    assert lines == [f"{PREFIX}: kept basicly-scratch/acme-done-1: a symlink is never removed"]
+    assert (target / "keep.txt").exists()
+
+
+def test_an_archive_of_a_dirty_lane_is_kept(tmp_path: Path) -> None:
+    repo = make_repo(tmp_path)
+    path = repo.lane("z1-dirty")
+    repo.land("z1-dirty")
+    repo.pull()
+    (path / "notes.txt").write_text("keep me\n", encoding="utf-8")
+    folder = preserved(repo, "z1-dirty")
+
+    lines = lane_prune.prune(repo.main, ENV, records=no_records)
+
+    reason = "not clean: git status --porcelain lists 1 path(s)"
+    assert lines == [
+        f"lane cleanup: kept z1-dirty: {reason}",
+        f"{PREFIX}: kept basicly-preserved/z1-dirty-1: {reason}",
+    ]
+    assert folder.exists()
+
+
+def test_an_archive_of_an_unmerged_lane_is_kept(tmp_path: Path) -> None:
+    repo = make_repo(tmp_path)
+    repo.lane("z2-open")
+    folder = preserved(repo, "z2-open")
+
+    lines = lane_prune.prune(repo.main, ENV, records=no_records)
+
+    reason = "not merged into origin/main"
+    assert lines == [
+        f"lane cleanup: kept z2-open: {reason}",
+        f"{PREFIX}: kept basicly-preserved/z2-open-1: {reason}",
+    ]
+    assert folder.exists()
+
+
+def test_an_archive_of_a_removed_but_unmerged_lane_branch_is_kept(tmp_path: Path) -> None:
+    repo = make_repo(tmp_path)
+    path = repo.lane("z3-branch")
+    git(repo.main, "worktree", "remove", str(path))
+    folder = preserved(repo, "z3-branch")
+
+    lines = cleanup_registry.prune(
+        repo.main,
+        [],
+        lambda name: lane_prune.lane_reason(
+            repo.main, name, "refs/remotes/origin/main", set(), _context(repo)
+        ),
+        datetime.now(UTC) + timedelta(days=30),
+    )
+
+    assert lines == [
+        f"{PREFIX}: kept basicly-preserved/z3-branch-1: its lane is not merged into origin/main"
+    ]
+    assert folder.exists()
+
+
+def _context(repo: Repo) -> lane_prune.own_cleanup.Context:
+    return lane_prune.own_cleanup.Context(repo.main, "", "", live={})
+
+
+def test_an_archive_of_a_live_lane_is_kept(tmp_path: Path) -> None:
+    repo = make_repo(tmp_path)
+    path = repo.lane("z4-live")
+    repo.land("z4-live")
+    repo.pull()
+    git(repo.main, "worktree", "lock", str(path))
+    folder = preserved(repo, "z4-live")
+
+    lines = lane_prune.prune(repo.main, ENV, records=no_records)
+
+    reason = "a live session works in it: the worktree is locked"
+    assert lines == [
+        f"lane cleanup: kept z4-live: {reason}",
+        f"{PREFIX}: kept basicly-preserved/z4-live-1: {reason}",
+    ]
+    assert folder.exists()
+
+
+def test_git_pull_runs_the_cleanup_with_no_agent_delete_call(tmp_path: Path) -> None:
+    repo = make_repo(tmp_path)
+    lane = repo.lane("z5-hook")
+    folder = scratch(repo, "acme-done")
+    repo.land("z5-hook")
+    hook = repo.main / ".git" / "hooks" / "post-merge"
+    hook.write_text(f"#!/bin/sh\nexec '{Path(sys.executable).as_posix()}' '{HOOK.as_posix()}'\n")
+    hook.chmod(0o755)
+    engine = shutil.which("basicly")
+    assert engine, "the test needs the basicly engine on PATH"
+    env = {**os.environ, "PATH": f"{Path(engine).parent}{os.pathsep}{os.environ['PATH']}"}
+
+    done = subprocess.run(
+        ["git", "pull", "--ff-only"],
+        cwd=repo.main,
+        env=env,
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+
+    output = done.stdout + done.stderr
+    assert done.returncode == 0, output
+    assert "lane cleanup: removed z5-hook" in output
+    assert f"{PREFIX}: removed basicly-scratch/acme-done-1" in output
+    assert not lane.exists()
+    assert not folder.exists()
+
+
+def _closed(monkeypatch: pytest.MonkeyPatch, cwd: Path) -> None:
+    receipt = SimpleNamespace(landed=["acme-done closed"], replayed=0)
+    monkeypatch.setattr(tracker_write.tracker, "write", lambda _root, _argv: receipt)
+    monkeypatch.setattr(lane_prune.own_cleanup, "open_records", no_records)
+    monkeypatch.chdir(cwd)
+    assert tracker_write._record(["close", "acme-done", "--reason", "done"]) == 0
+
+
+def test_a_close_in_the_main_checkout_runs_the_cleanup(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    repo = make_repo(tmp_path)
+    folder = scratch(repo, "acme-done")
+
+    _closed(monkeypatch, repo.main)
+
+    assert f"{PREFIX}: removed basicly-scratch/acme-done-1" in capsys.readouterr().out
+    assert not folder.exists()
+
+
+def test_a_close_inside_a_lane_leaves_the_cleanup_to_the_hook(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    repo = make_repo(tmp_path)
+    lane = repo.lane("z6-here")
+    folder = scratch(repo, "acme-done")
+
+    _closed(monkeypatch, lane)
+
+    assert "skipped on a close inside a lane" in capsys.readouterr().out
+    assert folder.exists()
