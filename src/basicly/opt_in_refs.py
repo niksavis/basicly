@@ -4,6 +4,7 @@ import re
 from typing import TYPE_CHECKING
 
 from . import agents, skill_source
+from .schema import ValidationError
 
 if TYPE_CHECKING:
     from pathlib import Path
@@ -32,8 +33,11 @@ def _texts(source: Path, folder: Path | None) -> list[Path]:
 
 
 def violations(repo_root: Path) -> list[str]:
-    skills = skill_source.discover_skills(repo_root)
-    roles = agents.discover_agents(agents.default_agent_roots(repo_root))
+    try:
+        skills = skill_source.discover_skills(repo_root)
+        roles = agents.discover_agents(agents.default_agent_roots(repo_root))
+    except ValidationError:
+        return []
     skill_names = _pattern([s.slug for s in skills if s.opt_in], quoted=False)
     agent_names = _pattern([a.slug for a in roles if a.opt_in], quoted=True)
     shipped: list[tuple[Path, Path | None]] = [

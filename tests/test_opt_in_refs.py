@@ -61,3 +61,11 @@ def test_an_opt_in_skill_may_name_another_and_a_longer_word_is_not_a_reference(
     swarm = repo / SKILLS_SOURCE_DIR / "swarm" / "notes.md"
     swarm.write_text("A hill-climbing run and a curator role are plain words.\n", "utf-8")
     assert opt_in_refs.violations(repo) == []
+
+
+def test_a_malformed_source_is_left_to_the_schema_lint(tmp_path: Path) -> None:
+    repo = _repo(tmp_path)
+    broken = repo / SKILLS_SOURCE_DIR / "broken" / "skill.yaml"
+    broken.parent.mkdir()
+    broken.write_text("schema_version: 1\nname: broken\n", "utf-8")
+    assert opt_in_refs.violations(repo) == []
