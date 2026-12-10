@@ -6,7 +6,7 @@ import os
 import re
 import subprocess  # nosec B404
 import sys
-from collections.abc import Callable, Iterable
+from collections.abc import Iterable
 from pathlib import Path
 
 INSTALL_PIN = re.compile(r"(?:basicly@v|/releases/download/v|basicly-)(?P<version>\d+\.\d+\.\d+)")
@@ -21,7 +21,7 @@ def pinned_tags(paths: Iterable[Path]) -> list[str]:
     return sorted(found)
 
 
-def published(tag: str, repo: str) -> bool:
+def release_state(tag: str, repo: str) -> str:
     shown = subprocess.run(  # nosec B603 B607
         ["gh", "release", "view", tag, "--repo", repo, "--json", "isDraft"],
         capture_output=True,
@@ -29,15 +29,12 @@ def published(tag: str, repo: str) -> bool:
         check=False,
     )
     if shown.returncode != 0:
-        return False
+        return "unpublished" if "release not found" in shown.stderr + shown.stdout else "error"
     try:
-        return json.loads(shown.stdout).get("isDraft") is False
+        draft = json.loads(shown.stdout).get("isDraft")
     except ValueError:
-        return False
-
-
-def unpublished(tags: Iterable[str], check: Callable[[str], bool]) -> list[str]:
-    return [tag for tag in tags if not check(tag)]
+        return "error"
+    return "unpublished" if draft else "published"
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -48,21 +45,26 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("paths", nargs="+", type=Path)
     args = parser.parse_args(argv)
     tags = pinned_tags(args.paths)
-    missing = unpublished(tags, lambda tag: published(tag, args.repo))
-    ready = bool(tags) and not missing
+    if not tags:
+        print("no install pin found in the site; the pin pattern or the page changed")
+        return 1
+    states = {tag: release_state(tag, args.repo) for tag in tags}
+    failed = [tag for tag, state in states.items() if state == "error"]
+    if failed:
+        print(f"gh release view failed for {', '.join(failed)}; run it by hand to see why")
+        return 1
+    missing = [tag for tag, state in states.items() if state == "unpublished"]
     if missing:
         print(
             f"install pins name unpublished releases: {', '.join(missing)}; the site is not "
             "deployed now, and the release workflow deploys it once the release is published"
         )
-    elif not tags:
-        print("no install pin found; the site is not deployed")
     else:
         print(f"install pins name published releases: {', '.join(tags)}")
     output = os.environ.get("GITHUB_OUTPUT")
     if output:
         with Path(output).open("a", encoding="utf-8") as stream:
-            stream.write(f"published={'true' if ready else 'false'}\n")
+            stream.write(f"published={'false' if missing else 'true'}\n")
     return 0
 
 
