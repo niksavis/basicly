@@ -17,7 +17,7 @@ def _run(root: Path, mode: str) -> int:
 
 def test_the_released_version_comes_from_the_newest_changelog_heading() -> None:
 
-    version = claims._released_version(REPO)
+    version = claims._released_versions(REPO)[0]
     assert version.count(".") == 2
     assert f"## v{version} - " in (REPO / "CHANGELOG.md").read_text(encoding="utf-8")
 
@@ -27,7 +27,7 @@ def test_a_tutorial_install_pin_behind_the_release_fails_naming_the_line(
 ) -> None:
 
     path = work_repo / TUTORIAL_MD
-    current = claims._released_version(work_repo)
+    current = claims._released_versions(work_repo)[0]
     text = path.read_text(encoding="utf-8")
     assert f"/v{current}/" in text
     path.write_text(text.replace(f"/v{current}/", "/v0.0.1/"), encoding="utf-8")
@@ -43,11 +43,44 @@ def test_a_tutorial_install_pin_behind_the_release_fails_naming_the_line(
     assert f"{TUTORIAL_MD}:{first}: install pin v0.0.1 is not the released v{current}" in err
 
 
+def _repin(path: Path, old: str, new: str) -> None:
+    text = path.read_text(encoding="utf-8")
+    path.write_text(
+        text
+        .replace(f"@v{old}", f"@v{new}")
+        .replace(f"/v{old}/", f"/v{new}/")
+        .replace(f"basicly-{old}-", f"basicly-{new}-"),
+        encoding="utf-8",
+    )
+
+
+def test_tutorial_pins_on_the_previous_release_pass_while_the_readme_pins_lag_too(
+    work_repo: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    current, previous = claims._released_versions(work_repo)[:2]
+    _repin(work_repo / "README.md", current, previous)
+    _repin(work_repo / TUTORIAL_MD, current, previous)
+
+    _run(work_repo, "--check")
+
+    assert "install pin v" not in capsys.readouterr().err
+
+
+def test_a_tutorial_pin_that_lags_alone_fails(
+    work_repo: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    current, previous = claims._released_versions(work_repo)[:2]
+    _repin(work_repo / TUTORIAL_MD, current, previous)
+
+    assert _run(work_repo, "--check") == 1
+    assert f"install pin v{previous} is not the released v{current}" in capsys.readouterr().err
+
+
 def test_a_stale_wheel_filename_refuses_even_when_its_release_tag_is_current(
     work_repo: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
     path = work_repo / TUTORIAL_MD
-    current = claims._released_version(work_repo)
+    current = claims._released_versions(work_repo)[0]
     text = path.read_text()
     assert f"basicly-{current}-py3-none-any.whl" in text
     path.write_text(text.replace(f"basicly-{current}-", "basicly-0.0.1-"))
@@ -60,7 +93,7 @@ def test_a_tutorial_claim_naming_an_older_version_fails_naming_the_line(
 ) -> None:
 
     path = work_repo / TUTORIAL_MD
-    current = claims._released_version(work_repo)
+    current = claims._released_versions(work_repo)[0]
     text = path.read_text(encoding="utf-8")
     older = text.replace(f"basicly {current}", "basicly 0.0.1", 1)
     assert older != text, "the control: the claim names the released version to begin with"

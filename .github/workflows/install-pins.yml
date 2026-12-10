@@ -1,0 +1,53 @@
+# yaml-language-server: $schema=https://json.schemastore.org/github-workflow.json
+name: install-pins
+
+"on":
+  pull_request:
+    paths:
+      - "README.md"
+      - "site/index.html"
+      - ".scripts/bootstrap.sh"
+      - ".scripts/bootstrap.ps1"
+      - "packages/basicly-tracker/README.md"
+      - "packages/basicly-board/README.md"
+      - "packages/basicly-orch/README.md"
+      - "docs/how-to/*.md"
+      - "docs/tutorial/*.md"
+      - ".basicly/tracker-bootstrap.py"
+      - ".scripts/check_install_pins.py"
+      - "src/basicly/release.py"
+      - "src/basicly/release_pins.py"
+      - ".github/workflows/install-pins.yml"
+  push:
+    branches: [main]
+    paths:
+      - "README.md"
+      - "site/index.html"
+      - ".scripts/bootstrap.sh"
+      - ".scripts/bootstrap.ps1"
+      - "packages/basicly-tracker/README.md"
+      - "packages/basicly-board/README.md"
+      - "packages/basicly-orch/README.md"
+      - "docs/how-to/*.md"
+      - "docs/tutorial/*.md"
+      - ".basicly/tracker-bootstrap.py"
+      - ".scripts/check_install_pins.py"
+      - "src/basicly/release.py"
+      - "src/basicly/release_pins.py"
+      - ".github/workflows/install-pins.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  install-pins:
+    name: Install pins name published releases
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7
+      - uses: astral-sh/setup-uv@v7
+      - name: Check every install pin against the published releases
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: uv run python .scripts/check_install_pins.py
