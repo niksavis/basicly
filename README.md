@@ -94,13 +94,13 @@ startup file, such as `~/.bashrc` or `~/.zshrc`. Put the version you installed i
 the [releases page](https://github.com/niksavis/basicly/releases) lists each version:
 
 ```sh
-basicly() { uvx --python '>=3.14' --from https://github.com/niksavis/basicly/releases/download/v0.69.1/basicly-0.69.1-py3-none-any.whl basicly "$@"; }
+basicly() { uvx --python '>=3.14' --from https://github.com/niksavis/basicly/releases/download/v0.69.2/basicly-0.69.2-py3-none-any.whl basicly "$@"; }
 ```
 
 In PowerShell, add this function to your profile:
 
 ```powershell
-function basicly { uvx --python '>=3.14' --from https://github.com/niksavis/basicly/releases/download/v0.69.1/basicly-0.69.1-py3-none-any.whl basicly @args }
+function basicly { uvx --python '>=3.14' --from https://github.com/niksavis/basicly/releases/download/v0.69.2/basicly-0.69.2-py3-none-any.whl basicly @args }
 ```
 
 After you edit a rule in `.basicly-local/`, write the instruction files again, then check
@@ -142,7 +142,7 @@ no dependencies and needs Python 3.9 or later.
 For example, to add the tracker:
 
 ```sh
-uv tool install 'git+https://github.com/niksavis/basicly@v0.69.1#subdirectory=packages/basicly-tracker'
+uv tool install 'git+https://github.com/niksavis/basicly@v0.69.2#subdirectory=packages/basicly-tracker'
 basicly-tracker init
 ```
 
@@ -152,9 +152,8 @@ reference below gives the commands of the other three kits.
 
 ## Next release
 
-v0.69.1 is the current release. v0.69.2 is planned with these items:
+v0.69.2 is the current release. v0.69.3 is planned with this item:
 
-- `orch overseer sleep` prints the one-shot wake for the next cadence tick, which the Overseer arms, and the Overseer hands over with a record event id when it releases its seat (pull request 424).
 - The result of round 3 of the payoff measurement, which compares plain agents with two basicly releases on the same tasks.
 
 ## Documentation

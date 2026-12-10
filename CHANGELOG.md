@@ -6,6 +6,24 @@ to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## v0.69.2 - 2026-12-10
+
+Delta: v0.69.1..v0.69.2
+
+This release fixes the Claude deny rule for `git clean -f`, which also refused git lines whose lane path holds the word clean; it now matches only a `clean` subcommand with a force flag (basicly-fsojzas). The falsify-first and hill-climb skills now carry stored clean-room scans, so 7 pairs remain frozen (basicly-tudvq0u, basicly-qz5fbm1). `orch overseer sleep` prints the one-shot wake for the next cadence tick, and the Overseer releases its seat with a handover record event id (basicly-z8trf0y).
+
+### Changed
+
+- **The hill-climb skill now carries a stored clean-room scan.** Its metric climb reference was reworded where it shared runs of words with the pinned upstream, including the list of performance moves. It passes the similarity scan and left the frozen list (basicly-qz5fbm1).
+
+- **The falsify-first skill now carries a stored clean-room scan.** Its measurement reference and one skill passage were reworded where they shared runs of words with the pinned upstream. It passes the similarity scan and left the frozen list (basicly-tudvq0u).
+
+- The Overseer kit now prints a one-shot wake at `orch overseer sleep`, requires `orch overseer release --handover RECORD#ev-ID` after the done message, and `orch overseer stop --wait` prints that handover. The Overseer guard admits only that release form and reads `#` inside a word as part of the word. (basicly-z8trf0y)
+
+### Fixed
+
+- **The Claude deny rule for `git clean -f` no longer refuses a git line whose lane path holds the word clean.** The rule now matches only a `clean` subcommand with a force flag (basicly-fsojzas).
+
 ## v0.69.1 - 2026-12-09
 
 Delta: v0.69.0..v0.69.1
