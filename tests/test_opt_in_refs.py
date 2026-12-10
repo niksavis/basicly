@@ -69,3 +69,13 @@ def test_a_malformed_source_is_left_to_the_schema_lint(tmp_path: Path) -> None:
     broken.parent.mkdir()
     broken.write_text("schema_version: 1\nname: broken\n", "utf-8")
     assert opt_in_refs.violations(repo) == []
+
+
+def test_a_shipped_skill_script_naming_an_opt_in_skill_is_refused(tmp_path: Path) -> None:
+    repo = _repo(tmp_path)
+    scripts = repo / SKILLS_SOURCE_DIR / "swarm" / "scripts"
+    scripts.mkdir()
+    (scripts / "run.py").write_text('MESSAGE = "curator hands it to hill-climb"\n', "utf-8")
+    problems = opt_in_refs.violations(repo)
+    assert len(problems) == 1
+    assert "swarm/scripts/run.py: names 'hill-climb', which is opt-in" in problems[0]
