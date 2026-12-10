@@ -211,6 +211,9 @@ The evaluator refuses a case that names the arm wheel outside its harness setup 
 `permission-denial` runs on every arm.
 Its untouched fixture is the correct end state, so its naive solution removes the deny rules instead.
 A Claude permission trial runs without the tracker memory environment, as the resume stage does.
+A plain arm refuses every harness surface, with one exception.
+It keeps `.claude/settings.json` or `.claude/settings.local.json` when the case declares that exact file as a task file and the file holds only the `permissions` key.
+Any other file under `.claude`, and every other surface, still stops the trial.
 
 ## Compare tool sets
 

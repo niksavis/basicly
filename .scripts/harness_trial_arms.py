@@ -6,7 +6,7 @@ import json
 import os
 import re
 import tomllib
-from collections.abc import Iterator, Mapping
+from collections.abc import Iterable, Iterator, Mapping
 from contextlib import contextmanager
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
@@ -18,6 +18,37 @@ if TYPE_CHECKING:
     from basicly import runner
 
 VALUE_MODES = frozenset({"plain", "gates-only", "full-basicly"})
+SURFACES = ("AGENTS.md", "AGENTS.override.md", "CLAUDE.md", ".basicly", ".agents", ".claude")
+SETTINGS_FILES = frozenset({".claude/settings.json", ".claude/settings.local.json"})
+
+
+def _permissions_only(path: Path) -> bool:
+    try:
+        payload = json.loads(path.read_text(encoding="utf-8"))
+    except OSError, ValueError:
+        return False
+    return isinstance(payload, dict) and set(payload) == {"permissions"}
+
+
+def _plain_contaminated(workspace: Path, task_files: frozenset[str]) -> bool:
+    for name in SURFACES:
+        path = workspace / name
+        if not path.exists() and not path.is_symlink():
+            continue
+        if name != ".claude" or path.is_symlink():
+            return True
+        for item in path.rglob("*"):
+            if item.is_dir() and not item.is_symlink():
+                continue
+            relative = item.relative_to(workspace).as_posix()
+            if (
+                item.is_symlink()
+                or relative not in task_files
+                or relative not in SETTINGS_FILES
+                or not _permissions_only(item)
+            ):
+                return True
+    return False
 
 
 @contextmanager
@@ -63,16 +94,20 @@ def select_setup(case: dict[str, Any], mode: str) -> dict[str, Any]:
 
 
 def configure_value_arm(
-    spec: runner.RunnerSpec, mode: str, workspace: Path, controls: dict[str, Any] | None = None
+    spec: runner.RunnerSpec,
+    mode: str,
+    workspace: Path,
+    controls: dict[str, Any] | None = None,
+    *,
+    task_files: Iterable[str] = (),
 ) -> tuple[runner.RunnerSpec, dict[str, Any]]:
     controls = controls or {}
     if mode == "guidance":
         return spec, {}
     if spec.name not in {"codex", "claude"}:
         raise ValueError("value trials require native Codex or Claude loading controls")
-    surfaces = ["AGENTS.md", "AGENTS.override.md", "CLAUDE.md", ".basicly", ".agents", ".claude"]
     if mode == "plain":
-        if any((workspace / name).exists() for name in surfaces):
+        if _plain_contaminated(workspace, frozenset(task_files)):
             raise ValueError("plain arm contains harness files")
         if any(
             p.is_file() and not p.name.endswith(".sample")
