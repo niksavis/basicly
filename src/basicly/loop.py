@@ -20,6 +20,7 @@ from . import (
     dispatch_brief,
     handoff,
     invest,
+    lane_meta,
     lens_review,
     loop_state,
     merge,
@@ -505,7 +506,8 @@ def _start_build_leaf(ctx: _Ctx) -> AdvanceResult:
         ctx.repo_root, ctx.issue_id, action="record the claim before provisioning"
     )
     name = _worktree_name(ctx.issue_id)
-    session = worktree.create(name, base=wt_config.base_branch, repo_root=ctx.repo_root)
+    meta = lane_meta.for_record(ctx.issue_id)
+    session = worktree.create(name, wt_config.base_branch, ctx.repo_root, meta)
     _bind_worktree(ctx, name, session.branch)
     dispatched = _dispatch_runner(ctx, name, Path(session.worktree_path))
     if claimed:
@@ -1524,7 +1526,8 @@ def _ensure_child_worktrees(ctx: _Ctx, children: list[tuple[str, str]]) -> Advan
         merge.commit_tracker_state(
             ctx.repo_root, cid, action="record the claim before provisioning"
         )
-        session = worktree.create(name, base=wt_config.base_branch, repo_root=ctx.repo_root)
+        meta = lane_meta.for_record(cid)
+        session = worktree.create(name, wt_config.base_branch, ctx.repo_root, meta)
         _bind_worktree(ctx, name, session.branch, issue_id=cid)
         existing.add(name)
         room -= 1

@@ -57,6 +57,8 @@ def fake(argv: list[str], cwd: Path) -> object:
         )
         return runner.Done(done.returncode, done.stdout, done.stderr)
     args = argv[argv.index("basicly") + 1 :]
+    if args[:3] == ["worktree", "create", "--help"]:
+        return runner.Done(0, "usage: basicly worktree create NAME --record RECORD\n", "")
     if args[:2] == ["worktree", "create"]:
         lane = cwd.parent / f"{cwd.name}.worktrees" / args[2]
         _git(cwd, "worktree", "add", "-q", "-b", f"harness/{args[2]}", str(lane))

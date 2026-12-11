@@ -33,7 +33,7 @@ def upstream(name: str, base: str, repo_root: Path | str | None) -> tuple[str, l
             f"worktree {name!r} was not created: git fetch {remote} {merge} failed, so "
             f"{upstream} may be older than the remote and local {base} may hold commits "
             f"that are not on it: {detail}. Fix the fetch, then run "
-            f"`basicly worktree create {name} --base {base}` again"
+            f"`basicly worktree create {name} --base {base} --record RECORD` again"
         )
     ahead = git(["log", "--format=%h %s", f"{upstream}..{base}"], cwd=repo_root)
     return upstream, [line for line in ahead.stdout.splitlines() if line]

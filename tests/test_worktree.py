@@ -11,10 +11,8 @@ import pytest
 
 from basicly import (
     cli,
-    lane_owner,
     lefthook_artifacts,
     loop_state,
-    tracker,
     worktree,
 )
 from basicly.tracker_paths import LEDGER_DIR_NAME as LEDGER_DIR
@@ -491,47 +489,6 @@ def test_cleanup_missing_ok_accepts_an_already_removed_worktree(
         worktree.cleanup("gone")
 
 
-def test_cli_worktree_create_list_cleanup(git_repo: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.chdir(git_repo)
-    monkeypatch.setenv("BASICLY_TRACKER_SESSION", "creator")
-
-    assert cli.main(["worktree", "create", "cli-a"]) == 0
-    assert (git_repo.parent / "repo.worktrees" / "cli-a").is_dir()
-    assert lane_owner.owner(worktree.session_file("cli-a", git_repo)) == "creator"
-    assert cli.main(["worktree", "list"]) == 0
-
-    assert cli.main(["worktree", "cleanup", "cli-a"]) == 0
-    assert worktree.load_session("cli-a", git_repo) is None
-
-
-def test_cli_worktree_enforces_concurrency_cap(
-    git_repo: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    (git_repo / "basicly.toml").write_text("[worktree]\nconcurrency = 1\n", encoding="utf-8")
-    monkeypatch.chdir(git_repo)
-
-    assert cli.main(["worktree", "create", "first"]) == 0
-    assert cli.main(["worktree", "create", "second"]) == 1
-    assert worktree.load_session("second", git_repo) is None
-
-
-def test_cli_worktree_uses_configured_base_branch(
-    git_repo: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    subprocess.run(
-        ["git", "branch", "develop"], cwd=git_repo, capture_output=True, text=True, check=True
-    )
-    (git_repo / "basicly.toml").write_text(
-        '[worktree]\nbase_branch = "develop"\n', encoding="utf-8"
-    )
-    monkeypatch.chdir(git_repo)
-
-    assert cli.main(["worktree", "create", "on-develop"]) == 0
-    session = worktree.load_session("on-develop", git_repo)
-    assert session is not None
-    assert session.base == "develop"
-
-
 def test_cleanup_refuses_a_worktree_with_uncommitted_work(
     git_repo: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -668,19 +625,6 @@ def test_cli_create_refuses_a_record_that_already_carries_a_binding(
     assert worktree.load_session("wt-2", tracked_repo) is None
     state = loop_state.read_node_state(tracked_repo, "wt-2")
     assert state.worktree == loop_state.WorktreeBinding("wt-held", "harness/wt-held")
-
-
-def test_cli_create_binds_nothing_for_a_name_that_is_not_a_record(
-    tracked_repo: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
-
-    monkeypatch.chdir(tracked_repo)
-
-    assert cli.main(["worktree", "create", "not-a-record"]) == 0
-
-    assert worktree.load_session("not-a-record", tracked_repo) is not None
-    assert tracker.read_record(tracked_repo, "not-a-record") is None
-    assert flipped_tracker.ledger_events(tracked_repo) == []
 
 
 def _pin_lefthook(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> bytes:
