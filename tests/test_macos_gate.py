@@ -66,7 +66,7 @@ def test_a_green_latest_macos_run_allows_the_release(tmp_path: Path) -> None:
     query = _query(
         {
             "compatibility.yml": [_run(2, "schedule", "2026-11-18T03:17:00Z")],
-            "release.yml": [_run(3, "push", "2026-11-19T10:00:00Z")],
+            "release.yml": [_run(3, "push", "2026-11-19T10:00:00Z", RELEASE)],
         },
         {2: _mac("failure"), 3: _mac("success")},
     )
@@ -114,7 +114,42 @@ def test_a_repository_without_a_macos_job_is_not_asked(tmp_path: Path) -> None:
         raise AssertionError(argv)
 
     assert macos_gate.note(tmp_path, RELEASE, query) is None
-    assert macos_gate.note(_repo(tmp_path, "        os: [ubuntu-latest]\n"), RELEASE, query) is None
+    reason = macos_gate.note(_repo(tmp_path, "        os: [ubuntu-latest]\n"), RELEASE, query)
+    assert reason == f"{macos_gate.NOT_DECLARED} in .github/workflows/compatibility.yml"
+
+
+def test_a_pinned_macos_runner_counts_as_declared(tmp_path: Path) -> None:
+    query = _query({"compatibility.yml": [], "release.yml": []}, {})
+
+    reason = macos_gate.note(_repo(tmp_path, "        os: [macos-15]\n"), RELEASE, query)
+
+    assert reason is not None and reason.startswith(macos_gate.NOT_CHECKED)
+
+
+def test_one_red_macos_job_among_green_ones_is_a_note(tmp_path: Path) -> None:
+    jobs = [
+        {
+            "name": "Consumer hooks on macos-latest 3.14",
+            "status": "completed",
+            "conclusion": "success",
+        },
+        {
+            "name": "Consumer hooks on macos-latest 3.15",
+            "status": "completed",
+            "conclusion": "failure",
+        },
+    ]
+    query = _query(
+        {
+            "compatibility.yml": [_run(2, "schedule", "2026-11-19T03:17:00Z", RELEASE)],
+            "release.yml": [],
+        },
+        {2: jobs},
+    )
+
+    reason = macos_gate.note(_repo(tmp_path), RELEASE, query)
+
+    assert reason is not None and "did not pass" in reason and "failure" in reason
 
 
 def _git(cwd: Path, *args: str) -> str:
@@ -151,3 +186,16 @@ def test_a_failed_run_on_an_older_commit_says_it_is_older(tmp_path: Path) -> Non
     assert f"on commit {tested[:12]}, older than the release commit {release[:12]}" in reason
     assert macos_gate.note(repo, tested, query) is not None
     assert "older" not in str(macos_gate.note(repo, tested, query))
+    green = _query(
+        {
+            "compatibility.yml": [_run(3, "schedule", "2026-11-19T03:17:00Z", tested)],
+            "release.yml": [],
+        },
+        {3: _mac("success")},
+    )
+    passed = macos_gate.note(repo, release, green, older)
+    assert passed is not None
+    assert passed.startswith(
+        f"macOS passed on the older commit {tested[:12]}, not on the release commit {release[:12]}"
+    )
+    assert macos_gate.note(repo, tested, green, older) is None
