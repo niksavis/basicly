@@ -264,7 +264,8 @@ def act(
             ),
         )
     except READ_FAILURES as exc:
-        return replace(done, reason=removal_log.missed(exc, lane, verdict.head, bundle))
+        missed = removal_log.missed(exc, lane, verdict.head, bundle)
+        return replace(done, reason="; ".join(filter(None, (done.reason, missed))))
     return done
 
 
@@ -352,7 +353,7 @@ def report(main: Path, environ: Mapping[str, str], options: Options, json_out: b
         print(f"{PREFIX}: dry run, nothing changed", file=sys.stderr)
     if failed:
         print(f"{PREFIX}: {failed} action(s) did not complete", file=sys.stderr)
-    unlogged = sum(v.reason.startswith(removal_log.MISSED) for v in verdicts)
+    unlogged = sum(removal_log.MISSED in v.reason for v in verdicts)
     if unlogged:
         print(f"{PREFIX}: {unlogged} removal(s) are missing from the removal log", file=sys.stderr)
     return 1 if failed or unlogged else 0

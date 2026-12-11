@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from dataclasses import replace
 from pathlib import Path
 from typing import TYPE_CHECKING
 
@@ -26,6 +27,10 @@ def test_a_removal_missing_from_the_log_is_reported_removed_and_exits_non_zero(
     repo.pull()
     head = git(repo.main, "rev-parse", "harness/m1").strip()
     monkeypatch.setattr(removal_log, "write", _full_disk)
+    classify = lane_sweep.classify
+    monkeypatch.setattr(
+        lane_sweep, "classify", lambda *args: replace(classify(*args), reason="main holds it")
+    )
     ledger = Ledger(app_1="closed", app_2="open")
 
     code = lane_sweep.report(repo.main, ME, _options(ledger), json_out=False)
@@ -34,7 +39,7 @@ def test_a_removal_missing_from_the_log_is_reported_removed_and_exits_non_zero(
     removed = next(line for line in shown.out.splitlines() if "harness/m1" in line)
     assert code == 1
     assert removed.startswith("lane sweep: removed harness/m1")
-    assert "the removal log was not written: no space left on device" in removed
+    assert ": main holds it; the removal log was not written: no space left on device" in removed
     assert f"lane {path}, head {head}, bundle none" in removed
     assert "lane sweep: keep harness/m2" in shown.out
     assert "1 removal(s) are missing from the removal log" in shown.err
