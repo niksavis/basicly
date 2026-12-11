@@ -6,11 +6,12 @@ to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
-This patch release moves the Overseer seat guidance to steerly and makes lanes harder to lose. It also makes several reports clearer.
+This patch release moves the Overseer seat guidance to steerly and makes lanes harder to lose. Session start now names the next task to take, and several reports are clearer.
 
 - **Steerly seat.** The orchestration skill and the overseer and orchestrator agents name the steerly seat commands, such as `steerly overseer check` and `steerly seat release --handover` (basicly-9zx1q7a).
+- **Next task at session start.** Session start in Claude Code and Codex names the first ready task that nobody holds, with the command that claims it (basicly-gtb19bg.32687).
 - **Lanes keep their owner.** `orch start` gives each worker its name as `BASICLY_TRACKER_SESSION`, so a restarted worker owns its own lanes (basicly-m7o7mp4). `basicly worktree create` locks each lane against a plain `git worktree remove` (basicly-zpempu8).
-- **Clearer reports.** `basicly worktree prune` reports removed lanes correctly when the removal log write fails (basicly-158ks3x, basicly-waku334). `fsck --vault` names the `fetch --vault` command on a machine without the vault (basicly-bi81emt.18). A verify check that cannot start shows the `uv run` form (basicly-1xkwn5d). The tracker and board clean up their own old unpacked copies (basicly-vajr9uo.1).
+- **Clearer reports.** `basicly worktree prune` reports removed lanes correctly when the removal log write fails (basicly-158ks3x, basicly-waku334). `fsck --vault` names the `fetch --vault` command on a machine without the vault (basicly-bi81emt.18). A ledger with unreadable lines prints one `fsck` command you can run (basicly-7ui8b7z). A verify check that cannot start shows the `uv run` form (basicly-1xkwn5d). The tracker and board clean up their own old unpacked copies (basicly-vajr9uo.1).
 
 ## v0.71.2 - 2026-12-11
 
