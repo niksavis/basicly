@@ -4,6 +4,7 @@ import json
 import os
 import subprocess  # nosec B404
 import sys
+import time
 import zipfile
 from pathlib import Path
 
@@ -142,3 +143,46 @@ def test_the_read_only_fold_reminder_is_wired_only_on_request(pyz: Path, tmp_pat
     assert ".basicly/tracker.pyz compact" in written
     assert "outside Git hooks" in written
     assert "git commit" not in written
+
+
+def _aged(folder: Path, hours: float) -> None:
+    (folder / "inner").mkdir(parents=True, exist_ok=True)
+    then = time.time() - hours * 3600
+    os.utime(folder, (then, then))
+
+
+def _digest(pyz: Path) -> str:
+    with zipfile.ZipFile(pyz) as archive:
+        main = archive.read("__main__.py").decode("utf-8")
+    return main.split('DIGEST = "', 1)[1].split('"', 1)[0]
+
+
+def test_an_unpack_removes_only_its_own_digests_unused_for_a_day(pyz: Path, tmp_path: Path) -> None:
+    cache = tmp_path / "cache"
+    kits = cache / "basicly-kits"
+    gone = ["basicly_tracker-0000000000000000", "basicly_tracker-ffffffffffffffff"]
+    kept = ["basicly_board-0000000000000000", "basicly_tracker-notes", "tmpabc123"]
+    for name in gone + kept:
+        _aged(kits / name, hours=25)
+    recent = "basicly_tracker-1111111111111111"
+    _aged(kits / recent, hours=23)
+
+    ran = _run(pyz, tmp_path, cache, "--help")
+
+    assert ran.returncode == 0, ran.stderr
+    assert sorted(path.name for path in kits.iterdir()) == sorted([
+        *kept,
+        recent,
+        f"basicly_tracker-{_digest(pyz)}",
+    ])
+
+
+def test_each_load_marks_its_folder_as_used(pyz: Path, tmp_path: Path) -> None:
+    cache = tmp_path / "cache"
+    current = cache / "basicly-kits" / f"basicly_tracker-{_digest(pyz)}"
+    assert _run(pyz, tmp_path, cache, "--help").returncode == 0
+    _aged(current, hours=25)
+
+    assert _run(pyz, tmp_path, cache, "--help").returncode == 0
+
+    assert time.time() - current.stat().st_mtime < 3600
