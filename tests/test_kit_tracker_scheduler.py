@@ -206,6 +206,7 @@ def test_only_ready_records_are_ranked() -> None:
             _candidate("sched-open"),
             _candidate("sched-waiting", dependencies=[("sched-open", "blocks")]),
             _candidate("sched-parked", status="deferred"),
+            _candidate("sched-held", status="blocked"),
             _candidate("sched-shut", status="closed"),
             _candidate("sched-deleted", tombstoned=True),
         )
