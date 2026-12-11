@@ -1,8 +1,12 @@
 from __future__ import annotations
 
+import glob
 import json
+import re
 import sys
 from pathlib import Path
+
+import yaml
 
 from . import agents, checkout, output_styles, skills, third_party_notices
 from .catalog import bundled_catalog_root
@@ -24,6 +28,10 @@ OFF_NOTE = (
     "To turn it on, run `npm install --save-dev markdownlint-cli2` and set "
     f"[hooks.markdownlint] enabled = true in {CONFIG_FILE}"
 )
+CLI2_CONFIGS = (CONFIG, ".markdownlint-cli2.yaml")
+SCRIPTED_CONFIGS = (".markdownlint-cli2.cjs", ".markdownlint-cli2.mjs")
+RULE_CONFIGS = (".markdownlint.jsonc", ".markdownlint.json", ".markdownlint.yaml")
+JSONC_NOISE = re.compile(r'("(?:\\.|[^"\\])*")|//[^\n]*|/\*.*?\*/|,(?=\s*[}\]])', re.DOTALL)
 
 
 def _selected(selection: frozenset[str] | None) -> bool:
@@ -105,3 +113,64 @@ def config_text(repo_root: Path, core_root: Path, manifest: Path) -> str:
     found = {path.relative_to(repo_root).as_posix() for path in files if path.is_file()}
     found |= {f"{path.relative_to(repo_root).as_posix()}/**" for path in folders if path.is_dir()}
     return json.dumps({"ignores": sorted(found)}, indent=2) + "\n"
+
+
+def _settings(path: Path) -> dict[str, object]:
+    text = path.read_text(encoding="utf-8")
+    if path.suffix == ".yaml":
+        found = yaml.safe_load(text)
+    else:
+        found = json.loads(JSONC_NOISE.sub(lambda match: match.group(1) or "", text))
+    return found if isinstance(found, dict) else {}
+
+
+def _line_length_off(rules: object) -> bool:
+    if not isinstance(rules, dict):
+        return False
+    named = [rules[key] for key in ("MD013", "line-length") if key in rules]
+    return False in named or (not named and rules.get("default") is False)
+
+
+def _own_ignores(repo_root: Path) -> list[str] | None:
+    if any((repo_root / name).exists() for name in SCRIPTED_CONFIGS):
+        return None
+    runs = [_settings(repo_root / name) for name in CLI2_CONFIGS if (repo_root / name).is_file()]
+    packaged = _document(repo_root / "package.json").get("markdownlint-cli2")
+    if isinstance(packaged, dict):
+        runs.append(packaged)
+    rules = [_settings(repo_root / name) for name in RULE_CONFIGS if (repo_root / name).is_file()]
+    if not runs and not rules:
+        return None
+    if any(map(_line_length_off, [*(run.get("config") for run in runs), *rules])):
+        return None
+    listed = [run.get("ignores") for run in runs]
+    return [str(entry) for entries in listed if isinstance(entries, list) for entry in entries]
+
+
+def _ignored(entry: str, patterns: list[str]) -> bool:
+    sample = entry.replace("**", "references/sample.md")
+    return any(
+        re.match(glob.translate(one + below, recursive=True, include_hidden=True), sample)
+        for one in (pattern.removeprefix("./").rstrip("/") for pattern in patterns)
+        for below in ("", "/**")
+    )
+
+
+def report_missing_ignores(repo_root: Path, core_root: Path, manifest: Path) -> None:
+    try:
+        ignores = _own_ignores(repo_root)
+    except OSError, ValueError, yaml.YAMLError:
+        return
+    if ignores is None:
+        return
+    wanted = json.loads(config_text(repo_root, core_root, manifest))["ignores"]
+    missing = [entry for entry in wanted if not _ignored(entry, ignores)]
+    if not missing:
+        return
+    print(
+        f"markdownlint: your config does not ignore {len(missing)} generated path(s), so MD013 "
+        'line length can fail on them. Add them to "ignores" in your markdownlint-cli2 config; '
+        "basicly does not edit it:"
+    )
+    for entry in missing:
+        print(f'  "{entry}",')
