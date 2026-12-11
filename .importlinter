@@ -45,7 +45,6 @@ layers =
     invest
     worktree
     config
-    lane_split
     pytest_inputs
     pytest_dependencies
     pyright_inputs

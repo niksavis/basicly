@@ -1877,7 +1877,6 @@
   "tests/test_landing_recovery.py::test_a_merge_interrupted_before_its_evidence_gets_the_evidence_back": 0.6,
   "tests/test_lane_fork.py::test_create_forks_from_the_fetched_upstream_and_names_local_commits_left_out": 0.2,
   "tests/test_lane_fork.py::test_create_refuses_by_name_when_the_upstream_fetch_fails": 0.2,
-  "tests/test_lane_split.py::test_a_missing_transcript_directory_reports_rather_than_raising": 0.1,
   "tests/test_ledger_bodies.py::test_a_frozen_ledger_is_checked_through_its_archive": 0.2,
   "tests/test_ledger_bodies.py::test_a_frozen_ledger_with_an_empty_archive_is_refused_not_passed": 0.2,
   "tests/test_ledger_bodies.py::test_a_ledger_with_no_log_reports_its_population_of_zero": 0.1,
