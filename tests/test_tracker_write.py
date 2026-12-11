@@ -7,7 +7,7 @@ from typing import Any
 
 import pytest
 
-from basicly import cli, owned_store, policy, tracker
+from basicly import cli, lane_sweep, owned_store, policy, tracker, tracker_write
 from tests import flipped_tracker
 from tests.tracker_process_fixture import recorded_review
 
@@ -336,3 +336,61 @@ def test_a_write_landing_beside_a_fact_the_ledger_held_reports_both(
     assert f"recorded: {ROOT} --assignee=n" in out
     assert "and 1 fact(s) the ledger already held" in out
     assert (tracker.read_record(repo, ROOT) or {})["assignee"] == "n"
+
+
+def test_a_close_in_a_git_checkout_sweeps_the_lanes_of_its_record(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    (tmp_path / ".git").mkdir()
+    monkeypatch.chdir(tmp_path)
+    swept: list[str] = []
+
+    def sweep(_cwd: Path, record: str, _environ: object) -> list[str]:
+        swept.append(record)
+        return [f"lane sweep: removed harness/{record}"]
+
+    monkeypatch.setattr(lane_sweep, "after_close", sweep)
+
+    tracker_write._sweep_after_close([ROOT])
+
+    assert swept == [ROOT]
+    assert f"lane sweep: removed harness/{ROOT}" in capsys.readouterr().out
+
+
+def test_a_close_outside_a_git_checkout_sweeps_nothing(
+    repo: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    def sweep(*_a: object) -> list[str]:
+        pytest.fail("the sweep ran outside a git checkout")
+
+    monkeypatch.setattr(lane_sweep, "after_close", sweep)
+
+    tracker_write._sweep_after_close([ROOT])
+
+    assert not (repo / ".git").exists()
+
+
+@pytest.mark.usefixtures("repo")
+def test_a_recorded_close_asks_for_the_sweep_of_its_record(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    asked: list[list[str]] = []
+    monkeypatch.setattr(tracker, "write", lambda _root, _argv: tracker.WriteReceipt(("closed",), 0))
+    monkeypatch.setattr(tracker_write, "_sweep_after_close", asked.append)
+
+    assert cli.main(["tracker", "write", "--", "close", ROOT, "--reason", "done"]) == 0
+
+    assert asked == [[ROOT]]
+
+
+@pytest.mark.usefixtures("repo")
+def test_a_close_with_its_reason_first_still_sweeps_its_record(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    asked: list[list[str]] = []
+    monkeypatch.setattr(tracker, "write", lambda _root, _argv: tracker.WriteReceipt(("closed",), 0))
+    monkeypatch.setattr(tracker_write, "_sweep_after_close", asked.append)
+
+    assert cli.main(["tracker", "write", "--", "close", "--reason", "done", ROOT]) == 0
+
+    assert asked == [[ROOT]]

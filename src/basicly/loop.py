@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import contextlib
 import json
+import os
 import re
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, replace
@@ -21,6 +22,7 @@ from . import (
     handoff,
     invest,
     lane_meta,
+    lane_sweep,
     lens_review,
     loop_state,
     merge,
@@ -37,6 +39,7 @@ from . import (
     skill_reference,
     task_context,
     tracker,
+    ui,
     validate_gate,
     verify,
     working_set,
@@ -1154,6 +1157,8 @@ def _close_record(ctx: _Ctx, record: str, reason: str) -> str | None:
         _write(ctx.repo_root, ["close", record, "--reason", reason])
     except RuntimeError as exc:
         return str(exc)
+    for line in lane_sweep.after_close(ctx.repo_root, record, os.environ):
+        ui.warn(line)
     return None
 
 
