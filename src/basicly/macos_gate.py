@@ -79,16 +79,21 @@ def note(
                 which = f"the commit {sha[:12]}"
             return (
                 f"macOS passed on {which}, not on the release commit {commit[:12]} "
-                f"({run.get('url')})"
+                f"(<{run.get('url')}>)"
             )
         job = red[0]
         return (
             f"macOS is optional and did not pass: the latest macOS compatibility job ended "
-            f"{job.get('conclusion')} in {run.get('url')} on commit {sha[:12]}"
+            f"{job.get('conclusion')} in <{run.get('url')}> on commit {sha[:12]}"
             f"{_age(sha, commit, older)}"
         )
     return f"{NOT_CHECKED}: no completed macOS compatibility job in the last {LIMIT} runs"
 
 
 def with_note(lines: list[str], at: int, text: str) -> list[str]:
-    return [*lines[:at], "", "### Platform checks", "", f"- {text}", *lines[at:]]
+    head = lines[:at]
+    while head and not head[-1].strip():
+        head.pop()
+    tail = lines[at:]
+    gap = [""] if tail else []
+    return [*head, "", "### Platform checks", "", f"- {text}", *gap, *tail]
