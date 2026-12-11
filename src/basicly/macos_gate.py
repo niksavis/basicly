@@ -69,12 +69,17 @@ def note(
         sha = str(run.get("headSha", ""))
         red = [job for job in jobs if job.get("conclusion") != "success"]
         if not red:
-            if not sha or sha == commit:
+            if sha == commit:
                 return None
-            which = "the older commit" if older is not None and older(sha) else "the commit"
+            if not sha:
+                which = "an unknown commit"
+            elif older is not None and older(sha):
+                which = f"the older commit {sha[:12]}"
+            else:
+                which = f"the commit {sha[:12]}"
             return (
-                f"macOS passed on {which} {sha[:12]}, not on the release commit "
-                f"{commit[:12]} ({run.get('url')})"
+                f"macOS passed on {which}, not on the release commit {commit[:12]} "
+                f"({run.get('url')})"
             )
         job = red[0]
         return (

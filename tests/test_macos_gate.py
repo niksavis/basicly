@@ -118,6 +118,20 @@ def test_a_repository_without_a_macos_job_is_not_asked(tmp_path: Path) -> None:
     assert reason == f"{macos_gate.NOT_DECLARED} in .github/workflows/compatibility.yml"
 
 
+def test_a_green_run_with_no_commit_is_not_a_pass(tmp_path: Path) -> None:
+    query = _query(
+        {"compatibility.yml": [_run(2, "schedule", "2026-11-19T03:17:00Z", "")], "release.yml": []},
+        {2: _mac("success")},
+    )
+
+    reason = macos_gate.note(_repo(tmp_path), RELEASE, query)
+
+    assert reason is not None
+    assert reason.startswith(
+        f"macOS passed on an unknown commit, not on the release commit {RELEASE[:12]}"
+    )
+
+
 def test_a_pinned_macos_runner_counts_as_declared(tmp_path: Path) -> None:
     query = _query({"compatibility.yml": [], "release.yml": []}, {})
 
