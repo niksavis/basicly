@@ -1,0 +1,1 @@
+- Installed markdown now passes markdownlint MD041 and MD033 under default rules: agents, the output style, `CLAUDE.md` and skill references start with a heading, and placeholders are in backticks. MD013 is still open (basicly-oqfllj4).

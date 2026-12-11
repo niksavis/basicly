@@ -309,6 +309,7 @@ def test_an_unreachable_vault_accepts_with_a_notice_and_queues_one_miss_that_sha
     misses = [line for line in _queued(clone) if line["kind"] == hook.MISS_KIND]
     assert shown["exit"] == hook.ACCEPTED
     assert shown["reached"] is False
+    assert "GitTimeoutError: git fetch did not finish within 3 s" in shown["unreached"]
     assert shown["warning"] == hook.UNREACHABLE
     assert shown["next"] == f"claim {ID} --vault {clone.url}"
     assert [line["id"] for line in misses] == [shown["miss"]]
@@ -333,6 +334,37 @@ def test_a_reachable_vault_and_a_refused_commit_queue_no_miss(tmp_path: Path, ba
     assert _queued(clone) == []
 
 
+def test_a_first_fetch_that_times_out_names_the_git_error(tmp_path: Path, bare: Path) -> None:
+    state = tmp_path / "fresh"
+    clone = vault_clone.locate(state, str(bare))
+
+    shown = _check(clone, state, _message(tmp_path, MESSAGES["nothing"]), runner=_unreachable)
+
+    assert shown["exit"] == hook.REFUSED
+    assert shown["reached"] is False
+    assert "GitTimeoutError: git fetch did not finish within 3 s" in shown["unreached"]
+
+
+def test_a_failed_folder_rename_names_the_operating_system_error(
+    tmp_path: Path, bare: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    state = tmp_path / "fresh"
+    clone = vault_clone.locate(state, str(bare))
+    rename = Path.rename
+
+    def held(self: Path, target: Path) -> Path:
+        if self.name == vault_clone.PARTIAL_NAME:
+            raise PermissionError("the folder is held by another process")
+        return rename(self, target)
+
+    monkeypatch.setattr(Path, "rename", held)
+
+    shown = _check(clone, state, _message(tmp_path, MESSAGES["nothing"]))
+
+    assert shown["reached"] is False
+    assert "PermissionError: the folder is held by another process" in shown["unreached"]
+
+
 def test_a_fresh_fetch_is_not_repeated_on_commit(tmp_path: Path, bare: Path) -> None:
     clone, state = _machine(tmp_path, bare, "m")
     _claim(clone, state, ID)
@@ -345,6 +377,7 @@ def test_a_fresh_fetch_is_not_repeated_on_commit(tmp_path: Path, bare: Path) -> 
     shown = _check(clone, state, _message(tmp_path, MESSAGES["id"]), runner=counting)
 
     assert shown["reached"] is True
+    assert "unreached" not in shown
     assert calls == []
 
 

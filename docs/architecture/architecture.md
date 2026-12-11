@@ -697,7 +697,7 @@ Measured from the projected files, and regenerated and gated on every commit:
 
 | Surface | size | cap | headroom | lines | line cap |
 | --- | --- | --- | --- | --- | --- |
-| `.claude/CLAUDE.md` (claude) | 75 bytes | 6144 | 6069 | 2 | 200 |
+| `.claude/CLAUDE.md` (claude) | 88 bytes | 6144 | 6056 | 4 | 200 |
 | `AGENTS.md` (codex) | 4248 bytes | 6144 | 1896 | 65 | 320 |
 
 <!-- docs-claims:end always-on-sizes -->
@@ -1482,7 +1482,7 @@ styles. The always-on size of each profile, measured from this repository's proj
 
 | Profile | families | `.claude/CLAUDE.md` | `AGENTS.md` |
 | --- | --- | --- | --- |
-| `full` | instructions, skills, output-styles, agents, hooks, tier, tracker, permissions | 75 bytes | 4248 bytes |
+| `full` | instructions, skills, output-styles, agents, hooks, tier, tracker, permissions | 88 bytes | 4248 bytes |
 | `gates-only` | hooks, tier, tracker, permissions | 0 bytes | 0 bytes |
 
 <!-- docs-claims:end profile-sizes -->
