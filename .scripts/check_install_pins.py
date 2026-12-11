@@ -1,10 +1,56 @@
 from __future__ import annotations
 
 import argparse
+import re
 import sys
 from pathlib import Path
 
-from basicly import release_pins
+from basicly import release, release_pins
+
+RELEASE_HEADING_RE = re.compile(r"## v(?P<version>\d+\.\d+\.\d+) - ")
+
+
+def newest_release(root: Path) -> str | None:
+    changelog = root / release.CHANGELOG_FILE
+    if not changelog.is_file():
+        return None
+    for line in changelog.read_text(encoding="utf-8").splitlines():
+        if line.startswith("## ") and not line.startswith(release.UNRELEASED_HEADING):
+            found = RELEASE_HEADING_RE.match(line)
+            return found.group("version") if found else None
+    return None
+
+
+def _order(version: str) -> tuple[int, ...]:
+    return tuple(int(part) for part in version.split("."))
+
+
+def older_pins(root: Path, newest: str) -> list[str]:
+    return [
+        f"{site.path.as_posix()} (v{version})"
+        for version in sorted(release_pins.pinned_versions(root), key=_order)
+        if _order(version) < _order(newest)
+        for site in release.pin_sites(root, version)
+    ]
+
+
+def stale_refusal(root: Path, states: dict[str, str]) -> str | None:
+    newest = newest_release(root)
+    if newest is None:
+        return "no release heading found; the newest CHANGELOG.md section must be ## vX.Y.Z - DATE"
+    older = older_pins(root, newest)
+    if not older:
+        return None
+    tag = f"v{newest}"
+    state = states.get(tag) or release_pins.release_state(root, tag)
+    if state == "error":
+        return f"gh release view failed for {tag}; run it by hand to see why"
+    if state != "published":
+        return None
+    return (
+        f"{tag} is published, but install pins name an older release: "
+        f"{', '.join(older)}; run basicly release-pins {newest} --issue RECORD-ID"
+    )
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -28,6 +74,10 @@ def main(argv: list[str] | None = None) -> int:
             f"install pins name unpublished releases: {', '.join(missing)}; keep the pins on a "
             "published release and run basicly release-pins VERSION after the publish"
         )
+        return 1
+    stale = stale_refusal(args.root, states)
+    if stale:
+        print(stale)
         return 1
     print(f"install pins name published releases: {', '.join(tags)}")
     return 0
