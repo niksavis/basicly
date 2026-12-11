@@ -119,6 +119,22 @@ def test_a_one_file_change_selects_only_seconds_long_local_checks() -> None:
         assert took < SECONDS, f"{name} took {took:.1f} s, over the {SECONDS:.0f} s budget"
 
 
+def test_the_push_checks_are_a_closed_seconds_long_set_that_runs_no_tests() -> None:
+    pushed = {check["name"]: check for check in _checks() if check.get("push") is True}
+
+    assert set(pushed) == {"noqa-debt", "module-size"}
+    for name, check in pushed.items():
+        command = check["command"]
+        assert TEST_RUN.search(_command(check)) is None, name
+        started = time.monotonic()
+        done = subprocess.run(
+            [sys.executable, str(ROOT / command[-1])], cwd=ROOT, capture_output=True, check=False
+        )
+        took = time.monotonic() - started
+        assert done.returncode == 0, (name, done.stdout[-400:])
+        assert took < SECONDS, f"{name} took {took:.1f} s, over the {SECONDS:.0f} s budget"
+
+
 def test_the_live_ledger_tests_run_in_full_only_and_ledger_fsck_stays_in_fast() -> None:
     fast = {check["name"] for check in _checks() if "fast" in (check.get("modes") or [])}
     live = next(check for check in _checks() if check["name"] == "pytest-live-ledger")
