@@ -5671,7 +5671,9 @@ def _handlers() -> dict[str, Callable[[argparse.Namespace], int]]:
     }
 
 
-DEPRECATED_COMMANDS: dict[tuple[str, ...], str] = {}
+DEPRECATED_COMMANDS: dict[tuple[str, ...], str] = {
+    ("loop", "supervise"): "basicly loop run <id>",
+}
 
 
 def deprecation_warning(args: argparse.Namespace) -> str | None:

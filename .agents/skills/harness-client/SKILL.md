@@ -77,3 +77,4 @@ basicly loop supervise <root-issue>
 ```
 
 Do not delete the lock file by hand, because another contender can be in the middle of a takeover.
+`basicly loop supervise` is deprecated and prints a warning, but it still takes over a stale lock until a later release removes it.
