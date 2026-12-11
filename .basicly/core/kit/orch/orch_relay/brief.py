@@ -40,21 +40,22 @@ def notes(found: Sequence[dict[str, object]]) -> list[Note]:
 
 def _headings(lines: Sequence[str]) -> list[tuple[int, str]]:
     found: list[tuple[int, str]] = []
-    fenced = False
+    fence = ""
     for number, line in enumerate(lines):
-        if line.lstrip().startswith(("```", "~~~")):
-            fenced = not fenced
-        elif not fenced and line.startswith("## "):
+        marker = line.lstrip()[:3]
+        if marker in {"```", "~~~"}:
+            fence = marker if not fence else ("" if marker == fence else fence)
+        elif not fence and line.startswith("## "):
             found.append((number, line))
     return found
 
 
-def _section(lines: Sequence[str], start: int, stop: int) -> str:
-    section = "\n".join(lines[start:stop]).strip()
-    if len(section.encode("utf-8")) <= STANDING_MAX:
-        return section
-    kept = section.encode("utf-8")[:STANDING_MAX].decode("utf-8", "ignore")
-    return f"{kept}\n... rest: read {STANDING_FILE}"
+def _fit(text: str, room: int) -> str:
+    if len(text.encode("utf-8")) <= room:
+        return text
+    rest = f"\n... rest: read {STANDING_FILE}"
+    kept = text.encode("utf-8")[: max(room - len(rest.encode("utf-8")), 0)]
+    return kept.decode("utf-8", "ignore") + rest
 
 
 def standing(text: str) -> str:
@@ -65,10 +66,13 @@ def standing(text: str) -> str:
     tail = (
         [f"other principal sections: {'; '.join(others)}; read {STANDING_FILE}"] if others else []
     )
+    note = _fit("\n".join(tail), STANDING_MAX // 2) if tail else ""
     if start is None:
-        return "\n".join([NO_STANDING, *tail]) if tail else ""
+        return "\n".join([NO_STANDING, note]) if note else ""
     stop = next((n for n, _ in heads if n > start), len(lines))
-    return "\n".join([_section(lines, start, stop), *tail])
+    room = STANDING_MAX - (len(note.encode("utf-8")) + 1 if note else 0)
+    section = _fit("\n".join(lines[start:stop]).strip(), room)
+    return "\n".join([section, note]) if note else section
 
 
 def _cut(text: str, room: int) -> str:
@@ -132,11 +136,14 @@ def render(
 
 
 def read(state: Path | None, repo: Path) -> str:
-    path = (state.parent if state is not None else repo) / STANDING_FILE
-    try:
-        text = path.read_text(encoding="utf-8")
-    except FileNotFoundError:
-        return f"none found in {path}"
-    except OSError, UnicodeDecodeError:
-        return f"unreadable: {path}"
-    return standing(text) or f"none found in {path}"
+    roots = [(state.parent, "workspace root")] if state is not None else []
+    roots.append((repo, "repository root"))
+    for root, label in roots:
+        try:
+            text = (root / STANDING_FILE).read_text(encoding="utf-8")
+        except FileNotFoundError:
+            continue
+        except OSError, UnicodeDecodeError:
+            return f"unreadable: {STANDING_FILE} ({label})"
+        return standing(text) or f"none found in {STANDING_FILE} ({label})"
+    return f"none found in {STANDING_FILE} ({', '.join(label for _, label in roots)})"
