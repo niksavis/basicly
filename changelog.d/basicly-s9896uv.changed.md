@@ -1,1 +1,0 @@
-- **`basicly worktree create` records who owns a lane.** It needs `--record RECORD` (a NAME that is a record id is its own record) and stores the record, session, purpose and an experiment's expiry of at most 3 days in git config, so a later cleanup can decide (basicly-s9896uv).

@@ -313,7 +313,7 @@ def install(request) -> int:
     return 0
 
 
-def _host_configuration(request) -> list[str]:
+def host_configuration(request) -> list[str]:
     if request.kit.name != "tracker":
         return []
     done = subprocess.run(  # noqa: S603 # nosec B603 B607 — local Git configuration
@@ -325,7 +325,9 @@ def _host_configuration(request) -> list[str]:
     )
     if done.returncode != 0:
         raise SystemExit(
-            f"tracker: cannot resolve the effective Git hooks directory: {done.stderr.strip()}"
+            "tracker: cannot resolve the effective Git hooks directory, so nothing was written; "
+            "in a folder without Git, run `git init` and then run this command again. "
+            f"Git said: {done.stderr.strip()}"
         )
     hooks = Path(done.stdout.strip())
     hooks = hooks if hooks.is_absolute() else request.target / hooks
@@ -345,7 +347,7 @@ def unconfigure_host(request, destination: Path) -> int:
         "--root",
         str(request.target),
         *request.kit.configure_args,
-        *_host_configuration(request),
+        *host_configuration(request),
         "--uninstall",
     ])
     if code != 0:
@@ -373,7 +375,7 @@ def configure_host(request, destination: Path) -> int:
         "--root",
         str(request.target),
         *request.kit.configure_args,
-        *_host_configuration(request),
+        *host_configuration(request),
     ])
     if code != 0:
         request.stream.write(

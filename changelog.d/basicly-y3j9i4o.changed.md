@@ -1,1 +1,0 @@
-- macOS support is best effort. `basicly release` no longer refuses on macOS. It records under `### Platform checks` in the release notes a failed, unread or undeclared macOS check, or a pass on an older commit, with the run and its commit. The tag run keeps the macOS job with `continue-on-error`.

@@ -1,0 +1,1 @@
+- `basicly-tracker init` in a folder without a git repository now refuses before it writes any file and says to run `git init`. Before, it added lines to `.gitattributes` and `.gitignore` and then failed.

@@ -141,7 +141,11 @@ def test_each_local_state_prints_its_message(tmp_path: Path, environment: dict[s
         return output
 
     check("No ledger yet", fresh)
-    check("No git repository", plain)
+    assert "git init" in check("No git repository", plain)
+    assert not list(plain.iterdir())
+    code, output = _run(["basicly-tracker", "init", "--sandbox"], cwd=plain, env=bounded)
+    assert code == 1 and "git init" in output, (code, output)
+    assert not list(plain.iterdir())
     _run(["git", "init", "-q"], cwd=plain, env=bounded)
     code, output = _run(["basicly-tracker", "init", "--scope", "project"], cwd=plain, env=bounded)
     assert code == 0, output

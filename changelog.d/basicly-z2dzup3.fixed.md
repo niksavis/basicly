@@ -1,1 +1,0 @@
-- `basicly worktree prune` now writes the bundle note on the record with the tracker's `comments add` verb, bundles only the commits origin's default branch lacks and names that base commit, replaces a same-name bundle only after the new one verifies, and exits 1 when an action did not complete.
