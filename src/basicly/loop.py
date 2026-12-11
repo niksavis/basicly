@@ -39,6 +39,7 @@ from . import (
     skill_reference,
     task_context,
     tracker,
+    ui,
     validate_gate,
     verify,
     working_set,
@@ -1156,7 +1157,8 @@ def _close_record(ctx: _Ctx, record: str, reason: str) -> str | None:
         _write(ctx.repo_root, ["close", record, "--reason", reason])
     except RuntimeError as exc:
         return str(exc)
-    lane_sweep.after_close(ctx.repo_root, record, os.environ)
+    for line in lane_sweep.after_close(ctx.repo_root, record, os.environ):
+        ui.warn(line)
     return None
 
 

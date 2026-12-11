@@ -3,9 +3,10 @@ from __future__ import annotations
 from pathlib import Path
 from typing import TYPE_CHECKING
 
-from basicly import lane_sweep
+from basicly import lane_sweep, loop
 from tests.lane_prune_fixture import git, make_repo
 from tests.test_lane_sweep import ME, Ledger, _has_branch, _lane
+from tests.test_loop import CONFIG, _state
 
 if TYPE_CHECKING:
     import pytest
@@ -68,3 +69,61 @@ def test_a_close_with_gh_removes_a_squash_merged_lane_without_a_bundle(
 
     assert lines == ["lane sweep: removed harness/k4 (squash-merged, record app-24)"]
     assert not (repo.main.parent / "proj.worktrees" / ".bundles").exists()
+
+
+def test_a_close_keeps_the_lane_the_process_runs_inside(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    repo = make_repo(tmp_path)
+    path = _lane(repo, "k5", "app-25")
+    repo.land("k5")
+    repo.pull()
+    monkeypatch.setattr(lane_sweep, "statuses", Ledger(app_25="closed").read)
+    monkeypatch.setattr(lane_sweep.shutil, "which", lambda _name: None)
+    monkeypatch.chdir(path)
+
+    lines = lane_sweep.after_close(repo.main, "app-25", ME)
+
+    assert lines == [
+        "lane sweep: keep harness/k5 (merged, record app-25): this command runs inside it"
+    ]
+    assert path.exists()
+
+
+def test_a_failure_on_one_lane_still_reports_the_lanes_already_removed(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    repo = make_repo(tmp_path)
+    for name in ("k6", "k7"):
+        _lane(repo, name, "app-26")
+        repo.land(name)
+    repo.pull()
+    monkeypatch.setattr(lane_sweep, "statuses", Ledger(app_26="closed").read)
+    monkeypatch.setattr(lane_sweep.shutil, "which", lambda _name: None)
+    logged: list[object] = []
+
+    def log_once(_common: object, entry: object) -> None:
+        if logged:
+            raise OSError("disk full")
+        logged.append(entry)
+
+    monkeypatch.setattr(lane_sweep.removal_log, "write", log_once)
+
+    lines = lane_sweep.after_close(repo.main, "app-26", ME)
+
+    assert lines[0] == "lane sweep: removed harness/k6 (merged, record app-26)"
+    assert lines[1] == "lane sweep: failed harness/k7 (merged, record app-26): disk full"
+
+
+def test_a_loop_close_prints_what_the_sweep_did(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    ctx = loop._Ctx(tmp_path, "i", _state("build"), CONFIG, loop.Inputs(execution="worker"))
+    monkeypatch.setattr(loop, "_write", lambda *_a, **_k: None)
+    monkeypatch.setattr(
+        lane_sweep, "after_close", lambda *_a: ["lane sweep: removed harness/i (merged)"]
+    )
+
+    assert loop._close_record(ctx, "i", "shipped") is None
+
+    assert "lane sweep: removed harness/i (merged)" in capsys.readouterr().err

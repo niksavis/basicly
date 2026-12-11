@@ -64,7 +64,7 @@ class Scope:
     statuses: dict[str, str] | None
     now: datetime
     live: dict[Path, str]
-    cwd: Path
+    held: tuple[Path, ...]
 
 
 def statuses(main: Path) -> dict[str, str]:
@@ -207,7 +207,7 @@ def guard(verdict: Verdict, scope: Scope, lane: Path | None) -> Verdict:
     holds = scope.live.get(lane.resolve(), "") or own_cleanup.clean(lane)
     if lane.resolve() == scope.main.resolve():
         holds = "it is the main checkout"
-    if scope.cwd.resolve().is_relative_to(lane.resolve()):
+    if any(path.resolve().is_relative_to(lane.resolve()) for path in scope.held):
         holds = "this command runs inside it"
     return replace(verdict, action=KEEP, reason=holds) if holds else verdict
 
@@ -254,7 +254,7 @@ class Options:
     merged_heads: MergedHeads | None = gh_merged_heads
     now: datetime | None = None
     record: str = ""
-    cwd: Path | None = None
+    held: tuple[Path, ...] = ()
 
 
 def _scope(main: Path, environ: Mapping[str, str], options: Options, ref: str) -> Scope:
@@ -269,7 +269,7 @@ def _scope(main: Path, environ: Mapping[str, str], options: Options, ref: str) -
         found,
         options.now or datetime.now(UTC),
         own_cleanup.live_sessions(main, environ),
-        options.cwd or Path.cwd(),
+        options.held or (Path.cwd(),),
     )
 
 
@@ -290,7 +290,10 @@ def sweep(main: Path, environ: Mapping[str, str], options: Options | None = None
         if verdict.action in DONE and options.dry_run:
             verdict = replace(verdict, action=f"would-{verdict.action}")
         elif verdict.action in DONE:
-            verdict = act(scope, verdict, lane, environ, options.comment)
+            try:
+                verdict = act(scope, verdict, lane, environ, options.comment)
+            except READ_FAILURES as exc:
+                verdict = replace(verdict, action=FAILED, reason=str(exc))
         verdicts.append(verdict)
     if not options.dry_run and not options.record:
         lane_bundle.stale(main, removal_log.remover(COMMAND, environ))
@@ -302,7 +305,11 @@ def after_close(cwd: Path, record: str, environ: Mapping[str, str]) -> list[str]
         main = main_checkout(cwd)
         heads = gh_merged_heads if shutil.which("gh") else None
         options = Options(
-            records=statuses, comment=comment, merged_heads=heads, record=record, cwd=cwd
+            records=statuses,
+            comment=comment,
+            merged_heads=heads,
+            record=record,
+            held=(cwd, Path.cwd()),
         )
         verdicts = sweep(main, environ, options)
     except READ_FAILURES as exc:
