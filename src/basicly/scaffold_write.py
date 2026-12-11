@@ -155,12 +155,20 @@ def write_scaffold(one: Scaffold, *, force: bool, dry_run: bool = False) -> bool
     return True
 
 
+def is_own(repo_root: Path, label: str) -> bool:
+    path = repo_root / label
+    if not path.is_file():
+        return False
+    existing = path.read_text(encoding="utf-8", errors="replace")
+    return _digest(existing) == recorded(record_path(repo_root)).get(label)
+
+
 def refresh_own(
     repo_root: Path, label: str, content: str, *, create: bool, dry_run: bool = False
 ) -> None:
     path, record = repo_root / label, record_path(repo_root)
     existing = path.read_text(encoding="utf-8", errors="replace") if path.is_file() else None
-    own = create if existing is None else _digest(existing) == recorded(record).get(label)
+    own = create if existing is None else is_own(repo_root, label)
     if dry_run or not own or existing == content:
         return
     path.write_text(content, encoding="utf-8")

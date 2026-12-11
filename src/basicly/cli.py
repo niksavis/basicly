@@ -522,6 +522,7 @@ def cmd_check(_args: argparse.Namespace) -> int:
     ]
     sys.stderr.write("".join(f"{problem}\n" for problem in workflow_problems))
     paths = load_project_paths(repo_root)
+    _report_markdown_ignores(repo_root, paths)
     if verify_hook_lint.refused(repo_root) or _report_provenance_notes(repo_root, paths):
         return 1
     fragments, targets = _load_context(repo_root, paths)
@@ -1756,6 +1757,11 @@ def cmd_install(args: argparse.Namespace) -> int:
         return _install(args)
 
 
+def _report_markdown_ignores(repo_root: Path, paths: ProjectPaths) -> None:
+    if not scaffold_write.is_own(repo_root, markdownlint.CONFIG):
+        markdownlint.report_missing_ignores(repo_root, paths.core_root, paths.manifest_path)
+
+
 def _write_markdown_config(
     repo_root: Path, paths: ProjectPaths, *, create: bool, dry_run: bool
 ) -> None:
@@ -1832,6 +1838,7 @@ def _install(args: argparse.Namespace) -> int:
             print(f"basicly install: {step} failed (exit {rc})", file=sys.stderr)
             return rc
     _write_markdown_config(repo_root, paths, create=unconfigured, dry_run=False)
+    _report_markdown_ignores(repo_root, paths)
 
     ui.say(
         "\nbasicly install complete: repo converged. Re-run the same command to upgrade.",

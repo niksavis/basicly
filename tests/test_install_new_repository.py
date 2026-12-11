@@ -114,3 +114,52 @@ def test_an_interrupted_first_install_completes_on_the_next_run(
     later = json.loads((repo / ".markdownlint-cli2.jsonc").read_text("utf-8"))["ignores"]
     assert ".claude/skills/cli-tools/**" in set(later) - set(first)
     assert ".claude/agents/mine.md" not in later
+    settings = repo / "basicly.toml"
+    settings.write_text(
+        settings.read_text("utf-8") + "\n[orchestration]\nenabled = true\n", "utf-8"
+    )
+    assert run_basicly_consumer(repo, "agents-build").returncode == 0
+    assert (repo / ".claude/agents/orchestrator.md").is_file()
+    assert "does not ignore" not in run_basicly_consumer(repo, "check").stdout
+
+
+def test_install_and_check_name_the_ignores_that_an_own_markdownlint_config_lacks(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setenv("BASICLY_TRACKER_STATE", str(tmp_path / "state"))
+    repo = tmp_path / "repo"
+    _run(["git", "init", "-q", str(repo)], tmp_path, env=_environment())
+    copy_locked_markdownlint_runtime(repo)
+    (repo / "package.json").write_text("{}\n", encoding="utf-8")
+    config = repo / ".markdownlint-cli2.jsonc"
+    owned = '{"globs": ["README.md", "AGENTS.md"]}\n'
+    config.write_text(owned, encoding="utf-8")
+
+    def named(command: str) -> list[str]:
+        done = run_basicly_consumer(repo, command)
+        assert done.returncode == 0, done.stdout + done.stderr
+        return re.findall(r'(?m)^  "(.+)",$', done.stdout)
+
+    def configured(settings: dict[str, object]) -> list[str]:
+        config.write_text(json.dumps(settings), encoding="utf-8")
+        return named("check")
+
+    installed = named("install")
+
+    assert {".basicly/core/**", ".claude/skills/cli-tools/**", "AGENTS.md"} <= set(installed)
+    assert config.read_text(encoding="utf-8") == owned
+    assert named("check") == installed
+    assert configured({"ignores": installed[1:]}) == installed[:1]
+    broad = [".claude/**", ".agents/**", ".github/", ".basicly/**", "AGENTS.md"]
+    assert configured({"ignores": broad}) == []
+    assert configured({"config": {"MD013": False}}) == []
+    assert configured({"ignores": [*installed, "node_modules/**"]}) == []
+    _run(
+        ["node", "node_modules/markdownlint-cli2/markdownlint-cli2-bin.mjs", "**/*.md"],
+        repo,
+        env=_environment(),
+    )
+    config.unlink()
+    package = repo / "package.json"
+    package.write_text(json.dumps({"markdownlint-cli2": {"ignores": installed[1:]}}), "utf-8")
+    assert named("check") == installed[:1]
