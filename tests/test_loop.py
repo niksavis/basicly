@@ -12,6 +12,7 @@ from basicly import (
     decisions,
     decompose,
     dispatch_brief,
+    lane_sweep,
     loop,
     loop_state,
     merge,
@@ -2960,3 +2961,18 @@ def test_a_dispatch_that_failed_still_records_the_scope_it_was_sized_on(
 
     assert recorded["scope_tokens"] == 9_000
     assert recorded["forecast_tokens"] == 21_000
+
+
+def test_a_loop_close_sweeps_the_lanes_of_the_closed_record(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    ctx = loop._Ctx(tmp_path, "i", _state("build"), CONFIG, loop.Inputs(execution="worker"))
+    swept: list[str] = []
+    monkeypatch.setattr(loop, "_write", lambda *_a, **_k: None)
+    monkeypatch.setattr(
+        lane_sweep, "after_close", lambda _root, record, _env: swept.append(record) or []
+    )
+
+    assert loop._close_record(ctx, "i", "shipped") is None
+
+    assert swept == ["i"]

@@ -2,10 +2,11 @@ from __future__ import annotations
 
 import contextlib
 import json
+import os
 from pathlib import Path
 from typing import TYPE_CHECKING
 
-from . import cleanup_registry, own_cleanup, removal_log, tracker, tracker_argv, ui
+from . import cleanup_registry, lane_sweep, own_cleanup, removal_log, tracker, tracker_argv, ui
 
 if TYPE_CHECKING:
     import argparse
@@ -44,6 +45,7 @@ def _record(argv: list[str]) -> int:
             ui.say(f"  and {receipt.replayed} fact(s) the ledger already held")
         if argv[0] == "close":
             _cleanup_after_close()
+            _sweep_after_close(argv[1:2])
         return 0
     ui.say(f"already recorded, so nothing was appended: {' '.join(argv)}")
     ui.say("  the ledger already holds this exact event; the record still reads as it did")
@@ -63,6 +65,18 @@ def _cleanup_after_close() -> None:
         done = own_cleanup.closed_records(cwd)
         remover = removal_log.remover(CLOSE_COMMAND)
         for line in cleanup_registry.prune(common, done, lambda _name: LANE_WAITS, remover=remover):
+            ui.say(line)
+
+
+def _sweep_after_close(named: list[str]) -> None:
+    try:
+        common = cleanup_registry.common_dir(Path.cwd())
+    except RuntimeError, ValueError, OSError:
+        return
+    if common is None:
+        return
+    for record in named:
+        for line in lane_sweep.after_close(Path.cwd(), record, os.environ):
             ui.say(line)
 
 

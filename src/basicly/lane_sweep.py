@@ -9,7 +9,7 @@ from datetime import UTC, datetime
 from pathlib import Path
 
 from . import lane_bundle, lane_meta, lane_owner, own_cleanup, removal_log, tracker, worktree
-from .checkout import git, git_common_dir, run
+from .checkout import git, git_common_dir, main_checkout, run
 
 PREFIX = "lane sweep"
 COMMAND = "basicly worktree prune"
@@ -177,6 +177,12 @@ def classify(
     return _squashed(_owned(scope, base, meta, merged, status), scope, merged_heads)
 
 
+def _owner(branch: str, meta: lane_meta.LaneMeta | None, scope: Scope) -> str:
+    if meta is not None:
+        return meta.record
+    return record_from_name(branch.removeprefix(worktree.BRANCH_PREFIX), scope.statuses or {})
+
+
 def gate(
     verdict: Verdict, meta: lane_meta.LaneMeta | None, scope: Scope, approve: Collection[str]
 ) -> Verdict:
@@ -198,6 +204,8 @@ def guard(verdict: Verdict, scope: Scope, lane: Path | None) -> Verdict:
     holds = scope.live.get(lane.resolve(), "") or own_cleanup.clean(lane)
     if lane.resolve() == scope.main.resolve():
         holds = "it is the main checkout"
+    if Path.cwd().resolve().is_relative_to(lane.resolve()):
+        holds = "this command runs inside it"
     return replace(verdict, action=KEEP, reason=holds) if holds else verdict
 
 
@@ -239,6 +247,7 @@ class Options:
     comment: Comment = comment
     merged_heads: MergedHeads | None = gh_merged_heads
     now: datetime | None = None
+    record: str = ""
 
 
 def _scope(main: Path, environ: Mapping[str, str], options: Options, ref: str) -> Scope:
@@ -265,6 +274,8 @@ def sweep(main: Path, environ: Mapping[str, str], options: Options | None = None
     verdicts = []
     for branch, head, lane in lane_bundle.branches(main):
         meta = lane_meta.read(main, branch)
+        if options.record and _owner(branch, meta, scope) != options.record:
+            continue
         verdict = classify(scope, branch, head, meta, options.merged_heads)
         verdict = guard(gate(verdict, meta, scope, options.approve), scope, lane)
         verdict = replace(verdict, lane=str(lane) if lane else "")
@@ -273,9 +284,19 @@ def sweep(main: Path, environ: Mapping[str, str], options: Options | None = None
         elif verdict.action in DONE:
             verdict = act(scope, verdict, lane, environ, options.comment)
         verdicts.append(verdict)
-    if not options.dry_run:
+    if not options.dry_run and not options.record:
         lane_bundle.stale(main, removal_log.remover(COMMAND, environ))
     return verdicts
+
+
+def after_close(cwd: Path, record: str, environ: Mapping[str, str]) -> list[str]:
+    try:
+        main = main_checkout(cwd)
+        options = Options(records=statuses, comment=comment, merged_heads=None, record=record)
+        verdicts = sweep(main, environ, options)
+    except READ_FAILURES as exc:
+        return [f"{PREFIX}: kept the lanes of {record}: {exc}"]
+    return [verdict.line() for verdict in verdicts if verdict.branch]
 
 
 def report(main: Path, environ: Mapping[str, str], options: Options, json_out: bool) -> int:
