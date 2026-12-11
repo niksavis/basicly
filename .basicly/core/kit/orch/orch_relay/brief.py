@@ -5,7 +5,11 @@ from dataclasses import dataclass
 
 from orch_state.goal_gate import DAILY as EXEMPT_DAILY
 
-LIMIT = 20_000
+LIMIT = 30_000
+STANDING_MAX = 10_000
+STANDING_FILE = ".basicly-local/orchestrator/memory.md"
+STANDING_HEADING = "## Principal's standing instructions"
+NO_STANDING = f"none found in {STANDING_FILE}"
 NOTE_MAX = 1_500
 HANDOVER_MAX = 8_000
 HANDOVER = "[handover"
@@ -17,6 +21,7 @@ NO_SESSIONS = "no session has written its state yet"
 class Today:
     goals: Sequence[str] = ()
     exempt: Sequence[str] = ()
+    standing: str = ""
 
 
 NOTHING_TODAY = Today()
@@ -30,6 +35,19 @@ class Note:
 
 def notes(found: Sequence[dict[str, object]]) -> list[Note]:
     return [Note(str(note.get("at", "")), str(note.get("text", ""))) for note in found]
+
+
+def standing(text: str) -> str:
+    lines = text.splitlines()
+    start = next((n for n, line in enumerate(lines) if line.startswith(STANDING_HEADING)), None)
+    if start is None:
+        return ""
+    stop = next((n for n in range(start + 1, len(lines)) if lines[n].startswith("## ")), len(lines))
+    section = "\n".join(lines[start:stop]).strip()
+    if len(section.encode("utf-8")) <= STANDING_MAX:
+        return section
+    kept = section.encode("utf-8")[:STANDING_MAX].decode("utf-8", "ignore")
+    return f"{kept}\n... rest: read {STANDING_FILE}"
 
 
 def _cut(text: str, room: int) -> str:
@@ -57,6 +75,9 @@ def render(
     later = list(found[start + 1 :]) if start is not None else list(found)
     owner = [note for note in later if note.text.startswith(OWNER)]
     head = [
+        "standing instructions:",
+        today.standing or NO_STANDING,
+        "",
         f"record: {record}",
         "",
         "handover:",

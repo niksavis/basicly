@@ -57,3 +57,45 @@ def test_the_goals_of_today_stand_before_the_owner_items() -> None:
 
     assert "goals of today (1):\n- proj: ship it" in shown
     assert shown.index("goals of today") < shown.index("owner items (0):")
+
+
+MEMORY = """# memory
+
+## Lessons
+- not standing
+
+## Principal's standing instructions for the test (permanent)
+- rule one
+- rule two
+
+## Later section
+- not standing either
+"""
+
+
+def test_the_standing_instructions_print_first_and_stop_at_the_next_heading() -> None:
+    rules = brief.standing(MEMORY)
+
+    shown = brief.render("dev-x", _notes("[handover] goal"), [], today=brief.Today(standing=rules))
+
+    assert shown.startswith("standing instructions:\n## Principal's standing instructions")
+    assert "rule two" in shown
+    assert "not standing" not in shown
+    assert shown.index("rule two") < shown.index("record: dev-x") < shown.index("handover:")
+
+
+def test_a_memory_without_the_section_says_none_found() -> None:
+    assert brief.standing("# memory\n\n## Lessons\n- x\n") == ""
+
+    shown = brief.render("dev-x", _notes("[handover] goal"), [])
+
+    assert "standing instructions:\nnone found in .basicly-local/orchestrator/memory.md" in shown
+
+
+def test_a_long_section_is_cut_and_names_the_file() -> None:
+    long = "## Principal's standing instructions\n" + "- rule\n" * 3_000
+
+    rules = brief.standing(long)
+
+    assert len(rules.encode("utf-8")) <= brief.STANDING_MAX + 100
+    assert rules.endswith("... rest: read .basicly-local/orchestrator/memory.md")
