@@ -125,4 +125,31 @@ def test_a_line_that_is_not_an_event_is_refused_by_file_line_and_fsck(
     with pytest.raises(ValueError, match="fsck") as refused:
         kit.read_ledger(tmp_path)
 
-    assert f"{log.name}:2" in str(refused.value)
+    assert str(refused.value) == _unreadable(log.name, f"fsck {tmp_path.as_posix()}")
+
+
+def _unreadable(log: str, command: str) -> str:
+    return (
+        f"the ledger holds 1 line(s) that are not events ({log}:2), so its records cannot be "
+        f"read whole; run `{command}` to see each line, then restore the file from git or "
+        "remove the merge-conflict lines"
+    )
+
+
+def test_an_unreadable_ledger_names_the_configured_vault_in_its_fsck_command(
+    tmp_path: Path, work_repo: Path
+) -> None:
+    ledger = tmp_path / "ledger"
+    kit = _one_relation_stated_twice(ledger, work_repo)
+    log = next(ledger.glob("*.jsonl"))
+    lines = log.read_text(encoding="utf-8").splitlines(keepends=True)
+    log.write_text("".join([lines[0], "<<<<<<< HEAD\n", *lines[1:]]), encoding="utf-8")
+    url = "https://example.com/team/backlog-vault"
+    (tmp_path / ".basicly-tracker.toml").write_text(
+        f'vault = "{url}"\nprefix = "acme"\n', encoding="utf-8"
+    )
+
+    with pytest.raises(ValueError, match="fsck") as refused:
+        kit.read_ledger(ledger)
+
+    assert str(refused.value) == _unreadable(log.name, f"fsck --vault {url}")
