@@ -620,7 +620,7 @@ def test_cli_create_refuses_a_record_that_already_carries_a_binding(
     flipped_tracker.seed(tracked_repo, "wt-2", external_ref=held)
     monkeypatch.chdir(tracked_repo)
 
-    assert cli.main(["worktree", "create", "wt-2"]) == 1
+    assert cli.main(["worktree", "create", "wt-2"]) == 2
 
     assert worktree.load_session("wt-2", tracked_repo) is None
     state = loop_state.read_node_state(tracked_repo, "wt-2")

@@ -35,29 +35,48 @@ def add_parser(worktree_sub: argparse._SubParsersAction) -> None:
     )
 
 
+def _owner_refusal(args: argparse.Namespace, record: dict | None, repo_root: Path) -> str:
+    if record is not None and args.record and args.record != args.name:
+        return (
+            f"{args.name} is a record and --record {args.record} names another one; "
+            f"drop --record, or give the lane a name that is not a record"
+        )
+    if record is None and not args.record:
+        return f"name the record the lane delivers; run: {FIX.format(name=args.name)}"
+    tracked = tracker.has_ledger(repo_root)
+    if args.record and tracked and tracker.read_record(repo_root, args.record) is None:
+        return (
+            f"the tracker holds no record {args.record}; "
+            f"check the id with basicly tracker show {args.record}"
+        )
+    return ""
+
+
+def _refuse(message: str) -> int:
+    print(f"Error: {message}", file=sys.stderr)
+    return 2
+
+
 def cmd_create(args: argparse.Namespace, repo_root: Path) -> int:
     config = load_worktree_config(repo_root)
     record = tracker.read_record(repo_root, args.name)
-    owner = args.record or (args.name if record is not None else "")
-    if not owner:
-        print(
-            f"Error: name the record the lane delivers; run: {FIX.format(name=args.name)}",
-            file=sys.stderr,
-        )
-        return 2
-    meta = lane_meta.make(owner, lane_owner.session_id(os.environ), args.purpose, args.expires)
+    refusal = _owner_refusal(args, record, repo_root)
+    if refusal:
+        return _refuse(refusal)
+    owner = args.record or args.name
+    try:
+        meta = lane_meta.make(owner, lane_owner.session_id(os.environ), args.purpose, args.expires)
+    except SystemExit as exc:
+        return _refuse(str(exc))
     bound = loop_state.parse_worktree_ref(record.get("external_ref")) if record else None
     if bound is not None:
-        print(
-            f"Error: {args.name} is already bound to worktree {bound.name!r} on "
-            f"{bound.branch!r}; land or clean up that lane before provisioning another",
-            file=sys.stderr,
+        return _refuse(
+            f"{args.name} is already bound to worktree {bound.name!r} on "
+            f"{bound.branch!r}; land or clean up that lane before provisioning another"
         )
-        return 1
     refusal = worktree.cap_refusal(config.concurrency, repo_root)
     if refusal:
-        print(f"Error: {refusal}", file=sys.stderr)
-        return 1
+        return _refuse(refusal)
     base = args.base or config.base_branch
     session = worktree.create(args.name, base=base, repo_root=repo_root, meta=meta)
     lane_owner.record(worktree.session_file(session.name, repo_root))

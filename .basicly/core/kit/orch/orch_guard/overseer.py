@@ -343,7 +343,7 @@ def _basicly(args: list[str], here: Path) -> bool:
         named = args[3] == "--record" and RECORD_ID.fullmatch(args[4]) is not None
         return named and LANE_NAME.fullmatch(args[2]) is not None
     if args[:1] == ["worktree"] and len(args) == 3:
-        return args[1] in {"create", "cleanup"} and LANE_NAME.fullmatch(args[2]) is not None
+        return args[1] == "cleanup" and LANE_NAME.fullmatch(args[2]) is not None
     return lane(here) is not None and (args == STAGED or (len(args) == 1 and args[0] in CHECKS))
 
 

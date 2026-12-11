@@ -165,9 +165,7 @@ def create(
         raise SystemExit(f"a worktree named {name!r} already exists; clean it up first")
     start, base_head, left_out = lane_fork.fork_point(name, base, repo_root)
     worktree.parent.mkdir(parents=True, exist_ok=True)
-    git(["worktree", "add", str(worktree), "-b", branch, start], cwd=repo_root)
-    if meta is not None:
-        lane_meta.write(repo_root, branch, meta)
+    _add_with_meta(repo_root, worktree, branch, start, meta)
     session = Session(name, branch, base, base_head, str(worktree), now_iso())
     save_session(session, repo_root)
     try:
@@ -185,6 +183,24 @@ def create(
     for note in notes:
         print(f"  {note}")
     return session
+
+
+def _add_with_meta(
+    repo_root: Path | str | None,
+    worktree: Path,
+    branch: str,
+    start: str,
+    meta: lane_meta.LaneMeta | None,
+) -> None:
+    saved = lane_meta.snapshot(repo_root, branch) if meta is not None else {}
+    try:
+        if meta is not None:
+            lane_meta.write(repo_root, branch, meta)
+        git(["worktree", "add", str(worktree), "-b", branch, start], cwd=repo_root)
+    except Exception:
+        if meta is not None:
+            lane_meta.restore(repo_root, branch, saved)
+        raise
 
 
 def _resolve_worktree(
