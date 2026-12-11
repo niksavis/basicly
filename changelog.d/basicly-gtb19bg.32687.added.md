@@ -1,1 +1,0 @@
-- Session start in Claude Code and Codex now names the first ready task that nobody holds, with the command that claims it and the commit subject form.

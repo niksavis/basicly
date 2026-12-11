@@ -6,12 +6,46 @@ to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## v0.71.3 - 2026-12-11
+
+Delta: v0.71.2..v0.71.3
+
 This patch release moves the Overseer seat guidance to steerly and makes lanes harder to lose. Session start now names the next task to take, and several reports are clearer.
 
 - **Steerly seat.** The orchestration skill and the overseer and orchestrator agents name the steerly seat commands, such as `steerly overseer check` and `steerly seat release --handover` (basicly-9zx1q7a).
 - **Next task at session start.** Session start in Claude Code and Codex names the first ready task that nobody holds, with the command that claims it (basicly-gtb19bg.32687).
 - **Lanes keep their owner.** `orch start` gives each worker its name as `BASICLY_TRACKER_SESSION`, so a restarted worker owns its own lanes (basicly-m7o7mp4). `basicly worktree create` locks each lane against a plain `git worktree remove` (basicly-zpempu8).
 - **Clearer reports.** `basicly worktree prune` reports removed lanes correctly when the removal log write fails (basicly-158ks3x, basicly-waku334). `fsck --vault` names the `fetch --vault` command on a machine without the vault (basicly-bi81emt.18). A ledger with unreadable lines prints one `fsck` command you can run (basicly-7ui8b7z). A verify check that cannot start shows the `uv run` form (basicly-1xkwn5d). The tracker and board clean up their own old unpacked copies (basicly-vajr9uo.1).
+
+### Added
+
+- Session start in Claude Code and Codex now names the first ready task that nobody holds, with the command that claims it and the commit subject form. (basicly-gtb19bg.32687)
+
+### Changed
+
+- The orchestration skill names the steerly seat commands: `steerly overseer check`, `steerly overseer sleep`, `steerly seat release --handover`, `steerly seat stop --request` and the `steerly overseer hook` and `guard`. The Overseer seat now lives in the steerly state folder, so `steerly status` shows it. (basicly-9zx1q7a)
+
+- `orch start` gives a worker its name as `BASICLY_TRACKER_SESSION`, so a new session under the same worker name owns that worker's lanes. It refuses a worker name outside `[A-Za-z0-9][A-Za-z0-9._-]{0,127}`, and a printed start line begins with `env BASICLY_TRACKER_SESSION=NAME`. (basicly-m7o7mp4)
+
+- The single-file tracker and board now remove their own old unpacked copies from `basicly-kits` in your cache folder when they unpack a new version. A copy used in the last 24 hours stays. (basicly-vajr9uo.1)
+
+- `basicly worktree create` now locks each lane (needs git 2.33), so a plain `git worktree remove` refuses it. `worktree cleanup` and the prune commands lift only the lock that basicly set. To remove a lane by hand, run `git worktree unlock PATH`, then `git worktree remove PATH`. (basicly-zpempu8)
+
+### Fixed
+
+- `basicly worktree prune` no longer stops without printing its results when the removal log write for a stale session fails. It names the session and branch so you can add the log entry by hand, and exits 1. (basicly-158ks3x)
+
+- When a `basicly verify` check cannot start its command and the repository has a `.venv`, the failure now shows the same command with `uv run` in front. (basicly-1xkwn5d)
+
+- The error for a ledger with unreadable lines now prints one `fsck` command you can run: with your configured vault address, or with the local ledger folder when no vault is configured. (basicly-7ui8b7z)
+
+- `fsck --vault` on a machine with no copy of that vault now says so and prints the `fetch --vault` command to run, instead of a Python trace that blamed a missing git. (basicly-bi81emt.18)
+
+- `basicly worktree prune` no longer says a removed lane failed when only the removal log write fails. It reads removed, names the lane, head commit and bundle so you can add the log entry by hand, and prune still exits 1. (basicly-waku334)
+
+### Platform checks
+
+- macOS passed on the older commit 271907109a5a, not on the release commit c105957cb99b (<https://github.com/niksavis/basicly/actions/runs/48809428451>)
 
 ## v0.71.2 - 2026-12-11
 

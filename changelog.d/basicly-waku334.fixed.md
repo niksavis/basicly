@@ -1,1 +1,0 @@
-- `basicly worktree prune` no longer says a removed lane failed when only the removal log write fails. It reads removed, names the lane, head commit and bundle so you can add the log entry by hand, and prune still exits 1.
