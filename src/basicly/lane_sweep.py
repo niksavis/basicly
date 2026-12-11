@@ -20,6 +20,7 @@ BUNDLE = "bundle-remove"
 KEEP = "keep"
 REPORT = "report"
 DONE = {REMOVE: "removed", BUNDLE: "bundled and removed"}
+READ_FAILURES = (OSError, ValueError, RuntimeError, KeyError, subprocess.SubprocessError)
 
 type Statuses = Callable[[Path], dict[str, str]]
 type MergedHeads = Callable[[Path, str], list[str] | None]
@@ -243,7 +244,7 @@ class Options:
 def _scope(main: Path, environ: Mapping[str, str], options: Options, ref: str) -> Scope:
     try:
         found: dict[str, str] | None = options.records(main)
-    except Exception:  # noqa: BLE001
+    except READ_FAILURES:
         found = None
     return Scope(
         main,
