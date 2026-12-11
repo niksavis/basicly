@@ -31,8 +31,8 @@ RETIRED = tuple(family.marker for family in gate.FROZEN if family.retired is not
 
 
 def _doc(
-    declared: str = "eleven",
-    retired: str = "one",
+    declared: str = "ten",
+    retired: str = "two",
     roster: tuple[str, ...] | None = None,
 ) -> str:
     named = ", ".join(f"`{marker}`" for marker in (roster or tuple(f.marker for f in gate.FROZEN)))
@@ -178,8 +178,8 @@ def test_a_stated_count_the_tree_refutes_is_refused(
     code, _, err = _run(_repo(tmp_path, doc=_doc(declared="twelve")), capsys)
 
     assert code == 1
-    assert "states 'twelve' declared families and the tree has eleven" in err
-    assert "correct it to **eleven**" in err
+    assert "states 'twelve' declared families and the tree has ten" in err
+    assert "correct it to **ten**" in err
 
 
 def test_a_document_naming_a_non_family_is_refused(
@@ -221,11 +221,12 @@ def test_the_retired_family_has_rows_and_no_producer_in_this_repository() -> Non
     declared = gate.declared_families(REPO_ROOT)
     census = gate.logged_families(REPO_ROOT)
 
-    assert RETIRED == ("[harness-overrun]",)
+    assert RETIRED == ("[harness-info]", "[harness-overrun]")
     assert "[harness-overrun]" not in declared
+    assert "[harness-info]" not in declared
     assert census.rows["[harness-overrun]"] > 0
     assert len(declared) == len(LIVE)
-    assert (len(LIVE), len(RETIRED)) == (11, 1)
+    assert (len(LIVE), len(RETIRED)) == (10, 2)
 
 
 @pytest.mark.live_ledger
