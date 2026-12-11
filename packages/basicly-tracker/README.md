@@ -127,7 +127,7 @@ git commit -m "fix: make the clock test stable (clock-9r6z)"
 | State | You run | Exit | Message | Next |
 | --- | --- | --- | --- | --- |
 | No ledger yet | `basicly-tracker ready .basicly/ledger` | 1 | `.basicly/ledger is not a ledger directory` | `basicly-tracker init --scope project` |
-| No git repository | `basicly-tracker init --scope project` | 1 | `cannot resolve the effective Git hooks directory` | `git init`, then `init` again. The failed run already added lines to `.gitattributes` and `.gitignore`, and they can stay |
+| No git repository | `basicly-tracker init --scope project` | 1 | `so nothing was written` | `git init`, then `basicly-tracker init --scope project` |
 | First run | `basicly-tracker init --scope project` | 0 | `created the ledger .basicly/ledger` | `basicly-tracker create` |
 | Second run | `basicly-tracker init --scope project` | 0 | `pinned the ledger to tracker` | Nothing, the records stay |
 | Clone of a repository with a ledger | `basicly-tracker init --scope project` | 0 | `commit-msg now refuses a code commit` | `basicly-tracker ready .basicly/ledger` |
