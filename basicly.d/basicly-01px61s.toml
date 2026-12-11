@@ -1,0 +1,15 @@
+[[verify.checks]]
+name = "invariants-push"
+command = ["uv", "run", "python", ".scripts/check_invariants.py"]
+modes = ["full"]
+push = true
+inputs = [
+    "src/basicly/*.py",
+    ".basicly/core/hooks/**",
+    ".basicly/core/agents/**",
+    ".basicly/core/kit/orch/orch_lessons/**",
+    "docs/**/*.md",
+    "basicly.toml",
+    "basicly.d/*.toml",
+    ".scripts/check_invariants.py",
+]

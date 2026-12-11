@@ -1,19 +1,16 @@
 from __future__ import annotations
 
 import json
-import re
 from pathlib import Path
 
 import pytest
+
+from tests.invariant_script import invariants
 
 REPO = Path(__file__).resolve().parent.parent
 RULESET = REPO / ".basicly" / "core" / "kit" / "orch" / "orch_lessons" / "ruleset.json"
 DATA = json.loads(RULESET.read_text(encoding="utf-8"))
 RULES = DATA["rules"]
-
-
-def flat(text: str) -> str:
-    return re.sub(r"\s+", " ", text)
 
 
 def test_each_rule_has_one_id_a_source_and_a_known_place() -> None:
@@ -32,8 +29,8 @@ def test_each_rule_has_one_id_a_source_and_a_known_place() -> None:
     "rule", [rule for rule in RULES if rule["place"] != "local"], ids=lambda rule: rule["id"]
 )
 def test_each_kit_rule_is_present_in_its_kit_place(rule: dict[str, str]) -> None:
-    text = flat((REPO / rule["file"]).read_text(encoding="utf-8"))
-    assert flat(rule["anchor"]) in text, f"{rule['id']} lost its place in {rule['file']}"
+    lost = [one for one in invariants.ruleset_places(REPO) if one.startswith(f"{rule['id']} ")]
+    assert lost == []
 
 
 def test_the_core_split_replaces_the_quiet_window() -> None:
