@@ -232,6 +232,7 @@ def guard(verdict: Verdict, scope: Scope, lane: Path | None) -> Verdict:
 def act(
     scope: Scope, verdict: Verdict, lane: Path | None, environ: Mapping[str, str], note: Comment
 ) -> Verdict:
+    bundle = "none"
     if verdict.action == BUNDLE:
         try:
             where, since = lane_bundle.write(scope.main, verdict.branch, verdict.head, scope.ref)
@@ -242,24 +243,30 @@ def act(
                 f"restore needs a clone that holds {since}"
             )
             note(scope.main, verdict.record, text)
+            bundle = str(where)
         except (*READ_FAILURES, tracker.TrackerWriteRefusedError) as exc:
             return replace(verdict, action=FAILED, reason=str(exc))
     held = lane_bundle.drop(scope.main, verdict.branch, verdict.head, lane)
     if held:
         return replace(verdict, action=FAILED, reason=held)
     lane_bundle.forget(scope.main, verdict.branch)
-    removal_log.write(
-        git_common_dir(scope.main),
-        removal_log.Removal(
-            "worktree" if lane else "branch",
-            removal_log.relative(lane, scope.main) if lane else verdict.branch,
-            branch=verdict.branch,
-            commit=verdict.head,
-            remover=removal_log.remover(COMMAND, environ),
-            branch_deleted=True,
-        ),
-    )
-    return replace(verdict, action=DONE[verdict.action])
+    done = replace(verdict, action=DONE[verdict.action])
+    try:
+        removal_log.write(
+            git_common_dir(scope.main),
+            removal_log.Removal(
+                "worktree" if lane else "branch",
+                removal_log.relative(lane, scope.main) if lane else verdict.branch,
+                branch=verdict.branch,
+                commit=verdict.head,
+                remover=removal_log.remover(COMMAND, environ),
+                branch_deleted=True,
+            ),
+        )
+    except READ_FAILURES as exc:
+        missed = removal_log.missed(exc, lane, verdict.head, bundle)
+        return replace(done, reason="; ".join(filter(None, (done.reason, missed))))
+    return done
 
 
 @dataclass(frozen=True)
@@ -346,4 +353,7 @@ def report(main: Path, environ: Mapping[str, str], options: Options, json_out: b
         print(f"{PREFIX}: dry run, nothing changed", file=sys.stderr)
     if failed:
         print(f"{PREFIX}: {failed} action(s) did not complete", file=sys.stderr)
-    return 1 if failed else 0
+    unlogged = sum(removal_log.MISSED in v.reason for v in verdicts)
+    if unlogged:
+        print(f"{PREFIX}: {unlogged} removal(s) are missing from the removal log", file=sys.stderr)
+    return 1 if failed or unlogged else 0
