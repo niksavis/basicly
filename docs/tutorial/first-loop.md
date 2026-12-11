@@ -4,7 +4,7 @@ This is a walkthrough, not a reference. Follow it top to bottom on a **scratch
 git repo** and you will end with one unit of work filed, built in its own
 worktree, merged, and closed by the harness — one sitting, no agent spend.
 Every command and quoted output below was checked against a fresh repo using
-basicly 0.71.2 from a locally built release wheel in a non-interactive shell. Bead ids, commit hashes and paths are normalized
+basicly 0.71.3 from a locally built release wheel in a non-interactive shell. Bead ids, commit hashes and paths are normalized
 for readability. `...` marks omitted output.
 
 When you want to look something up rather than learn the shape, stop here and

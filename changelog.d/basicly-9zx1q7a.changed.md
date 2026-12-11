@@ -1,1 +1,0 @@
-- The orchestration skill names the steerly seat commands: `steerly overseer check`, `steerly overseer sleep`, `steerly seat release --handover`, `steerly seat stop --request` and the `steerly overseer hook` and `guard`. The Overseer seat now lives in the steerly state folder, so `steerly status` shows it.

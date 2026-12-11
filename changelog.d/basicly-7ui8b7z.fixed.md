@@ -1,1 +1,0 @@
-- The error for a ledger with unreadable lines now prints one `fsck` command you can run: with your configured vault address, or with the local ledger folder when no vault is configured.

@@ -1,1 +1,0 @@
-- `fsck --vault` on a machine with no copy of that vault now says so and prints the `fetch --vault` command to run, instead of a Python trace that blamed a missing git.

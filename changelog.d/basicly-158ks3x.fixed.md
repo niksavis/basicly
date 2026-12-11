@@ -1,1 +1,0 @@
-- `basicly worktree prune` no longer stops without printing its results when the removal log write for a stale session fails. It names the session and branch so you can add the log entry by hand, and exits 1.
