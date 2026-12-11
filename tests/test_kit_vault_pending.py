@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import shutil
 import subprocess
 import sys
 import time
@@ -56,6 +57,32 @@ def test_a_warm_pending_view_skips_the_projection_and_any_file_change_rebuilds_i
         stream.write("{}\n")
     vault_pending.present(reader, WANT, clock=time.time)
     assert _key(folder) != second
+
+
+def test_a_kit_change_rebuilds_both_views_and_an_unchanged_kit_reuses_them(
+    tmp_path: Path, bare: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    store = vault_pending.vault_view.ready_store
+    kit = tmp_path / "kit"
+    shutil.copytree(Path(str(vault_pending.__file__)).parent, kit)
+    monkeypatch.setattr(store, "_HERE", kit)
+    monkeypatch.setattr(store, "_CODE", [])
+    _push(tmp_path, bare, "m1", _carry(_record("acme-a1")))
+    reader, _state = _machine(tmp_path, bare, "reader")
+    folder = vault_pending.present(reader, WANT, clock=time.time)
+    view = vault_pending.vault_view.view_folder(reader, WANT) / vault_pending.vault_view.KEY_NAME
+    first = _key(folder), view.read_text(encoding="utf-8")
+    calls = _counted(monkeypatch)
+
+    vault_pending.present(reader, WANT, clock=time.time)
+    assert calls == [] and (_key(folder), view.read_text(encoding="utf-8")) == first
+
+    with (kit / "vault_view.py").open("a", encoding="utf-8") as stream:
+        stream.write("\n")
+    store._CODE.clear()
+    vault_pending.present(reader, WANT, clock=time.time)
+    assert calls == [1]
+    assert _key(folder) != first[0] and view.read_text(encoding="utf-8") != first[1]
 
 
 EVENTS_PY = Path(str(vault_pending.__file__)).with_name("events.py")
