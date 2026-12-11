@@ -42,7 +42,7 @@ def test_a_bundle_names_its_folder_relative_to_the_parent_and_holds_the_head(
 
     where, since = lane_bundle.write(repo.main, "harness/kept", head, BASE)
 
-    assert where == f"proj.worktrees/.bundles/harness__kept-{head[:12]}.bundle"
+    assert where == f"proj.worktrees/.bundles/harness__kept-{head[:12]}-on-{since[:12]}.bundle"
     assert f"{head} refs/heads/harness/kept" in lane_bundle.bundle_heads(
         repo.main, tmp_path / where
     )
@@ -69,17 +69,21 @@ def test_a_bundle_of_the_same_name_is_replaced_only_by_a_verified_one(
     repo = make_repo(tmp_path)
     repo.lane("again")
     head = git(repo.main, "rev-parse", "harness/again")
+    since = git(repo.main, "rev-parse", "origin/main")
     folder = tmp_path / "proj.worktrees" / ".bundles"
     folder.mkdir(parents=True)
-    old = folder / f"harness__again-{head[:12]}.bundle"
+    old = folder / f"harness__again-{head[:12]}-on-{since[:12]}.bundle"
     old.write_bytes(b"old")
+    full = folder / f"harness__again-{head[:12]}.bundle"
+    full.write_bytes(b"full")
 
     monkeypatch.setattr(lane_bundle, "bundle_heads", lambda *_a: "")
     with pytest.raises(RuntimeError, match="does not hold"):
         lane_bundle.write(repo.main, "harness/again", head, BASE)
     assert old.read_bytes() == b"old"
-    assert sorted(path.name for path in folder.iterdir()) == [old.name]
+    assert sorted(path.name for path in folder.iterdir()) == sorted([old.name, full.name])
 
     monkeypatch.undo()
     lane_bundle.write(repo.main, "harness/again", head, BASE)
     assert f"{head} refs/heads/harness/again" in lane_bundle.bundle_heads(repo.main, old)
+    assert full.read_bytes() == b"full"

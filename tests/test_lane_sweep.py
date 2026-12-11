@@ -203,6 +203,21 @@ def test_an_expired_experiment_is_bundled_and_a_live_one_is_kept(tmp_path: Path)
     assert _has_branch(repo, "harness/e2")
 
 
+def test_an_expired_experiment_that_main_holds_is_removed_without_a_bundle(
+    tmp_path: Path,
+) -> None:
+    repo = make_repo(tmp_path)
+    _lane(repo, "e3", "app-7", trial=("2d", NOW - timedelta(days=3)))
+    repo.land("e3")
+    repo.pull()
+
+    found = _one(_sweep(repo, Ledger(app_7="open")), "harness/e3")
+
+    assert (found.kind, found.action) == ("expired", "removed")
+    assert not (repo.main.parent / "proj.worktrees" / ".bundles").exists()
+    assert not _has_branch(repo, "harness/e3")
+
+
 def test_another_sessions_lane_waits_for_approve(tmp_path: Path) -> None:
     repo = make_repo(tmp_path)
     path = _lane(repo, "o1", "app-8", session="someone-else")

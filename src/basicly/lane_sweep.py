@@ -72,7 +72,7 @@ def statuses(main: Path) -> dict[str, str]:
 
 
 def comment(main: Path, record: str, text: str) -> None:
-    tracker.write(main, ["comments", "add", record, text])
+    tracker.add_comment(main, record, text)
 
 
 def gh_merged_heads(main: Path, branch: str) -> list[str] | None:
@@ -134,7 +134,7 @@ def _owned(
 ) -> Verdict:
     if status != "closed":
         if _expired(meta, scope.now):
-            return replace(base, kind="expired", action=BUNDLE)
+            return replace(base, kind="expired", action=REMOVE if merged else BUNDLE)
         return replace(base, kind="open", action=KEEP)
     if merged:
         return replace(base, kind="merged", action=REMOVE)
@@ -210,8 +210,8 @@ def act(
             where, since = lane_bundle.write(scope.main, verdict.branch, verdict.head, scope.ref)
             base = scope.ref.removeprefix("refs/remotes/")
             text = (
-                f"[{PREFIX}] {verdict.branch} at {verdict.head} bundled to {where} before "
-                f"removal; the bundle holds only the commits {base} lacked at {since}, so a "
+                f"[{PREFIX}] {verdict.branch} at {verdict.head} bundled to {where}; removal "
+                f"follows. The bundle holds only the commits {base} lacked at {since}, so a "
                 f"restore needs a clone that holds {since}"
             )
             note(scope.main, verdict.record, text)

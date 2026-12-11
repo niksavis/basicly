@@ -34,13 +34,14 @@ def _make(main: Path, draft: Path, branch: str, head: str, since: str) -> None:
 
 
 def write(main: Path, branch: str, head: str, base: str) -> tuple[str, str]:
-    root = worktree.worktrees_root(main)
-    target = root / FOLDER / f"{branch.replace('/', '__')}-{head[:12]}.bundle"
-    target.parent.mkdir(parents=True, exist_ok=True)
     read = git(["rev-parse", "--verify", "--quiet", f"{base}^{{commit}}"], cwd=main, check=False)
     since = (read.stdout or "").strip()
     if read.returncode != 0 or not since:
         raise RuntimeError(f"cannot read {base} to bundle {branch} against it")
+    root = worktree.worktrees_root(main)
+    name = f"{branch.replace('/', '__')}-{head[:12]}-on-{since[:12]}.bundle"
+    target = root / FOLDER / name
+    target.parent.mkdir(parents=True, exist_ok=True)
     draft = target.with_name(f"{target.name}.tmp")
     try:
         _make(main, draft, branch, head, since)
