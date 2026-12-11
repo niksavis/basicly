@@ -33,6 +33,7 @@ jobs:
           - os: ubuntu-latest
             python: "3.15"
     runs-on: ${{ matrix.os }}
+    continue-on-error: ${{ matrix.os == 'macos-latest' && startsWith(github.ref, 'refs/tags/v') }}
     env:
       UV_PYTHON: ${{ matrix.python }}
     steps:

@@ -1,0 +1,1 @@
+- macOS support is best effort. `basicly release` no longer refuses when the latest macOS compatibility job failed or could not be read. It records the run, its commit and whether that commit is older under `### Platform checks` in the release notes. The tag run keeps the macOS job with `continue-on-error`.

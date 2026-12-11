@@ -9,9 +9,10 @@ from . import gh_cli
 WORKFLOW = Path(".github") / "workflows" / "compatibility.yml"
 SOURCES = (("compatibility.yml", ("schedule", "workflow_dispatch")), ("release.yml", ("push",)))
 LIMIT = "10"
-REMEDY = "run gh workflow run compatibility.yml, wait for it to pass, then release again"
+NOT_CHECKED = "macOS was not checked for this release"
 
 Query = Callable[[list[str]], str | None]
+Older = Callable[[str], bool]
 
 
 def declared(repo_root: Path) -> bool:
@@ -22,7 +23,7 @@ def declared(repo_root: Path) -> bool:
 def _runs(query: Query) -> list[dict] | None:
     found: list[dict] = []
     for workflow, events in SOURCES:
-        fields = "databaseId,event,createdAt,url"
+        fields = "databaseId,event,createdAt,url,headSha"
         listed = query(["run", "list", "--workflow", workflow, "--limit", LIMIT, "--json", fields])
         if listed is None:
             return None
@@ -39,20 +40,37 @@ def _macos_job(query: Query, run: dict) -> dict | None:
     return next((job for job in done if job.get("status") == "completed"), None)
 
 
-def refusal(repo_root: Path, query: Query = gh_cli.run) -> str | None:
+def _age(sha: str, commit: str, older: Older | None) -> str:
+    if not sha or sha == commit:
+        return ""
+    if older is not None and older(sha):
+        return f", older than the release commit {commit[:12]}"
+    return f", not the release commit {commit[:12]}"
+
+
+def note(
+    repo_root: Path, commit: str, query: Query | None = None, older: Older | None = None
+) -> str | None:
     if not declared(repo_root):
         return None
-    runs = _runs(query)
+    ask = query or gh_cli.run
+    runs = _runs(ask)
     if runs is None:
-        return f"cannot read the macOS compatibility runs with gh; {REMEDY}"
+        return f"{NOT_CHECKED}: gh could not read the macOS compatibility runs"
     for run in runs:
-        job = _macos_job(query, run)
+        job = _macos_job(ask, run)
         if job is None:
             continue
         if job.get("conclusion") == "success":
             return None
+        sha = str(run.get("headSha", ""))
         return (
-            f"the latest macOS compatibility job ended {job.get('conclusion')} in "
-            f"{run.get('url')}; {REMEDY}"
+            f"macOS is optional and did not pass: the latest macOS compatibility job ended "
+            f"{job.get('conclusion')} in {run.get('url')} on commit {sha[:12]}"
+            f"{_age(sha, commit, older)}"
         )
-    return f"no completed macOS compatibility job in the last {LIMIT} runs; {REMEDY}"
+    return f"{NOT_CHECKED}: no completed macOS compatibility job in the last {LIMIT} runs"
+
+
+def with_note(lines: list[str], at: int, text: str) -> list[str]:
+    return [*lines[:at], "", "### Platform checks", "", f"- {text}", *lines[at:]]

@@ -1,6 +1,8 @@
 from __future__ import annotations
 
 import json
+import os
+import subprocess
 from pathlib import Path
 
 import pytest
@@ -8,6 +10,7 @@ import pytest
 from basicly import macos_gate
 
 MATRIX = "        os: [ubuntu-latest, windows-latest, macos-latest]\n"
+RELEASE = "f" * 40
 
 
 def _repo(tmp_path: Path, text: str = MATRIX) -> Path:
@@ -26,8 +29,14 @@ def _query(runs: dict[str, list[dict]], jobs: dict[int, list[dict]]) -> macos_ga
     return answer
 
 
-def _run(number: int, event: str, at: str) -> dict:
-    return {"databaseId": number, "event": event, "createdAt": at, "url": f"run/{number}"}
+def _run(number: int, event: str, at: str, sha: str = "a" * 40) -> dict:
+    return {
+        "databaseId": number,
+        "event": event,
+        "createdAt": at,
+        "url": f"run/{number}",
+        "headSha": sha,
+    }
 
 
 def _mac(conclusion: str, status: str = "completed") -> list[dict]:
@@ -37,7 +46,7 @@ def _mac(conclusion: str, status: str = "completed") -> list[dict]:
     ]
 
 
-def test_a_red_latest_macos_run_refuses_the_release_and_names_it(tmp_path: Path) -> None:
+def test_a_red_latest_macos_run_is_a_note_that_names_the_run_and_its_commit(tmp_path: Path) -> None:
     query = _query(
         {
             "compatibility.yml": [_run(2, "schedule", "2026-11-19T03:17:00Z")],
@@ -45,11 +54,12 @@ def test_a_red_latest_macos_run_refuses_the_release_and_names_it(tmp_path: Path)
         },
         {2: _mac("failure"), 1: _mac("success")},
     )
-    reason = macos_gate.refusal(_repo(tmp_path), query)
+    reason = macos_gate.note(_repo(tmp_path), RELEASE, query)
     assert reason is not None
+    assert "did not pass" in reason
     assert "failure" in reason
     assert "run/2" in reason
-    assert "gh workflow run compatibility.yml" in reason
+    assert f"on commit {'a' * 12}" in reason
 
 
 def test_a_green_latest_macos_run_allows_the_release(tmp_path: Path) -> None:
@@ -60,7 +70,7 @@ def test_a_green_latest_macos_run_allows_the_release(tmp_path: Path) -> None:
         },
         {2: _mac("failure"), 3: _mac("success")},
     )
-    assert macos_gate.refusal(_repo(tmp_path), query) is None
+    assert macos_gate.note(_repo(tmp_path), RELEASE, query) is None
 
 
 def test_push_runs_without_macos_and_unfinished_jobs_are_passed_over(tmp_path: Path) -> None:
@@ -75,7 +85,7 @@ def test_push_runs_without_macos_and_unfinished_jobs_are_passed_over(tmp_path: P
         },
         {4: _mac("", status="in_progress"), 2: _mac("cancelled")},
     )
-    reason = macos_gate.refusal(_repo(tmp_path), query)
+    reason = macos_gate.note(_repo(tmp_path), RELEASE, query)
     assert reason is not None
     assert "cancelled" in reason
     assert "run/2" in reason
@@ -83,9 +93,9 @@ def test_push_runs_without_macos_and_unfinished_jobs_are_passed_over(tmp_path: P
 
 @pytest.mark.parametrize(
     ("runs", "expected"),
-    [(None, "cannot read"), ({"compatibility.yml": [], "release.yml": []}, "no completed")],
+    [(None, "could not read"), ({"compatibility.yml": [], "release.yml": []}, "no completed")],
 )
-def test_an_unreadable_or_empty_history_refuses_by_name(
+def test_an_unreadable_or_empty_history_says_macos_was_not_checked(
     tmp_path: Path, runs: dict | None, expected: str
 ) -> None:
     def query(argv: list[str]) -> str | None:
@@ -93,8 +103,9 @@ def test_an_unreadable_or_empty_history_refuses_by_name(
             return None
         return json.dumps(runs[argv[argv.index("--workflow") + 1]])
 
-    reason = macos_gate.refusal(_repo(tmp_path), query)
+    reason = macos_gate.note(_repo(tmp_path), RELEASE, query)
     assert reason is not None
+    assert reason.startswith(macos_gate.NOT_CHECKED)
     assert expected in reason
 
 
@@ -102,5 +113,41 @@ def test_a_repository_without_a_macos_job_is_not_asked(tmp_path: Path) -> None:
     def query(argv: list[str]) -> str | None:
         raise AssertionError(argv)
 
-    assert macos_gate.refusal(tmp_path, query) is None
-    assert macos_gate.refusal(_repo(tmp_path, "        os: [ubuntu-latest]\n"), query) is None
+    assert macos_gate.note(tmp_path, RELEASE, query) is None
+    assert macos_gate.note(_repo(tmp_path, "        os: [ubuntu-latest]\n"), RELEASE, query) is None
+
+
+def _git(cwd: Path, *args: str) -> str:
+    clean = {key: value for key, value in os.environ.items() if not key.startswith("GIT_")}
+    argv = ["git", "-c", "user.name=t", "-c", "user.email=t@example.invalid", *args]
+    done = subprocess.run(argv, cwd=cwd, capture_output=True, text=True, check=True, env=clean)
+    return done.stdout.strip()
+
+
+def test_a_failed_run_on_an_older_commit_says_it_is_older(tmp_path: Path) -> None:
+    repo = _repo(tmp_path)
+    _git(repo, "init", "-q", "-b", "main")
+    _git(repo, "add", ".")
+    _git(repo, "commit", "-q", "-m", "one")
+    tested = _git(repo, "rev-parse", "HEAD")
+    _git(repo, "commit", "-q", "--allow-empty", "-m", "two")
+    release = _git(repo, "rev-parse", "HEAD")
+    query = _query(
+        {
+            "compatibility.yml": [_run(2, "schedule", "2026-11-19T03:17:00Z", tested)],
+            "release.yml": [],
+        },
+        {2: _mac("failure")},
+    )
+
+    def older(sha: str) -> bool:
+        clean = {key: value for key, value in os.environ.items() if not key.startswith("GIT_")}
+        argv = ["git", "merge-base", "--is-ancestor", sha, release]
+        return subprocess.run(argv, cwd=repo, check=False, env=clean).returncode == 0
+
+    reason = macos_gate.note(repo, release, query, older)
+
+    assert reason is not None
+    assert f"on commit {tested[:12]}, older than the release commit {release[:12]}" in reason
+    assert macos_gate.note(repo, tested, query) is not None
+    assert "older" not in str(macos_gate.note(repo, tested, query))
