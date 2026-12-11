@@ -3,7 +3,7 @@ from __future__ import annotations
 import importlib.util
 import json
 import re
-import subprocess
+import subprocess  # nosec B404
 import sys
 import tomllib
 from collections import Counter
@@ -121,7 +121,7 @@ def agent_counts(root: Path) -> list[str]:
 
 
 def input_globs(root: Path) -> list[str]:
-    listed = subprocess.run(
+    listed = subprocess.run(  # nosec B603 B607
         ["git", "-C", str(root), "ls-files", "-z"], capture_output=True, text=True, check=True
     )
     paths = [PurePosixPath(name) for name in listed.stdout.split("\0") if name]
