@@ -1,1 +1,0 @@
-- When the vault commit hook cannot reach the vault, its reply now has an `unreached` field that names the error, such as a git timeout or a folder that another process holds. Before, it said only `reached: false`.

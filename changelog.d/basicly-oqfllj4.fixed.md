@@ -1,1 +1,0 @@
-- `basicly install` and `basicly check` now list the generated paths that your own markdownlint config does not ignore, so MD013 (line length) does not fail on them without notice. basicly does not edit your config.
