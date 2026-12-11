@@ -1,0 +1,1 @@
+- `basicly release` writes the macOS run link in the Platform checks note as an autolink with blank lines around the section, so the cut commit passes the markdownlint hook. Before, every cut with a macOS note failed MD034.
