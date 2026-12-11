@@ -83,13 +83,25 @@ def write(repo_root: Path | str | None, branch: str, meta: LaneMeta) -> None:
             git(["config", key(branch, field.name), value], cwd=repo_root)
 
 
-def read(repo_root: Path | str | None, branch: str) -> LaneMeta | None:
+def snapshot(repo_root: Path | str | None, branch: str) -> dict[str, str]:
     pattern = "^" + re.escape(f"branch.{branch}.{PREFIX}")
     done = git(["config", "--get-regexp", pattern], cwd=repo_root, check=False)
-    found: dict[str, str] = {}
-    for line in done.stdout.splitlines():
-        name, _, value = line.partition(" ")
-        found[name.rsplit(".", 1)[-1].removeprefix(PREFIX)] = value
+    pairs = (line.partition(" ") for line in done.stdout.splitlines())
+    return {name: value for name, _, value in pairs}
+
+
+def restore(repo_root: Path | str | None, branch: str, saved: dict[str, str]) -> None:
+    for name in snapshot(repo_root, branch):
+        git(["config", "--unset-all", name], cwd=repo_root, check=False)
+    for name, value in saved.items():
+        git(["config", name, value], cwd=repo_root)
+
+
+def read(repo_root: Path | str | None, branch: str) -> LaneMeta | None:
+    found = {
+        name.rsplit(".", 1)[-1].removeprefix(PREFIX): value
+        for name, value in snapshot(repo_root, branch).items()
+    }
     if not found.get("record"):
         return None
     return LaneMeta(

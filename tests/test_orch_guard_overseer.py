@@ -121,7 +121,7 @@ def test_the_overseer_only_adds_lines_to_an_existing_test(
     [
         (".", "git -C project log --oneline -5", True),
         (".", "rg -n 'a|b' project | head -5", True),
-        (".", "basicly worktree create overseer-try", True),
+        (".", "basicly worktree create overseer-try", False),
         (".", "basicly worktree create overseer-try --record proj-1", True),
         (".", "basicly worktree create overseer-try --record 'x;y'", False),
         (".", "basicly worktree cleanup overseer-try --record proj-1", False),

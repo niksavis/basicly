@@ -1,0 +1,1 @@
+- `basicly worktree create` refuses a `--record` that the tracker does not hold, and a `--record` that differs from a NAME that is itself a record. It writes the lane metadata before `git worktree add` and restores the earlier keys when the add fails. Every create refusal exits 2.
