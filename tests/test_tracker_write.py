@@ -381,3 +381,16 @@ def test_a_recorded_close_asks_for_the_sweep_of_its_record(
     assert cli.main(["tracker", "write", "--", "close", ROOT, "--reason", "done"]) == 0
 
     assert asked == [[ROOT]]
+
+
+@pytest.mark.usefixtures("repo")
+def test_a_close_with_its_reason_first_still_sweeps_its_record(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    asked: list[list[str]] = []
+    monkeypatch.setattr(tracker, "write", lambda _root, _argv: tracker.WriteReceipt(("closed",), 0))
+    monkeypatch.setattr(tracker_write, "_sweep_after_close", asked.append)
+
+    assert cli.main(["tracker", "write", "--", "close", "--reason", "done", ROOT]) == 0
+
+    assert asked == [[ROOT]]

@@ -6,7 +6,16 @@ import os
 from pathlib import Path
 from typing import TYPE_CHECKING
 
-from . import cleanup_registry, lane_sweep, own_cleanup, removal_log, tracker, tracker_argv, ui
+from . import (
+    cleanup_registry,
+    lane_sweep,
+    own_cleanup,
+    removal_log,
+    tracker,
+    tracker_argv,
+    ui,
+    write_verbs,
+)
 
 if TYPE_CHECKING:
     import argparse
@@ -45,7 +54,9 @@ def _record(argv: list[str]) -> int:
             ui.say(f"  and {receipt.replayed} fact(s) the ledger already held")
         if argv[0] == "close":
             _cleanup_after_close()
-            _sweep_after_close(argv[1:2])
+            _sweep_after_close(
+                tracker_argv.positionals(argv, write_verbs.VALUE_FLAGS["close"])[1:2]
+            )
         return 0
     ui.say(f"already recorded, so nothing was appended: {' '.join(argv)}")
     ui.say("  the ledger already holds this exact event; the record still reads as it did")
