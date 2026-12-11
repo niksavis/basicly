@@ -5222,7 +5222,7 @@ def _add_runner_parser(subparsers: argparse._SubParsersAction) -> None:
 def _add_loop_decision_parsers(loop_sub: argparse._SubParsersAction) -> None:
 
     l_dec = loop_sub.add_parser(
-        "decisions", help="List the session's pending decisions (pure read over br)"
+        "decisions", help="List the session's pending decisions (pure read over the tracker)"
     )
     l_dec.add_argument("issue", help="Session root issue")
     l_dec.add_argument("--json", action="store_true", help="Machine-readable output")

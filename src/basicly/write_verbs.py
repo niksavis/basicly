@@ -218,11 +218,11 @@ def _named_edge(surface: str, args: Sequence[str]) -> tuple[str, str, str]:
 
     positional = tracker_argv.positionals(args, VALUE_FLAGS[surface])
     if len(positional) != 4:
-        raise TrackerDivergenceError(f"br {surface} names no single edge: {' '.join(args)}")
+        raise TrackerDivergenceError(f"tracker {surface} names no single edge: {' '.join(args)}")
     values = dict(tracker_argv.flag_pairs(args, VALUE_FLAGS[surface]))
     edge_type = values.get("-t") or values.get("--type") or ""
     if not edge_type:
-        raise TrackerDivergenceError(f"br {surface} names no edge type: {' '.join(args)}")
+        raise TrackerDivergenceError(f"tracker {surface} names no edge type: {' '.join(args)}")
     return positional[2], positional[3], edge_type
 
 

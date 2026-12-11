@@ -313,6 +313,6 @@ def create(repo_root: Path, args: Sequence[str]) -> str:
             )
     except (events.LedgerError, OSError, ValueError) as exc:
         raise TrackerDivergenceError(
-            f"br {' '.join(args)} did not reach the owned ledger: {exc}"
+            f"{' '.join(args)} did not reach the owned ledger: {exc}"
         ) from exc
     return record

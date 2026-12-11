@@ -1778,10 +1778,12 @@ def _help_texts(
 
 
 def test_no_help_text_names_the_retired_tracker_binary() -> None:
-    retired = re.compile(r"(^|[^a-z<-])br [a-z][a-z-]+")
+    retired = re.compile(r"(?<![\w<-])br(?![\w>-])")
     texts = _help_texts(cli._build_parser())
 
     assert retired.search("x br dep add"), "the probe must match a planted occurrence"
+    assert retired.search("a pure read over br)"), "the probe must match a closing parenthesis"
+    assert not retired.search("a branch of <br> and br-less text"), "the probe is a whole word"
     assert len(texts) > 100
     assert [(site, text) for site, text in texts if retired.search(text)] == []
 

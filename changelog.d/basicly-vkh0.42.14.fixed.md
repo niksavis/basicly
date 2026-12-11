@@ -1,0 +1,1 @@
+- Three error messages and one help line no longer name `br`, the retired tracker command. The help test now matches the name as a whole word.
