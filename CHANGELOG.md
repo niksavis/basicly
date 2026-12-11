@@ -6,10 +6,26 @@ to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## v0.71.1 - 2026-12-11
+
+Delta: v0.71.0..v0.71.1
+
 This patch release closes a risk in v0.71.0: `basicly worktree prune --approve` can remove a lane that has no commits of its own, including a live empty lane. Upgrade, and until then run prune only with `--dry-run` (basicly-gxoq3bq).
 
 - **Prune keeps fresh lanes.** A lane whose head lies on the main line classes as fresh and is kept, unless its lane metadata names a closed record (basicly-gxoq3bq).
 - **Tracker fixes.** The vault view rebuilds after a kit upgrade (basicly-61rv9ot), and `basicly-tracker init` refuses outside a git repository before it writes a file (basicly-vn9cpa4).
+
+### Fixed
+
+- After a tracker kit upgrade in a vault repository, the next read rebuilds the view. Before, `show` and `ready` could serve the view that the old kit built until the next vault write. (basicly-61rv9ot)
+
+- `basicly worktree prune` no longer counts a lane with no commits of its own as merged. Such a lane, or one that landed by fast-forward, classes as fresh and is kept, even with `--approve`, unless its lane metadata names a closed record. Before, an empty lane made minutes earlier could be removed. (basicly-gxoq3bq)
+
+- `basicly-tracker init` in a folder without a git repository now refuses before it writes any file and says to run `git init`. Before, it added lines to `.gitattributes` and `.gitignore` and then failed. (basicly-vn9cpa4)
+
+### Platform checks
+
+- macOS passed on the older commit c971bda60107, not on the release commit fca7297862d9 (<https://github.com/niksavis/basicly/actions/runs/48787905148>)
 
 ## v0.71.0 - 2026-12-11
 
