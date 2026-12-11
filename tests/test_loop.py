@@ -190,8 +190,14 @@ def _ready_leaf(at, monkeypatch: pytest.MonkeyPatch) -> dict:
     monkeypatch.setattr(policy, "definition_of_ready", lambda *_a: DoRResult(True, ()))
     created = {}
 
-    def _create(name: str, base: str | None = None, repo_root: Path | str | None = None) -> Session:
+    def _create(
+        name: str,
+        base: str | None = None,
+        repo_root: Path | str | None = None,
+        meta: object = None,
+    ) -> Session:
         created["n"] = name
+        created["record"] = getattr(meta, "record", "")
         created["base"] = base
         created["repo_root"] = repo_root
         return _session(name)
@@ -218,6 +224,7 @@ def test_classify_leaf_provisions_worktree(
     _pin_runner(monkeypatch, "manual")
     result = _advance(tmp_path)
     assert created["n"] == "i"
+    assert created["record"] == "i"
     assert tracker_commits == [("i", "record the claim before provisioning")]
     assert result.blocked and "provisioned" in result.detail
     assert "continue as task owner" in result.detail

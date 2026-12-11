@@ -16,7 +16,9 @@ if os.environ.get("FAKE_FAIL") == name:
 if os.environ.get("FAKE_LIMIT") == name:
     sys.stderr.write("ERROR: You've hit your usage limit. Try again at 3:05 PM.\n")
     sys.exit(1)
-if name == "basicly":
+if name == "basicly" and "--help" in argv:
+    sys.stdout.write("usage: basicly worktree create NAME --record RECORD\n")
+elif name == "basicly":
     lane = cwd.parent / f"{cwd.name}.worktrees" / argv[2]
     add = ["git", "worktree", "add", "-q", "-b", f"harness/{argv[2]}", str(lane)]
     subprocess.run(add, check=True)  # nosec B603 B607

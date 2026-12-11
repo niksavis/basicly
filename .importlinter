@@ -27,7 +27,7 @@ layers =
     loop | release
     release_preview | consumer_proof | release_checks | release_resume
     claude_user_settings
-    catalog_lint | contention | cost_rollup | curate | health | lane_prune | own_cleanup_run | scaffold_write | tracker_query | tracker_verdict | tracker_write | user_skills
+    catalog_lint | contention | cost_rollup | curate | health | lane_create | lane_prune | own_cleanup_run | scaffold_write | tracker_query | tracker_verdict | tracker_write | user_skills
     tracker_board_json
     commit | merge | own_cleanup
     own_backups
@@ -76,7 +76,7 @@ layers =
     dispatch_phase
     runner_envelope
     worktree_preservation | remote_branches
-    worktree_contents | lane_fork | lane_deps | cleanup_registry
+    worktree_contents | lane_fork | lane_deps | lane_meta | cleanup_registry
     verify_log | install_lane | installed_files
     lefthook_config | lefthook_binary
     lefthook_artifacts | removal_log

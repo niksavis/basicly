@@ -45,8 +45,8 @@ from . import (
     installed_files,
     instruction_limits,
     kit_load,
+    lane_create,
     lane_log,
-    lane_owner,
     lane_prune,
     lane_split,
     lefthook_binary,
@@ -4653,7 +4653,7 @@ def _cmd_runner_dry_run(args: argparse.Namespace) -> int:
 
 def cmd_worktree(args: argparse.Namespace) -> int:
     handlers = {
-        "create": _cmd_worktree_create,
+        "create": lambda a: lane_create.cmd_create(a, _repo_root()),
         "cleanup": _cmd_worktree_cleanup,
         "list": _cmd_worktree_list,
         "bg-isolation": _cmd_worktree_bg_isolation,
@@ -4669,47 +4669,6 @@ def cmd_worktree(args: argparse.Namespace) -> int:
 def _cmd_worktree_merge(_args: argparse.Namespace) -> int:
     ui.fail(merge.LANDING_ROUTE)
     return 1
-
-
-def _cmd_worktree_create(args: argparse.Namespace) -> int:
-
-    repo_root = _repo_root()
-    config = load_worktree_config(repo_root)
-    record = tracker.read_record(repo_root, args.name)
-    bound = loop_state.parse_worktree_ref(record.get("external_ref")) if record else None
-    if bound is not None:
-        print(
-            f"Error: {args.name} is already bound to worktree {bound.name!r} on "
-            f"{bound.branch!r}; land or clean up that lane before provisioning another",
-            file=sys.stderr,
-        )
-        return 1
-    refusal = worktree.cap_refusal(config.concurrency, repo_root)
-    if refusal:
-        print(f"Error: {refusal}", file=sys.stderr)
-        return 1
-    session = worktree.create(args.name, base=args.base or config.base_branch, repo_root=repo_root)
-    lane_owner.record(worktree.session_file(session.name, repo_root))
-    if record is None:
-        return 0
-    return _bind_provisioned_worktree(repo_root, args.name, session)
-
-
-def _bind_provisioned_worktree(repo_root: Path, issue_id: str, session: worktree.Session) -> int:
-
-    ref = loop_state.format_worktree_ref(session.name, session.branch)
-    try:
-        tracker.write(repo_root, ["update", issue_id, "--external-ref", ref])
-    except RuntimeError as exc:
-        print(
-            f"Error: worktree {session.name!r} exists but {issue_id} could not be bound "
-            f"to it ({exc}); the loop will read this record as intake until "
-            f"`basicly tracker update {issue_id} --external-ref {ref}` lands",
-            file=sys.stderr,
-        )
-        return 1
-    print(f"  bound:  {issue_id} -> {ref}")
-    return 0
 
 
 def _cmd_worktree_cleanup(args: argparse.Namespace) -> int:
@@ -4919,18 +4878,7 @@ def _add_worktree_parser(subparsers: argparse._SubParsersAction) -> None:
         "worktree", help="Manage isolated sibling git worktrees"
     )
     worktree_sub = worktree_parser.add_subparsers(dest="worktree_command", required=True)
-    wt_create = worktree_sub.add_parser(
-        "create", help="Create + provision a sibling worktree on harness/<name>"
-    )
-    wt_create.add_argument("name")
-    wt_create.add_argument(
-        "--base",
-        default=None,
-        help=(
-            "Base branch to fork from (default: [worktree].base_branch or current); "
-            "a branch with an upstream forks from that upstream after a fetch"
-        ),
-    )
+    lane_create.add_parser(worktree_sub)
     wt_cleanup = worktree_sub.add_parser(
         "cleanup", help="Remove a worktree and delete its merged branch"
     )

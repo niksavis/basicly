@@ -192,7 +192,7 @@ the collision becomes impossible rather than merely detected.
 A worker session under auto mode runs the whole lane cycle without a prompt when it names the lane folder with `git -C`:
 
 ```sh
-basicly worktree create <name>
+basicly worktree create <name> --record <record>
 git -C ../<repo>.worktrees/<name> add <path>
 git -C ../<repo>.worktrees/<name> commit -m "<subject> (<record>)"
 git -C ../<repo>.worktrees/<name> push -u origin harness/<name>

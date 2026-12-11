@@ -9,6 +9,7 @@ from pathlib import Path
 from . import (
     checkout,
     lane_fork,
+    lane_meta,
     lefthook_artifacts,
     lefthook_binary,
     remote_branches,
@@ -147,7 +148,12 @@ def _provision_worktree(session: Session, repo_root: Path | str | None) -> list[
     return notes
 
 
-def create(name: str, base: str | None = None, repo_root: Path | str | None = None) -> Session:
+def create(
+    name: str,
+    base: str | None = None,
+    repo_root: Path | str | None = None,
+    meta: lane_meta.LaneMeta | None = None,
+) -> Session:
 
     validate_worktree_name(name)
     base = base or current_branch(repo_root)
@@ -160,6 +166,8 @@ def create(name: str, base: str | None = None, repo_root: Path | str | None = No
     start, base_head, left_out = lane_fork.fork_point(name, base, repo_root)
     worktree.parent.mkdir(parents=True, exist_ok=True)
     git(["worktree", "add", str(worktree), "-b", branch, start], cwd=repo_root)
+    if meta is not None:
+        lane_meta.write(repo_root, branch, meta)
     session = Session(name, branch, base, base_head, str(worktree), now_iso())
     save_session(session, repo_root)
     try:
