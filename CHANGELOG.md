@@ -6,6 +6,13 @@ to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+This minor release gives every worktree lane a recorded owner and adds `basicly worktree prune`, which sorts harness branches by their owner record, bundles unmerged work and removes only finished lanes. It also makes macOS support best effort at release time.
+
+- **Lane ownership and cleanup.** `basicly worktree create` needs `--record` and stores the owner in git config. `basicly worktree prune` and a record close remove only the lanes this session made, bundle unmerged work with only the commits main lacks, and exit 1 when an action does not complete (basicly-s9896uv, basicly-z2dzup3).
+- **macOS optional at release.** `basicly release` no longer refuses on macOS. A failed, unread or older macOS check goes into the release notes under Platform checks (basicly-y3j9i4o).
+- **Orchestrator kit.** `orch goal check` names the exact board task the owner confirms (basicly-9ph21no), and `orch brief` prints the principal's standing instructions first (basicly-df58922).
+- **Fix.** `basicly release-pins` can commit again (basicly-gtb19bg.30.2).
+
 ## v0.70.2 - 2026-12-11
 
 Delta: v0.70.1..v0.70.2
