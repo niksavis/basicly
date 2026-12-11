@@ -1,0 +1,1 @@
+- `basicly worktree prune [--json] [--dry-run] [--approve BRANCH]` classifies every harness branch by its owner record as merged, squash-merged, closed, expired, open, owner-unreadable or unknown. It bundles unmerged work before it removes it, deletes only at the checked head, and acts alone only on lanes this session made.

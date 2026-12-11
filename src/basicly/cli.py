@@ -4659,6 +4659,7 @@ def cmd_worktree(args: argparse.Namespace) -> int:
         "bg-isolation": _cmd_worktree_bg_isolation,
         "merge": _cmd_worktree_merge,
         "prune-merged": lambda a: lane_prune.cmd_prune(a, _repo_root(), os.environ),
+        "prune": lambda a: lane_prune.cmd_sweep(a, _repo_root(), os.environ),
         "scratch": lambda a: cleanup_registry.cmd_scratch(
             a, _repo_root(), lambda record: own_cleanup.holds_record(_repo_root(), record)
         ),

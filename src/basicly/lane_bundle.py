@@ -1,0 +1,73 @@
+from __future__ import annotations
+
+from pathlib import Path
+
+from . import removal_log, worktree
+from .checkout import git, git_common_dir
+
+FOLDER = ".bundles"
+
+
+def branches(main: Path) -> list[tuple[str, str, Path | None]]:
+    form = "%(refname:short)%00%(objectname)%00%(worktreepath)"
+    done = git(["for-each-ref", f"--format={form}", "refs/heads/harness/"], cwd=main, check=False)
+    found = []
+    for line in (done.stdout or "").splitlines():
+        branch, head, path = [*line.split("\0"), "", ""][:3]
+        found.append((branch, head, Path(path) if path else None))
+    return found
+
+
+def bundle_heads(main: Path, target: Path) -> str:
+    done = git(["bundle", "list-heads", str(target)], cwd=main, check=False)
+    return done.stdout if done.returncode == 0 else ""
+
+
+def write(main: Path, branch: str, head: str) -> str:
+    root = worktree.worktrees_root(main)
+    target = root / FOLDER / f"{branch.replace('/', '__')}-{head[:12]}.bundle"
+    target.parent.mkdir(parents=True, exist_ok=True)
+    made = git(["bundle", "create", str(target), f"refs/heads/{branch}"], cwd=main, check=False)
+    checked = git(["bundle", "verify", str(target)], cwd=main, check=False)
+    if made.returncode != 0 or checked.returncode != 0:
+        raise RuntimeError(f"the bundle {target.name} was not made or did not verify")
+    if f"{head} refs/heads/{branch}" not in bundle_heads(main, target):
+        raise RuntimeError(f"the bundle {target.name} does not hold {branch} at {head}")
+    return f"{root.name}/{FOLDER}/{target.name}"
+
+
+def drop(main: Path, branch: str, head: str, lane: Path | None) -> str:
+    if lane is not None and lane.exists():
+        gone = git(["worktree", "remove", str(lane)], cwd=main, check=False)
+        if gone.returncode != 0:
+            return f"git worktree remove refused: {(gone.stderr or gone.stdout).strip()[:200]}"
+    ref = f"refs/heads/{branch}"
+    gone = git(["update-ref", "-d", ref, head], cwd=main, check=False)
+    if gone.returncode != 0:
+        return f"git did not delete {branch} at {head}"
+    return ""
+
+
+def forget(main: Path, branch: str) -> None:
+    git(["config", "--remove-section", f"branch.{branch}"], cwd=main, check=False)
+    for session in worktree.list_sessions(main):
+        if session.branch == branch:
+            worktree.session_file(session.name, main).unlink(missing_ok=True)
+
+
+def stale(main: Path, remover: str) -> list[str]:
+    git(["worktree", "prune"], cwd=main, check=False)
+    gone = []
+    for session in worktree.list_sessions(main):
+        if Path(session.worktree_path).exists():
+            continue
+        ref = f"refs/heads/{session.branch}"
+        if git(["rev-parse", "--verify", "--quiet", ref], cwd=main, check=False).returncode == 0:
+            continue
+        worktree.session_file(session.name, main).unlink(missing_ok=True)
+        removal_log.write(
+            git_common_dir(main),
+            removal_log.Removal("session", session.name, branch=session.branch, remover=remover),
+        )
+        gone.append(session.name)
+    return gone
