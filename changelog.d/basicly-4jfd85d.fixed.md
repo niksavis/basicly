@@ -1,0 +1,1 @@
+- A record with status `blocked` no longer shows in `basicly tracker ready`, so a session that takes the top of the ready list does not start it. `basicly tracker blocked` and the board still list it.

@@ -55,3 +55,48 @@ def test_only_unfinished_children_hold_a_parent(tmp_path: Path, child_status: st
     assert [row["id"] for row in shown.plan("demo-parent")["done"]] == (
         ["demo-child", "demo-done"] if expected else ["demo-done"]
     )
+
+
+def test_a_blocked_record_is_not_ready_but_the_blocked_query_still_lists_it(
+    tmp_path: Path,
+) -> None:
+    queries = owned_store.packaged_kit("queries")
+    events = queries.events
+    drafts = []
+    for record, status in (
+        ("demo-open", "open"),
+        ("demo-held", "blocked"),
+        ("demo-parked", "deferred"),
+    ):
+        drafts.extend([
+            events.Draft(
+                record,
+                events.KIND_CREATED,
+                {
+                    "title": record,
+                    "issue_type": "task",
+                    "size": "small",
+                    "description": "## Context\nPick the next task.",
+                    "acceptance_criteria": "- When ready, then show the task.",
+                },
+            ),
+            events.Draft(record, events.KIND_STATUS, {"status": status}),
+        ])
+    events.append(tmp_path, drafts)
+
+    ready = [row["record"] for row in queries.ready(tmp_path)["records"]]
+    blocked = queries.blocked(tmp_path)["records"]
+
+    assert ready == ["demo-open"]
+    assert [
+        {key: row[key] for key in ("record", "title", "status", "blocked_by", "children")}
+        for row in blocked
+    ] == [
+        {
+            "record": "demo-held",
+            "title": "demo-held",
+            "status": "blocked",
+            "blocked_by": [],
+            "children": [],
+        }
+    ]
