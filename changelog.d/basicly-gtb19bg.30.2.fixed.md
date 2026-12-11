@@ -1,0 +1,1 @@
+- **`basicly release-pins` can commit.** Its commit subject named the version, which the commit-msg hook refuses, so the pin move never committed; the subject now names no version and the body names the old and new pins (basicly-gtb19bg.30.2).
