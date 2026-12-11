@@ -6,6 +6,12 @@ to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+This patch release makes installed markdown pass more markdownlint rules and makes stale install pins visible. It also makes two diagnostics more specific.
+
+- **Markdown that lints.** Installed agents, output styles, `CLAUDE.md` and skill references pass MD041 and MD033 (basicly-fmgwtwi). `basicly install` and `basicly check` list the generated paths that your markdownlint config does not ignore, so MD013 does not fail on them without notice (basicly-oqfllj4).
+- **Stale pins fail a check.** The `install-pins` check fails when an install pin names an older release than the newest published one, and names the fix (basicly-k87ko14).
+- **Clearer diagnostics.** The vault commit hook names why it could not reach the vault (basicly-4c39ln0), and `similarity_scan.py --stored` writes a scan in its stored form (basicly-wraz1z7).
+
 ## v0.71.1 - 2026-12-11
 
 Delta: v0.71.0..v0.71.1
