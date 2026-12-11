@@ -112,7 +112,10 @@ def test_a_failure_on_one_lane_still_reports_the_lanes_already_removed(
     lines = lane_sweep.after_close(repo.main, "app-26", ME)
 
     assert lines[0] == "lane sweep: removed harness/k6 (merged, record app-26)"
-    assert lines[1] == "lane sweep: failed harness/k7 (merged, record app-26): disk full"
+    assert lines[1].startswith(
+        "lane sweep: removed harness/k7 (merged, record app-26): "
+        "the removal log was not written: disk full; "
+    )
 
 
 def test_a_loop_close_prints_what_the_sweep_did(
