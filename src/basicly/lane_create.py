@@ -43,7 +43,7 @@ def _owner_refusal(args: argparse.Namespace, record: dict | None, repo_root: Pat
         )
     if record is None and not args.record:
         return f"name the record the lane delivers; run: {FIX.format(name=args.name)}"
-    tracked = tracker.ledger_dir(repo_root).is_dir()
+    tracked = tracker.has_ledger(repo_root)
     if args.record and tracked and tracker.read_record(repo_root, args.record) is None:
         return (
             f"the tracker holds no record {args.record}; "

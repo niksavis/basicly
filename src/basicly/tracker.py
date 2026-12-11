@@ -85,6 +85,10 @@ kit = owned_store.kit
 TEMPLATE_FILE = owned_store.TEMPLATE_FILE
 
 
+def has_ledger(repo_root: Path) -> bool:
+    return ledger_dir(repo_root).is_dir()
+
+
 def present_ledger(repo_root: Path) -> Path:
     return owned_store.readable_ledger(repo_root)
 
