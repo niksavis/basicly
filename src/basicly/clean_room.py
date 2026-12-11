@@ -12,7 +12,7 @@ CLEAN_ROOM_DIR = Path(".basicly/core/clean-room")
 FROZEN_FILE = CLEAN_ROOM_DIR / "frozen.yaml"
 SCAN_COMMAND = (
     ".basicly/core/skills/clean-room/scripts/similarity_scan.py"
-    " --source UPSTREAM_TEXT --target SKILL_FOLDER --json"
+    " --source UPSTREAM_TEXT --target SKILL_FOLDER --stored --json"
 )
 MAX_RUN_WORDS = 12
 SHINGLE_WORDS = 8

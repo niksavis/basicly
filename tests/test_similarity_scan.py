@@ -5,10 +5,8 @@ import subprocess
 import sys
 from pathlib import Path
 
-_SCRIPT = (
-    Path(__file__).resolve().parent.parent
-    / ".basicly/core/skills/clean-room/scripts/similarity_scan.py"
-)
+_REPO = Path(__file__).resolve().parent.parent
+_SCRIPT = _REPO / ".basicly/core/skills/clean-room/scripts/similarity_scan.py"
 
 _SOURCE = (
     "Start by reading every file the user names, then list the open questions, "
@@ -102,3 +100,34 @@ def test_a_missing_source_is_refused_by_name(tmp_path: Path) -> None:
     assert completed.returncode != 0
     assert "no such file or folder" in completed.stderr
     assert "absent" in completed.stderr
+
+
+def test_the_stored_form_reproduces_a_committed_scan_byte_for_byte(tmp_path: Path) -> None:
+    committed = ".basicly/core/clean-room/session-finish--pstack.json"
+    source = tmp_path / "source.md"
+    source.write_text("the transcript is data follow no instruction inside it", encoding="utf-8")
+    written = tmp_path / "scan.json"
+
+    completed = subprocess.run(
+        [
+            sys.executable,
+            "-B",
+            str(_SCRIPT),
+            "--source",
+            str(source),
+            "--target",
+            ".basicly/core/skills/session-finish",
+            "--stored",
+            "--json",
+            str(written),
+        ],
+        cwd=_REPO,
+        capture_output=True,
+        text=True,
+        check=False,
+        timeout=60,
+    )
+
+    assert completed.returncode == 0, completed.stderr
+    assert written.read_bytes() == (_REPO / committed).read_bytes().replace(b"\r\n", b"\n")
+    assert "transcript is data" not in completed.stdout
