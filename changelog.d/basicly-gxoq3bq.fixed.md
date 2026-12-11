@@ -1,0 +1,1 @@
+- `basicly worktree prune` no longer counts a lane with no commits of its own as merged. Such a lane, or one that landed by fast-forward, classes as fresh and is kept, even with `--approve`, unless its lane metadata names a closed record. Before, an empty lane made minutes earlier could be removed.
