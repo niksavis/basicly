@@ -96,25 +96,6 @@ def escalate_working_set(
     return item
 
 
-def band_coverage(working_sets: tuple[WorkingSetAdmission, ...]) -> str:
-
-    if not working_sets:
-        return "no lanes to check"
-    by_absence: dict[str, list[str]] = {}
-    checked: list[str] = []
-    for item in working_sets:
-        if item.checked:
-            checked.append(item.issue_id)
-        else:
-            by_absence.setdefault(item.absence, []).append(item.issue_id)
-    parts = []
-    if checked:
-        parts.append(f"checked: {', '.join(checked)}")
-    for absence, ids in sorted(by_absence.items()):
-        parts.append(f"NEVER CHECKED ({absence}): {', '.join(ids)}")
-    return "; ".join(parts)
-
-
 def band_report(working_sets: tuple[WorkingSetAdmission, ...]) -> tuple[str, ...]:
 
     sized = sorted(

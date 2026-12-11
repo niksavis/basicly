@@ -224,7 +224,7 @@ def test_a_dep_remove_of_a_parent_child_edge_is_refused_and_says_what_it_would_c
     with pytest.raises(TrackerDivergenceError, match="not retractable") as excinfo:
         mirror.drafts(kit, ["dep", "remove", "b-2", "b-1", "-t", parent_child], "")
 
-    assert "supervise" in str(excinfo.value)
+    assert "loop session" in str(excinfo.value)
     assert mirror.drafts(kit, ["dep", "remove", "b-2", "b-1", "-t", "blocks"], "")
 
 

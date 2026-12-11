@@ -93,15 +93,6 @@ class AdvanceResult:
     checkpoint: str | None = None
 
     @property
-    def advanced(self) -> bool:
-        return self.to_phase != self.from_phase
-
-    @property
-    def progressed(self) -> bool:
-
-        return self.advanced or self.action == "sub-task"
-
-    @property
     def blocked(self) -> bool:
 
         return self.action in ("blocked", "escalated", "decision")
@@ -276,24 +267,6 @@ def _on_build(ctx: _Ctx) -> AdvanceResult:
     if ctx.state.has_children:
         return _run_lane(ctx, ctx.state.worktree)
     return _verify_and_land(ctx, ctx.state.worktree.name)
-
-
-def stale_binding_verdict(repo_root: Path, binding: loop_state.WorktreeBinding) -> tuple[bool, str]:
-
-    if _worktree_landed(repo_root, binding):
-        return True, (
-            f"worktree {binding.name!r} is gone and branch {binding.branch!r} holds "
-            "nothing unlanded, so the stale binding can be cleared"
-        )
-    return False, (
-        f"worktree {binding.name!r} is gone but branch {binding.branch!r} still holds "
-        "unlanded commits; merge or delete that branch before the binding is cleared, "
-        "or those commits become unreachable from the loop"
-    )
-
-
-def clear_worktree_binding(repo_root: Path, issue_id: str) -> None:
-    _write(repo_root, ["update", issue_id, "--external-ref", ""])
 
 
 def _on_verify(ctx: _Ctx) -> AdvanceResult:
@@ -1541,26 +1514,6 @@ def _ensure_child_worktrees(ctx: _Ctx, children: list[tuple[str, str]]) -> Advan
     return None
 
 
-def ensure_lane_worktrees(
-    repo_root: Path,
-    root_issue: str,
-    lanes: Sequence[tuple[str, str]],
-    *,
-    config: PolicyConfig | None = None,
-) -> tuple[str, ...]:
-
-    config = config or load_policy_config(repo_root)
-    state = loop_state.read_node_state(repo_root, root_issue, config)
-    ctx = _Ctx(repo_root, root_issue, state, config, Inputs())
-    before = {session.name for session in worktree.list_sessions(repo_root)}
-    held = _ensure_child_worktrees(ctx, list(lanes))
-    if held is not None:
-        raise RuntimeError(held.detail)
-    after = {session.name for session in worktree.list_sessions(repo_root)}
-    gained = after - before
-    return tuple(issue_id for issue_id, _ in lanes if _worktree_name(issue_id) in gained)
-
-
 def _bind_worktree(ctx: _Ctx, name: str, branch: str, *, issue_id: str | None = None) -> None:
     ref = loop_state.format_worktree_ref(name, branch)
     _write(ctx.repo_root, ["update", issue_id or ctx.issue_id, "--external-ref", ref])
@@ -1624,25 +1577,6 @@ def advance(  # noqa: PLR0913 — one keyword per independent driver choice
         if held is not None:
             return held
     return _HANDLERS[state.phase](ctx)
-
-
-def run_until_blocked(  # noqa: PLR0913 — a thin driver carries advance's driver choices
-    repo_root: Path,
-    issue_id: str,
-    *,
-    config: PolicyConfig | None = None,
-    inputs: Inputs | None = None,
-    grant_root: str | None = None,
-    max_steps: int = 20,
-) -> list[AdvanceResult]:
-
-    results: list[AdvanceResult] = []
-    for _ in range(max_steps):
-        result = advance(repo_root, issue_id, config=config, inputs=inputs, grant_root=grant_root)
-        results.append(result)
-        if result.blocked or result.to_phase == "done":
-            break
-    return results
 
 
 @dataclass(frozen=True)

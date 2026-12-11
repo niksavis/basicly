@@ -28,7 +28,6 @@ from .context_window import (
     DEFAULT_CONTEXT_WINDOW,
     FALLBACK_WINDOW,
 )
-from .lane_log import DEFAULT_RETAINED_SESSIONS
 from .models import ModelResolutionError
 from .runner import (
     AGENT_TIER,
@@ -448,6 +447,22 @@ def _config_documents(repo_root: Path) -> dict[str, dict]:
 def unknown_config_keys(repo_root: Path) -> list[str]:
 
     return _problems(_config_documents(repo_root), _validation_schema(repo_root))
+
+
+RETIRED_CONFIG_KEYS: tuple[tuple[str, str], ...] = (
+    ("runner", "lane_log_sessions"),
+    ("runner", "lane_token_ceiling"),
+)
+
+
+def retired_config_keys(repo_root: Path) -> list[str]:
+
+    return [
+        f"{filename}: [{section}] {key} is no longer used; remove it"
+        for filename, data in _config_documents(repo_root).items()
+        for section, key in RETIRED_CONFIG_KEYS
+        if isinstance(data.get(section), dict) and key in data[section]
+    ]
 
 
 @dataclass(frozen=True)
@@ -1260,8 +1275,6 @@ class RunnerConfig:
     max_agent_processes: int = DEFAULT_MAX_AGENT_PROCESSES
     stall_after: float = DEFAULT_STALL_AFTER
     quiet_after: float = DEFAULT_QUIET_AFTER
-    lane_token_ceiling: int = 0
-    lane_log_sessions: int = DEFAULT_RETAINED_SESSIONS
     default_tier: str | None = None
 
 
@@ -1313,10 +1326,6 @@ def load_runner_config(repo_root: Path) -> RunnerConfig:
         ),
         stall_after=_positive_float(section.get("stall_after"), DEFAULT_STALL_AFTER),
         quiet_after=_positive_float(section.get("quiet_after"), DEFAULT_QUIET_AFTER),
-        lane_token_ceiling=max(0, _positive_int(section.get("lane_token_ceiling"), 0)),
-        lane_log_sessions=_positive_int(
-            section.get("lane_log_sessions"), DEFAULT_RETAINED_SESSIONS
-        ),
         default_tier=default_tier,
     )
 

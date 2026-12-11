@@ -150,40 +150,6 @@ def test_forward_subagent_text_is_not_passed_to_a_runner_that_is_not_claude() ->
         assert FORWARD_FLAG not in argv, spec.name
 
 
-def test_a_forwarded_subagent_reply_surfaces_as_a_progress_line(tmp_path: Path) -> None:
-
-    seen: list = []
-
-    run(
-        _emitting(_transcript(FORWARDED)),
-        "go",
-        tmp_path,
-        capture_usage=True,
-        on_event=seen.append,
-        timeout=60.0,
-    )
-
-    forwarded = [event for event in seen if event.subagent is not None]
-    assert [event.text for event in forwarded] == ["Your entire task is to reply BANANA.", "BANANA"]
-    assert {event.subagent for event in forwarded} == {_SUBAGENT}
-
-
-def test_the_lane_agents_own_progress_is_surfaced_without_a_subagent(tmp_path: Path) -> None:
-    seen: list = []
-
-    run(
-        _emitting(_transcript(FORWARDED)),
-        "go",
-        tmp_path,
-        capture_usage=True,
-        on_event=seen.append,
-        timeout=60.0,
-    )
-
-    own = [event for event in seen if event.data is not None and event.subagent is None]
-    assert [event.text for event in own] == [None, "DONE", None]
-
-
 def test_a_forwarded_turn_moves_no_token_total(tmp_path: Path) -> None:
 
     spec = _claude()

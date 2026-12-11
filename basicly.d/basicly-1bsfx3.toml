@@ -38,4 +38,3 @@ PLR0913 = 1
 rebaseline_reason = "the three facts a running lane's card could not name: LaneStream takes the agent, the model and both clocks at the spawn, elapsed_s subtracts the monotonic one, and inflight_dispatch publishes the registry the spend accessors already key on. supervise.py is 12x the cap, so a waiver would delete its 49554-token ceiling to buy 301 tokens; no prose was cut and its comment share is unchanged at 56.6%."
 
 [ratchet.module_size.rebaselined]
-"src/basicly/supervise.py" = 301

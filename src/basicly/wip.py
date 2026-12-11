@@ -5,15 +5,10 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Protocol
 
-from . import decisions, loop_state
+from . import loop_state
 from .config import load_policy_config
 
 DOWNSTREAM_PHASES = ("verify", "validate", "ship")
-
-WIP_QUESTION = (
-    "review and land the finished lanes, or raise [policy] max_downstream_wip: this "
-    "session's unlanded work is at its limit and no further lane can start"
-)
 
 
 class Unit(Protocol):
@@ -87,12 +82,3 @@ def admit[T: Unit](
         admitted=() if at_limit else tuple(ready),
         refused=tuple(ready) if at_limit else (),
     )
-
-
-def record_refusal[T: Unit](
-    repo_root: Path, root_issue: str, admission: WipAdmission[T]
-) -> decisions.DecisionItem | None:
-
-    if not admission.stalled:
-        return None
-    return decisions.enqueue(repo_root, root_issue, "escalation", WIP_QUESTION, admission.detail)

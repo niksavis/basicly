@@ -72,14 +72,9 @@ BASELINE: frozenset[str] = frozenset({
     "record-field:basicly.run_record.CostRollup.dispatches",
     "record-field:basicly.run_record.LandedCost.packages",
     "record-field:basicly.runner.Capability.reachable",
-    "record-field:basicly.supervise.FoundInfo.affects",
-    "record-field:basicly.supervise.DispatchBundle.folded",
-    "record-field:basicly.supervise.PassSpendAdmission.unforecast",
-    "record-field:basicly.supervise.PassSpendAdmission.assumed",
-    "record-field:basicly.supervise.PassSpendAdmission.assumed_source",
-    "record-field:basicly.supervise.LaneOutcome.needs_fact",
-    "record-field:basicly.supervise.LaneOutcome.transient",
-    "record-field:basicly.supervise.LaneOutcome.provider_refusal",
+    "record-field:basicly.loop_session.PassSpendAdmission.unforecast",
+    "record-field:basicly.loop_session.PassSpendAdmission.assumed",
+    "record-field:basicly.loop_session.PassSpendAdmission.assumed_source",
 })
 
 

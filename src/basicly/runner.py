@@ -31,11 +31,9 @@ from .redact import redact_secrets
 from .runner_envelope import (
     CLAUDE_JSON,
     CLAUDE_STREAM_JSON,
-    CLAUDE_SUBAGENT_TYPE,
     CLAUDE_TOKEN_KEYS,
     CODEX_JSONL,
     CODEX_TOKEN_KEYS,
-    UNNAMED_SUBAGENT,
     claude_last_turn_usage,
     claude_result_event,
     claude_result_field,
@@ -687,14 +685,12 @@ class StreamEvent:
     data: dict | None = None
     usage: Usage | None = None
     text: str | None = None
-    subagent: str | None = None
     tools: tuple[str, ...] = ()
 
 
 EventSink = Callable[[StreamEvent], object]
 
 
-SPEND_BOUND = "spend"
 QUIET_BOUND = "quiet"
 
 DEFAULT_QUIET_AFTER = 1800.0
@@ -711,11 +707,10 @@ class StopReason:
 @dataclass(frozen=True)
 class DispatchBounds:
     quiet_after: float | None = None
-    token_ceiling: int | None = None
 
     @property
     def armed(self) -> bool:
-        return self.quiet_after is not None or self.token_ceiling is not None
+        return self.quiet_after is not None
 
     def interval(self) -> float:
 
@@ -749,7 +744,6 @@ def _emit(spec: RunnerSpec, line: str, on_event: EventSink) -> int:
             data=data,
             usage=event_usage(spec, data),
             text=event_text(spec, data),
-            subagent=event_subagent(spec, data),
             tools=event_tools(spec, data),
         )
     )
@@ -803,11 +797,6 @@ def _bound_reached(bounds: DispatchBounds, liveness: _Liveness) -> StopReason | 
 
     if bounds.quiet_after is not None and liveness.quiet_for() >= bounds.quiet_after:
         return StopReason(QUIET_BOUND, f"no stream events for {bounds.quiet_after:g}s")
-    spent = liveness.tokens()
-    if bounds.token_ceiling is not None and spent >= bounds.token_ceiling:
-        return StopReason(
-            SPEND_BOUND, f"{spent} tokens reported against a {bounds.token_ceiling} lane ceiling"
-        )
     return None
 
 
@@ -1123,14 +1112,6 @@ def event_tools(spec: RunnerSpec, event: dict) -> tuple[str, ...]:
         and block.get("type") == "tool_use"
         and isinstance(block.get("name"), str)
     )
-
-
-def event_subagent(spec: RunnerSpec, event: dict) -> str | None:
-
-    if spec.usage_format != CLAUDE_STREAM_JSON or not forwarded(event):
-        return None
-    kind = event.get(CLAUDE_SUBAGENT_TYPE)
-    return kind if isinstance(kind, str) and kind else UNNAMED_SUBAGENT
 
 
 def observed_models(spec: RunnerSpec, result: RunResult) -> tuple[str, ...]:

@@ -4,7 +4,7 @@ import json
 
 import pytest
 
-from basicly import cli, policy, supervise
+from basicly import cli, loop_session, policy
 from basicly.decisions import DecisionItem
 
 _GRANT = policy.Grant(level="L2", token_budget=5000, spent_at_issue=800)
@@ -22,7 +22,7 @@ def _grant(monkeypatch: pytest.MonkeyPatch, grant: policy.Grant | None = _GRANT)
     monkeypatch.setattr(policy, "active_token_limit", lambda *_a, **_k: limit)
 
 
-def _observation(**overrides: object) -> supervise.Observation:
+def _observation(**overrides: object) -> loop_session.Observation:
     defaults: dict[str, object] = {
         "root_issue": "basicly-epic",
         "root_status": "open",
@@ -30,7 +30,7 @@ def _observation(**overrides: object) -> supervise.Observation:
         "children_open": 2,
         "done": False,
         "lanes": (
-            supervise.LaneView(
+            loop_session.LaneView(
                 issue_id="basicly-epic.1",
                 status="in_progress",
                 worktree="basicly-epic-1",
@@ -50,11 +50,6 @@ def _observation(**overrides: object) -> supervise.Observation:
                 question="ship without the migration?",
             ),
         ),
-        "holder": supervise.LockInfo(
-            pid=4242, session_id="basicly-epic:live", root_issue="basicly-epic", age_s=3.0
-        ),
-        "holder_stale": False,
-        "holder_on_this_root": True,
         "token_budget": 5000,
         "spent_tokens": 1200,
         "human_wait_s": 5_400,
@@ -62,19 +57,18 @@ def _observation(**overrides: object) -> supervise.Observation:
         "dispatch_s": 92.5,
     }
     defaults.update(overrides)
-    return supervise.Observation(**defaults)  # type: ignore[arg-type]
+    return loop_session.Observation(**defaults)  # type: ignore[arg-type]
 
 
 def test_loop_session_prints_the_attach_surface(
     monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:
     _grant(monkeypatch)
-    monkeypatch.setattr(supervise, "observe", lambda *_a, **_k: _observation())
+    monkeypatch.setattr(loop_session, "observe", lambda *_a, **_k: _observation())
 
     assert cli.main(["loop", "session", "basicly-epic"]) == 0
     out = capsys.readouterr().out
     assert "root:       basicly-epic (open)" in out
-    assert "basicly-epic:live (pid 4242) - heartbeat 3s old" in out
     assert "children:   3 total, 2 open" in out
     assert "basicly-epic.1 (in_progress) -> basicly-epic-1 on harness/basicly-epic-1 [live]" in out
     assert "last run: claude executed at 2026-07-25T10:00:00+00:00, 1200 tokens" in out
@@ -90,7 +84,7 @@ def test_loop_session_never_offers_lifetime_spend_against_the_budget(
 ) -> None:
 
     _grant(monkeypatch)
-    monkeypatch.setattr(supervise, "observe", lambda *_a, **_k: _observation())
+    monkeypatch.setattr(loop_session, "observe", lambda *_a, **_k: _observation())
 
     assert cli.main(["loop", "session", "basicly-epic"]) == 0
     out = capsys.readouterr().out
@@ -106,7 +100,7 @@ def test_loop_session_json_names_the_window_each_spend_figure_covers(
 ) -> None:
 
     _grant(monkeypatch)
-    monkeypatch.setattr(supervise, "observe", lambda *_a, **_k: _observation())
+    monkeypatch.setattr(loop_session, "observe", lambda *_a, **_k: _observation())
 
     assert cli.main(["loop", "session", "basicly-epic", "--json"]) == 0
     payload = json.loads(capsys.readouterr().out)
@@ -120,7 +114,7 @@ def test_loop_session_json_names_the_window_each_spend_figure_covers(
 def test_loop_session_json_reports_no_grant_window_when_there_is_no_grant(
     monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    monkeypatch.setattr(supervise, "observe", lambda *_a, **_k: _observation())
+    monkeypatch.setattr(loop_session, "observe", lambda *_a, **_k: _observation())
 
     assert cli.main(["loop", "session", "basicly-epic", "--json"]) == 0
     payload = json.loads(capsys.readouterr().out)
@@ -132,7 +126,7 @@ def test_loop_session_reports_human_wait_apart_from_dispatch(
     monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:
 
-    monkeypatch.setattr(supervise, "observe", lambda *_a, **_k: _observation())
+    monkeypatch.setattr(loop_session, "observe", lambda *_a, **_k: _observation())
 
     assert cli.main(["loop", "session", "basicly-epic"]) == 0
     assert "wait:       1.5h human, 45s delegated (dispatch 2m)" in capsys.readouterr().out
@@ -144,7 +138,7 @@ def test_loop_session_observes_the_labelled_cut_it_was_given(
 
     seen: list[str | None] = []
     monkeypatch.setattr(
-        supervise,
+        loop_session,
         "observe",
         lambda *_a, lane_label=None, **_k: (
             seen.append(lane_label) or _observation(lane_label=lane_label)
@@ -156,15 +150,13 @@ def test_loop_session_observes_the_labelled_cut_it_was_given(
     assert "select:     label 'release-v0.7.0'" in capsys.readouterr().out
 
 
-def test_loop_session_names_an_unsupervised_root(
+def test_loop_session_names_a_root_without_lanes_decisions_or_limit(
     monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:
     monkeypatch.setattr(
-        supervise,
+        loop_session,
         "observe",
         lambda *_a, **_k: _observation(
-            holder=None,
-            holder_on_this_root=False,
             lanes=(),
             pending_decisions=(),
             token_budget=None,
@@ -174,58 +166,21 @@ def test_loop_session_names_an_unsupervised_root(
 
     assert cli.main(["loop", "session", "basicly-epic"]) == 0
     out = capsys.readouterr().out
-    assert "supervisor: (none running" in out
+    assert "supervisor" not in out
     assert "lane:       (no in-flight lanes)" in out
     assert "decisions:  none pending" in out
     assert "budget:     no explicit limit; 0 measured tokens over this task" in out
 
 
-def test_loop_session_warns_that_a_stale_holder_may_be_taken_over(
-    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
-) -> None:
-    monkeypatch.setattr(
-        supervise,
-        "observe",
-        lambda *_a, **_k: _observation(
-            holder=supervise.LockInfo(
-                pid=7, session_id="basicly-epic:crashed", root_issue="basicly-epic", age_s=312.0
-            ),
-            holder_stale=True,
-        ),
-    )
-
-    assert cli.main(["loop", "session", "basicly-epic"]) == 0
-    assert "heartbeat 312s old - STALE" in capsys.readouterr().out
-
-
-def test_loop_session_names_a_holder_on_another_root(
-    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
-) -> None:
-    monkeypatch.setattr(
-        supervise,
-        "observe",
-        lambda *_a, **_k: _observation(
-            holder=supervise.LockInfo(
-                pid=9, session_id="other:live", root_issue="basicly-other", age_s=2.0
-            ),
-            holder_on_this_root=False,
-        ),
-    )
-
-    assert cli.main(["loop", "session", "basicly-epic"]) == 0
-    out = capsys.readouterr().out
-    assert "supervising basicly-other, not this session; heartbeat 2s old" in out
-
-
 def test_loop_session_json_emits_the_whole_observation(
     monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    monkeypatch.setattr(supervise, "observe", lambda *_a, **_k: _observation())
+    monkeypatch.setattr(loop_session, "observe", lambda *_a, **_k: _observation())
 
     assert cli.main(["loop", "session", "basicly-epic", "--json"]) == 0
     payload = json.loads(capsys.readouterr().out)
     assert payload["root_issue"] == "basicly-epic"
-    assert payload["holder"]["session_id"] == "basicly-epic:live"
+    assert "holder" not in payload
     assert payload["lanes"][0]["branch"] == "harness/basicly-epic-1"
     assert payload["lanes"][0]["last_tokens"] == 1200
     assert payload["pending_decisions"][0]["kind"] == "validate"
@@ -235,4 +190,4 @@ def test_loop_session_json_emits_the_whole_observation(
         45,
         92.5,
     )
-    assert payload["supervised"] is True
+    assert "supervised" not in payload

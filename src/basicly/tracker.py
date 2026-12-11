@@ -280,11 +280,6 @@ COMMENT_TEXT_KEY = comment_rows.TEXT_KEY
 _LOCK_CONTENTION = ("another writer holds", "went stale")
 
 
-def is_transient_storage_error(text: str) -> bool:
-
-    return any(marker in text for marker in _LOCK_CONTENTION)
-
-
 def _comments_add_argv(issue_id: str, body: str) -> list[str]:
 
     return ["comments", "add", issue_id, body]

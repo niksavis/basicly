@@ -85,7 +85,10 @@ FROZEN: tuple[Family, ...] = (
     Family("[harness-classification]"),
     Family("[harness-cost]"),
     Family("[harness-decision]"),
-    Family("[harness-info]"),
+    Family(
+        "[harness-info]",
+        retired="the supervisor that wrote it was removed (basicly-sjds6xd)",
+    ),
     Family(
         "[harness-overrun]",
         retired=(

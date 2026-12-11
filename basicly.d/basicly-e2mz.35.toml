@@ -35,4 +35,3 @@
 rebaseline_reason = "the end-to-end landing demonstration for a lane that only adds a file, plus its attribution and negative controls, in a fixture the existing one could not produce"
 
 [ratchet.module_size.rebaselined]
-"tests/test_merge.py" = 972

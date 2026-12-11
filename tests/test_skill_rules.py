@@ -10,7 +10,7 @@ ROOT = Path(__file__).parent.parent
 SKILLS = ROOT / ".basicly" / "core" / "skills"
 DESTRUCTIVE = (
     "Never clear another session's files",
-    "Never signal a supervisor",
+    "Never signal a running lane",
 )
 HIGH_EFFORT = (
     "root-cause",

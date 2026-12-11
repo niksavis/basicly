@@ -32,7 +32,7 @@ class Band:
 
 BANDS: tuple[Band, ...] = (
     Band("entry", "cli", ("cli",)),
-    Band("drivers", "release", ("supervise", "loop", "release", "usage_report")),
+    Band("drivers", "release", ("loop", "release", "usage_report")),
     Band(
         "loop mechanics",
         "invest",
@@ -42,7 +42,7 @@ BANDS: tuple[Band, ...] = (
     Band(
         "agent runtime",
         "context_window",
-        ("runner", "lane_log", "lane_split", "context_window", "claude_settings"),
+        ("runner", "lane_split", "context_window", "claude_settings"),
     ),
     Band(
         "projection",

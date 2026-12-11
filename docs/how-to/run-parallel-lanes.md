@@ -123,7 +123,7 @@ Read the final `VERDICT` and each named blocker. Preflight writes nothing.
 Run it from the base checkout so it can read recorded usage and forecast evidence.
 
 `lanes: 0 dispatchable now` can mean that worktrees are not provisioned yet.
-The supervisor provisions from the ranked open children when the pass starts.
+`basicly loop run <id>` provisions the worktree of the record it drives.
 
 ## 4. Clear what the verdict named
 
@@ -142,18 +142,21 @@ The number is an example, not a default budget. Without an explicit limit, omit 
 Observed usage and forecasts remain available without turning either into consent questions.
 An explicit exhausted limit remains a blocker until the user changes or removes it.
 
-## 5. Run the pass
+## 5. Run the lanes
 
 ```sh
-basicly loop supervise myrepo-9vf
+basicly loop run myrepo-9vf.1
+basicly loop run myrepo-9vf.2
+basicly loop session myrepo-9vf
 ```
 
-It provisions worktrees, dispatches the unblocked lanes up to `[worktree]
-concurrency`, routes each outcome, and lands green work through a **serial**
-merge queue. Re-run preflight and re-run supervise until it reports done.
+Run `basicly loop run` once for each ready child record.
+Each run provisions the lane worktree and drives it to its next boundary. `basicly loop session` shows the
+lanes, the pending decisions and the spend, and writes nothing. Re-run preflight
+until no child is left.
 
-Confirm a landing from the `[merged]` line, never from the exit code —
-`supervise` can stop at a named missing fact or failed gate. Read the
+Confirm a landing from the `[merged]` line, never from the exit code.
+A run can stop at a named missing fact or failed gate. Read the
 run's own summary block; `grep`-ing the output for `[merged]` hides a failure
 whose message you did not predict.
 

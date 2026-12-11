@@ -12,7 +12,7 @@ from basicly import (
     verify,
 )
 from basicly.worktree import Session
-from tests import fake_tracker, flipped_tracker
+from tests import flipped_tracker
 
 
 class _Proc:
@@ -81,16 +81,6 @@ def base_ready(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(merge, "current_branch", lambda _r: "main")
 
 
-def test_probe_merge_safe_and_conflicts(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
-    _patch_git(monkeypatch, _FakeGit({"merge-tree": _Proc(0)}))
-    assert merge.probe_merge(tmp_path, "main", "harness/feat").safe is True
-
-    _patch_git(monkeypatch, _FakeGit({"merge-tree": _Proc(1, "treeoid\nsrc/a.py\nsrc/b.py")}))
-    probe = merge.probe_merge(tmp_path, "main", "harness/feat")
-    assert probe.safe is False
-    assert probe.conflicts == ("src/a.py", "src/b.py")
-
-
 def test_commit_tracker_state_commits_beads_only_dirt(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
@@ -137,18 +127,6 @@ def test_no_engine_module_builds_a_tracker_sync() -> None:
     assert argv_sites("sync") == []
 
 
-def test_a_count_git_cannot_answer_is_reported_as_uncounted_not_as_zero(
-    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
-) -> None:
-
-    _patch_git(monkeypatch, _FakeGit({"rev-list": _Proc(0, "4")}))
-    assert merge.carried_commits(tmp_path, "main", "harness/feat") == 4
-
-    for proc in (_Proc(128, ""), _Proc(0, "not-a-number"), _Proc(1, "4")):
-        _patch_git(monkeypatch, _FakeGit({"rev-list": proc}))
-        assert merge.carried_commits(tmp_path, "main", "harness/feat") is None
-
-
 def test_is_ancestor_reads_any_git_failure_as_not_proved(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
@@ -167,24 +145,6 @@ def test_branch_head_is_none_for_a_ref_that_does_not_resolve(
     assert merge.branch_head(tmp_path, "harness/gone") is None
     _patch_git(monkeypatch, _FakeGit({"rev-parse": _Proc(0, "abc123\n")}))
     assert merge.branch_head(tmp_path, "harness/feat") == "abc123"
-
-
-def test_missed_couplings_attributes_only_the_lanes_that_touched_the_paths() -> None:
-    landed = [("early", ("docs/x.md",)), ("culprit", ("src/shared.py", "src/other.py"))]
-    assert merge.missed_couplings(("src/shared.py",), landed) == ("culprit",)
-    assert merge.missed_couplings((), landed) == ()
-    assert merge.missed_couplings(("src/none.py",), landed) == ()
-
-
-def test_missed_couplings_ignores_a_tracker_collision() -> None:
-    landed = [
-        ("a", (".basicly/ledger/events-0001.jsonl",)),
-        ("b", (".basicly/ledger/events-0001.jsonl", "src/x.py")),
-    ]
-    assert merge.missed_couplings((".basicly/ledger/events-0001.jsonl",), landed) == ()
-    assert merge.missed_couplings((".basicly/ledger/events-0001.jsonl", "src/x.py"), landed) == (
-        "b",
-    )
 
 
 def test_coupled_lanes_reads_the_declared_scope_not_the_landed_diff() -> None:
@@ -248,104 +208,6 @@ def test_branch_changed_paths_is_empty_when_git_cannot_answer(
 ) -> None:
     _patch_git(monkeypatch, _FakeGit({"diff": _Proc(128, "fatal: bad revision\n")}))
     assert merge.branch_changed_paths(tmp_path, "main", "harness/gone") == ()
-
-
-def test_attribute_couplings_considers_every_landing_of_the_pass(
-    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
-) -> None:
-    scopes = {"early": ("docs/**",), "late": ("src/shared.py",)}
-    monkeypatch.setattr(
-        merge.decompose, "bead_class_and_scope", lambda _r, bead: ("task", scopes[bead])
-    )
-    collisions = [("bounced", ("src/shared.py",))]
-
-    forward = merge.attribute_couplings(tmp_path, collisions, ["early", "late"])
-    backward = merge.attribute_couplings(tmp_path, collisions, ["late", "early"])
-
-    assert forward == {"bounced": ("late",)} and backward == forward
-    assert merge.attribute_couplings(tmp_path, collisions, []) == {}
-
-
-def test_record_coupling_writes_the_pair_in_a_canonical_direction(
-    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
-) -> None:
-    calls: list[list[str]] = []
-    fake_tracker.install(monkeypatch, lambda _r, args: calls.append(args) or _Proc(0))
-
-    merge.record_coupling(tmp_path, "epic.2", "epic.1")
-    merge.record_coupling(tmp_path, "epic.1", "epic.2")
-
-    assert calls == [["dep", "add", "epic.1", "epic.2", "-t", "related"]] * 2
-
-
-def test_landing_order_lands_a_dependency_before_its_dependent(
-    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
-) -> None:
-    deps = {"b2": frozenset({"b1"}), "b1": frozenset(), "b3": frozenset({"b2"})}
-    monkeypatch.setattr(merge, "blocking_dependencies", lambda _r, bead: deps[bead])
-
-    ordered = merge.landing_order(tmp_path, [("c", "b3"), ("b", "b2"), ("a", "b1")])
-
-    assert [bead for _, bead in ordered] == ["b1", "b2", "b3"]
-
-
-def test_landing_order_is_stable_for_independent_lanes(
-    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
-) -> None:
-    monkeypatch.setattr(merge, "blocking_dependencies", lambda _r, _bead: frozenset())
-    items = [("c", "b3"), ("a", "b1"), ("b", "b2")]
-    assert merge.landing_order(tmp_path, items) == items
-
-
-def test_landing_order_keeps_an_unresolvable_cycle_queued(
-    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
-) -> None:
-    deps = {"b1": frozenset({"b2"}), "b2": frozenset({"b1"})}
-    monkeypatch.setattr(merge, "blocking_dependencies", lambda _r, bead: deps[bead])
-    items = [("a", "b1"), ("b", "b2")]
-    assert merge.landing_order(tmp_path, items) == items
-
-
-def test_landing_order_ignores_dependencies_outside_the_queue(
-    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
-) -> None:
-    monkeypatch.setattr(merge, "blocking_dependencies", lambda _r, _bead: frozenset({"elsewhere"}))
-    items = [("a", "b1"), ("b", "b2")]
-    assert merge.landing_order(tmp_path, items) == items
-
-
-def test_blocking_dependencies_reads_the_br_show_payload_shape(
-    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
-) -> None:
-
-    payload = (
-        '[{"id":"b2","dependencies":['
-        '{"id":"b1","title":"lane","status":"open","dependency_type":"blocks"},'
-        '{"id":"epic","title":"e","status":"open","dependency_type":"parent-child"}]}]'
-    )
-    fake_tracker.install(monkeypatch, lambda _r, _args: _Proc(0, payload))
-    assert merge.blocking_dependencies(tmp_path, "b2") == frozenset({"b1"})
-
-
-def test_blocking_dependencies_also_reads_the_echo_payload_shape(
-    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
-) -> None:
-    payload = (
-        '{"id":"b2","dependencies":['
-        '{"issue_id":"b2","depends_on_id":"b1","type":"blocks"},'
-        '{"issue_id":"b2","depends_on_id":"epic","type":"parent-child"}]}'
-    )
-    fake_tracker.install(monkeypatch, lambda _r, _args: _Proc(0, payload))
-    assert merge.blocking_dependencies(tmp_path, "b2") == frozenset({"b1"})
-
-
-def test_blocking_dependencies_degrades_when_br_is_unavailable(
-    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
-) -> None:
-    fake_tracker.install(monkeypatch, lambda _r, _args: None)
-    assert merge.blocking_dependencies(tmp_path, "b2") == frozenset()
-    fake_tracker.install(monkeypatch, lambda _r, _args: _Proc(0, "not json"))
-    assert merge.blocking_dependencies(tmp_path, "b2") == frozenset()
 
 
 _FAILED = verify.VerifyReport("full", (verify.CheckResult("pytest", "fail", 1),))

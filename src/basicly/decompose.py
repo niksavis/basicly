@@ -190,10 +190,6 @@ def globs_overlap(a: str, b: str) -> bool:
     return _segments_overlap(_segments(a), _segments(b))
 
 
-def scopes_overlap(a: tuple[str, ...], b: tuple[str, ...]) -> bool:
-    return any(globs_overlap(ga, gb) for ga in a for gb in b)
-
-
 def serializes(
     a: ChildSpec,
     b: ChildSpec,

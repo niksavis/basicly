@@ -11,8 +11,6 @@ CODEX_AGENT_MESSAGE = "agent_message"
 CODEX_TURN_COMPLETED = "turn.completed"
 
 CLAUDE_PARENT_TOOL_USE_ID = "parent_tool_use_id"
-CLAUDE_SUBAGENT_TYPE = "subagent_type"
-UNNAMED_SUBAGENT = "subagent"
 
 CLAUDE_TOKEN_KEYS = (
     "input_tokens",

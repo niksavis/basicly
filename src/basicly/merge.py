@@ -2,7 +2,7 @@ from __future__ import annotations
 
 import json
 import os
-from collections.abc import Callable, Iterable, Mapping, Sequence
+from collections.abc import Callable, Iterable, Mapping
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from pathlib import Path
@@ -19,7 +19,6 @@ from .worktree import git
 
 MERGE_GATE = "merge"
 
-CONFLICT_STATUSES = ("rebase-conflicts", "merge-conflicts")
 
 LANDING_ROUTE = (
     "basicly no longer lands a branch: push the branch, open a pull request, "
@@ -28,18 +27,8 @@ LANDING_ROUTE = (
 
 ENGINE_PATHS = (owned_store.LEDGER_DIR.as_posix() + "/",)
 
-COUPLING_DEP_TYPE = "related"
-
-VERIFY_UNRELIABLE = "verify-unreliable"
 
 VERIFY_FOREIGN = "verify-foreign"
-
-
-@dataclass(frozen=True)
-class ProbeResult:
-    safe: bool
-    conflicts: tuple[str, ...]
-    tree: str = ""
 
 
 @dataclass(frozen=True)
@@ -47,22 +36,11 @@ class MergeResult:
     name: str
     status: str
     detail: str
-    conflicts: tuple[str, ...] = ()
     checks: tuple[verify.CheckResult, ...] = ()
-    culprits: tuple[str, ...] = ()
 
     @property
     def merged(self) -> bool:
         return self.status == "merged"
-
-    @property
-    def conflicted(self) -> bool:
-        return self.status in CONFLICT_STATUSES
-
-    @property
-    def unreliable(self) -> bool:
-
-        return self.status == VERIFY_UNRELIABLE
 
     @property
     def foreign(self) -> bool:
@@ -70,33 +48,11 @@ class MergeResult:
         return self.status == VERIFY_FOREIGN
 
 
-def probe_merge(repo_root: Path, base: str, branch: str) -> ProbeResult:
-
-    proc = git(
-        ["merge-tree", "--write-tree", "--name-only", base, branch],
-        cwd=repo_root,
-        check=False,
-    )
-    if proc.returncode == 0:
-        tree = proc.stdout.splitlines()
-        return ProbeResult(safe=True, conflicts=(), tree=tree[0] if tree else "")
-    lines = proc.stdout.splitlines()
-    conflicts = tuple(lines[1:] if len(lines) > 1 else lines)
-    return ProbeResult(safe=False, conflicts=conflicts, tree=lines[0] if lines else "")
-
-
 def branch_head(repo_root: Path, branch: str) -> str | None:
 
     proc = git(["rev-parse", "--verify", f"refs/heads/{branch}"], cwd=repo_root, check=False)
     head = proc.stdout.strip()
     return head if proc.returncode == 0 and head else None
-
-
-def carried_commits(repo_root: Path, base: str, branch: str) -> int | None:
-
-    proc = git(["rev-list", "--count", f"{base}..{branch}"], cwd=repo_root, check=False)
-    count = proc.stdout.strip()
-    return int(count) if proc.returncode == 0 and count.isdigit() else None
 
 
 def is_ancestor(repo_root: Path, commit: str, target: str) -> bool:
@@ -254,48 +210,6 @@ def record_post_merge_verification(
     )
 
 
-def blocking_dependencies(repo_root: Path, bead: str) -> frozenset[str]:
-
-    record = tracker.read_record(repo_root, bead)
-    if record is None:
-        return frozenset()
-    blocking: set[str] = set()
-    for dep in record.get("dependencies") or []:
-        edge = tracker.dependency_edge(dep)
-        if edge is not None and edge[1] == "blocks":
-            blocking.add(edge[0])
-    return frozenset(blocking)
-
-
-def landing_order(repo_root: Path, items: list[tuple[str, str]]) -> list[tuple[str, str]]:
-
-    queued = {bead for _, bead in items}
-    blocked_by = {bead: blocking_dependencies(repo_root, bead) & queued for _, bead in items}
-    ordered: list[tuple[str, str]] = []
-    landed: set[str] = set()
-    remaining = list(items)
-    while remaining:
-        ready = [item for item in remaining if blocked_by[item[1]] <= landed]
-        if not ready:
-            ordered.extend(remaining)
-            break
-        for item in ready:
-            ordered.append(item)
-            landed.add(item[1])
-            remaining.remove(item)
-    return ordered
-
-
-def missed_couplings(
-    conflicts: tuple[str, ...], landed: list[tuple[str, tuple[str, ...]]]
-) -> tuple[str, ...]:
-
-    collided = {path for path in conflicts if not _engine_owned(path)}
-    if not collided:
-        return ()
-    return tuple(bead for bead, changed in landed if collided & set(changed))
-
-
 def coupled_lanes(
     conflicts: tuple[str, ...],
     scopes: Mapping[str, tuple[str, ...]],
@@ -349,55 +263,9 @@ def declared_scopes(repo_root: Path, beads: Iterable[str]) -> dict[str, tuple[st
     return scopes
 
 
-def attribute_couplings(
-    repo_root: Path,
-    collisions: Sequence[tuple[str, tuple[str, ...]]],
-    landed: Sequence[str],
-) -> dict[str, tuple[str, ...]]:
-
-    if not collisions or not landed:
-        return {}
-    scopes = declared_scopes(repo_root, dict.fromkeys(landed))
-    return {bead: coupled_lanes(conflicts, scopes, bounced=bead) for bead, conflicts in collisions}
-
-
-def record_pass_couplings(
-    repo_root: Path,
-    collisions: Sequence[tuple[str, tuple[str, ...]]],
-    landed: Sequence[str],
-) -> dict[str, tuple[str, ...]]:
-
-    attributed = attribute_couplings(repo_root, collisions, landed)
-    for bead, culprits in attributed.items():
-        for culprit in culprits:
-            record_coupling(repo_root, bead, culprit)
-    return attributed
-
-
 def _engine_owned(path: str) -> bool:
 
     normalized = path.strip().replace("\\", "/")
     while normalized.startswith("./"):
         normalized = normalized[2:]
     return any(normalized.lstrip("/").startswith(prefix) for prefix in ENGINE_PATHS)
-
-
-def record_coupling(repo_root: Path, bead: str, coupled_to: str) -> None:
-
-    first, second = sorted((bead, coupled_to))
-    tracker.try_write(repo_root, ["dep", "add", first, second, "-t", COUPLING_DEP_TYPE])
-
-
-def head_sha(repo_root: Path) -> str:
-    proc = git(["rev-parse", "HEAD"], cwd=repo_root, check=False)
-    return proc.stdout.strip() if proc.returncode == 0 else ""
-
-
-def changed_paths(repo_root: Path, before: str) -> tuple[str, ...]:
-
-    if not before:
-        return ()
-    proc = git(["diff", "--name-only", f"{before}..HEAD"], cwd=repo_root, check=False)
-    if proc.returncode != 0:
-        return ()
-    return tuple(line.strip() for line in proc.stdout.splitlines() if line.strip())

@@ -363,7 +363,7 @@ class Convergence:
     verdict: str
     members: tuple[str, ...]
     previous: tuple[str, ...]
-    stalled_rounds: int
+    _stalled_rounds: int
 
     @property
     def stalled(self) -> bool:
@@ -392,11 +392,6 @@ class Convergence:
                 f"{len(self.previous)} are all still open and {added} joined them"
             )
         return ""
-
-
-def finding_signature(findings: Sequence[str]) -> tuple[str, ...]:
-
-    return _finding_signature_and_truncation(findings)[0]
 
 
 def _finding_signature_and_truncation(findings: Sequence[str]) -> tuple[tuple[str, ...], bool]:
@@ -474,7 +469,7 @@ def record_finding_set(
     )
     body = f"{_finding_set_marker(gate)} verdict={verdict} findings={json.dumps(list(members))}"
     _add_comment(repo_root, issue_id, body)
-    return Convergence(verdict=verdict, members=members, previous=previous, stalled_rounds=rounds)
+    return Convergence(verdict=verdict, members=members, previous=previous, _stalled_rounds=rounds)
 
 
 def finding_set_escalation(convergence: Convergence) -> str | None:
@@ -484,9 +479,9 @@ def finding_set_escalation(convergence: Convergence) -> str | None:
             f"{convergence.detail} — rework is making the work worse, not better; "
             "re-scope it, brief the agent with the gate's output, or fix it by hand"
         )
-    if convergence.stalled_rounds >= MAX_STALLED_REWORK_ROUNDS:
+    if convergence._stalled_rounds >= MAX_STALLED_REWORK_ROUNDS:
         return (
-            f"{convergence.detail}, and neither did the {convergence.stalled_rounds - 1} "
+            f"{convergence.detail}, and neither did the {convergence._stalled_rounds - 1} "
             "round(s) before it — the rework loop is not converging; re-scope it, brief the "
             "agent with the gate's output, or fix it by hand"
         )

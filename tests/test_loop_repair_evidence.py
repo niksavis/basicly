@@ -33,6 +33,6 @@ def _no_tracker_writes(monkeypatch: pytest.MonkeyPatch) -> None:
         policy,
         "record_finding_set",
         lambda _r, _i, _g, found: policy.Convergence(
-            policy.PROGRESSING, policy.finding_signature(found), (), 0
+            policy.PROGRESSING, policy._finding_signature_and_truncation(found)[0], (), 0
         ),
     )

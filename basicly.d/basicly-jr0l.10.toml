@@ -69,4 +69,3 @@ base_commit = "129fdbe5dd51256257042d0c231885cd543ba48f"
 rebaseline_reason = "the routing layer is where an outcome is judged, and every unit added reaches LaneOutcome/_unstarted, which live in this module; three of the five are extractions the C901 and PLR0912 gates required because both functions sat exactly on their limit, and the placeable half went to the new provider_limit.py, which took runner.py down 91 tokens on the way"
 
 [ratchet.module_size.rebaselined]
-"src/basicly/supervise.py" = 1737

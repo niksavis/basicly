@@ -29,4 +29,3 @@ rebaseline_reason = "one regression test each in two test modules at 0 tokens of
 
 [ratchet.module_size.rebaselined]
 "tests/test_commit.py" = 365
-"tests/test_merge.py" = 356

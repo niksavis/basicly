@@ -136,7 +136,6 @@ class RankedNode:
     score: int
     issue_id: str
     title: str
-    fallback_rank: int = 0
 
 
 @dataclass(frozen=True)
@@ -144,9 +143,6 @@ class Ranking:
     nodes: tuple[RankedNode, ...]
     schema: str
     fallback_sort: str
-
-    def by_issue(self) -> dict[str, RankedNode]:
-        return {node.issue_id: node for node in self.nodes}
 
 
 def ready_ranking(repo_root: Path, limit: int | None = None) -> Ranking:
@@ -160,7 +156,6 @@ def ready_ranking(repo_root: Path, limit: int | None = None) -> Ranking:
                 score=int(rec.get("score", 0)),
                 issue_id=str(rec["issue"]["id"]),
                 title=str(rec["issue"].get("title", "")),
-                fallback_rank=int(rec.get("fallback_rank", rec["rank"])),
             )
             for rec in payload.get("recommendations", [])
         ),

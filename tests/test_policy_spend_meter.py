@@ -24,6 +24,9 @@ def _claude() -> runner.RunnerSpec:
     return next(spec for spec in BUILTIN_RUNNERS if spec.name == "claude")
 
 
+_RECORDED_SPEND_BOUND = "spend"
+
+
 def _killed(stdout: str) -> RunResult:
     return RunResult(
         "claude",
@@ -33,7 +36,7 @@ def _killed(stdout: str) -> RunResult:
         stdout=stdout,
         stderr="",
         timed_out=True,
-        stopped=runner.StopReason(runner.SPEND_BOUND, "the grant's remainder was reached"),
+        stopped=runner.StopReason(_RECORDED_SPEND_BOUND, "the grant's remainder was reached"),
     )
 
 
@@ -63,7 +66,7 @@ def _recorded(repo_root: Path, stdout: str) -> None:
             tokens=usage.tokens,
             cost=usage.cost,
             estimated=usage.estimated,
-            stopped_bound=runner.SPEND_BOUND,
+            stopped_bound=_RECORDED_SPEND_BOUND,
         ),
     )
 

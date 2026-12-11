@@ -1,16 +1,10 @@
 from __future__ import annotations
 
-from typing import TYPE_CHECKING
+import pytest
 
 from basicly import cli
 
-if TYPE_CHECKING:
-    import pytest
-
-ARGV: dict[tuple[str, ...], list[str]] = {
-    ("loop", "supervise"): ["loop", "supervise", "acme-a1b2"],
-    ("loop", "stop"): ["loop", "stop", "acme-a1b2", "--reason", "x"],
-}
+ARGV: dict[tuple[str, ...], list[str]] = {}
 
 REPLACED = ("usage", "report")
 UNREPLACED = ("status",)
@@ -67,16 +61,12 @@ def test_the_warning_goes_to_stderr_before_the_command_runs(
     assert "basicly usage report" not in captured.out
 
 
-def test_loop_supervise_prints_the_exact_deprecation_line() -> None:
-    args = cli._build_parser().parse_args(["loop", "supervise", "acme-a1b2"])
-    assert cli.deprecation_warning(args) == (
-        "basicly loop supervise: deprecated, removed in a later release; "
-        "use `basicly loop run <id>` instead"
-    )
+@pytest.mark.parametrize("verb", ["supervise", "stop"])
+def test_a_removed_loop_verb_exits_2_as_an_unknown_command(
+    verb: str, capsys: pytest.CaptureFixture[str]
+) -> None:
+    with pytest.raises(SystemExit) as exited:
+        cli.main(["loop", verb, "acme-a1b2", "--reason", "x"])
 
-
-def test_loop_stop_prints_the_exact_deprecation_line() -> None:
-    args = cli._build_parser().parse_args(["loop", "stop", "acme-a1b2", "--reason", "x"])
-    assert cli.deprecation_warning(args) == (
-        "basicly loop stop: deprecated, removed in a later release; no replacement is planned"
-    )
+    assert exited.value.code == 2
+    assert f"invalid choice: '{verb}'" in capsys.readouterr().err

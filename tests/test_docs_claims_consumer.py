@@ -101,7 +101,7 @@ def test_only_shell_formatted_spans_are_read_as_claims(
         ("basicly install teleport", True),
         ("basicly verify fast", True),
         ("basicly brief basicly-a4q3", False),
-        ("basicly loop supervise", False),
+        ("basicly loop session", False),
         ("basicly check", False),
     ],
 )
