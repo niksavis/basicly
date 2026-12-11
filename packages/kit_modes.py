@@ -241,6 +241,7 @@ def install_mode(package: Package, request, sandbox: bool) -> int:
     installer, kit, command = package.installer, package.kit, package.user.command
     target, stream = request.target, request.stream
     installer.refuse_second_copy(target, kit.name, command)
+    installer.host_configuration(request)
     found = None if sandbox else user_command(command)
     if not sandbox and found is None:
         _refuse_no_user_install(package)
