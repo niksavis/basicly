@@ -1,0 +1,6 @@
+[[verify.checks]]
+name = "docs-index-push"
+command = ["uv", "run", "python", ".scripts/check_docs_index.py"]
+modes = ["full"]
+push = true
+inputs = ["docs/**/*.md", ".scripts/check_docs_index.py"]
