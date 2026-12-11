@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import json
 from pathlib import Path
 
 import pytest
@@ -13,16 +14,13 @@ def repo(tmp_path: Path) -> Path:
     return seeded(tmp_path)
 
 
-@pytest.mark.parametrize(
-    ("changed", "said"),
-    [
-        (".basicly/ledger/events.jsonl", "live-ledger tests: run, 1 path(s) of its inputs changed"),
-        ("docs/other.md", "live-ledger tests: skipped, no path of its inputs changed since"),
-    ],
-)
-def test_release_checks_run_the_record_checks_and_the_live_ledger_tests_only_on_changed_inputs(
-    repo: Path, changed: str, said: str
-) -> None:
+LIVE_SAID = [
+    (".basicly/ledger/events.jsonl", "live-ledger tests: run, 1 path(s) of its inputs changed"),
+    ("docs/other.md", "live-ledger tests: skipped, no path of its inputs changed since"),
+]
+
+
+def _tag_with_live_ledger(repo: Path, changed: str) -> None:
     config = repo / "basicly.toml"
     before = config.read_text(encoding="utf-8") if config.exists() else ""
     config.write_text(
@@ -41,6 +39,13 @@ def test_release_checks_run_the_record_checks_and_the_live_ledger_tests_only_on_
     (repo / changed).write_text("x\n", encoding="utf-8")
     _git(repo, "add", "-A")
     _git(repo, "commit", "-m", "fix: a later change")
+
+
+@pytest.mark.parametrize(("changed", "said"), LIVE_SAID)
+def test_release_checks_run_the_record_checks_and_the_live_ledger_tests_only_on_changed_inputs(
+    repo: Path, changed: str, said: str
+) -> None:
+    _tag_with_live_ledger(repo, changed)
     ran: list[list[str]] = []
 
     outcome = release_checks.run_checks(repo, lambda argv, _cwd: ran.append(list(argv)) or 0)
@@ -183,6 +188,22 @@ def test_release_checks_on_a_dirty_tree_records_nothing(repo: Path) -> None:
 
 
 def test_a_repository_without_record_checks_is_not_refused(repo: Path) -> None:
+    assert release_checks.refusal(repo) is None
+
+
+@pytest.mark.parametrize(("changed", "said"), LIVE_SAID)
+def test_the_result_for_a_head_holds_the_live_ledger_line_that_says_run_or_skipped(
+    repo: Path, changed: str, said: str
+) -> None:
+    _tag_with_live_ledger(repo, changed)
+    outcome = release_checks.run_checks(repo, lambda _argv, _cwd: 0)
+
+    release_checks.record(repo, outcome)
+
+    head = _git(repo, "rev-parse", "HEAD").strip()
+    saved = json.loads(_result(repo).read_text(encoding="utf-8"))
+    assert saved == {"head": head, "passed": True, "lines": list(outcome.lines)}
+    assert saved["lines"][1].startswith(said)
     assert release_checks.refusal(repo) is None
 
 
