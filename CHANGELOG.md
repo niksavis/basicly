@@ -6,6 +6,14 @@ to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+This minor release removes the multi-lane supervisor that v0.72.0 deprecated, and makes `basicly build` refuse an engine that differs from the installed catalog.
+
+- **Supervisor removed.** `basicly loop supervise` and `basicly loop stop` exit 2 as unknown commands. Run `basicly loop run <id>` for each record and watch with `basicly loop session` (basicly-sjds6xd). `basicly usage lane-split` is removed with the lane logs it read (basicly-oevyl3b).
+- **Retired config keys.** `[runner] lane_log_sessions` and `[runner] lane_token_ceiling` now print a warning in `basicly loop preflight`. The next release refuses them, so remove them from `basicly.toml` (basicly-sjds6xd).
+- **Build version check.** `basicly build` writes nothing and exits 1 when the engine version differs from the version that installed the core catalog (basicly-6iss73v).
+- **Release checks.** `basicly release-checks` stores whether the live-ledger tests ran or were skipped (basicly-9kyzdk6).
+- **Push-time checks in this repository.** The pre-push hook runs the docs-index rule (basicly-wcam7oc) and six repository invariants as a script (basicly-01px61s).
+
 ## v0.72.0 - 2026-12-11
 
 Delta: v0.71.3..v0.72.0
