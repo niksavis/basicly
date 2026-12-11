@@ -1,1 +1,0 @@
-- `orch brief` prints the principal's standing instructions first: the section of `.basicly-local/orchestrator/memory.md` whose heading starts with `## Principal's standing instructions`, cut at 10,000 bytes, or "none found". The brief limit rises to 30,000 bytes.

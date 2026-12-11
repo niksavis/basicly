@@ -6,12 +6,46 @@ to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## v0.71.0 - 2026-12-11
+
+Delta: v0.70.2..v0.71.0
+
 This minor release gives every worktree lane a recorded owner and adds `basicly worktree prune`, which sorts harness branches by their owner record, bundles unmerged work and removes only finished lanes. It also makes macOS support best effort at release time.
 
 - **Lane ownership and cleanup.** `basicly worktree create` needs `--record` and stores the owner in git config. `basicly worktree prune` and a record close remove only the lanes this session made, bundle unmerged work with only the commits main lacks, and exit 1 when an action does not complete (basicly-s9896uv, basicly-z2dzup3).
 - **macOS optional at release.** `basicly release` no longer refuses on macOS. A failed, unread or older macOS check goes into the release notes under Platform checks (basicly-y3j9i4o).
 - **Orchestrator kit.** `orch goal check` names the exact board task the owner confirms (basicly-9ph21no), and `orch brief` prints the principal's standing instructions first (basicly-df58922).
 - **Fix.** `basicly release-pins` can commit again (basicly-gtb19bg.30.2).
+
+### Added
+
+- `orch brief` prints the principal's standing instructions first: the section of `.basicly-local/orchestrator/memory.md` whose heading starts with `## Principal's standing instructions`, cut at 10,000 bytes, or "none found". The brief limit rises to 30,000 bytes. (basicly-df58922)
+
+- `basicly worktree prune [--json] [--dry-run] [--approve BRANCH]` sorts each harness branch by its owner record, bundles unmerged work before it removes it and deletes only at the checked head. A record close runs it for that record's lanes. It acts alone only on lanes this session made. (basicly-s9896uv)
+
+### Changed
+
+- The `basicly-tracker` README starts with local mode: install a pinned release, then create, review, claim, confirm and close a record. A table names each local state, its message and the next command. (basicly-4zsx3bk.6)
+
+- `orch goal check` prints the exact board task the owner confirms, `Goal DAY REPO [DIGEST12]: GOAL` with a why line, each at most 200 characters, before the set command. A pending `orch goal set` names the same title. (basicly-9ph21no)
+
+- **`basicly worktree create` records who owns a lane.** It needs `--record RECORD` (a NAME that is a record id is its own record) and stores the record, session, purpose and an experiment's expiry of at most 3 days in git config, so a later cleanup can decide (basicly-s9896uv).
+
+- macOS support is best effort. `basicly release` no longer refuses on macOS. It records under `### Platform checks` in the release notes a failed, unread or undeclared macOS check, or a pass on an older commit, with the run and its commit. The tag run keeps the macOS job with `continue-on-error`. (basicly-y3j9i4o)
+
+### Fixed
+
+- **`basicly release-pins` can commit.** Its commit subject named the version, which the commit-msg hook refuses, so the pin move never committed; the subject now names no version and the body names the old and new pins (basicly-gtb19bg.30.2).
+
+- `basicly release` writes the macOS run link in the Platform checks note as an autolink with blank lines around the section, so the cut commit passes the markdownlint hook. Before, every cut with a macOS note failed MD034. (basicly-purs1zj)
+
+- `basicly worktree create` refuses a `--record` that the tracker does not hold, and a `--record` that differs from a NAME that is itself a record. It writes the lane metadata before `git worktree add` and restores the earlier keys when the add fails. Every create refusal exits 2. (basicly-s9896uv)
+
+- `basicly worktree prune` now writes the bundle note on the record with the tracker's `comments add` verb, bundles only the commits origin's default branch lacks and names that base commit, replaces a same-name bundle only after the new one verifies, and exits 1 when an action did not complete. (basicly-z2dzup3)
+
+### Platform checks
+
+- macOS passed on the older commit a30da73d111b, not on the release commit 639a76472c25 (<https://github.com/niksavis/basicly/actions/runs/48739491264>)
 
 ## v0.70.2 - 2026-12-11
 

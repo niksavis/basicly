@@ -1,1 +1,0 @@
-- The `basicly-tracker` README starts with local mode: install a pinned release, then create, review, claim, confirm and close a record. A table names each local state, its message and the next command.
