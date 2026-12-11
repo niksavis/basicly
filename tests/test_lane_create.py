@@ -7,7 +7,7 @@ from pathlib import Path
 
 import pytest
 
-from basicly import cli, lane_meta, lane_owner, tracker, worktree
+from basicly import cli, lane_meta, lane_owner, owned_store, tracker, worktree
 from tests import flipped_tracker
 
 NOW = datetime(2026, 12, 11, 8, 0, tzinfo=UTC)
@@ -268,3 +268,12 @@ def test_a_repo_without_a_tracker_takes_the_record_by_its_shape(
 
     found = lane_meta.read(git_repo, "harness/plain")
     assert found is not None and found.record == "app-1"
+
+
+def test_a_vault_backed_tracker_counts_as_a_ledger(
+    git_repo: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    assert not tracker.has_ledger(git_repo)
+    monkeypatch.setattr(owned_store, "vault_context", lambda _root: object())
+
+    assert tracker.has_ledger(git_repo)

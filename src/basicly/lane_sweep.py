@@ -1,0 +1,290 @@
+from __future__ import annotations
+
+import json
+import subprocess  # nosec B404
+import sys
+from collections.abc import Callable, Collection, Mapping
+from dataclasses import dataclass, replace
+from datetime import UTC, datetime
+from pathlib import Path
+
+from . import lane_bundle, lane_meta, lane_owner, own_cleanup, removal_log, tracker, worktree
+from .checkout import git, git_common_dir, run
+
+PREFIX = "lane sweep"
+COMMAND = "basicly worktree prune"
+REMOTE = "origin"
+GH_TIMEOUT_S = 30
+REMOVE = "remove"
+BUNDLE = "bundle-remove"
+KEEP = "keep"
+REPORT = "report"
+DONE = {REMOVE: "removed", BUNDLE: "bundled and removed"}
+READ_FAILURES = (OSError, ValueError, RuntimeError, KeyError, subprocess.SubprocessError)
+
+type Statuses = Callable[[Path], dict[str, str]]
+type MergedHeads = Callable[[Path, str], list[str] | None]
+type Comment = Callable[[Path, str, str], None]
+
+
+@dataclass(frozen=True)
+class Verdict:
+    branch: str
+    head: str
+    kind: str
+    action: str
+    record: str = ""
+    lane: str = ""
+    reason: str = ""
+
+    def line(self) -> str:
+        owner = f", record {self.record}" if self.record else ""
+        why = f": {self.reason}" if self.reason else ""
+        return f"{PREFIX}: {self.action} {self.branch} ({self.kind}{owner}){why}"
+
+    def as_json(self) -> dict[str, str]:
+        return {
+            "branch": self.branch,
+            "head": self.head,
+            "class": self.kind,
+            "action": self.action,
+            "record": self.record,
+            "lane": self.lane,
+            "reason": self.reason,
+        }
+
+
+@dataclass(frozen=True)
+class Scope:
+    main: Path
+    ref: str
+    session: str
+    statuses: dict[str, str] | None
+    now: datetime
+    live: dict[Path, str]
+
+
+def statuses(main: Path) -> dict[str, str]:
+    if not tracker.has_ledger(main):
+        raise RuntimeError("this repository has no tracker ledger")
+    return {str(r.get("id")): str(r.get("status") or "") for r in tracker.all_records(main)}
+
+
+def comment(main: Path, record: str, text: str) -> None:
+    tracker.write(main, ["comment", record, text])
+
+
+def gh_merged_heads(main: Path, branch: str) -> list[str] | None:
+    argv = ["gh", "pr", "list", "--head", branch, "--state", "merged", "--json", "headRefOid"]
+    try:
+        done = run(argv, cwd=main, check=False, timeout=GH_TIMEOUT_S)
+        found = json.loads(done.stdout) if done.returncode == 0 else None
+    except OSError, ValueError, subprocess.SubprocessError:
+        return None
+    if not isinstance(found, list):
+        return None
+    return [str(item.get("headRefOid", "")) for item in found if isinstance(item, dict)]
+
+
+def record_from_name(name: str, ids: Collection[str]) -> str:
+    for ident in ids:
+        core = ident.split("-", 1)[-1]
+        for form in {core.replace(".", "-"), core.replace(".", "")}:
+            if form and (name == form or name.startswith(f"{form}-")):
+                return ident
+    return ""
+
+
+def _out(args: list[str], main: Path) -> tuple[int, str]:
+    done = git(args, cwd=main, check=False)
+    return done.returncode, (done.stdout or "").strip()
+
+
+def default_ref(main: Path) -> str:
+    code, ref = _out(["symbolic-ref", "--quiet", f"refs/remotes/{REMOTE}/HEAD"], main)
+    ref = ref if code == 0 and ref else f"refs/remotes/{REMOTE}/main"
+    return ref if _out(["rev-parse", "--verify", "--quiet", ref], main)[0] == 0 else ""
+
+
+def is_merged(main: Path, head: str, ref: str) -> bool:
+    if _out(["merge-base", "--is-ancestor", head, ref], main)[0] == 0:
+        return True
+    code, text = _out(["cherry", ref, head], main)
+    return code == 0 and not any(line.startswith("+") for line in text.splitlines())
+
+
+def _expired(meta: lane_meta.LaneMeta | None, now: datetime) -> bool:
+    if meta is None or meta.purpose != "experiment" or not meta.expires:
+        return False
+    try:
+        return datetime.fromisoformat(meta.expires) <= now
+    except ValueError:
+        return False
+
+
+def _unowned(base: Verdict, merged: bool) -> Verdict:
+    if merged:
+        return replace(base, kind="merged", action=REMOVE)
+    return replace(base, reason="no lane metadata and no record in its name")
+
+
+def _owned(
+    scope: Scope, base: Verdict, meta: lane_meta.LaneMeta | None, merged: bool, status: str
+) -> Verdict:
+    if status != "closed":
+        if _expired(meta, scope.now):
+            return replace(base, kind="expired", action=BUNDLE)
+        return replace(base, kind="open", action=KEEP)
+    if merged:
+        return replace(base, kind="merged", action=REMOVE)
+    return replace(base, kind="closed", action=BUNDLE)
+
+
+def _squashed(verdict: Verdict, scope: Scope, merged_heads: MergedHeads | None) -> Verdict:
+    if verdict.kind != "closed" or merged_heads is None:
+        return verdict
+    heads = merged_heads(scope.main, verdict.branch)
+    if not heads:
+        return verdict
+    if verdict.head in heads:
+        return replace(verdict, kind="squash-merged", action=REMOVE)
+    reason = "it moved after its pull request merged"
+    return replace(verdict, kind="squash-merged", action=KEEP, reason=reason)
+
+
+def classify(
+    scope: Scope,
+    branch: str,
+    head: str,
+    meta: lane_meta.LaneMeta | None,
+    merged_heads: MergedHeads | None = None,
+) -> Verdict:
+    name = branch.removeprefix(worktree.BRANCH_PREFIX)
+    base = Verdict(branch, head, "unknown", REPORT)
+    if scope.statuses is None:
+        return replace(
+            base, kind="owner-unreadable", action=KEEP, reason="the tracker was not read"
+        )
+    owner = meta.record if meta else record_from_name(name, scope.statuses)
+    merged = is_merged(scope.main, head, scope.ref)
+    if not owner:
+        return _unowned(base, merged)
+    status = scope.statuses.get(owner)
+    base = replace(base, record=owner)
+    if status is None:
+        reason = f"the tracker holds no record {owner}"
+        return replace(base, kind="owner-unreadable", action=KEEP, reason=reason)
+    return _squashed(_owned(scope, base, meta, merged, status), scope, merged_heads)
+
+
+def gate(
+    verdict: Verdict, meta: lane_meta.LaneMeta | None, scope: Scope, approve: Collection[str]
+) -> Verdict:
+    if verdict.action not in DONE or verdict.branch in approve:
+        return verdict
+    if meta is None:
+        why = "no lane metadata"
+    elif not meta.session or meta.session != scope.session:
+        why = f"made by session {meta.session or 'unknown'}"
+    else:
+        return verdict
+    reason = f"{why}; run {COMMAND} --approve {verdict.branch}"
+    return replace(verdict, action=f"would-{verdict.action}", reason=reason)
+
+
+def guard(verdict: Verdict, scope: Scope, lane: Path | None) -> Verdict:
+    if verdict.action not in DONE or lane is None or not lane.exists():
+        return verdict
+    holds = scope.live.get(lane.resolve(), "") or own_cleanup.clean(lane)
+    if lane.resolve() == scope.main.resolve():
+        holds = "it is the main checkout"
+    return replace(verdict, action=KEEP, reason=holds) if holds else verdict
+
+
+def act(
+    scope: Scope, verdict: Verdict, lane: Path | None, environ: Mapping[str, str], note: Comment
+) -> Verdict:
+    if verdict.action == BUNDLE:
+        try:
+            where = lane_bundle.write(scope.main, verdict.branch, verdict.head)
+            text = (
+                f"[{PREFIX}] {verdict.branch} at {verdict.head} bundled to {where} before removal"
+            )
+            note(scope.main, verdict.record, text)
+        except (OSError, RuntimeError, subprocess.SubprocessError) as exc:
+            return replace(verdict, action=KEEP, reason=str(exc))
+    held = lane_bundle.drop(scope.main, verdict.branch, verdict.head, lane)
+    if held:
+        return replace(verdict, action=KEEP, reason=held)
+    lane_bundle.forget(scope.main, verdict.branch)
+    removal_log.write(
+        git_common_dir(scope.main),
+        removal_log.Removal(
+            "worktree" if lane else "branch",
+            removal_log.relative(lane, scope.main) if lane else verdict.branch,
+            branch=verdict.branch,
+            commit=verdict.head,
+            remover=removal_log.remover(COMMAND, environ),
+            branch_deleted=True,
+        ),
+    )
+    return replace(verdict, action=DONE[verdict.action])
+
+
+@dataclass(frozen=True)
+class Options:
+    approve: Collection[str] = ()
+    dry_run: bool = False
+    records: Statuses = statuses
+    comment: Comment = comment
+    merged_heads: MergedHeads | None = gh_merged_heads
+    now: datetime | None = None
+
+
+def _scope(main: Path, environ: Mapping[str, str], options: Options, ref: str) -> Scope:
+    try:
+        found: dict[str, str] | None = options.records(main)
+    except READ_FAILURES:
+        found = None
+    return Scope(
+        main,
+        ref,
+        lane_owner.session_id(environ),
+        found,
+        options.now or datetime.now(UTC),
+        own_cleanup.live_sessions(main, environ),
+    )
+
+
+def sweep(main: Path, environ: Mapping[str, str], options: Options | None = None) -> list[Verdict]:
+    options = options or Options()
+    ref = default_ref(main)
+    if not ref:
+        return [Verdict("", "", "skipped", KEEP, reason=f"no {REMOTE} default branch")]
+    scope = _scope(main, environ, options, ref)
+    verdicts = []
+    for branch, head, lane in lane_bundle.branches(main):
+        meta = lane_meta.read(main, branch)
+        verdict = classify(scope, branch, head, meta, options.merged_heads)
+        verdict = guard(gate(verdict, meta, scope, options.approve), scope, lane)
+        verdict = replace(verdict, lane=str(lane) if lane else "")
+        if verdict.action in DONE and options.dry_run:
+            verdict = replace(verdict, action=f"would-{verdict.action}")
+        elif verdict.action in DONE:
+            verdict = act(scope, verdict, lane, environ, options.comment)
+        verdicts.append(verdict)
+    if not options.dry_run:
+        lane_bundle.stale(main, removal_log.remover(COMMAND, environ))
+    return verdicts
+
+
+def report(main: Path, environ: Mapping[str, str], options: Options, json_out: bool) -> int:
+    verdicts = sweep(main, environ, options)
+    if json_out:
+        print(json.dumps([v.as_json() for v in verdicts], indent=2))
+        return 0
+    for verdict in verdicts:
+        print(verdict.line())
+    if options.dry_run:
+        print(f"{PREFIX}: dry run, nothing changed", file=sys.stderr)
+    return 0

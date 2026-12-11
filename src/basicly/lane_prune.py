@@ -6,7 +6,7 @@ import subprocess  # nosec B404
 from collections.abc import Callable, Mapping
 from pathlib import Path
 
-from . import cleanup_registry, own_cleanup, removal_log, worktree
+from . import cleanup_registry, lane_sweep, own_cleanup, removal_log, worktree
 from .checkout import git, git_common_dir, main_checkout, registered_worktrees, run
 
 REMOTE = "origin"
@@ -250,6 +250,27 @@ def add_parser(worktree_sub: argparse._SubParsersAction) -> None:
         "prune-merged",
         help="Remove merged, clean lanes of no open record from the main checkout, local only",
     )
+    sweep = worktree_sub.add_parser(
+        "prune", help="Classify every harness branch by its record and remove the finished ones"
+    )
+    sweep.add_argument("--json", action="store_true", help="print each branch as JSON")
+    sweep.add_argument("--dry-run", action="store_true", help="change nothing")
+    sweep.add_argument(
+        "--approve",
+        action="append",
+        default=[],
+        metavar="BRANCH",
+        help="act on a branch with no metadata or made by another session",
+    )
+
+
+def cmd_sweep(args: argparse.Namespace, main: Path, environ: Mapping[str, str]) -> int:
+    options = lane_sweep.Options(
+        approve=frozenset(args.approve),
+        dry_run=args.dry_run,
+        merged_heads=lane_sweep.gh_merged_heads,
+    )
+    return lane_sweep.report(main_checkout(main), environ, options, args.json)
 
 
 def cmd_prune(_args: argparse.Namespace, main: Path, environ: Mapping[str, str]) -> int:
