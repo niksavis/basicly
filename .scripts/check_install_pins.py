@@ -26,12 +26,12 @@ def _order(version: str) -> tuple[int, ...]:
 
 
 def older_pins(root: Path, newest: str) -> list[str]:
-    return [
-        f"{site.path.as_posix()} (v{version})"
-        for version in sorted(release_pins.pinned_versions(root), key=_order)
-        if _order(version) < _order(newest)
-        for site in release.pin_sites(root, version)
-    ]
+    named = []
+    for version in sorted(release_pins.pinned_versions(root), key=_order):
+        if _order(version) < _order(newest):
+            sites = release.pin_sites(root, version)
+            named += [f"{site.path.as_posix()} (v{version})" for site in sites] or [f"v{version}"]
+    return named
 
 
 def stale_refusal(root: Path, states: dict[str, str]) -> str | None:

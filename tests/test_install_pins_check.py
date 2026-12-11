@@ -96,6 +96,18 @@ def test_a_stale_pin_is_named_with_the_command_that_moves_it(
     assert f"basicly release-pins {NEWER} --issue RECORD-ID" in said
 
 
+def test_a_stale_version_fails_the_check_even_when_no_file_can_be_named(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    repo = released(tmp_path, NEWER)
+    module = script()
+    monkeypatch.setattr(module.release_pins, "release_state", lambda _root, _tag: "published")
+    monkeypatch.setattr(module.release, "pin_sites", lambda _root, _version: ())
+
+    assert module.main(["--root", str(repo)]) == 1
+    assert f"older release: v{CURRENT};" in capsys.readouterr().out
+
+
 @pytest.mark.parametrize("heading", ["", "## 0.6.0 (2026-01-02)\n\n## v0.5.1 - 2026-01-01\n"])
 def test_a_changelog_whose_newest_heading_is_not_a_release_fails_the_check(
     tmp_path: Path,
