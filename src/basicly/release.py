@@ -444,8 +444,6 @@ def blocking_reasons(repo_root: Path, plan: ReleasePlan, *, issue_id: str) -> tu
         reasons.extend(_cut_reasons(repo_root))
         reasons.extend(lagging_pins(repo_root, plan.current_version))
     reasons.extend(stale_transcripts(repo_root, plan.version, plan.current_version))
-    if (macos := macos_gate.refusal(repo_root)) is not None:
-        reasons.append(macos)
     if (proof := consumer_proof.open_issue_refusal(repo_root)) is not None:
         reasons.append(proof)
     if (checked := release_checks.refusal(repo_root)) is not None:
@@ -650,12 +648,27 @@ def _restore(repo_root: Path) -> None:
     _git(repo_root, ["checkout", "--", "."], check=False)
 
 
-def _assemble_release(repo_root: Path, plan: ReleasePlan, tags: dict[str, str]) -> None:
+def _record_platform(repo_root: Path, text: str | None) -> None:
+    if not text:
+        return
+    path = repo_root / CHANGELOG_FILE
+    lines = path.read_text(encoding="utf-8").splitlines()
+    bounds = _unreleased_bounds(lines)
+    if bounds is None:  # pragma: no cover - blocking_reasons refuses this before any write
+        return
+    updated = macos_gate.with_note([line.rstrip() for line in lines], bounds[1], text)
+    path.write_text("\n".join(updated).rstrip() + "\n", encoding="utf-8")
+
+
+def _assemble_release(
+    repo_root: Path, plan: ReleasePlan, tags: dict[str, str], platform: str | None = None
+) -> None:
     release_history.write(repo_root, tags)
     _bump_version_file(repo_root, plan)
     _regenerate(repo_root)
     _rewrite_transcripts(repo_root, plan.current_version, plan.version)
     _assemble_fragments(repo_root, plan)
+    _record_platform(repo_root, platform)
     _write_changelog(repo_root, plan)
 
 
@@ -690,6 +703,14 @@ def run_release(  # noqa: PLR0913 — mirrors the CLI surface
             plan=plan, steps=(), dry_run=dry_run, tagged=False, refusals=(str(exc),)
         )
 
+    head = _git(repo_root, ["rev-parse", "HEAD"]).stdout.strip()
+    platform = macos_gate.note(
+        repo_root,
+        head,
+        older=lambda sha: (
+            _git(repo_root, ["merge-base", "--is-ancestor", sha, head], check=False).returncode == 0
+        ),
+    )
     pins = ", ".join(f"{site.path.as_posix()} ({site.occurrences})" for site in plan.pins)
     additions = ", ".join(history.added) or "(no additions)"
     steps = [
@@ -707,6 +728,8 @@ def run_release(  # noqa: PLR0913 — mirrors the CLI surface
             f"assemble {len(plan.fragments)} changelog fragment(s) from "
             f"{FRAGMENT_DIR.as_posix()}/ and delete them: {names}"
         )
+    if platform:
+        steps.append(f"note: {platform}; recorded under ### Platform checks in {plan.tag}")
     steps.extend([
         f"upsert CHANGELOG.md section '## {plan.tag} - {plan.date}'",
         f"commit '{COMMIT_SUBJECT}' referencing {issue_id}",
@@ -716,7 +739,7 @@ def run_release(  # noqa: PLR0913 — mirrors the CLI surface
             steps.extend(
                 release_preview.run(
                     repo_root,
-                    lambda root: _assemble_release(root, plan, history.tags),
+                    lambda root: _assemble_release(root, plan, history.tags, platform),
                     commit_message(plan, issue_id),
                 )
             )
@@ -728,7 +751,7 @@ def run_release(  # noqa: PLR0913 — mirrors the CLI surface
         return ReleaseResult(plan=plan, steps=tuple(steps), dry_run=True, tagged=False)
 
     try:
-        _assemble_release(repo_root, plan, history.tags)
+        _assemble_release(repo_root, plan, history.tags, platform)
         _git(repo_root, ["add", "-A"])
         _git(repo_root, ["commit", "-m", commit_message(plan, issue_id)])
     except (RuntimeError, OSError, SystemExit, release_history.HistoryError) as exc:

@@ -212,7 +212,7 @@ def test_a_release_with_a_broken_release_checks_result_exits_one_with_the_refusa
     release_checks.record(repo, release_checks.run_checks(repo, lambda _argv, _cwd: 0))
     _result(repo).write_text("{not json", encoding="utf-8")
     monkeypatch.setattr(consumer_proof, "open_issue_refusal", lambda _root: None)
-    monkeypatch.setattr(macos_gate, "refusal", lambda _root: None)
+    monkeypatch.setattr(macos_gate, "note", lambda *_a, **_kw: None)
     monkeypatch.chdir(repo)
 
     code = cli.main(["release", "0.6.0", "--issue", "basicly-test", "--dry-run"])

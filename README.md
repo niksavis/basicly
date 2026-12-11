@@ -18,7 +18,8 @@ Use it when one or more coding agents work in your git repository. Every agent t
 ## Install
 
 Run this inside your git repository. On Linux, macOS or the Windows Subsystem for Linux
-(WSL):
+(WSL). macOS support is best effort: CI tests it, but a failed macOS check does not stop a
+release, and the release notes say so:
 
 ```sh
 curl -fsSL https://niksavis.github.io/basicly/install.sh | sh
