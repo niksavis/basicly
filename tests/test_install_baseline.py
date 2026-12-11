@@ -174,7 +174,7 @@ def test_guidance_install_and_upgrade_preserve_local_and_scoped_rules(tmp_path: 
         assert "Never skip, weaken or bypass a test, lint, type check or hook" in text
         assert "Preserve the path-specific invariant." in text
         claude = (tmp_path / ".claude/CLAUDE.md").read_text(encoding="utf-8")
-        assert claude.splitlines()[1:] == ["@../AGENTS.md"]
+        assert claude.splitlines()[1:] == ["# CLAUDE.md", "", "@../AGENTS.md"]
         assert not (tmp_path / ".github/copilot-instructions.md").exists()
         rule = (tmp_path / ".claude/rules/consumer-scoped.md").read_text(encoding="utf-8")
         assert "app/**/*.py" in rule

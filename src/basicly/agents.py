@@ -349,7 +349,7 @@ def render_agent_md(
         front.update(dict(agent.claude))
     frontmatter = yaml.safe_dump(front, sort_keys=False, width=100_000, allow_unicode=True)
     body = compose_body(agent, blocks)
-    return f"---\n{frontmatter}---\n\n{GENERATED_MARKER}\n\n{body}\n"
+    return f"---\n{frontmatter}---\n\n{GENERATED_MARKER}\n\n# {agent.slug}\n\n{body}\n"
 
 
 def _is_generated_agent(path: Path) -> bool:
