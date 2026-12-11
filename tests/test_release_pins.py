@@ -6,7 +6,7 @@ from pathlib import Path
 
 import pytest
 
-from basicly import release, release_pins, tracker_agent
+from basicly import commit, release, release_pins, tracker_agent
 from tests.release_repo_fixture import CURRENT, _git, seeded
 
 NEXT = "0.6.0"
@@ -41,9 +41,10 @@ def test_moving_pins_after_the_publish_rewrites_every_pin_site_and_commits(cut: 
     for rel in release.pin_paths(cut):
         text = (cut / rel).read_text(encoding="utf-8")
         assert f"v{NEXT}" in text and f"v{CURRENT}" not in text, rel
-    assert _git(cut, "log", "--format=%s", "-1").strip() == (
-        f"chore(release): move install pins to v{NEXT} (fx-1)"
-    )
+    subject = _git(cut, "log", "--format=%s", "-1").strip()
+    assert subject == "chore(release): move install pins to the published release (fx-1)"
+    commit.check_description(subject.split(": ", 1)[1].removesuffix(" (fx-1)"))
+    assert f"v{CURRENT} -> v{NEXT}" in _git(cut, "log", "--format=%b", "-1")
     assert _git(cut, "status", "--porcelain").strip() == ""
     assert any("git push origin" in step for step in result.steps)
 

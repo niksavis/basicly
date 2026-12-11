@@ -9,7 +9,8 @@ from pathlib import Path
 
 from . import gh_cli, release
 
-SUBJECT = "chore(release): move install pins to v{version} ({issue})"
+SUBJECT = "chore(release): move install pins to the published release ({issue})"
+BODY = "Install pins: v{previous} -> v{version}"
 
 
 @dataclass(frozen=True)
@@ -94,7 +95,9 @@ def move_pins(
         raise SystemExit(f"{exc}; the tree was restored") from exc
     paths = [site.path.as_posix() for site in sites]
     release._git(repo_root, ["add", "--", *paths])
-    release._git(repo_root, ["commit", "-q", "-m", SUBJECT.format(version=version, issue=issue_id)])
+    subject = SUBJECT.format(issue=issue_id)
+    body = BODY.format(previous=previous, version=version)
+    release._git(repo_root, ["commit", "-q", "-m", subject, "-m", body])
     branch = release._git(repo_root, ["branch", "--show-current"]).stdout.strip()
     return PinMove(
         steps=(
