@@ -249,11 +249,14 @@ def test_documentation_index_failure_is_selected_locally(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     source = Path(__file__).with_name("test_docs_index.py").read_text()
+    script = Path(__file__).parent.parent.joinpath(".scripts", "check_docs_index.py").read_text()
     _git(tmp_path, "init", "-q")
     _git(tmp_path, "config", "user.name", "Fixture")
     _git(tmp_path, "config", "user.email", "fixture@example.invalid")
     (tmp_path / "tests").mkdir()
     (tmp_path / "tests/test_docs_index.py").write_text(source)
+    (tmp_path / ".scripts").mkdir()
+    (tmp_path / ".scripts/check_docs_index.py").write_text(script)
     (tmp_path / "docs/architecture").mkdir(parents=True)
     index = tmp_path / "docs/architecture/conventions.md"
     index.write_text("# Documentation\n")
