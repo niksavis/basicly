@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import ast
 import re
+import shlex
 from collections.abc import Iterator, Mapping
 from pathlib import Path
 from typing import NamedTuple
@@ -155,7 +156,29 @@ def from_readme() -> list[Printed]:
     found = []
     for block in re.finditer(r"```sh\n(.*?)```", text, re.DOTALL):
         start = text.count("\n", 0, block.start(1)) + 1
-        for at, line in enumerate(block.group(1).splitlines()):
-            if line and not line.startswith("uv tool install"):
-                found.append(Printed(line, f"README.md:{start + at}", False))
+        for at, command in shell_commands(block.group(1)):
+            if not command.startswith(("uv tool install", "git ")):
+                found.append(Printed(command, f"README.md:{start + at}", False))
     return found
+
+
+def shell_commands(block: str) -> list[tuple[int, str]]:
+    commands, pending, first = [], "", 0
+    for at, line in enumerate(block.splitlines()):
+        if not pending:
+            if not line:
+                continue
+            first = at
+        if line.endswith("\\"):
+            pending += line[:-1]
+            continue
+        pending += line
+        try:
+            shlex.split(pending)
+        except ValueError:
+            pending += "\n"
+            continue
+        commands.append((first, pending))
+        pending = ""
+    assert not pending, f"unclosed quote in a shell block: {pending}"
+    return commands

@@ -319,6 +319,14 @@ def test_a_new_printed_command_is_collected_with_its_place(command: str) -> None
     assert found == [Printed(command, "new.py:2", False)]
 
 
+def test_a_readme_command_over_several_lines_is_one_command() -> None:
+    block = 'one --a \\\n  --b "first\nsecond"\n\ntwo\n'
+
+    found = printed_commands.shell_commands(block)
+
+    assert found == [(0, 'one --a   --b "first\nsecond"'), (4, "two")]
+
+
 def test_every_command_built_at_run_time_has_a_case() -> None:
     built = {
         name

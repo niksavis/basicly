@@ -10,6 +10,8 @@ from pathlib import Path
 
 import pytest
 
+from tests.printed_commands import shell_commands
+
 ROOT = Path(__file__).resolve().parents[1]
 PACKAGE = ROOT / "packages/basicly-tracker"
 README = (PACKAGE / "README.md").read_text(encoding="utf-8")
@@ -24,23 +26,14 @@ def _section(title: str) -> str:
 
 
 def _commands(block: str) -> list[list[str]]:
-    commands, pending = [], ""
-    for line in block.replace("\\\n", " ").splitlines():
-        pending = f"{pending}\n{line}" if pending else line
-        try:
-            commands.append(shlex.split(pending))
-        except ValueError:
-            continue
-        pending = ""
-    assert not pending, f"unclosed quote in the README: {pending}"
-    return commands
+    return [shlex.split(command) for _at, command in shell_commands(block)]
 
 
-def _states() -> dict[str, tuple[list[str], str]]:
+def _states() -> dict[str, tuple[list[str], int, str]]:
     rows = [line.split("|")[1:-1] for line in _section("Local states").splitlines() if "|" in line]
     return {
-        state.strip(): (shlex.split(command.strip(" `")), message.strip(" `"))
-        for state, command, message, _next in rows[2:]
+        state.strip(): (shlex.split(command.strip(" `")), int(code), message.strip(" `"))
+        for state, command, code, message, _next in rows[2:]
     }
 
 
@@ -61,7 +54,6 @@ def environment(tmp_path_factory: pytest.TempPathFactory) -> dict[str, str]:
         HOME=str(home),
         USERPROFILE=str(home),
         GIT_CONFIG_GLOBAL=str(home / ".gitconfig"),
-        GIT_CEILING_DIRECTORIES=str(base),
         UV_TOOL_DIR=str(base / "tools"),
         UV_TOOL_BIN_DIR=str(base / "bin"),
         PATH=f"{base / 'bin'}{os.pathsep}{os.environ['PATH']}",
@@ -101,10 +93,8 @@ def _repository(path: Path, env: dict[str, str]) -> Path:
     return path
 
 
-def test_the_local_life_cycle_runs_and_prints_what_the_readme_shows(
-    tmp_path: Path, environment: dict[str, str]
-) -> None:
-    repository = _repository(tmp_path / "clock", environment)
+def _life_cycle(repository: Path, environment: dict[str, str]) -> str:
+    _repository(repository, environment)
     record, printed, shown = "", "", 0
     for kind, block in FENCE.findall(_section("Local mode from start to close")):
         if kind == "text":
@@ -128,26 +118,42 @@ def test_the_local_life_cycle_runs_and_prints_what_the_readme_shows(
         ["basicly-tracker", "show", ".basicly/ledger", record], cwd=repository, env=environment
     )
     assert code == 0 and '"status": "closed"' in output, output
+    return record
+
+
+def test_the_local_life_cycle_runs_and_prints_what_the_readme_shows(
+    tmp_path: Path, environment: dict[str, str]
+) -> None:
+    _life_cycle(tmp_path / "clock", environment)
 
 
 def test_each_local_state_prints_its_message(tmp_path: Path, environment: dict[str, str]) -> None:
     states = _states()
-    fresh = _repository(tmp_path / "fresh", environment)
+    bounded = {**environment, "GIT_CEILING_DIRECTORIES": str(tmp_path)}
+    fresh = _repository(tmp_path / "fresh", bounded)
     plain = tmp_path / "plain"
     plain.mkdir()
 
-    def check(state: str, cwd: Path, expected: int) -> None:
-        argv, message = states.pop(state)
-        code, output = _run(argv, cwd=cwd, env=environment)
+    def check(state: str, cwd: Path) -> str:
+        argv, expected, message = states.pop(state)
+        code, output = _run(argv, cwd=cwd, env=bounded)
         assert code == expected and message in output, (state, code, output)
+        return output
 
-    check("No ledger yet", fresh, 1)
-    check("No git repository", plain, 1)
-    assert {path.name for path in plain.iterdir()} >= {".gitattributes", ".gitignore"}
-    check("First run", fresh, 0)
-    check("Second run", fresh, 0)
-    _run(["git", "add", "-A"], cwd=fresh, env=environment)
-    _run(["git", "commit", "-q", "-m", "tracker"], cwd=fresh, env=environment)
-    _run(["git", "clone", "-q", str(fresh), str(tmp_path / "clone")], cwd=tmp_path, env=environment)
-    check("Clone of a repository with a ledger", tmp_path / "clone", 0)
+    check("No ledger yet", fresh)
+    check("No git repository", plain)
+    _run(["git", "init", "-q"], cwd=plain, env=bounded)
+    code, output = _run(["basicly-tracker", "init", "--scope", "project"], cwd=plain, env=bounded)
+    assert code == 0, output
+    assert "created the ledger" in check("First run", fresh)
+    assert "created the ledger" not in check("Second run", fresh)
+    record = _life_cycle(tmp_path / "clock", bounded)
+    code, output = _run(["git", "clone", "-q", "clock", "clone"], cwd=tmp_path, env=bounded)
+    assert code == 0, output
+    cloned = check("Clone of a repository with a ledger", tmp_path / "clone")
+    assert "created the ledger" not in cloned
+    code, output = _run(
+        ["basicly-tracker", "show", ".basicly/ledger", record], cwd=tmp_path / "clone", env=bounded
+    )
+    assert code == 0 and '"status": "closed"' in output, output
     assert not states, f"README states with no check: {sorted(states)}"

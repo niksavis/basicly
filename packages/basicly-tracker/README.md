@@ -26,6 +26,7 @@ uv tool install 'git+https://github.com/niksavis/basicly@v0.70.2#subdirectory=pa
 ## Local mode from start to close
 
 Run these commands from the root of your git repository.
+Each command in this section exits with code 0.
 The examples use a repository in a folder named `clock`.
 Each output block shows some of the lines that the command above it prints.
 
@@ -88,16 +89,7 @@ basicly-tracker claim .basicly/ledger clock-9r6z
 "schema": "basicly.tracker.claim.v2"
 ```
 
-### 5. Commit your work
-
-Name the record in the commit subject.
-
-```sh
-git add -A
-git commit -m "fix: make the clock test stable (clock-9r6z)"
-```
-
-### 6. Confirm the result
+### 5. Confirm the result
 
 A confirmation says what you saw when you ran each check.
 
@@ -110,12 +102,10 @@ basicly-tracker confirm .basicly/ledger clock-9r6z --evidence '{"checks": [{"cri
 "schema": "basicly.tracker.confirm.v1"
 ```
 
-### 7. Close it
+### 6. Close it
 
 ```sh
 basicly-tracker close .basicly/ledger clock-9r6z --reason "The clock test passes with -n 8."
-git add -A
-git commit -m "chore: close the clock record (clock-9r6z)"
 ```
 
 ```text
@@ -123,15 +113,24 @@ git commit -m "chore: close the clock record (clock-9r6z)"
 "schema": "basicly.tracker.close.v2"
 ```
 
+### 7. Commit the code with the records
+
+Name the record in the commit subject.
+
+```sh
+git add -A
+git commit -m "fix: make the clock test stable (clock-9r6z)"
+```
+
 ## Local states
 
-| State | You run | Message | Next |
-| --- | --- | --- | --- |
-| No ledger yet | `basicly-tracker ready .basicly/ledger` | `.basicly/ledger is not a ledger directory` | `basicly-tracker init --scope project` |
-| No git repository | `basicly-tracker init --scope project` | `cannot resolve the effective Git hooks directory` | Delete the new `.gitattributes` and `.gitignore`, run `git init`, then run `init` again |
-| First run | `basicly-tracker init --scope project` | `created the ledger .basicly/ledger` | `basicly-tracker create` |
-| Second run | `basicly-tracker init --scope project` | `pinned the ledger to tracker` | Nothing, the records stay |
-| Clone of a repository with a ledger | `basicly-tracker init --scope project` | `commit-msg now refuses a code commit` | `basicly-tracker ready .basicly/ledger` |
+| State | You run | Exit | Message | Next |
+| --- | --- | --- | --- | --- |
+| No ledger yet | `basicly-tracker ready .basicly/ledger` | 1 | `.basicly/ledger is not a ledger directory` | `basicly-tracker init --scope project` |
+| No git repository | `basicly-tracker init --scope project` | 1 | `cannot resolve the effective Git hooks directory` | `git init`, then `init` again. The failed run already added lines to `.gitattributes` and `.gitignore`, and they can stay |
+| First run | `basicly-tracker init --scope project` | 0 | `created the ledger .basicly/ledger` | `basicly-tracker create` |
+| Second run | `basicly-tracker init --scope project` | 0 | `pinned the ledger to tracker` | Nothing, the records stay |
+| Clone of a repository with a ledger | `basicly-tracker init --scope project` | 0 | `commit-msg now refuses a code commit` | `basicly-tracker ready .basicly/ledger` |
 
 ## Use a vault
 
