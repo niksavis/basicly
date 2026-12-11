@@ -2613,40 +2613,7 @@ what once killed working lanes. A **band** refuses a lane, and both of its refus
 recoverable: merge with a sibling, or split into more lanes. The report therefore reads a
 band at the quantiles of what really happened.
 
-### 31.5 The acquisition and implementation split
-
-One claim said the dispatch instruction buys a lane's multi-million-token floor, and the
-work does not. That claim had **no instrument behind it**, so nobody could judge its remedy.
-The lane-split report is that instrument. Its order is deliberate: record the tools, derive
-the split, brief the lane, then measure. Only the last step is a claim.
-
-**The pairing rule is the whole arithmetic, and two naive versions measure the wrong
-thing.** A tool-call turn's usage is the cost of the *emitted* call. The tool's result lands
-in the **next turn that carries usage**. A sum over the calling turns therefore counts the
-request and misses the answer. A pairing against the immediately preceding *line* fails too.
-A real transcript forwards the tool result as an event that carries no usage, and that event
-sits between the call and its answer. This repository wrote the second version first. It
-attributed a real captured lane **entirely to unattributed**, which is a confident figure
-that measures nothing. The demonstration caught it. The unit tests did not. The report now
-attributes a turn's tokens to the last tools emitted before it. A turn with no such tools is
-unattributed, never guessed at.
-
-**The report refuses to guess three things.**
-
-1. A tool that is neither a read nor a write is *unclassified*, not bucketed. A general
-   shell tool runs a status command and a move alike, and a majority rule over a mixed turn
-   would put a guess inside the number the remedy is judged by.
-2. A transcript written before the tool field existed is **unclassifiable**, not fully
-   implementation. Absent means unknown. Empty means the turn called nothing.
-3. A lane with no transcript is reported as missing, not as a zero split.
-
-**Shares lead, tokens follow, and the report says why.** Per-turn stream usage over-reports
-against the run record. A stream-derived absolute therefore sits in a different denomination
-from the grant it would be compared against, and that mixture has already cost this
-repository a lane. The report also states that it covers Claude only. No other family emits
-the per-tool event it reads.
-
-### 31.6 Fleet and health
+### 31.5 Fleet and health
 
 **The fleet rollup** finds installed repositories under a workspace root. Per repository it
 rolls the single-repo status snapshot and a run-record summary into one versioned JSON
@@ -3767,7 +3734,7 @@ it in a tier.
 
 <!-- docs-claims:begin layering-contract -->
 
-The 66 tiers hold 182 modules and group into 9 bands. Every band may import every band below
+The 65 tiers hold 181 modules and group into 9 bands. Every band may import every band below
 it, and nothing above it. Every count here is derived from `.importlinter`. The band
 *boundaries* are not: 9 bands over the tier stack is an editorial reading the contract does not
 carry, so they are declared in `.scripts/docs_claim_layers.py` and the counts are derived
@@ -3779,7 +3746,7 @@ flowchart TB
   b2["2 · drivers — 8<br/>loop · release · usage_report"]
   b3["3 · loop mechanics — 55<br/>merge · decompose · policy · verify · decisions · plan_gate"]
   b4["4 · configuration and isolation — 2<br/>config · worktree"]
-  b5["5 · agent runtime — 11<br/>runner · lane_split · context_window · claude_settings"]
+  b5["5 · agent runtime — 10<br/>runner · context_window · claude_settings"]
   b6["6 · projection — 18<br/>loader · planner · renderers · skills · agents · hooks · permissions"]
   b7["7 · records and telemetry — 20<br/>run_record · artifact_record · lens_review · spend_calibration"]
   b8["8 · tracker seam — 11<br/>owned_store · mirror · dispatch_phase"]

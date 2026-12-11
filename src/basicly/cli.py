@@ -47,7 +47,6 @@ from . import (
     kit_load,
     lane_create,
     lane_prune,
-    lane_split,
     lefthook_binary,
     lefthook_config,
     loop,
@@ -2470,31 +2469,6 @@ def _resolve_skill_output_roots(args: argparse.Namespace, repo_root: Path) -> li
     return resolve_skill_roots(repo_root=repo_root, roots=getattr(args, "roots", None))
 
 
-def _cmd_usage_lane_split(_args: argparse.Namespace) -> int:
-
-    splits = lane_split.lane_splits(_repo_root())
-    if not splits:
-        ui.say("no lane transcript is persisted, so there is no split to report")
-        return 0
-    ui.say("claude only: no other family emits the per-tool event this reads")
-    ui.say("tokens are stream-denominated and over-report the run record by 1.46x-1.79x")
-    for split in splits:
-        if split.unclassifiable:
-            ui.say(f"{split.issue}: unclassifiable - {split.unclassifiable}")
-            continue
-        shares = "  ".join(
-            f"{name} {split.share(name):.0%} ({split.tokens.get(name, 0)})"
-            for name in (
-                lane_split.ACQUISITION,
-                lane_split.IMPLEMENTATION,
-                lane_split.UNCLASSIFIED,
-                lane_split.UNATTRIBUTED,
-            )
-        )
-        ui.say(f"{split.issue}: {shares}")
-    return 0
-
-
 def cmd_skill_read(args: argparse.Namespace) -> int:
     try:
         body = skill_reference.read_skill_reference(_repo_root(), args.path, args.sha256)
@@ -2536,7 +2510,6 @@ def cmd_usage(args: argparse.Namespace) -> int:
     handlers = {
         "report": usage_report.cmd_report,
         "tuning": usage_report.cmd_tuning,
-        "lane-split": _cmd_usage_lane_split,
         "outcomes": usage_report.cmd_outcomes,
         "release": release_report.cmd_release,
     }
@@ -5204,10 +5177,6 @@ def _add_usage_parser(subparsers: argparse._SubParsersAction) -> None:
     usage_sub.add_parser(
         "tuning",
         help="Advise each governed parameter from recorded outcomes (changes no config)",
-    )
-    usage_sub.add_parser(
-        "lane-split",
-        help="Split each persisted lane transcript into acquisition and implementation",
     )
     usage_sub.add_parser(
         "outcomes",

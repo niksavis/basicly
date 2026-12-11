@@ -42,7 +42,7 @@ BANDS: tuple[Band, ...] = (
     Band(
         "agent runtime",
         "context_window",
-        ("runner", "lane_split", "context_window", "claude_settings"),
+        ("runner", "context_window", "claude_settings"),
     ),
     Band(
         "projection",
