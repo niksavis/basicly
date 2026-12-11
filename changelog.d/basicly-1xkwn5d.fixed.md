@@ -1,0 +1,1 @@
+- When a `basicly verify` check cannot start its command and the repository has a `.venv`, the failure now shows the same command with `uv run` in front.

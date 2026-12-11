@@ -242,3 +242,43 @@ def test_reading_repair_evidence_leaves_the_failed_run_artifact_standing(
     recorded = json.loads((tmp_path / verify_artifact.RUN_ARTIFACT).read_text(encoding="utf-8"))
     assert [c["name"] for c in recorded["checks"]] == ["pytest", "ruff"]
     assert recorded["passed"] is False
+
+
+@pytest.mark.parametrize(
+    ("error", "code", "reason"),
+    [
+        (FileNotFoundError(), 127, "command not found: lint — install it or edit "),
+        (
+            PermissionError(13, "Permission denied"),
+            126,
+            "cannot run lint (Permission denied) — check ",
+        ),
+    ],
+)
+def test_a_bare_command_that_cannot_start_names_it_under_uv_run(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, error: OSError, code: int, reason: str
+) -> None:
+    def refuse(*_a: object, **_k: object) -> None:
+        raise error
+
+    monkeypatch.setattr(verify, "_spawn", refuse)
+    check = VerifyCheck("lint", ("lint", "-q", "a b"), frozenset({"full"}))
+    plain = verify.run_check(check, tmp_path, "full", capture=True)
+    (tmp_path / ".venv").mkdir()
+
+    result = verify.run_check(check, tmp_path, "full", capture=True)
+
+    assert result.returncode == code
+    assert plain.detail == f"{reason}[[verify.checks]] in basicly.toml"
+    assert result.detail == (
+        f"{reason}[[verify.checks]] in basicly.toml; "
+        "to use the project .venv, run: uv run lint -q 'a b'"
+    )
+
+
+def test_a_command_with_a_path_gets_no_uv_run_remedy(tmp_path: Path) -> None:
+    (tmp_path / ".venv").mkdir()
+
+    result = verify_artifact.execution_failure("lint", ("./lint",), FileNotFoundError(), tmp_path)
+
+    assert "uv run" not in result.detail
