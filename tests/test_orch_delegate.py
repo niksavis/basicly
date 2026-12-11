@@ -111,7 +111,11 @@ def test_a_delegation_answers_in_a_lane_comments_and_resumes_the_same_session(
     assert [r for r, _ in world.tracker.comments] == ["app-x1", "app-x1"]
     assert "resumed turn" in world.tracker.comments[1][1]
     assert f"orch delegate --resume {session} --prompt TEXT" in first[3]
-    assert len(_calls(world, "basicly")) == 1
+    made = [call["argv"] for call in _calls(world, "basicly")]
+    assert made == [
+        ["worktree", "create", "--help"],
+        ["worktree", "create", f"delegate-app-x1-{vendor}", "--record", "app-x1"],
+    ]
 
 
 def test_the_model_flag_reaches_the_coding_agent(world: SimpleNamespace) -> None:
