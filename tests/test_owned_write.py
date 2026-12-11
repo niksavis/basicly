@@ -227,6 +227,25 @@ def test_a_dep_remove_folds_the_edge_away_and_leaves_both_events_in_the_log(
     assert kinds.count(kit.events.KIND_EDGE_RETRACTED) == 1
 
 
+def test_a_write_that_cannot_reach_the_ledger_does_not_name_the_retired_binary(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    repo = owned_repo(tmp_path)
+    seed(repo, PARENT)
+
+    def broken(*_: Any, **__: Any) -> None:
+        raise OSError("disk full")
+
+    monkeypatch.setattr(owned_store.kit(repo).events, "append", broken)
+
+    with pytest.raises(owned_store.TrackerDivergenceError) as refusal:
+        owned_write.create(repo, ["create", "A title", "--parent", PARENT, "-t", "task"])
+
+    assert "did not reach the owned ledger" in str(refusal.value)
+    assert re.search(r"(?<![\w<-])br(?![\w>-])", str(refusal.value)) is None
+    assert str(refusal.value).startswith("create ")
+
+
 @pytest.mark.parametrize(
     ("target", "edge_type"),
     [("wpc-1.3", "blocks"), ("wpc-1.1", "related")],

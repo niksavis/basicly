@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import json
+import re
 from pathlib import Path
 from typing import Any
 
@@ -190,6 +191,23 @@ def test_a_dep_remove_retracts_exactly_the_edge_a_dep_add_would_have_written(kit
     assert removed.kind == kit.events.KIND_EDGE_RETRACTED
     assert removed.record == added.record == "b-2"
     assert removed.payload == added.payload
+
+
+@pytest.mark.parametrize(
+    ("args", "named"),
+    [
+        (["dep", "add", "b-2", "b-1"], "no edge type"),
+        (["dep", "add", "b-2"], "no single edge"),
+    ],
+)
+def test_an_edge_refusal_names_the_surface_and_not_the_retired_binary(
+    kit: Any, args: list[str], named: str
+) -> None:
+    with pytest.raises(TrackerDivergenceError, match=named) as refusal:
+        mirror.drafts(kit, args, "")
+
+    assert re.search(r"(?<![\w<-])br(?![\w>-])", str(refusal.value)) is None
+    assert str(refusal.value).startswith("tracker dep add")
 
 
 def test_a_dep_remove_with_no_type_is_refused(kit: Any) -> None:
