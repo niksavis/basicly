@@ -6,11 +6,29 @@ to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## v0.70.2 - 2026-12-11
+
+Delta: v0.70.1..v0.70.2
+
 This patch release removes five commands deprecated since v0.42.0 and makes install pins wait for a published release. `basicly catalog review`, `basicly health`, `basicly rubric eval`, `basicly runner run` and `basicly usage forecast` now exit 2 as unknown commands (basicly-gtb19bg.30.2). `basicly release` no longer moves the install pins; `basicly release-pins` moves them once the release is published, and the Pages site deploys only then (basicly-k0ib5z2, basicly-f8zr091).
 
 - **Removed:** five deprecated commands, each with a named replacement (basicly-gtb19bg.30.2).
 - **Changed:** install pins move after publication with `basicly release-pins` (basicly-k0ib5z2).
 - **Fixed:** the Pages site waits for the release it pins (basicly-f8zr091), and shipped skills, agents and skill scripts name no opt-in skill or agent (basicly-4gtwwsw.69184).
+
+### Changed
+
+- **Install pins move only after the release publishes.** `basicly release` no longer rewrites the install pins; `basicly release-pins VERSION` moves them once `gh` shows the release published, and an install-pins workflow fails a change that pins an unpublished release (basicly-k0ib5z2).
+
+### Removed
+
+- **Five commands deprecated in v0.42.0 are removed:** `basicly catalog review` (use `catalog verify`), `basicly health`, `basicly rubric eval`, `basicly runner run` (use `loop run`) and `basicly usage forecast` (use `usage outcomes`). Each now exits 2 as an unknown command (basicly-gtb19bg.30.2).
+
+### Fixed
+
+- **No opt-in names left in shipped skills, agents and skill scripts.** The reviewer agent and a root-cause example no longer name opt-in agents, and swarm climb errors start with `swarm climb:`. `basicly catalog lint` now also reads the Python scripts of shipped skills for opt-in skill names (basicly-4gtwwsw.69184).
+
+- **The Pages site waits for the release it pins.** A release PR merge no longer deploys install pins for a tag that is not published yet; the site deploys once the release workflow publishes that tag (basicly-f8zr091).
 
 ## v0.70.1 - 2026-12-10
 

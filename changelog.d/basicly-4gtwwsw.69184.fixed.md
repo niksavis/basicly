@@ -1,1 +1,0 @@
-- **No opt-in names left in shipped skills, agents and skill scripts.** The reviewer agent and a root-cause example no longer name opt-in agents, and swarm climb errors start with `swarm climb:`. `basicly catalog lint` now also reads the Python scripts of shipped skills for opt-in skill names (basicly-4gtwwsw.69184).
