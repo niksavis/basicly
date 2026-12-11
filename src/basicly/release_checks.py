@@ -173,7 +173,8 @@ def record(root: Path, outcome: Outcome) -> str:
         return _unrecorded(head, status)
     head = head.strip()
     path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(json.dumps({"head": head, "passed": outcome.passed}), encoding="utf-8")
+    saved = {"head": head, "passed": outcome.passed, "lines": list(outcome.lines)}
+    path.write_text(json.dumps(saved), encoding="utf-8")
     return f"release-checks: recorded for {head[:12]}"
 
 

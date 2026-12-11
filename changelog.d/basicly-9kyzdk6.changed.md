@@ -1,0 +1,1 @@
+- `basicly release-checks` stores the lines it printed, including whether the live-ledger tests ran or were skipped, in the result file for the head, and the release procedure asks the cut session to quote that line in the release record (basicly-9kyzdk6).
