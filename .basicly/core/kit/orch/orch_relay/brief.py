@@ -2,6 +2,7 @@ from __future__ import annotations
 
 from collections.abc import Sequence
 from dataclasses import dataclass
+from pathlib import Path
 
 from orch_state.goal_gate import DAILY as EXEMPT_DAILY
 
@@ -37,17 +38,37 @@ def notes(found: Sequence[dict[str, object]]) -> list[Note]:
     return [Note(str(note.get("at", "")), str(note.get("text", ""))) for note in found]
 
 
-def standing(text: str) -> str:
-    lines = text.splitlines()
-    start = next((n for n, line in enumerate(lines) if line.startswith(STANDING_HEADING)), None)
-    if start is None:
-        return ""
-    stop = next((n for n in range(start + 1, len(lines)) if lines[n].startswith("## ")), len(lines))
+def _headings(lines: Sequence[str]) -> list[tuple[int, str]]:
+    found: list[tuple[int, str]] = []
+    fenced = False
+    for number, line in enumerate(lines):
+        if line.lstrip().startswith(("```", "~~~")):
+            fenced = not fenced
+        elif not fenced and line.startswith("## "):
+            found.append((number, line))
+    return found
+
+
+def _section(lines: Sequence[str], start: int, stop: int) -> str:
     section = "\n".join(lines[start:stop]).strip()
     if len(section.encode("utf-8")) <= STANDING_MAX:
         return section
     kept = section.encode("utf-8")[:STANDING_MAX].decode("utf-8", "ignore")
     return f"{kept}\n... rest: read {STANDING_FILE}"
+
+
+def standing(text: str) -> str:
+    lines = text.splitlines()
+    heads = _headings(lines)
+    start = next((n for n, line in heads if line.startswith(STANDING_HEADING)), None)
+    others = [line[3:].strip() for n, line in heads if n != start and "principal" in line.lower()]
+    tail = (
+        [f"other principal sections: {'; '.join(others)}; read {STANDING_FILE}"] if others else []
+    )
+    if start is None:
+        return "\n".join([NO_STANDING, *tail]) if tail else ""
+    stop = next((n for n, _ in heads if n > start), len(lines))
+    return "\n".join([_section(lines, start, stop), *tail])
 
 
 def _cut(text: str, room: int) -> str:
@@ -108,3 +129,14 @@ def render(
         *rows,
         *(tail if len(rows) < total else []),
     ])
+
+
+def read(state: Path | None, repo: Path) -> str:
+    path = (state.parent if state is not None else repo) / STANDING_FILE
+    try:
+        text = path.read_text(encoding="utf-8")
+    except FileNotFoundError:
+        return f"none found in {path}"
+    except OSError, UnicodeDecodeError:
+        return f"unreadable: {path}"
+    return standing(text) or f"none found in {path}"

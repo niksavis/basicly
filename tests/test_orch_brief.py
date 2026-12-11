@@ -99,3 +99,37 @@ def test_a_long_section_is_cut_and_names_the_file() -> None:
 
     assert len(rules.encode("utf-8")) <= brief.STANDING_MAX + 100
     assert rules.endswith("... rest: read .basicly-local/orchestrator/memory.md")
+
+
+def test_another_principal_section_is_named_so_it_is_never_silent() -> None:
+    text = MEMORY + "\n## Budget stop rule (principal, 2026-12-10)\n- stop\n"
+
+    rules = brief.standing(text)
+
+    assert "rule two" in rules
+    assert rules.splitlines()[-1] == (
+        "other principal sections: Budget stop rule (principal, 2026-12-10); "
+        "read .basicly-local/orchestrator/memory.md"
+    )
+
+
+def test_a_heading_inside_a_fence_does_not_end_the_section() -> None:
+    text = "## Principal's standing instructions\n- a\n```\n## not a heading\n```\n- b\n## Next\n"
+
+    rules = brief.standing(text)
+
+    assert "- b" in rules and "Next" not in rules
+
+
+def test_the_brief_reads_the_workspace_memory_from_a_housed_project(tmp_path: Path) -> None:
+    state = tmp_path / ".orchestrator"
+    project = tmp_path / "project"
+    memory = tmp_path / brief.STANDING_FILE
+
+    assert brief.read(state, project) == f"none found in {memory}"
+    memory.parent.mkdir(parents=True)
+    memory.write_bytes(b"\xff\xfe not utf-8")
+    assert brief.read(state, project) == f"unreadable: {memory}"
+    memory.write_text(MEMORY, encoding="utf-8")
+    assert "rule one" in brief.read(state, project)
+    assert brief.read(None, project) == f"none found in {project / brief.STANDING_FILE}"

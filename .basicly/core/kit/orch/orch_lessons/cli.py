@@ -182,11 +182,6 @@ def relay(args: argparse.Namespace, writer: messages.Writer) -> str:
     return writer.decide(act, why)
 
 
-def _standing(root: Path) -> str:
-    path = root / brief.STANDING_FILE
-    return brief.standing(path.read_text(encoding="utf-8")) if path.is_file() else ""
-
-
 def _read(args: argparse.Namespace, cwd: Path, environ: dict[str, str]) -> str | None:
     if args.group == "accept":
         text = sys.stdin.read() if args.file == "-" else Path(args.file).read_text(encoding="utf-8")
@@ -208,7 +203,7 @@ def _read(args: argparse.Namespace, cwd: Path, environ: dict[str, str]) -> str |
             today=brief.Today(
                 goals.brief_lines(held, day),
                 goal_gate.brief_lines(held, day),
-                _standing(log.repo_root(cwd)),
+                brief.read(store.find(cwd, environ), log.repo_root(cwd)),
             ),
         )
         start_steps.mark(cwd, environ)
