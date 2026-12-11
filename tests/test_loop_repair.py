@@ -113,9 +113,7 @@ def _pin_rework(monkeypatch: pytest.MonkeyPatch, *, charged: int = 1, spent: int
     monkeypatch.setattr(
         policy,
         "record_finding_set",
-        lambda _r, _i, _g, findings: policy.Convergence(
-            policy.PROGRESSING, policy._finding_signature_and_truncation(findings)[0], (), 0
-        ),
+        lambda _r, _i, _g, findings: policy.Convergence(policy.PROGRESSING, tuple(findings), (), 0),
     )
     monkeypatch.setattr(loop, "lane_rework_spent", lambda *_a, **_k: spent)
 

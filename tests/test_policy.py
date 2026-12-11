@@ -1680,9 +1680,11 @@ def test_a_repeated_finding_set_is_stalled_and_counts_its_consecutive_rounds(
     second = _round(tmp_path, "pytest", "ruff")
     third = _round(tmp_path, "pytest", "ruff")
 
-    assert (first.verdict, first._stalled_rounds) == (policy.PROGRESSING, 0)
-    assert (second.verdict, second._stalled_rounds) == (policy.STALLED, 1)
-    assert (third.verdict, third._stalled_rounds) == (policy.STALLED, 2)
+    assert (first.verdict, policy.finding_set_escalation(first)) == (policy.PROGRESSING, None)
+    assert (second.verdict, policy.finding_set_escalation(second)) == (policy.STALLED, None)
+    assert third.verdict == policy.STALLED
+    escalation = policy.finding_set_escalation(third)
+    assert escalation is not None and "neither did the 1 round(s) before it" in escalation
 
 
 def test_a_grown_finding_set_is_diverging_and_names_what_joined(
@@ -1693,7 +1695,9 @@ def test_a_grown_finding_set_is_diverging_and_names_what_joined(
 
     grown = _round(tmp_path, "pytest", "ruff")
 
-    assert grown.verdict == policy.DIVERGING and grown._stalled_rounds == 0
+    assert grown.verdict == policy.DIVERGING
+    escalation = policy.finding_set_escalation(grown)
+    assert escalation is not None and "making the work worse" in escalation
     assert "grew to 2" in grown.detail and "ruff joined them" in grown.detail
 
 
@@ -1738,12 +1742,12 @@ def test_a_finding_carrying_a_separator_round_trips_out_of_the_record(
 
     _install(monkeypatch, _FakeBr())
     awkward = ("pytest -q tests/a.py", "ruff check, formatted", "gate=x")
-    _round(tmp_path, *awkward)
+    first = _round(tmp_path, *awkward)
 
     repeat = _round(tmp_path, *awkward)
 
     assert repeat.verdict == policy.STALLED
-    assert repeat.previous == policy._finding_signature_and_truncation(awkward)[0]
+    assert repeat.previous == first.members
 
 
 def test_the_stored_finding_set_is_bounded_in_members_and_in_length(

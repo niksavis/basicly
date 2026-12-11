@@ -1549,9 +1549,7 @@ def test_a_repair_after_a_failed_verify_is_briefed_as_it_always_was(
     monkeypatch.setattr(
         policy,
         "record_finding_set",
-        lambda _r, _i, _g, found: policy.Convergence(
-            policy.PROGRESSING, policy._finding_signature_and_truncation(found)[0], (), 0
-        ),
+        lambda _r, _i, _g, found: policy.Convergence(policy.PROGRESSING, tuple(found), (), 0),
     )
 
     brief = _brief_after_rework(

@@ -127,7 +127,7 @@ def _pin_finding_sets(
     scripted = list(verdicts)
 
     def record(_repo_root, issue_id, gate, findings):
-        members = policy._finding_signature_and_truncation(findings)[0]
+        members = tuple(findings)
         recorded.append((issue_id, gate, members))
         if scripted:
             return scripted.pop(0)
