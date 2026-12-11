@@ -2,6 +2,8 @@
 
 Reference for `basicly loop preflight` and `basicly loop supervise`.
 
+`basicly loop supervise` is deprecated and is removed in a later release. It prints a warning that names the replacement: run `basicly loop run <id>` for each record.
+
 ## Task scope and optional spending limits
 
 The task request authorizes its lanes and their phase transitions; a pass needs no grant or token ceiling.

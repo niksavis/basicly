@@ -234,7 +234,7 @@ Read them with `basicly tracker show <issue>`.
 
 ## Many lanes
 
-Use `preflight` and `supervise` over an epic for parallel work.
+Use `preflight` and `supervise` over an epic for parallel work. `supervise` is deprecated and is removed in a later release; use `basicly loop run <id>` for each record.
 Only a human sets a limit on lanes. Control cost by the size of the work.
 Keep two or fewer agents in the base checkout. Put every other agent in its own worktree.
 
