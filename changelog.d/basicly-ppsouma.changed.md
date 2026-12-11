@@ -1,0 +1,1 @@
+- An overseer record can be closed as cancelled without an after-measurement when its description has a `## Cancelled` section with who decided, the UTC time, the record id and the sentence `No change was built.`. A completed close still needs the measurement.

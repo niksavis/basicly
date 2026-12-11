@@ -144,6 +144,75 @@ def test_closing_needs_a_script_made_after_measurement_with_its_commit(tmp_path:
     assert not value_check.problem(record, view, {}, shaping.section_text, shaping.states_something)
 
 
+CANCELLED = (
+    "## Cancelled\nDecided by: the principal\nDecided at: 2026-12-10T21:44:29Z\n"
+    "Record: {record}\nNo change was built."
+)
+NEEDS_CANCELLED = (
+    "closing {record} as cancelled needs a '## Cancelled' section with 3 parts, each on its own "
+    "line: 'Decided by: WHO', 'Decided at: UTC TIME like 2026-01-31T09:30:00Z' and "
+    "'Record: {record}', then the sentence 'No change was built.'"
+)
+
+
+def _cancel(ledger: Path, section: str | None) -> str:
+    record = _create(ledger, body())
+    if section is not None:
+        text = body() + "\n\n" + section.format(record=record)
+        commands.update(ledger, record, fields={"description": text})
+    return record
+
+
+def test_a_cancelled_close_with_its_cancelled_section_needs_no_after_measurement(
+    tmp_path: Path,
+) -> None:
+    ledger = tmp_path / "ledger"
+    record = _cancel(ledger, CANCELLED)
+
+    commands.close(ledger, [record], reason="not built", resolution="cancelled")
+
+    assert queries.folded(ledger)[record].status == "closed"
+
+
+@pytest.mark.parametrize(
+    "section",
+    [
+        None,
+        "## Cancelled",
+        "## Cancelled\nDecided by: WHO\nDecided at: UTC TIME\nRecord: {record}",
+        CANCELLED.replace("No change was built.", "Some change was built."),
+        CANCELLED.replace("2026-12-10T21:44:29Z", "yesterday"),
+        CANCELLED.replace("Record: {record}", "Record: other-1"),
+    ],
+)
+def test_a_cancelled_close_without_a_valid_cancelled_section_is_refused(
+    tmp_path: Path, section: str | None
+) -> None:
+    ledger = tmp_path / "ledger"
+    record = _cancel(ledger, section)
+
+    with pytest.raises(Refused) as refused:
+        commands.close(ledger, [record], reason="not built", resolution="cancelled")
+
+    assert str(refused.value) == NEEDS_CANCELLED.format(record=record)
+    assert queries.folded(ledger)[record].status != "closed"
+
+
+def test_a_completed_close_still_needs_the_after_measurement_whole_message(
+    tmp_path: Path,
+) -> None:
+    ledger = tmp_path / "ledger"
+    record = _cancel(ledger, CANCELLED)
+
+    with pytest.raises(Refused) as refused:
+        commands.close(ledger, [record], reason="shipped")
+
+    assert str(refused.value) == (
+        f"closing {record} needs its after-measurement: a '## After measurement' section "
+        "with the script output and the full 40-character commit that recorded it"
+    )
+
+
 LEDGER = ".basicly/ledger"
 
 
