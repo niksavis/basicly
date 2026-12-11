@@ -35,6 +35,11 @@ name: install-pins
       - "src/basicly/release.py"
       - "src/basicly/release_pins.py"
       - ".github/workflows/install-pins.yml"
+  workflow_run:
+    workflows: [release]
+    types: [completed]
+  schedule:
+    - cron: "17 5 * * *"
 
 permissions:
   contents: read
