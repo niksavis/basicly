@@ -6,6 +6,11 @@ to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+This patch release closes a risk in v0.71.0: `basicly worktree prune --approve` can remove a lane that has no commits of its own, including a live empty lane. Upgrade, and until then run prune only with `--dry-run` (basicly-gxoq3bq).
+
+- **Prune keeps fresh lanes.** A lane whose head lies on the main line classes as fresh and is kept, unless its lane metadata names a closed record (basicly-gxoq3bq).
+- **Tracker fixes.** The vault view rebuilds after a kit upgrade (basicly-61rv9ot), and `basicly-tracker init` refuses outside a git repository before it writes a file (basicly-vn9cpa4).
+
 ## v0.71.0 - 2026-12-11
 
 Delta: v0.70.2..v0.71.0
