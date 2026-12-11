@@ -69,6 +69,7 @@ def test_the_generated_marker_sits_inside_the_frontmatter(repo: Path) -> None:
 
     assert output_styles.GENERATED_MARKER in head
     assert output_styles.GENERATED_MARKER not in body
+    assert body.startswith(f"\n# {output_styles.discover_styles(repo)[0].name}\n\n")
 
 
 def test_the_marker_is_a_yaml_comment_so_it_never_reaches_the_prompt(repo: Path) -> None:

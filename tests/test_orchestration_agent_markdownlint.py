@@ -7,7 +7,6 @@ import subprocess
 from pathlib import Path
 
 import pytest
-import yaml
 
 from tests.markdownlint_runtime_fixture import REPO_ROOT, provision_markdownlint_double
 from tests.test_install_baseline import _install
@@ -19,11 +18,15 @@ PROJECTED = (
     ".claude/agents/overseer.md",
     ".github/agents/overseer.agent.md",
     ".agents/roles/overseer.md",
+    ".claude/CLAUDE.md",
+    "AGENTS.md",
 )
+EXCLUDED_RULES = {"MD013": "basicly-oqfllj4"}
+RAGGED_TABLE = "# Control\n\n| a | b |\n|---|---|\n| long cell | x|\n"
 LINTER = REPO_ROOT / "node_modules" / ".bin" / "markdownlint-cli2"
 
 
-def test_every_projected_orchestrator_agent_passes_the_repository_markdownlint_rules(
+def test_every_installed_markdown_file_passes_the_default_markdownlint_rules(
     tmp_path: Path,
 ) -> None:
     if not LINTER.is_file() or shutil.which("node") is None:
@@ -37,23 +40,30 @@ def test_every_projected_orchestrator_agent_passes_the_repository_markdownlint_r
         config.read_text(encoding="utf-8") + "\n[orchestration]\nenabled = true\n", encoding="utf-8"
     )
     assert _install(tmp_path).returncode == 0
-    rules = yaml.safe_load((REPO_ROOT / ".markdownlint-cli2.yaml").read_text(encoding="utf-8"))
     lint_dir = tmp_path / "lint"
-    lint_dir.mkdir()
+    installed = [
+        path.relative_to(tmp_path)
+        for path in tmp_path.rglob("*.md")
+        if "node_modules" not in path.parts
+    ]
+    assert {Path(name) for name in PROJECTED} <= set(installed)
+    for relative in installed:
+        (lint_dir / relative).parent.mkdir(parents=True, exist_ok=True)
+        shutil.copyfile(tmp_path / relative, lint_dir / relative)
+    (lint_dir / "control.md").write_text(RAGGED_TABLE, encoding="utf-8")
+    rules = {"default": True, **dict.fromkeys(EXCLUDED_RULES, False)}
     (lint_dir / ".markdownlint-cli2.jsonc").write_text(
-        json.dumps({"config": rules["config"]}), encoding="utf-8"
+        json.dumps({"config": rules}), encoding="utf-8"
     )
-    for index, relative in enumerate(PROJECTED):
-        source = tmp_path / relative
-        assert source.is_file(), relative
-        shutil.copyfile(source, lint_dir / f"agent-{index}.md")
 
     linted = subprocess.run(  # nosec B603
-        [str(LINTER), "agent-*.md"],
+        [str(LINTER), "**/*.md"],
         cwd=lint_dir,
         capture_output=True,
         text=True,
         check=False,
     )
 
-    assert linted.returncode == 0, linted.stdout + linted.stderr
+    findings = [line for line in linted.stderr.splitlines() if " error MD" in line]
+    assert any(line.startswith("control.md:") and "MD060" in line for line in findings)
+    assert [line for line in findings if not line.startswith("control.md:")] == []

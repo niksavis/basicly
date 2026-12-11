@@ -250,6 +250,7 @@ def test_render_agent_md_shape(tmp_path: Path, root: AgentOutputRoot) -> None:
     assert lines[4] == "---"
     assert lines[5] == ""
     assert lines[6] == GENERATED_MARKER
+    assert lines[8] == f"# {agent.slug}"
     assert "model:" not in rendered
     assert rendered.endswith("The output_contract slot.\n")
     assert not rendered.endswith("\n\n")

@@ -99,6 +99,7 @@ def test_the_flag_writes_a_marked_block_that_a_second_run_does_not_duplicate(
 
     assert (tmp_path / "CLAUDE.md").read_text(encoding="utf-8") == once
     assert once.count(f"<!-- basicly-kit:{kit} begin -->") == 1
+    assert f"<!-- basicly-kit:{kit} begin -->\n\n## " in once
 
 
 @pytest.mark.parametrize("kit", KITS)

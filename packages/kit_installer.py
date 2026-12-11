@@ -138,7 +138,10 @@ def block_text(kit_dir: Path, name: str) -> str:
     if not source.is_file():
         return ""
     begin, end = marker(name)
-    return f"{begin}\n\n{source.read_text(encoding='utf-8').rstrip()}\n\n{end}\n"
+    text = source.read_text(encoding="utf-8")
+    if text.startswith("---\n"):
+        text = text.split("---\n", 2)[2]
+    return f"{begin}\n\n{text.strip()}\n\n{end}\n"
 
 
 def write_block(kit_dir: Path, target: Path, name: str, stream) -> int:

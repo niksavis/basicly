@@ -89,7 +89,7 @@ def render_style_md(style: StyleDefinition) -> str:
         f"keep-coding-instructions: {keep}\n"
         "---\n"
     )
-    return f"{header}\n{style.body}"
+    return f"{header}\n# {style.name}\n\n{style.body}"
 
 
 def resolve_style_roots(repo_root: Path, roots: list[str] | None) -> list[Path]:
