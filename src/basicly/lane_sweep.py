@@ -116,6 +116,19 @@ def is_merged(main: Path, head: str, ref: str) -> bool:
     return code == 0 and not any(line.startswith("+") for line in text.splitlines())
 
 
+def on_trunk(main: Path, head: str, ref: str) -> bool:
+    code, text = _out(["rev-list", "--first-parent", ref], main)
+    return code == 0 and head in text.split()
+
+
+def _fresh(base: Verdict) -> Verdict:
+    reason = (
+        "no commits of its own beyond the main line, so nothing proves it merged; "
+        "remove it with basicly worktree cleanup when it is done"
+    )
+    return replace(base, kind="fresh", action=KEEP, reason=reason)
+
+
 def _expired(meta: lane_meta.LaneMeta | None, now: datetime) -> bool:
     if meta is None or meta.purpose != "experiment" or not meta.expires:
         return False
@@ -138,6 +151,8 @@ def _owned(
         if _expired(meta, scope.now):
             return replace(base, kind="expired", action=REMOVE if merged else BUNDLE)
         return replace(base, kind="open", action=KEEP)
+    if merged and meta is None and on_trunk(scope.main, base.head, scope.ref):
+        return _fresh(base)
     if merged:
         return replace(base, kind="merged", action=REMOVE)
     return replace(base, kind="closed", action=BUNDLE)
@@ -171,6 +186,8 @@ def classify(
     owner = meta.record if meta else record_from_name(name, scope.statuses)
     merged = is_merged(scope.main, head, scope.ref)
     if not owner:
+        if merged and on_trunk(scope.main, head, scope.ref):
+            return _fresh(base)
         return _unowned(base, merged)
     status = scope.statuses.get(owner)
     base = replace(base, record=owner)
