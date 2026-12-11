@@ -1,1 +1,0 @@
-- `orch goal check` prints the exact board task the owner confirms, `Goal DAY REPO [DIGEST12]: GOAL` with a why line, each at most 200 characters, before the set command. A pending `orch goal set` names the same title.

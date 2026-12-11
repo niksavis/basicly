@@ -1,1 +1,0 @@
-- `basicly worktree prune [--json] [--dry-run] [--approve BRANCH]` sorts each harness branch by its owner record, bundles unmerged work before it removes it and deletes only at the checked head. A record close runs it for that record's lanes. It acts alone only on lanes this session made.
