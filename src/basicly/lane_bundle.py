@@ -71,11 +71,11 @@ def forget(main: Path, branch: str) -> None:
             worktree.session_file(session.name, main).unlink(missing_ok=True)
 
 
-def stale(main: Path, remover: str) -> list[str]:
+def stale(main: Path, remover: str) -> list[tuple[str, str]]:
     for session in worktree.list_sessions(main):
         lane_lock.release_missing(main, session.path, session.branch)
     git(["worktree", "prune"], cwd=main, check=False)
-    gone = []
+    unlogged = []
     for session in worktree.list_sessions(main):
         if Path(session.worktree_path).exists():
             continue
@@ -83,9 +83,9 @@ def stale(main: Path, remover: str) -> list[str]:
         if git(["rev-parse", "--verify", "--quiet", ref], cwd=main, check=False).returncode == 0:
             continue
         worktree.session_file(session.name, main).unlink(missing_ok=True)
-        removal_log.write(
-            git_common_dir(main),
-            removal_log.Removal("session", session.name, branch=session.branch, remover=remover),
-        )
-        gone.append(session.name)
-    return gone
+        entry = removal_log.Removal("session", session.name, branch=session.branch, remover=remover)
+        try:
+            removal_log.write(git_common_dir(main), entry)
+        except (OSError, RuntimeError) as exc:
+            unlogged.append((session.branch, removal_log.missed_session(exc, session.name, entry)))
+    return unlogged

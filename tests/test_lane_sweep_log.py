@@ -4,7 +4,8 @@ from dataclasses import replace
 from pathlib import Path
 from typing import TYPE_CHECKING
 
-from basicly import lane_sweep, removal_log
+from basicly import lane_sweep, removal_log, worktree
+from basicly.checkout import git_common_dir
 from tests.lane_prune_fixture import git, make_repo
 from tests.test_lane_sweep import ME, Ledger, _has_branch, _lane, _one, _options, _sweep
 
@@ -59,3 +60,36 @@ def test_a_bundled_removal_missing_from_the_log_names_its_bundle(
     assert found.action == "bundled and removed"
     assert ".bundle" in found.reason
     assert not path.exists()
+
+
+def test_a_stale_session_missing_from_the_log_is_named_after_every_verdict(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    repo = make_repo(tmp_path)
+    _lane(repo, "m2", "app-2")
+    options = _options(Ledger(app_2="open"))
+    kept = [v.line() for v in lane_sweep.sweep(repo.main, ME, options)]
+    for name in ("g1", "g3"):
+        worktree.save_session(
+            worktree.Session(name, f"harness/{name}", "main", "", str(tmp_path / name), ""),
+            repo.main,
+        )
+    log = removal_log.location(git_common_dir(repo.main))
+    log.mkdir()
+    refused = ""
+    try:
+        log.open("a").close()
+    except OSError as exc:
+        refused = str(exc)
+
+    code = lane_sweep.report(repo.main, ME, options, json_out=False)
+
+    shown = capsys.readouterr()
+    assert shown.out.splitlines() == kept + [
+        f"lane sweep: removed harness/{name} (session): the removal log was not written: "
+        f"{refused}; add the entry by hand: session {name}, branch harness/{name}"
+        for name in ("g1", "g3")
+    ]
+    assert shown.err == "lane sweep: 2 removal(s) are missing from the removal log\n"
+    assert code == 1
+    assert worktree.load_session("g1", repo.main) is None
