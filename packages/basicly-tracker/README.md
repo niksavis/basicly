@@ -20,7 +20,7 @@ A vault is a separate git repository that holds only records.
 You need git, [uv](https://docs.astral.sh/uv/) and Python 3.14 or later.
 
 ```sh
-uv tool install 'git+https://github.com/niksavis/basicly@v0.70.2#subdirectory=packages/basicly-tracker'
+uv tool install 'git+https://github.com/niksavis/basicly@v0.71.0#subdirectory=packages/basicly-tracker'
 ```
 
 ## Local mode from start to close
@@ -276,7 +276,7 @@ The optional sandbox mode bundles the same tracker and agent adapter in one Pyth
 It writes repository skills and needs no user installation.
 
 ```sh
-uvx --from git+https://github.com/niksavis/basicly@v0.70.2#subdirectory=packages/basicly-tracker basicly-tracker init --sandbox --with-instructions
+uvx --from git+https://github.com/niksavis/basicly@v0.71.0#subdirectory=packages/basicly-tracker basicly-tracker init --sandbox --with-instructions
 python3 .basicly/tracker.pyz mcp --repository "$PWD"
 ```
 
