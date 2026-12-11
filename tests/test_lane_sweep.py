@@ -7,8 +7,17 @@ from pathlib import Path
 
 import pytest
 
-from basicly import lane_bundle, lane_meta, lane_prune, lane_sweep, removal_log, worktree
+from basicly import (
+    lane_bundle,
+    lane_meta,
+    lane_prune,
+    lane_sweep,
+    removal_log,
+    tracker,
+    worktree,
+)
 from basicly.checkout import git_common_dir
+from tests import flipped_tracker
 from tests.lane_prune_fixture import Repo, git, make_repo
 
 ME = {"BASICLY_TRACKER_SESSION": "me"}
@@ -133,6 +142,8 @@ def test_a_closed_unmerged_lane_is_bundled_commented_then_removed(tmp_path: Path
     )
     assert ledger.comments == [("app-4", ledger.comments[0][1])]
     assert f"proj.worktrees/.bundles/{bundles[0].name}" in ledger.comments[0][1]
+    since = git(repo.main, "rev-parse", "origin/main")
+    assert f"only the commits origin/main lacked at {since}" in ledger.comments[0][1]
     assert str(tmp_path) not in ledger.comments[0][1]
     assert not _has_branch(repo, "harness/c1")
 
@@ -147,7 +158,7 @@ def test_a_bundle_that_fails_verify_keeps_the_branch_and_writes_no_comment(
 
     found = _one(_sweep(repo, ledger), "harness/c2")
 
-    assert found.action == "keep"
+    assert found.action == "failed"
     assert "bundle" in found.reason
     assert ledger.comments == []
     assert _has_branch(repo, "harness/c2")
@@ -171,7 +182,7 @@ def test_a_failed_record_comment_keeps_the_branch(tmp_path: Path) -> None:
         "harness/c3",
     )
 
-    assert found.action == "keep" and "ledger locked" in found.reason
+    assert found.action == "failed" and "ledger locked" in found.reason
     assert _has_branch(repo, "harness/c3")
 
 
@@ -384,3 +395,39 @@ def test_session_start_never_looks_up_a_pull_request(
     lane_prune.session_start(repo.main, ME)
 
     assert _has_branch(repo, "harness/h1")
+
+
+def test_the_bundle_comment_lands_through_the_real_tracker_writer(tmp_path: Path) -> None:
+    repo = make_repo(tmp_path)
+    _lane(repo, "c9", "app-9")
+    flipped_tracker.flipped_repo(repo.main)
+    flipped_tracker.seed_records(repo.main, [{"id": "app-9", "status": "closed"}])
+    options = lane_sweep.Options(merged_heads=None, now=NOW)
+
+    found = _one(lane_sweep.sweep(repo.main, ME, options), "harness/c9")
+
+    assert (found.kind, found.action) == ("closed", "bundled and removed")
+    record = tracker.read_record(repo.main, "app-9")
+    assert record is not None
+    texts = [str(row.get("text", "")) for row in record.get("comments", [])]
+    assert any("harness/c9" in text and "bundled to" in text for text in texts)
+    assert not _has_branch(repo, "harness/c9")
+
+
+def test_an_approved_action_that_did_not_complete_exits_non_zero(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    repo = make_repo(tmp_path)
+    _lane(repo, "c8", "app-8")
+
+    def refuse(*_a: object) -> None:
+        raise tracker.TrackerWriteRefusedError("refused")
+
+    code = lane_sweep.report(
+        repo.main, ME, _options(Ledger(app_8="closed"), comment=refuse), json_out=True
+    )
+
+    assert code == 1
+    shown = json.loads(capsys.readouterr().out)
+    assert [row["action"] for row in shown if row["branch"] == "harness/c8"] == ["failed"]
+    assert _has_branch(repo, "harness/c8")
