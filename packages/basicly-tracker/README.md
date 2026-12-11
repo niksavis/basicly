@@ -1,31 +1,141 @@
 # basicly-tracker
 
-The standalone tracker includes the CLI, human board, agent skills, plugin exporter and MCP tools.
+The tracker keeps your work records in your git repository.
 It runs without the basicly harness or third-party runtime packages.
-The package requires Python 3.14 or later, as declared in `pyproject.toml`.
-Use `uvx --python '>=3.14' basicly-tracker` to provision a suitable runtime.
+It includes a CLI, a board for people, agent skills, a plugin exporter and MCP tools.
 
-Install the tool for the user by default.
-Each repository chooses its tracker and project prefix explicitly.
-A private backlog vault can hold work from several public or private code repositories.
-Everyone who can read that vault can read all its projects.
+Start in local mode.
+The records are files in `.basicly/ledger/`, and you commit them with your code.
+Local mode needs no server and no remote, and every clone gets the records.
+
+Choose a [vault](#use-a-vault) instead when one of these is true.
+A vault is a separate git repository that holds only records.
+
+- Several code repositories share one backlog.
+- The code repository is public and the backlog must stay private.
+- Several machines must see a claim before anyone pushes code.
 
 ## Install
 
-Install the standalone package with uv.
+You need git, [uv](https://docs.astral.sh/uv/) and Python 3.14 or later.
 
 ```sh
-uv tool install 'git+https://github.com/niksavis/basicly#subdirectory=packages/basicly-tracker'
-basicly-tracker init
+uv tool install 'git+https://github.com/niksavis/basicly@v0.70.2#subdirectory=packages/basicly-tracker'
 ```
 
-Plain `init` installs for the user. `--user` and `--scope user` select the same scope.
-Repository options such as `--into` and `--sandbox` select project installation.
-An explicit user scope refuses repository options before writing files.
+## Local mode from start to close
 
-The user installation writes tracker skills under `~/.claude/skills/` and `~/.agents/skills/`.
-It leaves repository files alone.
-The installer refuses to overwrite a skill it does not own.
+Run these commands from the root of your git repository.
+The examples use a repository in a folder named `clock`.
+Each output block shows some of the lines that the command above it prints.
+
+### 1. Set up the repository
+
+```sh
+basicly-tracker init --scope project
+git config basicly.holder dev-sam
+```
+
+```text
+tracker: created the ledger .basicly/ledger
+tracker: the id prefix is clock, from the folder name 'clock'; change it with `basicly-tracker config .basicly/ledger set prefix NAME`, or pass --prefix NAME to create
+tracker: commit-msg now refuses a code commit on a record you do not hold
+```
+
+The holder is the name that a claim records.
+Choose a pseudonym, because the ledger is committed.
+
+### 2. Create a record
+
+```sh
+basicly-tracker create .basicly/ledger --title "Fix the flaky clock test" \
+  --field issue_type=task \
+  --description "## Context
+When the suite runs in parallel, the clock test fails." \
+  --acceptance "When the suite runs with -n 8, the clock test shall pass."
+```
+
+```text
+"record": "clock-9r6z",
+"schema": "basicly.tracker.create.v2"
+```
+
+Your record gets a different id.
+Use it in place of `clock-9r6z` in the next commands.
+
+### 3. Review it
+
+A review says how you will check each acceptance criterion.
+The `criterion` text must be the same as in the record.
+
+```sh
+basicly-tracker review .basicly/ledger clock-9r6z --evidence '{"checks": [{"criterion": "When the suite runs with -n 8, the clock test shall pass.", "command": ["pytest", "-n", "8"], "expected": "all tests pass"}]}'
+```
+
+```text
+"appended": true,
+"schema": "basicly.tracker.review.v1"
+```
+
+### 4. Claim it
+
+```sh
+basicly-tracker claim .basicly/ledger clock-9r6z
+```
+
+```text
+"appended": true,
+"schema": "basicly.tracker.claim.v2"
+```
+
+### 5. Commit your work
+
+Name the record in the commit subject.
+
+```sh
+git add -A
+git commit -m "fix: make the clock test stable (clock-9r6z)"
+```
+
+### 6. Confirm the result
+
+A confirmation says what you saw when you ran each check.
+
+```sh
+basicly-tracker confirm .basicly/ledger clock-9r6z --evidence '{"checks": [{"criterion": "When the suite runs with -n 8, the clock test shall pass.", "command": ["pytest", "-n", "8"], "result": "12 passed", "exit_code": 0}]}'
+```
+
+```text
+"appended": true,
+"schema": "basicly.tracker.confirm.v1"
+```
+
+### 7. Close it
+
+```sh
+basicly-tracker close .basicly/ledger clock-9r6z --reason "The clock test passes with -n 8."
+git add -A
+git commit -m "chore: close the clock record (clock-9r6z)"
+```
+
+```text
+"appended": true,
+"schema": "basicly.tracker.close.v2"
+```
+
+## Local states
+
+| State | You run | Message | Next |
+| --- | --- | --- | --- |
+| No ledger yet | `basicly-tracker ready .basicly/ledger` | `.basicly/ledger is not a ledger directory` | `basicly-tracker init --scope project` |
+| No git repository | `basicly-tracker init --scope project` | `cannot resolve the effective Git hooks directory` | Delete the new `.gitattributes` and `.gitignore`, run `git init`, then run `init` again |
+| First run | `basicly-tracker init --scope project` | `created the ledger .basicly/ledger` | `basicly-tracker create` |
+| Second run | `basicly-tracker init --scope project` | `pinned the ledger to tracker` | Nothing, the records stay |
+| Clone of a repository with a ledger | `basicly-tracker init --scope project` | `commit-msg now refuses a code commit` | `basicly-tracker ready .basicly/ledger` |
+
+## Use a vault
+
+Everyone who can read a vault can read all its projects.
 
 For an existing local tracker, keep using its current storage until migration passes.
 Use the migration reference before switching an existing ledger.
@@ -65,12 +175,14 @@ It then marks the guard as retired and removes the archive.
 Commit both changes.
 After a retire, a check refuses the archive if it comes back.
 
-A repository can still use a local ledger.
-This command installs its Git claim gate and uses the user tool.
+## Install options
 
-```sh
-basicly-tracker init --scope project
-```
+Plain `basicly-tracker init` installs the tracker skills for the user, under `~/.claude/skills/` and `~/.agents/skills/`.
+It leaves repository files alone.
+`--user` and `--scope user` select the same scope.
+Repository options such as `--into` and `--sandbox` select project installation.
+An explicit user scope refuses repository options before writing files.
+The installer refuses to overwrite a skill it does not own.
 
 This command writes only the tracker skill, to `.agents/skills/tracker/` in the repository.
 Codex and Copilot read that folder.
@@ -165,7 +277,7 @@ The optional sandbox mode bundles the same tracker and agent adapter in one Pyth
 It writes repository skills and needs no user installation.
 
 ```sh
-uvx --from git+https://github.com/niksavis/basicly#subdirectory=packages/basicly-tracker basicly-tracker init --sandbox --with-instructions
+uvx --from git+https://github.com/niksavis/basicly@v0.70.2#subdirectory=packages/basicly-tracker basicly-tracker init --sandbox --with-instructions
 python3 .basicly/tracker.pyz mcp --repository "$PWD"
 ```
 
