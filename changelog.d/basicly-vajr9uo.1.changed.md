@@ -1,0 +1,1 @@
+- The single-file tracker and board now remove their own old unpacked copies from `basicly-kits` in your cache folder when they unpack a new version. A copy used in the last 24 hours stays.

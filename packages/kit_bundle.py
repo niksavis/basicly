@@ -15,11 +15,13 @@ import os
 import shutil
 import sys
 import tempfile
+import time
 import zipfile
 from pathlib import Path
 
 PACKAGE = "@PACKAGE@"
 DIGEST = "@DIGEST@"
+UNUSED_AFTER_S = 24 * 60 * 60
 
 
 def _cache_root():
@@ -40,10 +42,31 @@ def _extract(archive, staging):
         destination.write_bytes(archive.read(member))
 
 
+def _mark_used(target):
+    try:
+        os.utime(str(target))
+    except OSError:
+        return
+
+
+def _prune(current):
+    for old in current.parent.glob(PACKAGE + "-*"):
+        suffix = old.name[len(PACKAGE) + 1 :]
+        if old == current or len(suffix) != 16 or suffix.strip("0123456789abcdef"):
+            continue
+        try:
+            unused_s = time.time() - old.stat().st_mtime
+        except OSError:
+            continue
+        if unused_s > UNUSED_AFTER_S:
+            shutil.rmtree(str(old), ignore_errors=True)
+
+
 def _unpacked():
     target = _cache_root() / "basicly-kits" / (PACKAGE + "-" + DIGEST)
     entry = target / PACKAGE / "__init__.py"
     if entry.is_file():
+        _mark_used(target)
         return target
     target.parent.mkdir(parents=True, exist_ok=True)
     staging = Path(tempfile.mkdtemp(dir=str(target.parent)))
@@ -55,6 +78,8 @@ def _unpacked():
         shutil.rmtree(str(staging), ignore_errors=True)
         if not entry.is_file():
             raise
+    _mark_used(target)
+    _prune(target)
     return target
 
 
