@@ -1,0 +1,1 @@
+- `similarity_scan.py --stored` writes the clean-room scan in the form that a repository stores: run lengths and no shared text. Before, a stale scan had to be edited by hand.
