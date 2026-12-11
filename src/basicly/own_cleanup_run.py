@@ -10,6 +10,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 from . import (
+    lane_lock,
     lane_owner,
     lefthook_binary,
     own_backups,
@@ -159,9 +160,11 @@ def _remove(ctx: Context, item: Item) -> str:
         if not verdict.may_remove:
             return verdict.holds
         worktree_preservation.preserve(ctx.main, path, verdict.preserve)
-        done = git(["worktree", "remove", item.path], cwd=ctx.main, check=False)
+        with lane_lock.lifted(ctx.main, path, item.branch):
+            done = git(["worktree", "remove", item.path], cwd=ctx.main, check=False)
         if done.returncode != 0:
             return (done.stderr or done.stdout).strip()
+    lane_lock.release_missing(ctx.main, path, item.branch)
     git(["worktree", "prune"], cwd=ctx.main, check=False)
     if (ctx.main / "lefthook.yml").exists():
         worktree.install_worktree_hooks(ctx.main)

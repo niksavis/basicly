@@ -134,7 +134,9 @@ def test_the_lane_metadata_survives_a_removed_folder(
     argv = ["worktree", "create", "trial", "--record", "app-7", "--purpose", "experiment"]
 
     assert cli.main([*argv, "--expires", "2d"]) == 0
-    _git(repo, "worktree", "remove", "--force", str(repo.parent / "repo.worktrees" / "trial"))
+    lane = str(repo.parent / "repo.worktrees" / "trial")
+    _git(repo, "worktree", "unlock", lane)
+    _git(repo, "worktree", "remove", "--force", lane)
 
     meta = lane_meta.read(repo, "harness/trial")
     assert meta is not None
