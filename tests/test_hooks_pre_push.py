@@ -276,6 +276,67 @@ def test_a_local_push_runs_fast_checks_for_the_pushed_files_only(
     assert calls == [("fast", ["tool.py"], refs)]
 
 
+def _push_calls(
+    repo: Path, monkeypatch: pytest.MonkeyPatch, refs: str, *, push_checks: bool, fast_code: int = 0
+) -> tuple[int, list[tuple[str, list[str] | None, str | None]]]:
+    calls: list[tuple[str, list[str] | None, str | None]] = []
+    monkeypatch.delenv("CI", raising=False)
+    monkeypatch.setattr(hook, "project_root", lambda: repo)
+    monkeypatch.setattr(hook, "has_push_checks", lambda _root: push_checks)
+
+    def run(_root: Path, mode: str, changed: list[str] | None, pushed: str | None) -> int:
+        calls.append((mode, changed, pushed))
+        return fast_code if mode == "fast" else 0
+
+    monkeypatch.setattr(hook, "run_checks", run)
+    monkeypatch.setattr(hook.sys, "stdin", io.StringIO(refs))
+    return hook.main(), calls
+
+
+def test_a_local_push_runs_the_push_checks_after_the_fast_ones(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    repo, first, second = _repository(tmp_path)
+    refs = f"refs/heads/main {second} refs/heads/main {first}\n"
+
+    code, calls = _push_calls(repo, monkeypatch, refs, push_checks=True)
+
+    assert code == 0
+    assert calls == [("fast", ["tool.py"], refs), ("push", ["tool.py"], refs)]
+
+
+def test_a_failed_fast_check_stops_the_push_checks(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    repo, first, second = _repository(tmp_path)
+    refs = f"refs/heads/main {second} refs/heads/main {first}\n"
+
+    code, calls = _push_calls(repo, monkeypatch, refs, push_checks=True, fast_code=1)
+
+    assert code == 1
+    assert [mode for mode, _, _ in calls] == ["fast"]
+
+
+def test_a_repository_with_no_push_checks_runs_none_and_prints_nothing_about_them(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    repo, first, second = _repository(tmp_path)
+    (repo / "basicly.toml").write_text(
+        '[[verify.checks]]\nname = "quick"\ncommand = ["true"]\nmodes = ["fast"]\n',
+        encoding="utf-8",
+    )
+    refs = f"refs/heads/main {second} refs/heads/main {first}\n"
+    monkeypatch.delenv("CI", raising=False)
+    monkeypatch.setattr(hook, "project_root", lambda: repo)
+    monkeypatch.setattr(hook.sys, "stdin", io.StringIO(refs))
+
+    assert hook.main() == 0
+
+    shown = capsys.readouterr()
+    assert "push" not in (shown.out + shown.err).replace("pre-push", "").replace("pushed", "")
+    assert "nothing to gate" not in shown.out
+
+
 def test_the_pushed_refs_arrive_through_the_environment_first(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:

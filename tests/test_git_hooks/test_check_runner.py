@@ -48,6 +48,52 @@ def test_mode_routing_selects_only_matching_checks(tmp_path: Path) -> None:
     assert [name for name, _ in module.load_checks(tmp_path, "full")] == ["full-only"]
 
 
+def test_push_mode_selects_only_checks_that_carry_the_push_key(tmp_path: Path) -> None:
+    module = _load_check_runner()
+    _write_config(
+        tmp_path,
+        '[[verify.checks]]\nname = "pushed"\ncommand = ["true"]\nmodes = ["full"]\npush = true\n'
+        '[[verify.checks]]\nname = "full-only"\ncommand = ["true"]\nmodes = ["full"]\n'
+        '[[verify.checks]]\nname = "quick"\ncommand = ["true"]\nmodes = ["fast"]\n',
+    )
+
+    assert [name for name, _ in module.load_checks(tmp_path, "push")] == ["pushed"]
+    assert [name for name, _ in module.load_checks(tmp_path, "fast")] == ["quick"]
+    assert [name for name, _ in module.load_checks(tmp_path, "full")] == ["pushed", "full-only"]
+
+
+def test_a_repository_with_no_push_key_has_no_push_checks(tmp_path: Path) -> None:
+    module = _load_check_runner()
+    _write_config(
+        tmp_path, '[[verify.checks]]\nname = "quick"\ncommand = ["true"]\nmodes = ["fast"]\n'
+    )
+
+    assert module.load_checks(tmp_path, "push") == []
+
+
+def test_a_push_key_that_is_not_a_boolean_is_refused(tmp_path: Path) -> None:
+    module = _load_check_runner()
+    _write_config(
+        tmp_path,
+        '[[verify.checks]]\nname = "odd"\ncommand = ["true"]\nmodes = ["full"]\npush = "yes"\n',
+    )
+
+    with pytest.raises(SystemExit, match="'push' must be true or false"):
+        module.load_checks(tmp_path, "push")
+
+
+def test_the_engine_reads_the_push_key_into_the_check(tmp_path: Path) -> None:
+    _write_config(
+        tmp_path,
+        '[[verify.checks]]\nname = "pushed"\ncommand = ["true"]\nmodes = ["full"]\npush = true\n'
+        '[[verify.checks]]\nname = "plain"\ncommand = ["true"]\nmodes = ["full"]\n',
+    )
+
+    checks = {check.name: check.push for check in load_verify_config(tmp_path).checks}
+
+    assert checks == {"pushed": True, "plain": False}
+
+
 def test_failing_check_fails_the_run(tmp_path: Path) -> None:
     module = _load_check_runner()
     _write_config(

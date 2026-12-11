@@ -305,6 +305,7 @@ _VERIFY_CHECK_TABLE = Table(
         "reuse",
         "exclusive",
         "local_only",
+        "push",
     })
 )
 
@@ -813,6 +814,7 @@ class VerifyCheck:
     exclusive: bool = False
     inputs: tuple[str, ...] = ()
     local_only: bool = False
+    push: bool = False
 
 
 @dataclass(frozen=True)
@@ -916,6 +918,9 @@ def _parse_verify_check(entry: object) -> VerifyCheck:
     local_only = entry.get("local_only", False)
     if not isinstance(local_only, bool):
         raise ValueError(f"verify check {name!r} 'local_only' must be true or false")
+    push = entry.get("push", False)
+    if not isinstance(push, bool):
+        raise ValueError(f"verify check {name!r} 'push' must be true or false")
 
     return VerifyCheck(
         name=name.strip(),
@@ -927,6 +932,7 @@ def _parse_verify_check(entry: object) -> VerifyCheck:
         exclusive=exclusive,
         inputs=affected.parse_inputs(entry.get("inputs"), f"verify check {name!r}"),
         local_only=local_only,
+        push=push,
     )
 
 

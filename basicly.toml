@@ -557,6 +557,7 @@ local_only = true
 name = "module-size"
 command = ["uv", "run", "python", ".scripts/check_module_size.py"]
 modes = ["full"]
+push = true
 inputs = [
   "src/**/*.py",
   "tests/**/*.py",
@@ -605,6 +606,7 @@ inputs = ["src/**/*.py", "tests/**/*.py", ".scripts/**/*.py", ".basicly/core/**/
 name = "noqa-debt"
 command = ["uv", "run", "python", ".scripts/check_noqa_debt.py"]
 modes = ["full"]
+push = true
 inputs = [
   "src/**/*.py",
   "tests/**/*.py",
