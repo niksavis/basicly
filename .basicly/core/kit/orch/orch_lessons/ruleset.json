@@ -1128,11 +1128,11 @@
     },
     {
       "id": "overseer-start-and-end-steps",
-      "rule": "The Orchestrator runs orch overseer check after orch brief and hourly, and orch overseer stop --wait before orch lessons end-session.",
+      "rule": "The Orchestrator runs steerly overseer check after orch brief and hourly, and steerly seat stop --request and waits for the handover before orch lessons end-session.",
       "source": "overseer-spec-v3, Orchestrator 2026-12-02 (basicly-02fzp7n)",
       "place": "skill",
       "file": ".basicly/core/skills/orchestration/skill.yaml",
-      "anchor": "run `orch overseer stop --wait` before `orch lessons end-session`"
+      "anchor": "run `steerly seat stop --request` and wait for the Overseer's done message"
     },
     {
       "id": "overseer-start-line",
