@@ -1,0 +1,1 @@
+- `orch start` gives a worker its name as `BASICLY_TRACKER_SESSION`, so a new session under the same worker name owns that worker's lanes. It refuses a worker name outside `[A-Za-z0-9][A-Za-z0-9._-]{0,127}`, and a printed start line begins with `env BASICLY_TRACKER_SESSION=NAME`.
