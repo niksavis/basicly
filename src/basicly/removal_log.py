@@ -11,6 +11,7 @@ from .lane_owner import session_id
 
 FILE = "basicly-removals.jsonl"
 UNKNOWN = "unknown"
+MISSED = "the removal log was not written"
 
 
 @dataclass(frozen=True)
@@ -37,6 +38,13 @@ def relative(path: Path, main: Path) -> str:
         return path.resolve().relative_to(main.resolve().parent).as_posix()
     except ValueError:
         return path.name
+
+
+def missed(error: Exception, lane: Path | None, head: str, bundle: str) -> str:
+    return (
+        f"{MISSED}: {error}; add the entry by hand: "
+        f"lane {lane or 'none'}, head {head}, bundle {bundle}"
+    )
 
 
 def write(common: Path, removal: Removal) -> Path:
