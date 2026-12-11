@@ -122,21 +122,47 @@ def test_an_internal_error_exits_6_with_a_log_and_no_traceback(tmp_path: Path, b
 def test_every_git_call_gets_only_the_time_that_remains(tmp_path: Path, bare: Path) -> None:
     clone, state = _machine(tmp_path, bare, "m")
     timeouts: list[tuple[str, float]] = []
+    elapsed = [0.0]
 
     def slow(args: list[str], cwd: Path, **options: Any) -> str:
         verb = "push" if "push" in args else args[0]
         timeouts.append((verb, float(options.get("timeout", 0))))
         if args[0] == "fetch":
-            time.sleep(0.5)
+            elapsed[0] += 0.5
         return git_runner.run(args, cwd, **options)
 
-    vault_claim.claim(_ask(clone, state, "s1", runner=slow), deadline=4.0)
+    shown = vault_claim.claim(
+        _ask(clone, state, "s1", runner=slow), deadline=4.0, ticks=lambda: elapsed[0]
+    )
 
+    assert shown["exit"] == vault_claim.LANDED
     probe = next(t for name, t in timeouts if name == "fetch")
     later = [t for name, t in timeouts if name == "push"]
     assert probe <= vault_claim.PROBE
     assert all(t <= 4.0 for _name, t in timeouts)
     assert later and all(t < 3.6 for t in later)
+
+
+def test_a_claim_out_of_time_before_the_fetch_exits_5_and_does_not_fetch(
+    tmp_path: Path, bare: Path
+) -> None:
+    clone, state = _machine(tmp_path, bare, "m")
+    verbs: list[str] = []
+    elapsed = [0.0]
+
+    def stalled(args: list[str], cwd: Path, **options: Any) -> str:
+        verbs.append(args[0])
+        out = git_runner.run(args, cwd, **options)
+        elapsed[0] = 5.0
+        return out
+
+    shown = vault_claim.claim(
+        _ask(clone, state, "s1", runner=stalled), deadline=4.0, ticks=lambda: elapsed[0]
+    )
+
+    assert shown["exit"] == vault_claim.UNREACHABLE
+    assert verbs == ["init"]
+    assert _queued(clone) == []
 
 
 @pytest.mark.parametrize("fetch_s", [0.0, 1.2], ids=["fast-runner", "slow-runner"])
