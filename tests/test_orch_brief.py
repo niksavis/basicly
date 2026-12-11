@@ -57,3 +57,116 @@ def test_the_goals_of_today_stand_before_the_owner_items() -> None:
 
     assert "goals of today (1):\n- proj: ship it" in shown
     assert shown.index("goals of today") < shown.index("owner items (0):")
+
+
+MEMORY = """# memory
+
+## Lessons
+- not standing
+
+## Principal's standing instructions for the test (permanent)
+- rule one
+- rule two
+
+## Later section
+- not standing either
+"""
+
+
+def test_the_standing_instructions_print_first_and_stop_at_the_next_heading() -> None:
+    rules = brief.standing(MEMORY)
+
+    shown = brief.render("dev-x", _notes("[handover] goal"), [], today=brief.Today(standing=rules))
+
+    assert shown.startswith("standing instructions:\n## Principal's standing instructions")
+    assert "rule two" in shown
+    assert "not standing" not in shown
+    assert shown.index("rule two") < shown.index("record: dev-x") < shown.index("handover:")
+
+
+def test_a_memory_without_the_section_says_none_found() -> None:
+    assert brief.standing("# memory\n\n## Lessons\n- x\n") == ""
+
+    shown = brief.render("dev-x", _notes("[handover] goal"), [])
+
+    assert "standing instructions:\nnone found in .basicly-local/orchestrator/memory.md" in shown
+
+
+def test_a_long_section_is_cut_and_names_the_file() -> None:
+    long = "## Principal's standing instructions\n" + "- rule\n" * 3_000
+
+    rules = brief.standing(long)
+
+    assert len(rules.encode("utf-8")) <= brief.STANDING_MAX + 100
+    assert rules.endswith("... rest: read .basicly-local/orchestrator/memory.md")
+
+
+def test_another_principal_section_is_named_so_it_is_never_silent() -> None:
+    text = MEMORY + "\n## Budget stop rule (principal, 2026-12-10)\n- stop\n"
+
+    rules = brief.standing(text)
+
+    assert "rule two" in rules
+    assert rules.splitlines()[-1] == (
+        "other principal sections: Budget stop rule (principal, 2026-12-10); "
+        "read .basicly-local/orchestrator/memory.md"
+    )
+
+
+def test_a_heading_inside_a_fence_does_not_end_the_section() -> None:
+    text = "## Principal's standing instructions\n- a\n```\n## not a heading\n```\n- b\n## Next\n"
+
+    rules = brief.standing(text)
+
+    assert "- b" in rules and "Next" not in rules
+
+
+def test_the_brief_reads_the_workspace_memory_from_a_housed_project(tmp_path: Path) -> None:
+    state = tmp_path / ".orchestrator"
+    project = tmp_path / "project"
+    memory = tmp_path / brief.STANDING_FILE
+    both = "workspace root, repository root"
+
+    shown = [brief.read(state, project)]
+    assert shown[-1] == f"none found in {brief.STANDING_FILE} ({both})"
+    memory.parent.mkdir(parents=True)
+    memory.write_bytes(b"\xff\xfe not utf-8")
+    shown.append(brief.read(state, project))
+    assert shown[-1] == f"unreadable: {brief.STANDING_FILE} (workspace root)"
+    memory.write_text(MEMORY, encoding="utf-8")
+    shown.append(brief.read(state, project))
+    assert "rule one" in shown[-1]
+    shown.append(brief.read(None, project))
+    assert shown[-1] == f"none found in {brief.STANDING_FILE} (repository root)"
+    assert not any(str(tmp_path) in text for text in shown)
+
+
+def test_the_repository_root_is_read_when_the_state_root_has_no_memory(tmp_path: Path) -> None:
+    project = tmp_path / "project"
+    memory = project / brief.STANDING_FILE
+    memory.parent.mkdir(parents=True)
+    memory.write_text(MEMORY, encoding="utf-8")
+
+    assert "rule one" in brief.read(tmp_path / "elsewhere" / "state", project)
+
+
+def test_a_tilde_line_inside_a_backtick_fence_does_not_close_it() -> None:
+    text = (
+        "## Principal's standing instructions\n- a\n```\n~~~\n## not a heading\n```\n"
+        "- b\n## Next principal rule\n"
+    )
+
+    rules = brief.standing(text)
+
+    assert "- b" in rules
+    assert rules.splitlines()[-1].startswith("other principal sections: Next principal rule")
+
+
+def test_the_other_sections_line_counts_within_the_cap() -> None:
+    long = "## Principal's standing instructions\n" + "- rule\n" * 3_000
+    others = "".join(f"## Principal note {n} " + "x" * 80 + "\n" for n in range(200))
+
+    rules = brief.standing(long + others)
+
+    assert len(rules.encode("utf-8")) <= brief.STANDING_MAX
+    assert "other principal sections: Principal note 0" in rules
