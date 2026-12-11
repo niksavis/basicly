@@ -3,6 +3,9 @@ from __future__ import annotations
 import importlib.util
 import json
 import os
+import shlex
+import shutil
+import subprocess  # nosec B404
 import sys
 from pathlib import Path
 from typing import Any
@@ -57,10 +60,10 @@ def repo(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
     return root
 
 
-def _store(root: Path, base: str | None = None) -> None:
+def _store(root: Path, base: str | None = None, records: list[dict] = TOP_THREE) -> None:
     found = GS.place(root)
     held = base if base is not None else GS.kit("ready_store").base(found.view / GS.VIEW_KEY)
-    entries = {GS.ASKED: {"count": 4, "records": TOP_THREE}}
+    entries = {GS.ASKED: {"count": 4, "records": records}}
     (found.view / "ready.json").write_text(json.dumps({"base": held, "entries": entries}), "utf-8")
 
 
@@ -69,6 +72,13 @@ def _start(
 ) -> list[str]:
     assert GS.start({"cwd": str(root)}, spawn or Spawned(), lambda: 1000.0) == 0
     return capsys.readouterr().out.splitlines()
+
+
+def _take(record: str) -> list[str]:
+    return [
+        f"next free task {record}, claim: basicly-tracker claim .basicly/ledger {record}",
+        f"commit subject: type(scope): subject ({record})",
+    ]
 
 
 def test_a_warm_start_prints_the_count_the_top_three_and_the_pointer(repo: Path, capsys) -> None:
@@ -82,6 +92,7 @@ def test_a_warm_start_prints_the_count_the_top_three_and_the_pointer(repo: Path,
         "  demo-a First ready",
         "  demo-b Second ready",
         "  demo-c Third ready",
+        *_take("demo-a"),
         GS.POINTER,
     ]
     assert len(spawn.calls) == 1
@@ -95,7 +106,7 @@ def test_a_changed_view_marker_labels_the_stored_list(repo: Path, capsys) -> Non
     shown = _start(repo, capsys)
 
     assert shown[0].endswith(GS.STALE)
-    assert len(shown) == 5
+    assert len(shown) == 7
 
 
 def test_no_stored_answer_and_no_status_names_the_bootstrap(repo: Path, capsys) -> None:
@@ -111,8 +122,8 @@ def test_a_failed_refresh_replaces_the_pointer_line(repo: Path, capsys) -> None:
 
     shown = _start(repo, capsys)
 
-    assert len(shown) == 5
-    assert shown[4] == (
+    assert len(shown) == 7
+    assert shown[6] == (
         "tracker refresh failed at T1: vault unreachable; run `basicly tracker bootstrap`"
     )
 
@@ -157,8 +168,8 @@ def test_the_session_brief_follows_the_lines(
     assert GS.start(payload, Spawned(), lambda: 1000.0) == 0
     shown = capsys.readouterr().out.splitlines()
 
-    assert shown[4] == GS.POINTER
-    assert shown[5:] == ["", "> an earlier prompt"]
+    assert shown[6] == GS.POINTER
+    assert shown[7:] == ["", "> an earlier prompt"]
 
 
 def test_a_folder_without_a_tracker_names_the_bootstrap(tmp_path: Path, capsys) -> None:
@@ -169,3 +180,89 @@ def test_a_folder_without_a_tracker_names_the_bootstrap(tmp_path: Path, capsys) 
 
 def test_the_view_key_name_is_the_kit_one() -> None:
     assert GS.VIEW_KEY == GS.kit("vault_pending").KEY_NAME
+
+
+def test_the_task_to_take_is_the_first_one_nobody_holds(repo: Path, capsys) -> None:
+    held = {**TOP_THREE[0], "holder": {"name": "another"}}
+    _store(repo, records=[held, *TOP_THREE[1:]])
+
+    assert _start(repo, capsys)[4:6] == _take("demo-b")
+
+
+def test_a_list_where_every_task_is_held_names_none_to_take(repo: Path, capsys) -> None:
+    _store(repo, records=[{**row, "holder": {"name": "another"}} for row in TOP_THREE])
+
+    shown = _start(repo, capsys)
+
+    assert len(shown) == 5
+    assert shown[4] == GS.POINTER
+
+
+def test_long_titles_keep_the_start_within_1000_characters(repo: Path, capsys) -> None:
+    _store(repo, records=[{**row, "title": "word " * 200} for row in TOP_THREE])
+
+    shown = "\n".join(_start(repo, capsys))
+
+    assert len(shown) <= 1000
+    assert _take("demo-a")[0] in shown
+
+
+def test_the_longest_start_stays_within_1000_characters(repo: Path, capsys) -> None:
+    rows = [
+        {"record": f"a-long-project-prefix-gtb19bg.3268{n}", "title": "word " * 200}
+        for n in range(3)
+    ]
+    _store(repo, base="an older view", records=rows)
+    status = GS.place(repo).clone / GS.STATUS_NAME
+    failed = {"at": "2026-12-11T17:00:00+00:00", "ok": False, "reason": "x" * GS.REASON_CAP}
+    status.write_text(json.dumps(failed), "utf-8")
+
+    shown = "\n".join(_start(repo, capsys))
+
+    assert len(shown) <= 1000
+    assert f"commit subject: type(scope): subject ({rows[0]['record']})" in shown
+
+
+def test_with_no_engine_the_printed_claim_command_claims_the_task(tmp_path: Path) -> None:
+    root = tmp_path / "consumer"
+    core = root / ".basicly" / "core"
+    ignored = shutil.ignore_patterns("__pycache__")
+    shutil.copytree(HOOKS, core / "hooks", ignore=ignored)
+    shutil.copytree(HOOKS.parent / "kit", core / "kit", ignore=ignored)
+    env = {key: value for key, value in os.environ.items() if not key.startswith("GIT_")}
+
+    def run(*argv: str) -> str:
+        done = subprocess.run(
+            argv, cwd=root, env=env, input="{}", capture_output=True, text=True, check=False
+        )
+        assert done.returncode == 0, done.stderr
+        return done.stdout
+
+    run("git", "init", "-q")
+    run("git", "config", "basicly.holder", "Dev A")
+    made = run(
+        sys.executable,
+        ".basicly/core/kit/tracker/cli.py",
+        "create",
+        ".basicly/ledger",
+        "--prefix",
+        "acme",
+        "--title",
+        "Save a note",
+        "--field",
+        "issue_type=task",
+        "--description",
+        "When I write a note, I want it saved, so I can read it later.",
+        "--acceptance",
+        "- [ ] the note is saved",
+    )
+    record = json.loads(made)["record"]
+
+    shown = run(sys.executable, ".basicly/core/hooks/guard.py", "claude", "start")
+
+    opening = f"next free task {record}, claim: "
+    command = next(line for line in shown.splitlines() if line.startswith(opening))
+    words = shlex.split(command.removeprefix(opening))
+    assert words[:2] == ["python3", ".basicly/core/kit/tracker/cli.py"]
+    assert json.loads(run(sys.executable, *words[1:]))["record"] == record
+    assert f"commit subject: type(scope): subject ({record})" in shown
