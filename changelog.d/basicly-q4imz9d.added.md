@@ -1,1 +1,0 @@
-- A verify check can carry `push = true` in `basicly.toml`. The pre-push hook then runs it after the fast checks; a repository with no such check prints nothing extra. This repository sets it on `noqa-debt` and `module-size`.

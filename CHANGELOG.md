@@ -6,12 +6,38 @@ to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## v0.72.0 - 2026-12-11
+
+Delta: v0.71.3..v0.72.0
+
 This minor release deprecates the multi-lane supervisor and lets a repository run chosen checks at push time. It also fixes the ready list and three tracker messages.
 
 - **Supervisor deprecated.** `basicly loop supervise` prints a warning that names the replacement, `basicly loop run <id>` for each record (basicly-gtb19bg.30.2). `basicly loop stop` is deprecated with it and has no replacement (basicly-h542nau). Both still work and are removed in a later release.
 - **Checks at push time.** A verify check with `push = true` in `basicly.toml` runs in the pre-push hook after the fast checks. This repository sets it on `noqa-debt` and `module-size` (basicly-q4imz9d).
 - **Overseer records.** An overseer record can close as cancelled without an after-measurement when its description has a `## Cancelled` section (basicly-ppsouma).
 - **Fixes.** A record with status `blocked` no longer shows in `basicly tracker ready` (basicly-4jfd85d). Three error messages and one help line no longer name the retired `br` command (basicly-vkh0.42.14).
+
+### Added
+
+- A verify check can carry `push = true` in `basicly.toml`. The pre-push hook then runs it after the fast checks; a repository with no such check prints nothing extra. This repository sets it on `noqa-debt` and `module-size`. (basicly-q4imz9d)
+
+### Changed
+
+- `basicly loop supervise` is deprecated. It prints a warning on stderr that names the replacement, `basicly loop run <id>` for each record, and it is removed in a later release. (basicly-gtb19bg.30.2)
+
+- `basicly loop stop` is deprecated with `basicly loop supervise`. It still stops a running supervisor, prints a warning on stderr that no replacement is planned, and is removed in a later release. (basicly-h542nau)
+
+- An overseer record can be closed as cancelled without an after-measurement when its description has a `## Cancelled` section with who decided, the UTC time, the record id and the sentence `No change was built.`. A completed close still needs the measurement. (basicly-ppsouma)
+
+### Fixed
+
+- A record with status `blocked` no longer shows in `basicly tracker ready`, so a session that takes the top of the ready list does not start it. `basicly tracker blocked` and the board still list it. (basicly-4jfd85d)
+
+- Three error messages and one help line no longer name `br`, the retired tracker command. The help test now matches the name as a whole word. (basicly-vkh0.42.14)
+
+### Platform checks
+
+- macOS passed on the older commit bc91e4289130, not on the release commit 07830d9c2dbe (<https://github.com/niksavis/basicly/actions/runs/48842241347>)
 
 ## v0.71.3 - 2026-12-11
 
