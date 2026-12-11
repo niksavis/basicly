@@ -1,0 +1,1 @@
+- After a tracker kit upgrade in a vault repository, the next read rebuilds the view. Before, `show` and `ready` could serve the view that the old kit built until the next vault write.
