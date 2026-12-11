@@ -1,0 +1,1 @@
+- `basicly loop stop` is deprecated with `basicly loop supervise`. It still stops a running supervisor, prints a warning on stderr that no replacement is planned, and is removed in a later release.

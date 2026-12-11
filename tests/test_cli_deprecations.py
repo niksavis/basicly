@@ -9,6 +9,7 @@ if TYPE_CHECKING:
 
 ARGV: dict[tuple[str, ...], list[str]] = {
     ("loop", "supervise"): ["loop", "supervise", "acme-a1b2"],
+    ("loop", "stop"): ["loop", "stop", "acme-a1b2", "--reason", "x"],
 }
 
 REPLACED = ("usage", "report")
@@ -71,4 +72,11 @@ def test_loop_supervise_prints_the_exact_deprecation_line() -> None:
     assert cli.deprecation_warning(args) == (
         "basicly loop supervise: deprecated, removed in a later release; "
         "use `basicly loop run <id>` instead"
+    )
+
+
+def test_loop_stop_prints_the_exact_deprecation_line() -> None:
+    args = cli._build_parser().parse_args(["loop", "stop", "acme-a1b2", "--reason", "x"])
+    assert cli.deprecation_warning(args) == (
+        "basicly loop stop: deprecated, removed in a later release; no replacement is planned"
     )
