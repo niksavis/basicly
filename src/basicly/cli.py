@@ -395,9 +395,37 @@ def cmd_list(_args: argparse.Namespace) -> int:
     return 0
 
 
+def _refuse_skewed_build(repo_root: Path, paths: ProjectPaths) -> bool:
+    try:
+        installed = state.read_install_state(repo_root / paths.state_path)
+    except ValidationError:
+        return False
+    if installed is None or installed.basicly_version == __version__:
+        return False
+    pinned = scaffolds.pinned_build(installed.basicly_version)
+    remedy = (
+        f"Build with the installed version: {pinned}. Or upgrade the catalog with: basicly install"
+        if pinned
+        else "Upgrade the catalog with: basicly install"
+    )
+    print(
+        f"build: refused, the core catalog was installed by basicly {installed.basicly_version} "
+        f"and this is basicly {__version__}; a build would stamp {__version__} into files that "
+        f"the installed version cannot check. Nothing was written. {remedy}",
+        file=sys.stderr,
+    )
+    return True
+
+
 def cmd_build(args: argparse.Namespace) -> int:
     repo_root = _repo_root()
     paths = load_project_paths(repo_root)
+    if _refuse_skewed_build(repo_root, paths):
+        return 1
+    return _build_outputs(args, repo_root, paths)
+
+
+def _build_outputs(args: argparse.Namespace, repo_root: Path, paths: ProjectPaths) -> int:
     fragments, targets = _load_context(repo_root, paths)
 
     if getattr(args, "verify", False) and _report_gate_failures(
