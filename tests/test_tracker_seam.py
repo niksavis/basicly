@@ -7,6 +7,7 @@ from pathlib import Path
 import pytest
 
 from basicly import policy, run_record, tracker
+from tests.invariant_script import invariants
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 KIT_SOURCE = REPO_ROOT / ".basicly" / "core" / "kit" / "tracker"
@@ -70,21 +71,7 @@ def test_a_tombstoned_record_reads_as_absent_after_the_flip(tmp_path: Path) -> N
 
 def test_no_module_outside_the_seam_reads_the_owned_store() -> None:
 
-    root = REPO_ROOT / "src" / "basicly"
-    reaching = {
-        "tracker.owned_record(",
-        "tracker.tracker_mode(",
-        "tracker.ledger_dir(",
-        "tracker.kit(",
-    }
-    offenders = sorted(
-        f"{path.name}: {name}"
-        for path in sorted(root.glob("*.py"))
-        if path.name != "tracker.py"
-        for name in reaching
-        if name in path.read_text(encoding="utf-8")
-    )
-    assert offenders == []
+    assert invariants.seam_reads(REPO_ROOT) == []
 
 
 def _run(seed: str, *, tokens: int) -> run_record.RunRecord:

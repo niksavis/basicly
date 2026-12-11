@@ -14,6 +14,8 @@ from typing import Any
 import pytest
 import yaml
 
+from tests.invariant_script import invariants
+
 ROOT = Path(__file__).resolve().parents[1]
 HOOKS = ROOT / ".basicly" / "core" / "hooks"
 LOCAL = ("fast", "staged")
@@ -92,25 +94,7 @@ def test_a_ledger_only_check_runs_on_a_ledger_waiver_or_config_commit_only(name:
 
 
 def test_a_one_file_change_selects_only_seconds_long_local_checks() -> None:
-    runner = _check_runner()
-    local = {check["name"] for check in _checks() if "fast" in (check.get("modes") or [])}
-
-    chosen = local - set(runner.scoped_skips(ROOT, "fast", ["src/basicly/tuning.py"]))
-
-    assert chosen <= {
-        "ruff",
-        "ruff-format",
-        "kit-deployment",
-        "test-naming",
-        "spend-accuracy",
-        "no-comments",
-        "docs-claims",
-        "waivers",
-        "release-notes",
-        "corpus-drift",
-        "lint-imports",
-        "docs-citations",
-    }
+    assert invariants.local_checks(ROOT) == []
     for name in ("lint-imports", "docs-citations"):
         started = time.monotonic()
         done = subprocess.run(_timed_argv(name), cwd=ROOT, capture_output=True, check=False)
@@ -122,7 +106,7 @@ def test_a_one_file_change_selects_only_seconds_long_local_checks() -> None:
 def test_the_push_checks_are_a_closed_seconds_long_set_that_runs_no_tests() -> None:
     pushed = {check["name"]: check for check in _checks() if check.get("push") is True}
 
-    assert set(pushed) == {"noqa-debt", "module-size", "docs-index-push"}
+    assert set(pushed) == {"noqa-debt", "module-size", "docs-index-push", "invariants-push"}
     for name, check in pushed.items():
         command = check["command"]
         assert TEST_RUN.search(_command(check)) is None, name
