@@ -1,1 +1,0 @@
-- `basicly loop supervise` is deprecated. It prints a warning on stderr that names the replacement, `basicly loop run <id>` for each record, and it is removed in a later release.
