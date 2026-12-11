@@ -122,7 +122,7 @@ def test_a_one_file_change_selects_only_seconds_long_local_checks() -> None:
 def test_the_push_checks_are_a_closed_seconds_long_set_that_runs_no_tests() -> None:
     pushed = {check["name"]: check for check in _checks() if check.get("push") is True}
 
-    assert set(pushed) == {"noqa-debt", "module-size"}
+    assert set(pushed) == {"noqa-debt", "module-size", "docs-index-push"}
     for name, check in pushed.items():
         command = check["command"]
         assert TEST_RUN.search(_command(check)) is None, name
