@@ -18,6 +18,7 @@ GH_TIMEOUT_S = 30
 REMOVE = "remove"
 BUNDLE = "bundle-remove"
 KEEP = "keep"
+FAILED = "failed"
 REPORT = "report"
 DONE = {REMOVE: "removed", BUNDLE: "bundled and removed"}
 READ_FAILURES = (OSError, ValueError, RuntimeError, KeyError, subprocess.SubprocessError)
@@ -71,7 +72,7 @@ def statuses(main: Path) -> dict[str, str]:
 
 
 def comment(main: Path, record: str, text: str) -> None:
-    tracker.write(main, ["comment", record, text])
+    tracker.add_comment(main, record, text)
 
 
 def gh_merged_heads(main: Path, branch: str) -> list[str] | None:
@@ -133,7 +134,7 @@ def _owned(
 ) -> Verdict:
     if status != "closed":
         if _expired(meta, scope.now):
-            return replace(base, kind="expired", action=BUNDLE)
+            return replace(base, kind="expired", action=REMOVE if merged else BUNDLE)
         return replace(base, kind="open", action=KEEP)
     if merged:
         return replace(base, kind="merged", action=REMOVE)
@@ -206,16 +207,19 @@ def act(
 ) -> Verdict:
     if verdict.action == BUNDLE:
         try:
-            where = lane_bundle.write(scope.main, verdict.branch, verdict.head)
+            where, since = lane_bundle.write(scope.main, verdict.branch, verdict.head, scope.ref)
+            base = scope.ref.removeprefix("refs/remotes/")
             text = (
-                f"[{PREFIX}] {verdict.branch} at {verdict.head} bundled to {where} before removal"
+                f"[{PREFIX}] {verdict.branch} at {verdict.head} bundled to {where}; removal "
+                f"follows. The bundle holds only the commits {base} lacked at {since}, so a "
+                f"restore needs a clone that holds {since}"
             )
             note(scope.main, verdict.record, text)
-        except (OSError, RuntimeError, subprocess.SubprocessError) as exc:
-            return replace(verdict, action=KEEP, reason=str(exc))
+        except (*READ_FAILURES, tracker.TrackerWriteRefusedError) as exc:
+            return replace(verdict, action=FAILED, reason=str(exc))
     held = lane_bundle.drop(scope.main, verdict.branch, verdict.head, lane)
     if held:
-        return replace(verdict, action=KEEP, reason=held)
+        return replace(verdict, action=FAILED, reason=held)
     lane_bundle.forget(scope.main, verdict.branch)
     removal_log.write(
         git_common_dir(scope.main),
@@ -280,11 +284,14 @@ def sweep(main: Path, environ: Mapping[str, str], options: Options | None = None
 
 def report(main: Path, environ: Mapping[str, str], options: Options, json_out: bool) -> int:
     verdicts = sweep(main, environ, options)
+    failed = sum(verdict.action == FAILED for verdict in verdicts)
     if json_out:
         print(json.dumps([v.as_json() for v in verdicts], indent=2))
-        return 0
-    for verdict in verdicts:
-        print(verdict.line())
+    else:
+        for verdict in verdicts:
+            print(verdict.line())
     if options.dry_run:
         print(f"{PREFIX}: dry run, nothing changed", file=sys.stderr)
-    return 0
+    if failed:
+        print(f"{PREFIX}: {failed} action(s) did not complete", file=sys.stderr)
+    return 1 if failed else 0

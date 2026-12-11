@@ -23,17 +23,32 @@ def bundle_heads(main: Path, target: Path) -> str:
     return done.stdout if done.returncode == 0 else ""
 
 
-def write(main: Path, branch: str, head: str) -> str:
-    root = worktree.worktrees_root(main)
-    target = root / FOLDER / f"{branch.replace('/', '__')}-{head[:12]}.bundle"
-    target.parent.mkdir(parents=True, exist_ok=True)
-    made = git(["bundle", "create", str(target), f"refs/heads/{branch}"], cwd=main, check=False)
-    checked = git(["bundle", "verify", str(target)], cwd=main, check=False)
+def _make(main: Path, draft: Path, branch: str, head: str, since: str) -> None:
+    argv = ["bundle", "create", str(draft), f"refs/heads/{branch}", f"^{since}"]
+    made = git(argv, cwd=main, check=False)
+    checked = git(["bundle", "verify", str(draft)], cwd=main, check=False)
     if made.returncode != 0 or checked.returncode != 0:
-        raise RuntimeError(f"the bundle {target.name} was not made or did not verify")
-    if f"{head} refs/heads/{branch}" not in bundle_heads(main, target):
-        raise RuntimeError(f"the bundle {target.name} does not hold {branch} at {head}")
-    return f"{root.name}/{FOLDER}/{target.name}"
+        raise RuntimeError(f"the bundle of {branch} was not made or did not verify")
+    if f"{head} refs/heads/{branch}" not in bundle_heads(main, draft):
+        raise RuntimeError(f"the bundle of {branch} does not hold {branch} at {head}")
+
+
+def write(main: Path, branch: str, head: str, base: str) -> tuple[str, str]:
+    read = git(["rev-parse", "--verify", "--quiet", f"{base}^{{commit}}"], cwd=main, check=False)
+    since = (read.stdout or "").strip()
+    if read.returncode != 0 or not since:
+        raise RuntimeError(f"cannot read {base} to bundle {branch} against it")
+    root = worktree.worktrees_root(main)
+    name = f"{branch.replace('/', '__')}-{head[:12]}-on-{since[:12]}.bundle"
+    target = root / FOLDER / name
+    target.parent.mkdir(parents=True, exist_ok=True)
+    draft = target.with_name(f"{target.name}.tmp")
+    try:
+        _make(main, draft, branch, head, since)
+        draft.replace(target)
+    finally:
+        draft.unlink(missing_ok=True)
+    return f"{root.name}/{FOLDER}/{target.name}", since
 
 
 def drop(main: Path, branch: str, head: str, lane: Path | None) -> str:
