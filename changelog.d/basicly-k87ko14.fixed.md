@@ -1,1 +1,0 @@
-- The `install-pins` check now fails when the newest release is published and an install pin still names an older one, and it names the pin files and the `basicly release-pins` command. It runs after each release and once a day.

@@ -6,11 +6,33 @@ to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## v0.71.2 - 2026-12-11
+
+Delta: v0.71.1..v0.71.2
+
 This patch release makes installed markdown pass more markdownlint rules and makes stale install pins visible. It also makes two diagnostics more specific.
 
 - **Markdown that lints.** Installed agents, output styles, `CLAUDE.md` and skill references pass MD041 and MD033 (basicly-fmgwtwi). `basicly install` and `basicly check` list the generated paths that your markdownlint config does not ignore, so MD013 does not fail on them without notice (basicly-oqfllj4).
 - **Stale pins fail a check.** The `install-pins` check fails when an install pin names an older release than the newest published one, and names the fix (basicly-k87ko14).
 - **Clearer diagnostics.** The vault commit hook names why it could not reach the vault (basicly-4c39ln0), and `similarity_scan.py --stored` writes a scan in its stored form (basicly-wraz1z7).
+
+### Changed
+
+- When the vault commit hook cannot reach the vault, its reply now has an `unreached` field that names the error, such as a git timeout or a folder that another process holds. Before, it said only `reached: false`. (basicly-4c39ln0)
+
+### Fixed
+
+- Installed markdown now passes markdownlint MD041 and MD033 under default rules: agents, the output style, `CLAUDE.md` and skill references start with a heading, and placeholders are in backticks. MD013 is still open (basicly-oqfllj4). (basicly-fmgwtwi)
+
+- The `install-pins` check now fails when the newest release is published and an install pin still names an older one, and it names the pin files and the `basicly release-pins` command. It runs after each release and once a day. (basicly-k87ko14)
+
+- `basicly install` and `basicly check` now list the generated paths that your own markdownlint config does not ignore, so MD013 (line length) does not fail on them without notice. basicly does not edit your config. (basicly-oqfllj4)
+
+- `similarity_scan.py --stored` writes the clean-room scan in the form that a repository stores: run lengths and no shared text. Before, a stale scan had to be edited by hand. (basicly-wraz1z7)
+
+### Platform checks
+
+- macOS passed on the older commit 88cc1a19d64d, not on the release commit 17384d8ec6db (<https://github.com/niksavis/basicly/actions/runs/48798906551>)
 
 ## v0.71.1 - 2026-12-11
 
