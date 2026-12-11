@@ -1,1 +1,0 @@
-- **The Pages site waits for the release it pins.** A release PR merge no longer deploys install pins for a tag that is not published yet; the site deploys once the release workflow publishes that tag (basicly-f8zr091).
