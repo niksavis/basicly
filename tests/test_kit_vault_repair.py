@@ -217,3 +217,19 @@ def test_no_basicly_ref_ever_reaches_the_remote_after_share_repair_and_reclone(
 
     assert "refs/basicly/retracted/1" in local.split()
     assert remote == ["refs/heads/main"]
+
+
+@pytest.mark.parametrize("extra", [[], ["--repair"]])
+def test_fsck_refuses_by_name_when_this_machine_has_no_clone(
+    tmp_path: Path, bare: Path, capsys: pytest.CaptureFixture[str], extra: list[str]
+) -> None:
+    state = tmp_path / "state"
+    url = bare.resolve().as_uri()
+
+    code = cli.main(["fsck", "--vault", str(bare), "--state", str(state), *extra])
+
+    assert code != 0
+    assert json.loads(capsys.readouterr().out)["refused"] == (
+        f"this machine has no clone of the vault {url}; run `fetch --vault {url}`, "
+        "then run fsck again"
+    )
