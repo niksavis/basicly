@@ -47,6 +47,10 @@ def missed(error: Exception, lane: Path | None, head: str, bundle: str) -> str:
     )
 
 
+def missed_session(error: Exception, name: str, removal: Removal) -> str:
+    return f"{MISSED}: {error}; add the entry by hand: session {name}, branch {removal.branch}"
+
+
 def write(common: Path, removal: Removal) -> Path:
     entry = {
         "at": datetime.now(UTC).isoformat(),

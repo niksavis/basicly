@@ -320,7 +320,8 @@ def sweep(main: Path, environ: Mapping[str, str], options: Options | None = None
                 verdict = replace(verdict, action=FAILED, reason=str(exc))
         verdicts.append(verdict)
     if not options.dry_run and not options.record:
-        lane_bundle.stale(main, removal_log.remover(COMMAND, environ))
+        for branch, missed in lane_bundle.stale(main, removal_log.remover(COMMAND, environ)):
+            verdicts.append(Verdict(branch, "", "session", DONE[REMOVE], reason=missed))
     return verdicts
 
 
