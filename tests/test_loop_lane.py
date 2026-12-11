@@ -127,7 +127,7 @@ def _pin_finding_sets(
     scripted = list(verdicts)
 
     def record(_repo_root, issue_id, gate, findings):
-        members = policy.finding_signature(findings)
+        members = policy._finding_signature_and_truncation(findings)[0]
         recorded.append((issue_id, gate, members))
         if scripted:
             return scripted.pop(0)
@@ -241,7 +241,7 @@ def test_lane_dispatches_the_next_subtask_fresh_and_fast_verifies_it(
     assert "i.1" in dispatched["prompt"] and dispatched["cwd"] == Path("/tmp/i")
     assert calls["verify"] == ["fast"] and calls["gates"] == [("i.1", "fast")]
     assert calls["closed"] == ["i.1"]
-    assert result.action == "sub-task" and result.progressed and not result.blocked
+    assert result.action == "sub-task" and not result.blocked
     assert result.to_phase == "build" and "sub-task 1/2 (i.1)" in result.detail
 
 

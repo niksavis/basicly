@@ -6,7 +6,9 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from basicly.copilot_tools import WRITE_TOOLS
-from basicly.lane_log import LANE_LOGS_DIR
+from basicly.run_record import USAGE_DIR
+
+LANE_LOGS_DIR = USAGE_DIR / "lane-logs"
 
 READ_TOOLS = frozenset({"Read", "NotebookRead", "Grep", "Glob", "WebFetch", "WebSearch"})
 

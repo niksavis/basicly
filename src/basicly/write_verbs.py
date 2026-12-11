@@ -237,7 +237,7 @@ def _dep_remove_drafts(kit_module: Any, args: Sequence[str], _stdout: str) -> li
     if edge_type == parent_child:
         raise TrackerDivergenceError(
             f"a {parent_child!r} edge is not retractable: removing it re-parents {record}, "
-            f"changing what `basicly loop supervise` fans out over while the record's own "
+            f"changing which children `basicly loop session` counts while the record's own "
             f"id still spells its parent. Re-parenting needs its own verb"
         )
     return [_edge_draft(kit_module, record, target, edge_type, retracted=True)]

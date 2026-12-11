@@ -11,7 +11,14 @@ sys.path[:0] = [str(SCRIPTS_DIR), str(REPO_ROOT / "src")]
 
 import check_module_size as sensor  # noqa: E402 - the paths above come first
 
-from basicly import config, plan_record, policy, supervise, tracker, wip  # noqa: E402 - path above
+from basicly import (  # noqa: E402 - path above
+    config,
+    loop_session,
+    plan_record,
+    policy,
+    tracker,
+    wip,
+)
 from basicly.read_cost import SCOPE_FILE_READ_CAP  # noqa: E402 - path set above
 
 LANE_LABEL = "improvement-loop"
@@ -54,8 +61,8 @@ def candidates(
 def open_lanes(repo_root: Path) -> tuple[str, ...]:
 
     try:
-        selection = supervise.lane_selection(repo_root, LANE_LABEL)
-    except supervise.LaneSelectionError:
+        selection = loop_session.lane_selection(repo_root, LANE_LABEL)
+    except loop_session.LaneSelectionError:
         return ()
     return tuple(sorted(issue for issue, status in selection if status != LANDED_STATUS))
 

@@ -1825,85 +1825,12 @@ def test_a_registered_subcommand_with_no_handler_fails_loudly(
     assert out == ""
 
 
-def test_the_detached_argv_carries_every_flag_the_launch_was_given() -> None:
-    args = argparse.Namespace(
-        issue="basicly-hnnmk9",
-        label="truth",
-        max_passes=3,
-        runner="claude",
-        autonomy="L3",
-        tier="high",
-    )
-
-    argv = cli._detach_argv(args, "supervise")
-
-    assert argv[0] == sys.executable
-    assert " ".join(argv[1:]) == (
-        "-m basicly.cli loop supervise basicly-hnnmk9 --label truth --max-passes 3 "
-        "--runner claude --autonomy L3 --tier high"
-    )
-    assert "--detach" not in argv, "the child must not detach again"
-
-
-def test_a_launch_with_no_flags_forwards_none_of_them() -> None:
-    args = argparse.Namespace(
-        issue="i", label=None, max_passes=None, runner=None, autonomy=None, tier=None
-    )
-
-    assert cli._detach_argv(args, "supervise")[-3:] == ["loop", "supervise", "i"]
-
-
-def test_the_forwarding_table_is_every_supervise_flag_but_detach() -> None:
-
-    parser = _parser_at(cli._build_parser(), ("loop", "supervise"))
-
-    declared = {
-        action.dest: action.option_strings[0]
-        for action in parser._actions
-        if action.option_strings and action.dest not in {"help", "detach"}
-    }
-
-    assert declared == cli.SUPERVISE_FORWARDED_FLAGS
-
-
 def test_detach_isolation_is_a_new_session_on_posix_and_no_console_on_windows() -> None:
     assert cli._detach_isolation("posix") == (True, 0)
     assert cli._detach_isolation("nt") == (
         False,
         cli.DETACHED_PROCESS | cli.runner.CREATE_NEW_PROCESS_GROUP,
     )
-
-
-def test_supervise_detach_prints_the_pid_and_log_and_takes_no_lock(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
-) -> None:
-    monkeypatch.chdir(tmp_path)
-
-    def never(*_args: object, **_kwargs: object) -> None:
-        pytest.fail("the launcher took the lock the child needs")
-
-    monkeypatch.setattr(cli.supervise, "acquire", never)
-    spawned: dict[str, object] = {}
-
-    def fake_spawn(argv: list[str], log: Path, *, cwd: Path) -> int:
-        spawned.update(argv=argv, log=log, cwd=cwd)
-        return 4242
-
-    monkeypatch.setattr(cli, "_spawn_detached", fake_spawn)
-    args = argparse.Namespace(
-        issue="basicly-hnnmk9", label=None, max_passes=None, runner=None, autonomy=None, tier=None
-    )
-
-    code = cli.main(["loop", "supervise", args.issue, "--detach", "--max-passes", "1"])
-
-    out = capsys.readouterr().out
-    log = spawned["log"]
-    assert code == 0
-    assert isinstance(log, Path)
-    assert log.parent == tmp_path / cli.DETACHED_LOGS_DIR
-    assert "detached: pid 4242" in out
-    assert str(log) in out
-    assert spawned["argv"] == [*cli._detach_argv(args, "supervise"), "--max-passes", "1"]
 
 
 def _child_source(tmp_path: Path) -> str:

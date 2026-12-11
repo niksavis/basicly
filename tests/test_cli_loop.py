@@ -9,7 +9,7 @@ from pathlib import Path
 from types import SimpleNamespace
 from typing import TYPE_CHECKING
 
-from basicly import cli, decompose, loop, loop_state, supervise, working_set
+from basicly import cli, decompose, loop, loop_session, loop_state, working_set
 from basicly.config import (
     CHECKPOINTS,
     LOCAL_CONFIG_FILE,
@@ -443,9 +443,9 @@ def _preflight_fixture(monkeypatch: pytest.MonkeyPatch, pinned: _Preflight) -> N
     monkeypatch.setattr(cli.worktree, "list_sessions", lambda _r: [])
     children = pinned.children
     monkeypatch.setattr(
-        cli.supervise,
+        cli.loop_session,
         "derive_session",
-        lambda _r, root, *, lane_label=None: supervise.SessionState(
+        lambda _r, root, *, lane_label=None: loop_session.SessionState(
             root, "open", children, (), lane_label=lane_label
         ),
     )
@@ -463,7 +463,7 @@ def _preflight_fixture(monkeypatch: pytest.MonkeyPatch, pinned: _Preflight) -> N
             unmetered_labels=unmetered,
         ),
     )
-    monkeypatch.setattr(cli.supervise, "ready_lanes", lambda *_a, **_k: lanes)
+    monkeypatch.setattr(cli.loop_session, "ready_lanes", lambda *_a, **_k: lanes)
     cap, generated = pinned.cap, pinned.generated
     monkeypatch.setattr(
         cli,
@@ -486,7 +486,7 @@ def _preflight_fixture(monkeypatch: pytest.MonkeyPatch, pinned: _Preflight) -> N
     monkeypatch.setattr(cli.decompose, "append_only_paths", lambda *_a: pinned.append_only)
     scopes = pinned.scopes
     monkeypatch.setattr(
-        supervise.merge,
+        cli.merge,
         "declared_scopes",
         lambda _r, beads: {b: scopes[b] for b in beads if b in scopes},
     )
@@ -507,18 +507,16 @@ def _preflight_fixture(monkeypatch: pytest.MonkeyPatch, pinned: _Preflight) -> N
 def test_the_lane_selector_is_on_every_command_that_reads_a_session() -> None:
 
     parser = cli._build_parser()
-    for command in ("supervise", "preflight", "session", "stop"):
-        reason = ["--reason", "the grant is nearly spent"] if command == "stop" else []
+    for command in ("preflight", "session"):
         args = parser.parse_args([
             "loop",
             command,
             "basicly-x",
             "--label",
             "release-v0.7.0",
-            *reason,
         ])
         assert args.label == "release-v0.7.0", command
-    assert parser.parse_args(["loop", "supervise", "basicly-x"]).label is None
+    assert parser.parse_args(["loop", "session", "basicly-x"]).label is None
 
 
 def _preflight_args(**overrides: object) -> argparse.Namespace:
@@ -997,9 +995,9 @@ def test_preflight_refuses_a_lane_selector_no_bead_carries(
     _preflight_fixture(monkeypatch, _Preflight(grant=Grant(level="L1", token_budget=10_000)))
 
     def _refuse(*_a: object, **_k: object) -> None:
-        raise supervise.LaneSelectionError("no bead outside the pass root carries label 'typo'")
+        raise loop_session.LaneSelectionError("no bead outside the pass root carries label 'typo'")
 
-    monkeypatch.setattr(cli.supervise, "derive_session", _refuse)
+    monkeypatch.setattr(cli.loop_session, "derive_session", _refuse)
 
     code = cli._cmd_loop_preflight(_preflight_args(label="typo"))
 

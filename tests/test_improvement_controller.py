@@ -9,7 +9,7 @@ from typing import Any
 
 import pytest
 
-from basicly import supervise, wip
+from basicly import loop_session, wip
 from basicly.read_cost import SCOPE_FILE_READ_CAP
 
 REPO_ROOT = Path(__file__).parent.parent
@@ -87,7 +87,7 @@ def test_an_open_lane_holds_every_candidate() -> None:
 
 def test_open_lanes_counts_a_lane_that_has_not_closed(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(
-        ctl.supervise,
+        ctl.loop_session,
         "lane_selection",
         lambda _root, _label: (("basicly-a", "in_progress"), ("basicly-b", "closed")),
     )
@@ -100,9 +100,9 @@ def test_open_lanes_is_empty_when_no_bead_carries_the_label(
 ) -> None:
 
     def refuse(_root: Path, label: str) -> tuple[tuple[str, str], ...]:
-        raise supervise.LaneSelectionError(f"no bead carries {label!r}")
+        raise loop_session.LaneSelectionError(f"no bead carries {label!r}")
 
-    monkeypatch.setattr(ctl.supervise, "lane_selection", refuse)
+    monkeypatch.setattr(ctl.loop_session, "lane_selection", refuse)
 
     assert ctl.open_lanes(REPO_ROOT) == ()
 
@@ -126,11 +126,11 @@ def test_the_filed_lane_declares_the_measurement_its_scope_and_its_plan() -> Non
 
 def test_a_target_already_named_test_renders_no_double_prefixed_glob() -> None:
 
-    target = ctl.Candidate("tests/test_supervise.py", CAP + 56089, 56089)
+    target = ctl.Candidate("tests/test_loop.py", CAP + 56089, 56089)
 
     assert ctl.lane_scope(REPO_ROOT, target) == (
-        "tests/test_supervise.py",
-        "tests/test_supervise_*.py",
+        "tests/test_loop.py",
+        "tests/test_loop_*.py",
         "pyproject.toml",
     )
 
@@ -151,7 +151,7 @@ def test_every_rendered_glob_names_something_or_names_what_the_lane_will_create(
     modules = ctl.sensor.tracked_modules(REPO_ROOT)
     assert len(modules) > 100, "empty population: a green here would be the probe, not the property"
     assert ctl.resolves(REPO_ROOT, "pyproject.toml")
-    assert not ctl.resolves(REPO_ROOT, "tests/test_test_supervise*.py")
+    assert not ctl.resolves(REPO_ROOT, "tests/test_test_loop*.py")
 
     dead: list[tuple[str, str]] = []
     for module in modules:
@@ -198,7 +198,7 @@ def _run_main(
         "tracked_modules",
         lambda _root: [_module("src/a.py", CAP + 10), _module("src/b.py", CAP + 900)],
     )
-    monkeypatch.setattr(ctl.supervise, "lane_selection", lambda _root, _label: open_lanes)
+    monkeypatch.setattr(ctl.loop_session, "lane_selection", lambda _root, _label: open_lanes)
     monkeypatch.setattr(ctl.tracker, "create_record", _fake_create(recorded))
     return ctl.main([]), recorded
 
@@ -255,7 +255,7 @@ def test_a_dry_run_prints_the_scope_it_would_have_filed(
     monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:
 
-    monkeypatch.setattr(ctl.supervise, "lane_selection", lambda _root, _label: ())
+    monkeypatch.setattr(ctl.loop_session, "lane_selection", lambda _root, _label: ())
     target = ctl.candidates(ctl.sensor.tracked_modules(REPO_ROOT))[0]
 
     assert ctl.main(["--dry-run"]) == 0
@@ -279,4 +279,4 @@ def test_the_workflow_credits_no_command_it_does_not_name() -> None:
         encoding="utf-8"
     )
 
-    assert len(wired.command_findings([("loop", "supervise")], wiring)) == 1
+    assert len(wired.command_findings([("loop", "session")], wiring)) == 1

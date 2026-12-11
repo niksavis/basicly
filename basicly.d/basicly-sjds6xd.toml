@@ -1,0 +1,5 @@
+# Removing the supervisor and its orphans dropped suppressions; bank the fall (basicly-sjds6xd).
+[ratchet.noqa_debt.frozen]
+PLR0913 = -4
+S603 = -2
+S607 = -2

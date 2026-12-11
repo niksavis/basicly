@@ -633,20 +633,6 @@ def test_grouping_is_unchanged_by_the_size_of_the_file_two_children_share(
         assert decompose.serializes(*pair) is True
 
 
-def test_scope_overlap_is_unchanged_by_the_size_of_the_file(tmp_path: Path) -> None:
-
-    _write(tmp_path, "src/big.py", read_cost.SCOPE_FILE_READ_CAP * 4 * 10)
-    _write(tmp_path, "src/small.py", 40)
-
-    for name in ("big", "small"):
-        assert decompose.globs_overlap(f"src/{name}.py", "src/**/*.py") is True
-        assert decompose.globs_overlap(f"src/{name}.py", "tests/*.py") is False
-        assert decompose.scopes_overlap((f"src/{name}.py",), ("src/*.py", "docs/*")) is True
-
-    assert merge.out_of_scope_paths(["src/big.py"], ("src/big.py",)) == ()
-    assert merge.out_of_scope_paths(["src/big.py"], ("src/small.py",)) == ("src/big.py",)
-
-
 def test_merge_coupling_attribution_is_unchanged_by_the_size_of_the_file(
     tmp_path: Path,
 ) -> None:

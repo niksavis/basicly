@@ -33,6 +33,7 @@ from basicly.config import (
     load_verify_config,
     load_worktree_config,
     record_technology_selection,
+    retired_config_keys,
     unknown_config_keys,
     untiered_metered_runners,
 )
@@ -1477,3 +1478,21 @@ def test_markdownlint_configuration_is_part_of_the_project_schema(
 def test_a_misspelled_markdownlint_setting_is_not_accepted(tmp_path: Path) -> None:
     (tmp_path / CONFIG_FILE).write_text("[hooks.markdownlint]\nenable=false\n", encoding="utf-8")
     assert any("enable" in problem for problem in unknown_config_keys(tmp_path))
+
+
+def test_a_retired_runner_key_warns_by_name_and_is_not_refused(tmp_path: Path) -> None:
+    (tmp_path / "basicly.toml").write_text(
+        "[runner]\nlane_log_sessions = 5\nlane_token_ceiling = 1000\n", encoding="utf-8"
+    )
+
+    assert unknown_config_keys(tmp_path) == []
+    assert retired_config_keys(tmp_path) == [
+        "basicly.toml: [runner] lane_log_sessions is no longer used; remove it",
+        "basicly.toml: [runner] lane_token_ceiling is no longer used; remove it",
+    ]
+
+
+def test_a_config_without_a_retired_key_warns_about_nothing(tmp_path: Path) -> None:
+    (tmp_path / "basicly.toml").write_text("[runner]\nstall_after = 30\n", encoding="utf-8")
+
+    assert retired_config_keys(tmp_path) == []

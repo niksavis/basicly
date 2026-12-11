@@ -97,8 +97,6 @@ skips = ["B101"]
 [tool.vulture]
 ignore_names = [
   "PERMISSION_TARGETS",
-  "baseline_failure_rate",
-  "baseline_runs",
   "can_leave_classify",
   "clear_overrides",
   "config_overrides",
@@ -106,15 +104,12 @@ ignore_names = [
   "do_POST",
   "error_tokens",
   "fallback_sort",
-  "health_score",
   "landed_package_cost",
   "load_fragments",
   "log_message",
   "per_package",
   "preserve_quotes",
   "reachable",
-  "recent_failure_rate",
-  "recent_runs",
   "reset_process_budget",
   "stale_declarations",
   "stale_sessions",
@@ -170,7 +165,6 @@ waiver_count = 1
 "src/basicly/release.py" = 9897
 "src/basicly/run_record.py" = 13835
 "src/basicly/runner.py" = 31114
-"src/basicly/supervise.py" = 47817
 "src/basicly/tuning.py" = 8341
 "tests/test_agents.py" = 7027
 "tests/test_catalog_lint.py" = 6558
@@ -188,14 +182,12 @@ waiver_count = 1
 "tests/test_kit_tracker_provenance.py" = 7646
 "tests/test_kit_tracker_snapshot.py" = 9115
 "tests/test_loop.py" = 38745
-"tests/test_merge.py" = 19737
 "tests/test_policy.py" = 35575
 "tests/test_release.py" = 9763
 "tests/test_rubrics.py" = 7421
 "tests/test_run_record.py" = 10837
 "tests/test_runner.py" = 36644
 "tests/test_skills.py" = 5067
-"tests/test_supervise.py" = 60132
 "tests/test_verify.py" = 15681
 "tests/test_worktree.py" = 6030
 

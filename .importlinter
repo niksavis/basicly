@@ -23,11 +23,11 @@ layers =
     cli
     entry
     grant_spend
-    supervise | usage_report | release_report | release_pins
+    loop_session | usage_report | release_report | release_pins
     loop | release
     release_preview | consumer_proof | release_checks | release_resume
     claude_user_settings
-    catalog_lint | contention | cost_rollup | curate | health | lane_create | lane_prune | own_cleanup_run | scaffold_write | tracker_query | tracker_verdict | tracker_write | user_skills
+    catalog_lint | contention | cost_rollup | curate | lane_create | lane_prune | own_cleanup_run | scaffold_write | tracker_query | tracker_verdict | tracker_write | user_skills
     tracker_board_json | lane_sweep
     commit | merge | own_cleanup
     own_backups | lane_bundle
@@ -46,7 +46,6 @@ layers =
     worktree
     config
     lane_split
-    lane_log
     pytest_inputs
     pytest_dependencies
     pyright_inputs
@@ -59,7 +58,7 @@ layers =
     agents | catalog_verify | copilot_store | fleet | hooks | kit_load | loader | models | permissions | output_styles | planner | renderers | shipped_core | skills | state
     clean_room | release_history | skill_pairing | skill_standard | third_party_notices
     upstreams
-    provider_limit | runner_usage
+    runner_usage
     decider_contract
     corpus_drift | decision_marker | orch_note
     artifact_record | lens_review | run_record | skill_source

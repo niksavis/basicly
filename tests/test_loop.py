@@ -1550,7 +1550,7 @@ def test_a_repair_after_a_failed_verify_is_briefed_as_it_always_was(
         policy,
         "record_finding_set",
         lambda _r, _i, _g, found: policy.Convergence(
-            policy.PROGRESSING, policy.finding_signature(found), (), 0
+            policy.PROGRESSING, policy._finding_signature_and_truncation(found)[0], (), 0
         ),
     )
 
@@ -1924,22 +1924,6 @@ def test_child_states_parses_parent_child_dependents(
     assert loop._child_states(ctx) == [("i.1", "open")]
 
 
-def test_run_until_blocked_stops_at_first_block(
-    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
-) -> None:
-
-    monkeypatch.setattr(loop.loop_state, "read_node_state", lambda *_a, **_k: _state("intake"))
-    monkeypatch.setattr(
-        classify,
-        "classify",
-        lambda _r, _i, wt, _s: classify.ClassifyResult("i", wt, DoRResult(True, ())),
-    )
-    results = loop.run_until_blocked(
-        tmp_path, "i", config=CONFIG, inputs=loop.Inputs(work_type="task")
-    )
-    assert len(results) == 1 and results[0].blocked
-
-
 def _script_advance(
     monkeypatch: pytest.MonkeyPatch, *results: loop.AdvanceResult
 ) -> list[loop.AdvanceResult]:
@@ -2207,48 +2191,6 @@ def test_ensure_child_worktrees_skips_a_closed_child(
 
     loop._ensure_child_worktrees(ctx, [("i.1", "closed"), ("i.2", "in_progress")])
     assert created == ["i-2"]
-
-
-@pytest.mark.usefixtures("tracker_commits")
-def test_ensure_lane_worktrees_provisions_lanes_the_root_never_parented(
-    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
-) -> None:
-
-    created = _pin_provisioning(monkeypatch, ranked=("origin.1", "other.9"), concurrency=2)
-    monkeypatch.setattr(
-        worktree, "list_sessions", lambda *_a, **_k: [_session(name) for name in created]
-    )
-    monkeypatch.setattr(
-        loop.loop_state, "read_node_state", lambda *_a, **_k: _state("decompose", issue_type="epic")
-    )
-
-    gained = loop.ensure_lane_worktrees(
-        tmp_path, "release", [("origin.1", "open"), ("other.9", "open")], config=CONFIG
-    )
-
-    assert created == ["origin-1", "other-9"]
-    assert gained == ("origin.1", "other.9"), "the ids that gained a worktree, for the routing"
-
-
-@pytest.mark.usefixtures("tracker_commits")
-def test_ensure_lane_worktrees_reports_only_what_it_provisioned(
-    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
-) -> None:
-
-    created = _pin_provisioning(monkeypatch, ranked=("origin.1", "other.9"), concurrency=1)
-    monkeypatch.setattr(
-        worktree, "list_sessions", lambda *_a, **_k: [_session(name) for name in created]
-    )
-    monkeypatch.setattr(
-        loop.loop_state, "read_node_state", lambda *_a, **_k: _state("decompose", issue_type="epic")
-    )
-
-    gained = loop.ensure_lane_worktrees(
-        tmp_path, "release", [("origin.1", "open"), ("other.9", "open")], config=CONFIG
-    )
-
-    assert created == ["origin-1"], "one slot, spent on the higher-ranked lane"
-    assert gained == ("origin.1",)
 
 
 def test_classify_leaf_forks_from_the_configured_base(

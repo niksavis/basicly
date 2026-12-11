@@ -1535,7 +1535,6 @@ def test_every_engine_dispatch_site_declares_a_class() -> None:
 
 WALL_CLOCK_EXEMPT = {
     "base_lock.py": "lock staleness subtracts a filesystem mtime, not a reading of ours",
-    "supervise.py": "lock staleness subtracts a filesystem mtime, not a reading of ours",
     "policy.py": "the confirm-code TTL is persisted to disk and read back by another process",
 }
 
@@ -2268,28 +2267,6 @@ def _spending_child(sleep_s: float = 60.0) -> str:
     )
 
 
-def test_a_dispatch_is_stopped_on_the_spend_bound_not_on_its_wall_clock(tmp_path: Path) -> None:
-
-    seen: list[runner.StreamEvent] = []
-
-    result = runner.run(
-        _streaming_spec(_spending_child()),
-        "go",
-        tmp_path,
-        capture_usage=True,
-        on_event=seen.append,
-        timeout=60.0,
-        bounds=runner.DispatchBounds(token_ceiling=10),
-    )
-
-    assert result.stopped == runner.StopReason(
-        runner.SPEND_BOUND, "10 tokens reported against a 10 lane ceiling"
-    )
-    assert result.timed_out is True
-    assert result.returncode is None
-    assert '"input_tokens": 7' in result.stdout
-
-
 def test_a_dispatch_with_a_silent_stream_is_stopped_on_the_quiet_bound(tmp_path: Path) -> None:
 
     result = runner.run(
@@ -2306,59 +2283,6 @@ def test_a_dispatch_with_a_silent_stream_is_stopped_on_the_quiet_bound(tmp_path:
     assert result.stopped.bound == runner.QUIET_BOUND
     assert "no stream events for 0.3s" in result.stopped.detail
     assert result.timed_out is True
-
-
-def test_a_lane_emitting_events_inside_its_budget_outlives_the_bound(tmp_path: Path) -> None:
-
-    body = (
-        "turn = {'type':'assistant','message':{'usage':{'input_tokens':1,'output_tokens':0}}}\n"
-        "for _ in range(10):\n"
-        "    sys.stdout.write(json.dumps(turn) + '\\n'); sys.stdout.flush()\n"
-        "    time.sleep(0.1)\n"
-        "res = {'type':'result','result':'ok','usage':{'input_tokens':1,'output_tokens':0}}\n"
-        "sys.stdout.write(json.dumps(res) + '\\n')\n"
-    )
-    seen: list[runner.StreamEvent] = []
-
-    result = runner.run(
-        _streaming_spec(body),
-        "go",
-        tmp_path,
-        capture_usage=True,
-        on_event=seen.append,
-        timeout=60.0,
-        bounds=runner.DispatchBounds(quiet_after=0.3, token_ceiling=10_000_000),
-    )
-
-    assert result.returncode == 0
-    assert result.stopped is None
-    assert result.timed_out is False
-    assert len(seen) == 11
-
-
-def test_the_wall_clock_stays_terminal_underneath_both_bounds(tmp_path: Path) -> None:
-
-    result = runner.run(
-        _streaming_spec("time.sleep(60)\n"),
-        "go",
-        tmp_path,
-        capture_usage=True,
-        on_event=lambda _e: None,
-        timeout=0.3,
-        bounds=runner.DispatchBounds(token_ceiling=10_000_000),
-    )
-
-    assert result.timed_out is True
-    assert result.stopped is None
-    assert runner.stop_label(result, 0.3) == "runner_timeout after 0s"
-
-
-def test_stop_label_names_the_bound_every_surface_reports_it_by() -> None:
-    killed = runner.RunResult("claude", (), executed=True, timed_out=True)
-    assert runner.stop_label(killed, 3600.0) == "runner_timeout after 3600s"
-
-    bounded = replace(killed, stopped=runner.StopReason(runner.SPEND_BOUND, "0 left"))
-    assert runner.stop_label(bounded, 3600.0) == "spend bound: 0 left"
 
 
 def test_an_unbounded_dispatch_still_takes_its_wall_clock_in_one_wait(tmp_path: Path) -> None:
@@ -2464,3 +2388,56 @@ def test_an_unknown_prompt_records_no_argv_at_all(
 
     (entry,) = (runner.run_record.load_run_records(tmp_path) or {})["basicly-jn1x.2"]
     assert entry["command"] == []
+
+
+def test_a_lane_emitting_events_inside_the_quiet_bound_outlives_it(tmp_path: Path) -> None:
+
+    body = (
+        "turn = {'type':'assistant','message':{'usage':{'input_tokens':1,'output_tokens':0}}}\n"
+        "for _ in range(10):\n"
+        "    sys.stdout.write(json.dumps(turn) + '\\n'); sys.stdout.flush()\n"
+        "    time.sleep(0.1)\n"
+        "res = {'type':'result','result':'ok','usage':{'input_tokens':1,'output_tokens':0}}\n"
+        "sys.stdout.write(json.dumps(res) + '\\n')\n"
+    )
+    seen: list[runner.StreamEvent] = []
+
+    result = runner.run(
+        _streaming_spec(body),
+        "go",
+        tmp_path,
+        capture_usage=True,
+        on_event=seen.append,
+        timeout=60.0,
+        bounds=runner.DispatchBounds(quiet_after=0.3),
+    )
+
+    assert result.returncode == 0
+    assert result.stopped is None
+    assert result.timed_out is False
+    assert len(seen) == 11
+
+
+def test_the_wall_clock_stays_terminal_underneath_the_quiet_bound(tmp_path: Path) -> None:
+
+    result = runner.run(
+        _streaming_spec("time.sleep(60)\n"),
+        "go",
+        tmp_path,
+        capture_usage=True,
+        on_event=lambda _e: None,
+        timeout=0.3,
+        bounds=runner.DispatchBounds(quiet_after=600.0),
+    )
+
+    assert result.timed_out is True
+    assert result.stopped is None
+    assert runner.stop_label(result, 0.3) == "runner_timeout after 0s"
+
+
+def test_stop_label_names_the_bound_every_surface_reports_it_by() -> None:
+    killed = runner.RunResult("claude", (), executed=True, timed_out=True)
+    assert runner.stop_label(killed, 3600.0) == "runner_timeout after 3600s"
+
+    bounded = replace(killed, stopped=runner.StopReason(runner.QUIET_BOUND, "no events for 5s"))
+    assert runner.stop_label(bounded, 3600.0) == f"{runner.QUIET_BOUND} bound: no events for 5s"

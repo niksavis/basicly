@@ -12,10 +12,10 @@ from basicly import (
     gate_source,
     handoff,
     label_source,
+    loop_session,
     loop_state,
     owned_store,
     policy,
-    supervise,
     tracker,
     validate_gate,
 )
@@ -112,7 +112,7 @@ def test_a_child_inherits_the_parents_label_so_the_pass_can_still_select_it(
         first: "open",
         second: "open",
     }
-    assert supervise.lane_selection(flipped, "phase-6", exclude=(ROOT,)) == tuple(
+    assert loop_session.lane_selection(flipped, "phase-6", exclude=(ROOT,)) == tuple(
         (child, "open") for child in sorted((first, second))
     )
 

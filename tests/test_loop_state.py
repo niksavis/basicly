@@ -207,31 +207,6 @@ def test_ready_ranked_parses_scheduler(monkeypatch: pytest.MonkeyPatch, tmp_path
     ]
 
 
-def test_ready_ranking_captures_the_policy_envelope(
-    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
-) -> None:
-
-    _install(
-        monkeypatch,
-        _FakeBr(
-            ready=[
-                {"rank": 1, "fallback_rank": 3, "score": 49, "issue": {"id": "a", "title": "x"}},
-            ],
-            scheduler_envelope={
-                "schema": "tracker.scheduler.v1",
-                "fallback_policy": {"sort": "priority ASC, created_at ASC, id ASC"},
-            },
-        ),
-    )
-    ranking = loop_state.ready_ranking(tmp_path)
-
-    assert ranking.schema == "tracker.scheduler.v1"
-    assert ranking.fallback_sort == "priority ASC, created_at ASC, id ASC"
-    assert ranking.nodes[0].rank == 1
-    assert ranking.nodes[0].fallback_rank == 3
-    assert ranking.by_issue()["a"].score == 49
-
-
 def test_ready_ranking_degrades_without_the_envelope(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
@@ -240,7 +215,6 @@ def test_ready_ranking_degrades_without_the_envelope(
 
     assert ranking.schema == ""
     assert ranking.fallback_sort == ""
-    assert ranking.nodes[0].fallback_rank == 2
 
 
 def test_blocked_ids_parses_blocked_list(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
@@ -326,7 +300,7 @@ def test_a_ranking_from_the_owned_scorer_stays_explainable(tmp_path: Path) -> No
     leader = loop_state.ready_ranking(repo).nodes[0]
 
     assert scheduler.explain(leader.score) == scheduler.ScoreTerms(priority=0, dependents=1)
-    assert leader.fallback_rank == leader.rank == 1
+    assert leader.rank == 1
 
 
 def test_the_owned_ranking_honours_a_limit(tmp_path: Path) -> None:
@@ -345,3 +319,26 @@ def test_a_flipped_repo_without_the_kit_stops_rather_than_reading_as_no_work(
     )
     with pytest.raises(tracker.TrackerDivergenceError, match="not installed"):
         loop_state.ready_ranking(tmp_path)
+
+
+def test_ready_ranking_captures_the_policy_envelope(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+
+    _install(
+        monkeypatch,
+        _FakeBr(
+            ready=[
+                {"rank": 1, "fallback_rank": 3, "score": 49, "issue": {"id": "a", "title": "x"}},
+            ],
+            scheduler_envelope={
+                "schema": "tracker.scheduler.v1",
+                "fallback_policy": {"sort": "priority ASC, created_at ASC, id ASC"},
+            },
+        ),
+    )
+    ranking = loop_state.ready_ranking(tmp_path)
+
+    assert ranking.schema == "tracker.scheduler.v1"
+    assert ranking.fallback_sort == "priority ASC, created_at ASC, id ASC"
+    assert ranking.nodes[0].rank == 1

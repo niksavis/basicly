@@ -2032,7 +2032,10 @@ serial chain with no stated reason is why nobody made the one-line fix.
 
 ## 28. Parallel lanes, admission and the supervisor
 
-The supervisor runs many lanes and lands their work. It is **code, and it stays unnamed**.
+The supervisor and its lock were removed in basicly-sjds6xd. This section keeps their design as history.
+Today `basicly loop run <id>` drives each lane, and `basicly loop session` observes them.
+
+The supervisor ran many lanes and landed their work. It is **code, and it stays unnamed**.
 Nobody should treat the part that enforces the rules as a part that can be persuaded.
 
 ### 28.1 The singleton lock and recovery
@@ -2114,8 +2117,8 @@ Sources: `wip.admit` and `[policy] max_downstream_wip` [verified 2026-08-27].
 derived from its content, so a second enqueue of the same item changes nothing.
 
 **Five kinds exist, and exactly two may be delegated to the confined decider agent.**
-Sources: `decision_marker.KINDS`, `supervise.DELEGABLE_KINDS`, and the filter at
-`supervise.delegate_decisions` [verified 2026-08-16].
+Sources: `decision_marker.KINDS`, and the supervisor's delegable-kind filter, which
+basicly-sjds6xd removed [verified 2026-08-16].
 
 | Kind | Delegable to the decider agent | Why |
 | --- | --- | --- |
@@ -3146,7 +3149,7 @@ declares.** This is the one implementation choice in the migration that looks ob
 right and is wrong, and the log proves it. `[harness-overrun]` carries 12 rows in this
 repository's ledger, and no producer for it exists in the tree: the two places the string
 survives are *negative* assertions in the suite, `tests/test_loop.py` asserting
-`not any(text.startswith("[harness-overrun]") ...)` and `tests/test_supervise.py` asserting
+`not any(text.startswith("[harness-overrun]") ...)` and the supervisor's test file, since removed, asserting
 `no [harness-overrun] marker either`. A table derived from the live constants would therefore
 omit the family, and those 12 rows would resolve to nothing
 [measured 2026-08-17, `git grep -n 'harness-overrun' -- . ':!.beads' ':!.basicly/ledger'`
@@ -3160,14 +3163,15 @@ written**, and adding a family to it is append-only in exactly the way the log i
 **The family list is bound to a gate, after drifting four times while it was prose.** The
 frozen literal is `.scripts/check_marker_families.py`, and it refuses a disagreement with
 either population it measures: what `src/basicly/` declares, read out of the AST, and what
-the two stores hold. The roster is **eleven** declared families and **one** retired, twelve
+the two stores hold. The roster is **ten** declared families and **two** retired, twelve
 frozen [measured 2026-08-18, `uv run python .scripts/check_marker_families.py`, which also
 prints the row count across both stores]:
 
 `[harness-artifact]`, `[harness-classification]`, `[harness-cost]`, `[harness-decision]`,
-`[harness-info]`, `[harness-policy]`, `[harness-retro]`, `[harness-review]`,
+`[harness-policy]`, `[harness-retro]`, `[harness-review]`,
 `[harness-run]`, `[harness-sizing]` and `[harness-wait]`, plus the retired
-`[harness-overrun]`, which has no producer in `src/` and 12 rows in the log.
+`[harness-overrun]`, which has no producer in `src/` and 12 rows in the log, and the retired
+`[harness-info]`, whose producer, the supervisor, basicly-sjds6xd removed.
 
 **The drift history is the argument for the gate, and each correction was wrong in a
 different way.** A count read eight while four families had shipped. A correction to ten came
@@ -3763,7 +3767,7 @@ it in a tier.
 
 <!-- docs-claims:begin layering-contract -->
 
-The 67 tiers hold 185 modules and group into 9 bands. Every band may import every band below
+The 66 tiers hold 182 modules and group into 9 bands. Every band may import every band below
 it, and nothing above it. Every count here is derived from `.importlinter`. The band
 *boundaries* are not: 9 bands over the tier stack is an editorial reading the contract does not
 carry, so they are declared in `.scripts/docs_claim_layers.py` and the counts are derived
@@ -3772,12 +3776,12 @@ against them.
 ```mermaid
 flowchart TB
   b1["1 · entry — 1 module<br/>cli"]
-  b2["2 · drivers — 8<br/>supervise · loop · release · usage_report"]
-  b3["3 · loop mechanics — 56<br/>merge · decompose · policy · verify · decisions · plan_gate"]
+  b2["2 · drivers — 8<br/>loop · release · usage_report"]
+  b3["3 · loop mechanics — 55<br/>merge · decompose · policy · verify · decisions · plan_gate"]
   b4["4 · configuration and isolation — 2<br/>config · worktree"]
-  b5["5 · agent runtime — 12<br/>runner · lane_log · lane_split · context_window · claude_settings"]
+  b5["5 · agent runtime — 11<br/>runner · lane_split · context_window · claude_settings"]
   b6["6 · projection — 18<br/>loader · planner · renderers · skills · agents · hooks · permissions"]
-  b7["7 · records and telemetry — 21<br/>run_record · artifact_record · lens_review · spend_calibration"]
+  b7["7 · records and telemetry — 20<br/>run_record · artifact_record · lens_review · spend_calibration"]
   b8["8 · tracker seam — 11<br/>owned_store · mirror · dispatch_phase"]
   b9["9 · leaf data and pure helpers — 56<br/>integrity · schema · redact · roles · read_cost · ui · stemmer"]
 
@@ -3859,7 +3863,7 @@ flowchart TB
   base["base checkout<br/>the repository root, on the base branch"]
   store["the work tracker<br/>one append-only event log per repository"]
   ledger["the log files<br/>.basicly/ledger/events-NNNN.jsonl<br/>plus a file lock"]
-  sup["supervisor process<br/>holds .basicly/usage/supervisor.lock<br/>plus a heartbeat thread"]
+  sup["basicly loop run<br/>one process per record"]
   pool["worker pool"]
   wt1["sibling worktree<br/>repo.worktrees/NAME on harness/NAME<br/>no store of its own"]
   agent["agent subprocess<br/>one per lane, its own context window"]
@@ -3886,7 +3890,6 @@ flowchart TB
 | sibling worktrees | `<repo>.worktrees/<name>`, outside the repository | one lane each, on `harness/<name>` |
 | the work tracker | one store, in the base checkout only | every checkout. A lane worktree never holds a store of its own. A git-ignored `redirect` file in the worktree's ledger directory carries that, and §27.1 names it. The store is now **one** store - the flip ran, and §37.3 records it |
 | the log files | `.basicly/ledger/` in the base checkout only | one append at a time, behind a file whose existence is the lock |
-| the supervisor lock | `.basicly/usage/supervisor.lock` | one supervisor process, refreshed by a heartbeat thread |
 | agent processes | subprocesses of the worker pool | one per lane. Nothing interrupts a running one |
 
 **Which checkout a command needs.**
@@ -3894,7 +3897,7 @@ flowchart TB
 | Command | Checkout |
 | --- | --- |
 | `basicly loop advance` for a landing or a ship | the **base** checkout. Git refuses to update a branch checked out elsewhere, and the advance blocks rather than stranding a commit |
-| `basicly loop supervise` | the base checkout |
+| `basicly loop run` | the base checkout |
 | build work inside a lane | that lane's worktree |
 | `basicly verify` | either. It reads the tree it runs in |
 

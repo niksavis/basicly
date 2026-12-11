@@ -5,7 +5,7 @@ from pathlib import Path
 
 import pytest
 
-from basicly import label_source, owned_store, supervise, tracker
+from basicly import label_source, loop_session, owned_store, tracker
 from tests.test_owned_write import no_br, owned_repo
 
 __all__ = ["no_br"]
@@ -101,6 +101,6 @@ def test_a_mistyped_label_refuses_the_pass_rather_than_deriving_an_empty_session
     repo = owned_repo(tmp_path)
     _labelled(repo, {"wpc-1.1": ("open", [LABEL])})
 
-    with pytest.raises(supervise.LaneSelectionError, match="carries label 'phase-7'"):
-        supervise.lane_selection(repo, "phase-7")
-    assert supervise.lane_selection(repo, LABEL) == (("wpc-1.1", "open"),)
+    with pytest.raises(loop_session.LaneSelectionError, match="carries label 'phase-7'"):
+        loop_session.lane_selection(repo, "phase-7")
+    assert loop_session.lane_selection(repo, LABEL) == (("wpc-1.1", "open"),)

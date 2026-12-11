@@ -46,12 +46,12 @@ from . import (
     instruction_limits,
     kit_load,
     lane_create,
-    lane_log,
     lane_prune,
     lane_split,
     lefthook_binary,
     lefthook_config,
     loop,
+    loop_session,
     loop_state,
     markdownlint,
     merge,
@@ -76,7 +76,6 @@ from . import (
     skill_reference,
     skill_standard,
     state,
-    supervise,
     tracker,
     tracker_agent,
     tracker_kit_verbs,
@@ -126,6 +125,7 @@ from .config import (
     record_technology_selection,
     refuse_ignored_tracker_prefix,
     retire_legacy_tracker_prefix,
+    retired_config_keys,
     unknown_config_keys,
 )
 from .copilot_hooks import check_copilot_hooks, remove_copilot_hooks, sync_copilot_hooks
@@ -3604,14 +3604,12 @@ def cmd_loop(args: argparse.Namespace) -> int:
         "status": _cmd_loop_status,
         "advance": _cmd_loop_advance,
         "run": _cmd_loop_run,
-        "supervise": _cmd_loop_supervise,
         "preflight": _cmd_loop_preflight,
         "session": _cmd_loop_session,
         "decisions": _cmd_loop_decisions,
         "answer": _cmd_loop_answer,
         "decide": _cmd_loop_decide,
         "kill": _cmd_loop_kill,
-        "stop": _cmd_loop_stop,
         "watch": _cmd_loop_watch,
         "improve": _cmd_loop_improve,
     }
@@ -3658,11 +3656,11 @@ def _format_advance(result: loop.AdvanceResult) -> str:
 
 
 def _print_preflight_spend(
-    repo_root: Path, state: supervise.SessionState, status: policy.SpendStatus
+    repo_root: Path, state: loop_session.SessionState, status: policy.SpendStatus
 ) -> list[str]:
 
     sizing = load_sizing_config(repo_root)
-    lanes = supervise.ready_lanes(repo_root, state)
+    lanes = loop_session.ready_lanes(repo_root, state)
     per_lane, source = decompose.unsized_lane_tokens(repo_root, sizing)
     print(f"lanes:     {len(lanes)} dispatchable now, {len(state.open_children)} open child(ren)")
     print(f"per-lane:  {per_lane} tokens assumed for an unsizeable lane ({source})")
@@ -3670,7 +3668,7 @@ def _print_preflight_spend(
         working_sets = tuple(
             working_set.admit_working_set(repo_root, lane.issue_id, sizing) for lane in lanes
         )
-        pass_spend = supervise.admit_pass_spend(repo_root, working_sets, status, sizing)
+        pass_spend = loop_session.admit_pass_spend(repo_root, working_sets, status, sizing)
         print(f"spend:     {pass_spend.coverage}")
         _print_band_report(working_sets, sizing)
         return []
@@ -3683,7 +3681,7 @@ def _print_preflight_spend(
     )
     startable = tuple(item for item in candidates if not item.refused)[:priced]
     if startable:
-        forecast = supervise.admit_pass_spend(repo_root, startable, status, sizing)
+        forecast = loop_session.admit_pass_spend(repo_root, startable, status, sizing)
         print(f"forecast:  {forecast.coverage} ({len(startable)} of {open_count} open, cap {cap})")
     elif candidates:
         print(
@@ -3700,7 +3698,7 @@ def _print_preflight_spend(
 
 
 def _provisioning_blockers(
-    state: supervise.SessionState, candidates: tuple[working_set.WorkingSetAdmission, ...]
+    state: loop_session.SessionState, candidates: tuple[working_set.WorkingSetAdmission, ...]
 ) -> list[str]:
 
     if not state.open_children:
@@ -3717,11 +3715,13 @@ def _provisioning_blockers(
     return []
 
 
-def _preflight_session(repo_root: Path, args: argparse.Namespace) -> supervise.SessionState | None:
+def _preflight_session(
+    repo_root: Path, args: argparse.Namespace
+) -> loop_session.SessionState | None:
 
     try:
-        state = supervise.derive_session(repo_root, args.issue, lane_label=args.label)
-    except supervise.LaneSelectionError as exc:
+        state = loop_session.derive_session(repo_root, args.issue, lane_label=args.label)
+    except loop_session.LaneSelectionError as exc:
         print(f"select:    INVALID - {exc}")
         print("VERDICT:   not ready - the lane selector names no bead to run")
         return None
@@ -3733,7 +3733,7 @@ def _preflight_session(repo_root: Path, args: argparse.Namespace) -> supervise.S
     return state
 
 
-def _print_preflight_coverage(state: supervise.SessionState) -> None:
+def _print_preflight_coverage(state: loop_session.SessionState) -> None:
 
     if state.lane_label is None:
         return
@@ -3781,7 +3781,7 @@ def _print_preflight_calibration(repo_root: Path, sizing: SizingConfig) -> None:
     print(f"factors:   {detail} (never measured) - {factors}")
 
 
-def _print_preflight_contention(repo_root: Path, state: supervise.SessionState) -> None:
+def _print_preflight_contention(repo_root: Path, state: loop_session.SessionState) -> None:
 
     lanes = state.open_children or ((state.root_issue,) if not state.children else ())
     lines = contention.append_only_report(repo_root, lanes, decompose.append_only_paths(repo_root))
@@ -3817,6 +3817,8 @@ def _cmd_loop_preflight(args: argparse.Namespace) -> int:
         print("VERDICT:   not ready - a config file declares a name this basicly cannot honour")
         return 1
     print("config:    recognised")
+    for retired in retired_config_keys(repo_root):
+        print(f"config:    WARN - {retired}")
 
     dirty = worktree.git(["status", "--porcelain"], cwd=repo_root, check=False).stdout
     foreign = [
@@ -3845,7 +3847,7 @@ def _cmd_loop_preflight(args: argparse.Namespace) -> int:
     timeout = "off" if config.runner_timeout is None else f"{config.runner_timeout:.0f}s"
     print(f"runner:    {spec.name} ({spec.kind}), timeout {timeout}")
 
-    status = supervise.session_spend_status(repo_root, state)
+    status = loop_session.session_spend_status(repo_root, state)
     if status.remaining_tokens is None:
         print("budget:    no explicit limit")
     else:
@@ -4020,31 +4022,9 @@ def _apply_session_overrides(repo_root: Path, args: argparse.Namespace) -> tuple
     return session_config.override_pairs()
 
 
-def _print_supervise_header(
-    repo_root: Path, session_id: str, overrides: tuple[str, ...], say: Callable[[str], None]
-) -> None:
-
-    say(f"session:  {session_id}")
-    if overrides:
-        say(f"override: {', '.join(overrides)}")
-    budget = supervise.configure_budget(repo_root)
-    say(
-        f"budget:   {budget.total} agent processes - {budget.lane_slots} lane, "
-        f"{budget.decider_slots} decider, {budget.helper_slots} helper"
-    )
-
-
 DETACHED_LOGS_DIR = run_record.USAGE_DIR / "detached"
 
 DETACHED_PROCESS = getattr(subprocess, "DETACHED_PROCESS", 0x00000008)
-
-SUPERVISE_FORWARDED_FLAGS = {
-    "label": "--label",
-    "max_passes": "--max-passes",
-    "runner": "--runner",
-    "autonomy": "--autonomy",
-    "tier": "--tier",
-}
 
 RUN_FORWARDED_FLAGS = {
     "execution": "--execution",
@@ -4058,7 +4038,6 @@ RUN_FORWARDED_FLAGS = {
 }
 
 DETACHABLE_VERBS = {
-    "supervise": (SUPERVISE_FORWARDED_FLAGS, "loop session"),
     "run": (RUN_FORWARDED_FLAGS, "loop status"),
 }
 
@@ -4118,153 +4097,15 @@ def _detach_launch(repo_root: Path, args: argparse.Namespace, verb: str) -> int:
     return 0
 
 
-def _cmd_loop_supervise(args: argparse.Namespace) -> int:
-
-    repo_root = _repo_root()
-    if getattr(args, "detach", False):
-        return _detach_launch(repo_root, args, "supervise")
-    try:
-        overrides = _apply_session_overrides(repo_root, args)
-    except ValueError as exc:
-        print(f"supervise: refused - {exc}", file=sys.stderr)
-        return 1
-    session_id = supervise.new_session_id(args.issue)
-    try:
-        lock = supervise.acquire(repo_root, session_id, args.issue)
-    except supervise.LockHeldError as exc:
-        print(f"supervise: refused - {exc}", file=sys.stderr)
-        return 1
-    keep = load_runner_config(repo_root).lane_log_sessions
-    log = lane_log.open_pass(repo_root, session_id, keep=keep)
-
-    def say(line: str) -> None:
-        print(line)
-        log.append(line)
-
-    if log.rotated:
-        say(f"rotated:  {len(log.rotated)} lane-log session(s) dropped past the {keep} kept")
-    _print_supervise_header(repo_root, session_id, overrides, say)
-    hb = supervise.HeartbeatThread(lock, session_id)
-    hb.start()
-    try:
-        return _supervise_rounds(repo_root, args, hb=hb, say=say, session_id=session_id)
-    except supervise.LaneSelectionError as exc:
-        log.append(f"refused:  {exc}")
-        print(f"supervise: refused - {exc}", file=sys.stderr)
-        return 1
-    except supervise.LockLostError as exc:
-        log.append(f"stopped:  {exc}")
-        print(f"supervise: stopped - {exc}", file=sys.stderr)
-        return 1
-    finally:
-        hb.stop()
-        supervise.release(lock, session_id)
-        log.close()
-
-
-def _supervise_rounds(
-    repo_root: Path,
-    args: argparse.Namespace,
-    *,
-    hb: supervise.HeartbeatThread,
-    say: Callable[[str], None],
-    session_id: str,
-) -> int:
-
-    carried: frozenset[str] = frozenset()
-    passes = 0
-    while True:
-        hb.check()
-        state = supervise.derive_session(
-            repo_root, args.issue, lane_label=args.label, session_id=session_id
-        )
-        _print_session(state, say)
-        if state.done:
-            say("done:     yes")
-            return 0
-        carried |= supervise.committed_lanes(repo_root, state)
-        if ended := supervise.session_end_reason(
-            repo_root,
-            state,
-            passes=passes,
-            limit=getattr(args, "max_passes", None),
-            carried=carried,
-        ):
-            say(ended)
-            return 1
-        routed = _supervise_pass(repo_root, state, hb=hb, carried=carried, say=say)
-        passes += 1
-        carried = supervise.carried_forward(routed)
-        for routing in routed:
-            say(f"routed:   {routing.issue_id} -> {routing.route} - {routing.detail}")
-        if not supervise.should_continue(routed):
-            _print_blocked(repo_root, args.issue, say)
-            return 1
-
-
-def _print_blocked(repo_root: Path, issue: str, say: Callable[[str], None]) -> None:
-    pending = decisions.pending(repo_root, issue)
-    if pending:
-        say(f"blocked:  {len(pending)} decision(s) await a human (basicly loop decisions)")
-    else:
-        say("blocked:  no ready lanes and nothing to land")
-
-
-def _supervise_pass(
-    repo_root: Path,
-    state: supervise.SessionState,
-    *,
-    hb: supervise.HeartbeatThread,
-    carried: frozenset[str],
-    say: Callable[[str], None],
-) -> tuple[supervise.RoutedOutcome, ...]:
-
-    if carried:
-        return supervise.route_outcomes(repo_root, state, (), beat=hb.check, carried=carried)
-    admission = supervise.session_spend_status(repo_root, state)
-    delegated = supervise.delegate_decisions(repo_root, state, beat=hb.check, admission=admission)
-    supervise.say_delegated(delegated, say)
-    for bead, coupled_to, dep_type in supervise.propose_coupling_edges(repo_root, state):
-        say(f"coupling: {bead} -> {coupled_to} ({dep_type}) - from a found-info record")
-    repaired = supervise.repair_stale_bindings(repo_root, state)
-    repaired += supervise.seed_lanes(repo_root, state, skip=carried, admission=admission)
-    outcomes = supervise.dispatch_lanes(
-        repo_root, state, beat=hb.check, skip=carried, admission=admission, report=say
-    )
-    supervise.say_dispatch(outcomes, carried=carried, admission=admission, say=say)
-    routed = repaired + supervise.route_outcomes(
-        repo_root, state, outcomes, beat=hb.check, carried=carried
-    )
-    return routed + supervise.advance_parked(repo_root, state, beat=hb.check)
-
-
-def _print_session(state: supervise.SessionState, say: Callable[[str], None]) -> None:
-    say(f"root:     {state.root_issue} ({state.root_status})")
-    open_children = state.open_children
-    if state.lane_label is not None:
-        say(f"select:   label {state.lane_label!r}")
-    say(f"children: {len(state.children)} total, {len(open_children)} open")
-    if state.adopted:
-        for lane in state.adopted:
-            liveness = "live" if lane.live else "worktree missing"
-            say(
-                f"adopted:  {lane.issue_id} ({lane.status}) -> "
-                f"{lane.binding.name} on {lane.binding.branch} [{liveness}]"
-            )
-    else:
-        say("adopted:  (no in-flight lanes)")
-
-
 def _cmd_loop_session(args: argparse.Namespace) -> int:
 
     repo_root = _repo_root()
-    view = supervise.observe(repo_root, args.issue, lane_label=args.label)
+    view = loop_session.observe(repo_root, args.issue, lane_label=args.label)
     grant = policy.active_grant(repo_root, args.issue)
     limit = policy.active_token_limit(repo_root, args.issue)
     if args.json:
         payload = (
             asdict(view)
-            | {"supervised": view.supervised}
             | _spend_payload(view.spent_tokens, grant)
             | {
                 "limit_spent_tokens": (
@@ -4301,53 +4142,10 @@ def _spend_payload(spent_tokens: int, grant: policy.Grant | None) -> dict[str, o
     }
 
 
-def _cmd_loop_stop(args: argparse.Namespace) -> int:
-
-    repo_root = _repo_root()
-    if not args.reason.strip():
-        print("stop: refused - --reason must say why the session is stopping", file=sys.stderr)
-        return 1
-    view = supervise.observe(repo_root, args.issue, lane_label=args.label)
-    if not view.supervised or view.holder is None:
-        print(
-            f"stop: refused - {args.issue} is not supervised: {_supervisor_line(view)}",
-            file=sys.stderr,
-        )
-        return 1
-    supervise.request_stop(repo_root, args.issue, requested_by=args.by, reason=args.reason)
-    print(f"stop: requested by {args.by} - {args.reason}")
-    for lane in view.lanes:
-        print(f"landing: {lane.issue_id} ({lane.status}) on {lane.branch}")
-    if not view.lanes:
-        print("landing: (none in flight)")
-    try:
-        supervise.await_session_return(repo_root, view.holder.session_id or "")
-    except KeyboardInterrupt:
-        print("stop: still requested - the supervisor returns after its current round")
-        return 0
-    print("stop: the supervisor returned; its round's lanes landed")
-    return 0
-
-
-def _supervisor_line(view: supervise.Observation) -> str:
-    holder = view.holder
-    if holder is None:
-        return "(none running - basicly loop supervise <root> starts one)"
-    who = f"{holder.session_id or 'unknown'} (pid {holder.pid or '?'})"
-    beat = f"heartbeat {holder.age_s:.0f}s old"
-    if view.holder_stale:
-        beat += f" - STALE (over {supervise.STALE_AFTER_S:.0f}s; a contender may take over)"
-    if not view.holder_on_this_root:
-        other = holder.root_issue or "an unknown root"
-        return f"{who} - supervising {other}, not this session; {beat}"
-    return f"{who} - {beat}"
-
-
 def _print_observation(
-    view: supervise.Observation, grant: policy.Grant | policy.TokenLimit | None
+    view: loop_session.Observation, grant: policy.Grant | policy.TokenLimit | None
 ) -> None:
     print(f"root:       {view.root_issue} ({view.root_status})")
-    print(f"supervisor: {_supervisor_line(view)}")
     if view.lane_label is not None:
         print(f"select:     label {view.lane_label!r}")
     print(f"children:   {view.children_total} total, {view.children_open} open")
@@ -5161,8 +4959,8 @@ def _add_lane_selector_arg(parser: argparse.ArgumentParser) -> None:
         metavar="LABEL",
         help="Fan out over the beads carrying LABEL instead of the root's parent-child "
         "children, so a release cut can be assembled from beads that already have an "
-        "epic of origin (the tracker permits one parent); the root then anchors the limit, the "
-        "lock and the decision queue only",
+        "epic of origin (the tracker permits one parent); the root then anchors the limit and "
+        "the decision queue only",
     )
 
 
@@ -5244,7 +5042,7 @@ def _add_loop_decision_parsers(loop_sub: argparse._SubParsersAction) -> None:
 def _add_loop_parser(subparsers: argparse._SubParsersAction) -> None:
     loop_parser = subparsers.add_parser(
         "loop",
-        help="Drive an issue through the harness loop (status / advance / run / supervise)",
+        help="Drive an issue through the harness loop (status / advance / run / session)",
     )
     loop_sub = loop_parser.add_subparsers(dest="loop_command", required=True)
     l_status = loop_sub.add_parser(
@@ -5254,7 +5052,7 @@ def _add_loop_parser(subparsers: argparse._SubParsersAction) -> None:
     l_pre = loop_sub.add_parser(
         "preflight",
         help="Check the clean base, runner, required gates, lane count and optional spend limit "
-        "before a supervised run (read-only)",
+        "before lanes run (read-only)",
     )
     l_pre.add_argument("issue", help="Root issue the session would be bound to")
     _add_lane_selector_arg(l_pre)
@@ -5280,40 +5078,11 @@ def _add_loop_parser(subparsers: argparse._SubParsersAction) -> None:
         help="Requested task root (default: the issue itself)",
     )
     _add_detach_arg(l_run)
-    l_supervise = loop_sub.add_parser(
-        "supervise",
-        help="Run the standing supervisor loop: dispatch ready lanes, route "
-        "outcomes, land green work - until done or blocked on a human",
-    )
-    l_supervise.add_argument("issue", help="Root issue (feature or epic) the session is bound to")
-    _add_lane_selector_arg(l_supervise)
-    l_supervise.add_argument(
-        "--max-passes",
-        type=int,
-        metavar="N",
-        help="Return after N rounds even with open children left, bounding a "
-        "launch's spend up front instead of needing an operator to intervene",
-    )
-    _add_detach_arg(l_supervise)
-    l_stop = loop_sub.add_parser(
-        "stop",
-        help="Ask the running supervisor to finish its round and return: every "
-        "dispatched lane lands, no further lane is seeded",
-    )
-    l_stop.add_argument("issue", help="Session root issue the supervisor is bound to")
-    _add_lane_selector_arg(l_stop)
-    l_stop.add_argument(
-        "--reason", required=True, help="Why the session is being stopped (recorded on the marker)"
-    )
-    l_stop.add_argument(
-        "--by", metavar="NAME", default="human", help="Requester attribution (default: human)"
-    )
-    for dispatching in (l_advance, l_run, l_supervise):
+    for dispatching in (l_advance, l_run):
         _add_session_override_args(dispatching)
     l_sess = loop_sub.add_parser(
         "session",
-        help="Attach to a supervisor session and observe its live status "
-        "(read-only; takes no lock)",
+        help="Observe a loop session: its lanes, pending decisions and spend (read-only)",
     )
     l_sess.add_argument("issue", help="Session root issue")
     _add_lane_selector_arg(l_sess)
@@ -5671,10 +5440,7 @@ def _handlers() -> dict[str, Callable[[argparse.Namespace], int]]:
     }
 
 
-DEPRECATED_COMMANDS: dict[tuple[str, ...], str] = {
-    ("loop", "supervise"): "basicly loop run <id>",
-    ("loop", "stop"): "",
-}
+DEPRECATED_COMMANDS: dict[tuple[str, ...], str] = {}
 
 
 def deprecation_warning(args: argparse.Namespace) -> str | None:

@@ -134,27 +134,6 @@ def test_auto_is_an_accepted_runner_name(repo: Path) -> None:
     assert cli._apply_session_overrides(repo, _args(runner="auto")) == ("runner.default=auto",)
 
 
-def test_the_supervise_parser_exposes_both_flags() -> None:
-    parser = cli._build_parser()
-    args = parser.parse_args([
-        "loop",
-        "supervise",
-        "basicly-x",
-        "--runner",
-        "claude",
-        "--autonomy",
-        "L1",
-    ])
-    assert args.runner == "claude"
-    assert args.autonomy == "L1"
-
-
-def test_the_supervise_parser_rejects_an_unknown_level() -> None:
-    parser = cli._build_parser()
-    with pytest.raises(SystemExit):
-        parser.parse_args(["loop", "supervise", "basicly-x", "--autonomy", "L9"])
-
-
 def _grant_args(**kwargs) -> argparse.Namespace:
     defaults = {
         "issue": "basicly-root",
@@ -178,7 +157,7 @@ def test_the_grant_reads_the_committed_ceiling_without_the_flag(repo: Path) -> N
     assert load_policy_config(repo).autonomy == "L0"
 
 
-@pytest.mark.parametrize("command", ["advance", "run", "supervise"])
+@pytest.mark.parametrize("command", ["advance", "run"])
 def test_every_dispatching_subcommand_accepts_the_session_overrides(command: str) -> None:
 
     parser = cli._build_parser()

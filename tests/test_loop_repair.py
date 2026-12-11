@@ -14,7 +14,6 @@ from basicly import (
     repair_brief,
     rubrics,
     runner,
-    supervise,
     tracker,
     verify,
     worktree,
@@ -115,7 +114,7 @@ def _pin_rework(monkeypatch: pytest.MonkeyPatch, *, charged: int = 1, spent: int
         policy,
         "record_finding_set",
         lambda _r, _i, _g, findings: policy.Convergence(
-            policy.PROGRESSING, policy.finding_signature(findings), (), 0
+            policy.PROGRESSING, policy._finding_signature_and_truncation(findings)[0], (), 0
         ),
     )
     monkeypatch.setattr(loop, "lane_rework_spent", lambda *_a, **_k: spent)
@@ -169,32 +168,6 @@ def test_a_repair_brief_is_consumed_so_one_failure_cannot_dispatch_twice(
 
     assert not (cwd / repair_brief.REPAIR_BRIEF_FILE).exists()
     assert repair_brief.take_repair_brief(cwd) is None
-
-
-def test_a_supervised_dispatch_repairs_in_the_same_worktree_the_lane_has(
-    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
-) -> None:
-
-    cwd = _worktree(tmp_path, monkeypatch)
-    brief = repair_brief.RepairBrief(
-        issue_id="i",
-        gate=verify.DEFAULT_GATE,
-        reason="verify full failed: pytest",
-        findings=("pytest",),
-    )
-    assert repair_brief.write_repair_brief(cwd, brief)
-    monkeypatch.setattr(supervise, "_show_issue", lambda *_a, **_k: {})
-    monkeypatch.setattr(supervise, "found_info_records", lambda *_a, **_k: ())
-    monkeypatch.setattr(supervise, "answered_decisions", lambda *_a, **_k: ())
-    default_prompt = loop.dispatch_brief.dispatch_prompt("i")
-    monkeypatch.setattr(loop.dispatch_brief, "task_prompt", lambda *_a: default_prompt)
-
-    bundle = supervise.build_bundle(tmp_path, "i", cwd=cwd)
-
-    assert bundle.prompt == repair_brief.repair_prompt(brief)
-    assert bundle.prompt != default_prompt
-    assert not (cwd / repair_brief.REPAIR_BRIEF_FILE).exists()
-    assert supervise.build_bundle(tmp_path, "i", cwd=cwd).prompt == default_prompt
 
 
 def test_a_supervised_landing_leaves_the_repair_to_the_dispatch_step(

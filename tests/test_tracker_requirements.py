@@ -14,7 +14,6 @@ from basicly import (
     decisions,
     decompose,
     lens_review,
-    merge,
     policy,
     tracker,
 )
@@ -84,15 +83,6 @@ def test_r2_a_row_that_is_not_an_edge_is_rejected_rather_than_guessed() -> None:
     assert tracker.dependency_edge({"dependency_type": "blocks"}) is None
     assert tracker.dependency_edge("basicly-a") is None
     assert tracker.dependency_edge({"id": "", "type": "blocks"}) is None
-
-
-def test_r2_blocking_dependencies_reads_the_echo_spelling(
-    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
-) -> None:
-
-    record = {"id": "basicly-x", "dependencies": [{"depends_on_id": "basicly-a", "type": "blocks"}]}
-    monkeypatch.setattr(tracker, "read_record", lambda *_a, **_k: record)
-    assert merge.blocking_dependencies(tmp_path, "basicly-x") == frozenset({"basicly-a"})
 
 
 def test_r3_acceptance_criteria_are_required_for_a_work_type_lint_never_asks_about(
