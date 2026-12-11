@@ -552,6 +552,24 @@ def test_preflight_refuses_an_unrecognised_config_name_before_anything_else(
     assert "VERDICT:   not ready" in out
 
 
+def test_preflight_warns_by_name_on_a_retired_config_key_and_does_not_refuse(
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str], tmp_path: Path
+) -> None:
+    _preflight_fixture(monkeypatch, _Preflight(grant=Grant(level="L1", token_budget=10_000)))
+    monkeypatch.setattr(cli, "_repo_root", lambda: tmp_path)
+    (tmp_path / LOCAL_CONFIG_FILE).write_text("[runner]\nlane_log_sessions = 5\n", encoding="utf-8")
+
+    cli._cmd_loop_preflight(_preflight_args())
+
+    out = capsys.readouterr().out
+    assert "config:    recognised" in out
+    assert "INVALID" not in out
+    assert (
+        f"config:    WARN - {LOCAL_CONFIG_FILE}: [runner] lane_log_sessions is no longer used"
+        in out
+    )
+
+
 def _sized(
     issue_id: str,
     total: int,

@@ -123,7 +123,7 @@ Read the final `VERDICT` and each named blocker. Preflight writes nothing.
 Run it from the base checkout so it can read recorded usage and forecast evidence.
 
 `lanes: 0 dispatchable now` can mean that worktrees are not provisioned yet.
-The supervisor provisions from the ranked open children when the pass starts.
+`basicly loop run <id>` provisions the worktree of the record it drives.
 
 ## 4. Clear what the verdict named
 
@@ -150,8 +150,8 @@ basicly loop run myrepo-9vf.2
 basicly loop session myrepo-9vf
 ```
 
-Run `basicly loop run` once for each ready child record, each in its own shell.
-Each run drives one lane to its next boundary. `basicly loop session` shows the
+Run `basicly loop run` once for each ready child record.
+Each run provisions the lane worktree and drives it to its next boundary. `basicly loop session` shows the
 lanes, the pending decisions and the spend, and writes nothing. Re-run preflight
 until no child is left.
 

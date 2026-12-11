@@ -15,7 +15,7 @@ CLAUDE_SKILLS_KEY = "skills"
 
 UNPAIRED_EXEMPTIONS: dict[str, str] = {
     "harness-loop": "operator: the driving session runs the loop, a lane role never does",
-    "harness-client": "operator: attaching to a running supervisor is not lane work",
+    "harness-client": "operator: attaching to a loop session is not lane work",
     "worktree-isolation": "operator: the engine provisions a lane's worktree for it",
     "release-process": "operator: a release is cut by a human, never dispatched to a lane",
     "session-finish": "operator: the driving session is the one that closes itself out",

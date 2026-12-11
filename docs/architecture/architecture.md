@@ -308,7 +308,7 @@ flowchart LR
   bind["what binds it<br/>git hooks · verify runner · ratchets"]
 
   work["a unit of work<br/>one tracker issue"]
-  engine["loop engine plus supervisor<br/>phase derived from the tracker"]
+  engine["loop engine<br/>phase derived from the tracker"]
   merged["a merge on the base branch"]
 
   authored --> projector --> read
@@ -3864,7 +3864,6 @@ flowchart TB
   store["the work tracker<br/>one append-only event log per repository"]
   ledger["the log files<br/>.basicly/ledger/events-NNNN.jsonl<br/>plus a file lock"]
   sup["basicly loop run<br/>one process per record"]
-  pool["worker pool"]
   wt1["sibling worktree<br/>repo.worktrees/NAME on harness/NAME<br/>no store of its own"]
   agent["agent subprocess<br/>one per lane, its own context window"]
   ci["CI runners<br/>linux"]
@@ -3872,15 +3871,14 @@ flowchart TB
   base --> store
   base --> ledger
   base --> sup
-  sup --> pool
-  pool --> wt1
+  sup --> wt1
   wt1 --> agent
   wt1 -.->|"reads and writes the base checkout's store"| store
   base -.->|"push"| ci
 
   classDef shipped fill:#d5efd5,stroke:#2e7d32,color:#000
   classDef external fill:#e3eefc,stroke:#1565c0,color:#000
-  class base,store,ledger,sup,pool,wt1 shipped
+  class base,store,ledger,sup,wt1 shipped
   class agent,ci external
 ```
 
@@ -3890,7 +3888,7 @@ flowchart TB
 | sibling worktrees | `<repo>.worktrees/<name>`, outside the repository | one lane each, on `harness/<name>` |
 | the work tracker | one store, in the base checkout only | every checkout. A lane worktree never holds a store of its own. A git-ignored `redirect` file in the worktree's ledger directory carries that, and §27.1 names it. The store is now **one** store - the flip ran, and §37.3 records it |
 | the log files | `.basicly/ledger/` in the base checkout only | one append at a time, behind a file whose existence is the lock |
-| agent processes | subprocesses of the worker pool | one per lane. Nothing interrupts a running one |
+| agent processes | subprocesses of `basicly loop run` | one per lane. Nothing interrupts a running one |
 
 **Which checkout a command needs.**
 

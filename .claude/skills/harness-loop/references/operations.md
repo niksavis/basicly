@@ -168,7 +168,7 @@ basicly loop answer <decision-id> "park - the upstream fix is not released"
 | Answer | What the engine does |
 | --- | --- |
 | `retry` | Gives one more attempt on that gate. A delegated answer does not give it. |
-| `re-dispatch` | Nothing now. The supervisor runs the lane again on the next pass. |
+| `re-dispatch` | Nothing now. Run `basicly loop run <id>` to dispatch the lane again. |
 | `park` or `hold` | Sets the lane `deferred` with the reason. It stops holding its parent open. Human only. |
 | `land anyway` | Only for an unreliable-gate escalation. The next landing skips that gate once. Human only. |
 

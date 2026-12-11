@@ -46,7 +46,7 @@ basicly loop answer <decision-id> "<answer>" --by "<who>"      # attribute an an
 ```
 
 Show each item to the human as it is: the issue it blocks, its kind, the question and the lane's evidence.
-The next `basicly loop run` of the blocked lane reads the answer.
+The recorded answer unblocks the lane.
 
 If no human is available, leave the item pending or delegate it:
 
