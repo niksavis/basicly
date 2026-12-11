@@ -76,6 +76,7 @@ layers =
     dispatch_phase
     runner_envelope
     worktree_preservation | remote_branches
+    lane_lock
     worktree_contents | lane_fork | lane_deps | lane_meta | cleanup_registry
     verify_log | install_lane | installed_files
     lefthook_config | lefthook_binary

@@ -203,6 +203,7 @@ basicly worktree cleanup <name>
 - Auto mode treats a lane folder as part of the project only when the user's `autoMode` settings say so. `orch automode plan` and `orch automode apply` write these entries, with the guarded landing, cleanup and tag lines (see `packages/basicly-orch/README.md`, section "orch automode").
 - Run one guarded step per tool call. The classifier judges a call as a whole, so a call that bundles a safe step with a risky one is refused whole.
 - `basicly worktree merge` no longer lands a lane. Merge the pull request with `gh pr merge` once CI is green on its head, then clean up the lane.
+- `basicly worktree create` locks the lane, so a plain `git worktree remove` refuses it. The cleanup commands of basicly lift only their own lock. To remove a lane by hand, run `git worktree unlock <path>`, then `git worktree remove <path>`.
 
 ## Watching a lane
 

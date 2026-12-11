@@ -7,7 +7,7 @@ from collections.abc import Mapping
 from dataclasses import dataclass, field
 from pathlib import Path
 
-from . import lane_owner, loop_state, own_backups, tracker, worktree
+from . import lane_lock, lane_owner, loop_state, own_backups, tracker, worktree
 from .checkout import git
 
 REMOTE = "origin"
@@ -164,10 +164,11 @@ def clean(path: Path) -> str:
 def live(ctx: Context, lane: worktree.Session) -> str:
     target = lane.path.resolve()
     if lane.path.exists():
-        code, lock = _out(["rev-parse", "--git-path", "locked"], lane.path)
-        if code != 0:
-            return f"a live session may work in it: git could not read its lock: {lock}"
-        if (lane.path / lock).exists():
+        try:
+            held = lane_lock.held_by_other(ctx.main, lane.path, lane.branch)
+        except RuntimeError as exc:
+            return f"a live session may work in it: git could not read its lock: {exc}"
+        if held:
             return "a live session works in it: the worktree is locked"
     for cwd, name in ctx.live.items():
         if cwd.is_relative_to(target):

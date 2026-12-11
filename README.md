@@ -88,6 +88,15 @@ explains.
 
 [Unblock a commit](docs/how-to/unblock-a-commit.md) explains each refusal and its fix.
 
+`basicly worktree create` locks each worktree it makes, so another tool cannot remove it by
+mistake. Remove one with `basicly worktree cleanup NAME`. To remove one by hand, unlock it
+first. Do not use `--force`:
+
+```sh
+git worktree unlock PATH
+git worktree remove PATH
+```
+
 ## Run basicly commands
 
 Install adds no `basicly` command to your `PATH`. Add this function to your shell

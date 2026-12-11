@@ -1,0 +1,1 @@
+- `basicly worktree create` now locks each lane, so a plain `git worktree remove` refuses it. `worktree cleanup` and the prune commands lift only the lock that basicly set. To remove a lane by hand, run `git worktree unlock PATH`, then `git worktree remove PATH`.

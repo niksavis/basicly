@@ -9,6 +9,7 @@ from pathlib import Path
 from . import (
     checkout,
     lane_fork,
+    lane_lock,
     lane_meta,
     lefthook_artifacts,
     lefthook_binary,
@@ -196,7 +197,8 @@ def _add_with_meta(
     try:
         if meta is not None:
             lane_meta.write(repo_root, branch, meta)
-        git(["worktree", "add", str(worktree), "-b", branch, start], cwd=repo_root)
+        add = ["worktree", "add", *lane_lock.add_options(meta), str(worktree)]
+        git([*add, "-b", branch, start], cwd=repo_root)
     except Exception:
         if meta is not None:
             lane_meta.restore(repo_root, branch, saved)
@@ -378,8 +380,7 @@ def _assert_removable_checkout(main: Path, worktree: Path, branch: str | None) -
             f"cleanup refuses {worktree}: its registered branch is {registered[target]!r}, "
             f"expected {branch!r}"
         )
-    lock = worktree / git(["rev-parse", "--git-path", "locked"], cwd=worktree).stdout.strip()
-    if lock.exists():
+    if lane_lock.held_by_other(main, worktree, branch):
         raise SystemExit(
             f"worktree {worktree.name!r} is locked; finish its active session, then "
             "unlock it explicitly before cleanup"
@@ -419,7 +420,9 @@ def cleanup(
             final = _worktree_removal_verdict(worktree)
             if not final.may_remove or not worktree_preservation.matches(worktree, final, manifest):
                 raise SystemExit(f"worktree changed during artifact preservation: {final.holds}")
-        git(["worktree", "remove", "--force", str(worktree)], cwd=main)
+        with lane_lock.lifted(main, worktree, branch):
+            git(["worktree", "remove", "--force", str(worktree)], cwd=main)
+    lane_lock.release_missing(main, worktree, branch)
     git(["worktree", "prune"], cwd=main, check=False)
 
     if (main / "lefthook.yml").exists():
