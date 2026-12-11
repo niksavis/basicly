@@ -94,10 +94,11 @@ def test_a_failure_on_one_lane_still_reports_the_lanes_already_removed(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     repo = make_repo(tmp_path)
-    for name in ("k6", "k7"):
-        _lane(repo, name, "app-26")
+    lanes = {name: _lane(repo, name, "app-26") for name in ("k6", "k7")}
+    for name in lanes:
         repo.land(name)
     repo.pull()
+    head = git(repo.main, "rev-parse", "harness/k7")
     monkeypatch.setattr(lane_sweep, "statuses", Ledger(app_26="closed").read)
     monkeypatch.setattr(lane_sweep.shutil, "which", lambda _name: None)
     logged: list[object] = []
@@ -112,9 +113,10 @@ def test_a_failure_on_one_lane_still_reports_the_lanes_already_removed(
     lines = lane_sweep.after_close(repo.main, "app-26", ME)
 
     assert lines[0] == "lane sweep: removed harness/k6 (merged, record app-26)"
-    assert lines[1].startswith(
+    assert lines[1] == (
         "lane sweep: removed harness/k7 (merged, record app-26): "
-        "the removal log was not written: disk full; "
+        "the removal log was not written: disk full; add the entry by hand: "
+        f"lane {lanes['k7']}, head {head}, bundle none"
     )
 
 
