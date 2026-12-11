@@ -193,12 +193,12 @@ def _add_with_meta(
     start: str,
     meta: lane_meta.LaneMeta | None,
 ) -> None:
+    options = lane_lock.add_options(repo_root, meta)
     saved = lane_meta.snapshot(repo_root, branch) if meta is not None else {}
     try:
         if meta is not None:
             lane_meta.write(repo_root, branch, meta)
-        add = ["worktree", "add", *lane_lock.add_options(meta), str(worktree)]
-        git([*add, "-b", branch, start], cwd=repo_root)
+        git(["worktree", "add", *options, str(worktree), "-b", branch, start], cwd=repo_root)
     except Exception:
         if meta is not None:
             lane_meta.restore(repo_root, branch, saved)
@@ -381,6 +381,8 @@ def _assert_removable_checkout(main: Path, worktree: Path, branch: str | None) -
             f"expected {branch!r}"
         )
     if lane_lock.held_by_other(main, worktree, branch):
+        if moved := lane_lock.mismatch(main, worktree, branch):
+            raise SystemExit(f"worktree {worktree.name!r} is {moved}")
         raise SystemExit(
             f"worktree {worktree.name!r} is locked; finish its active session, then "
             "unlock it explicitly before cleanup"

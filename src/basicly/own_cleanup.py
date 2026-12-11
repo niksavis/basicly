@@ -169,7 +169,8 @@ def live(ctx: Context, lane: worktree.Session) -> str:
         except RuntimeError as exc:
             return f"a live session may work in it: git could not read its lock: {exc}"
         if held:
-            return "a live session works in it: the worktree is locked"
+            moved = lane_lock.mismatch(ctx.main, lane.path, lane.branch)
+            return moved or "a live session works in it: the worktree is locked"
     for cwd, name in ctx.live.items():
         if cwd.is_relative_to(target):
             return f"a live session works in it: {name}"

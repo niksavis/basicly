@@ -7,7 +7,15 @@ from pathlib import Path
 
 import pytest
 
-from basicly import lane_bundle, lane_meta, lane_prune, own_cleanup, own_cleanup_run, worktree
+from basicly import (
+    lane_bundle,
+    lane_lock,
+    lane_meta,
+    lane_prune,
+    own_cleanup,
+    own_cleanup_run,
+    worktree,
+)
 from tests.lane_prune_fixture import Repo, git, make_repo, no_records
 
 FOREIGN = "facts lane: keep until the owner removes it"
@@ -145,3 +153,53 @@ def test_the_session_cleanup_removal_takes_a_lane_that_basicly_locked(tmp_path: 
     assert own_cleanup_run._remove(own_cleanup.Context(repo.main, "", ""), item) == ""
 
     assert not path.exists()
+
+
+def test_a_lane_that_cannot_be_locked_again_is_named_with_the_command(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    repo = make_repo(tmp_path)
+    path = _created(repo, "k11-relock")
+
+    with lane_lock.lifted(repo.main, path, "harness/k11-relock"):
+        git(repo.main, "worktree", "lock", str(path))
+
+    warned = capsys.readouterr().err
+    assert "k11-relock is left without its basicly lock" in warned
+    assert f"git worktree lock --reason 'basicly lane: app-1' {path}" in warned
+
+
+def test_a_lock_for_another_record_is_refused_with_the_unlock_command(tmp_path: Path) -> None:
+    repo = make_repo(tmp_path)
+    path = _merged_lane(repo, "k12-moved", "basicly lane: app-9")
+    wanted = (
+        "locked as 'basicly lane: app-9', which does not match its record; "
+        f"run: git worktree unlock {path}"
+    )
+
+    with pytest.raises(SystemExit) as refused:
+        worktree.cleanup("k12-moved", repo_root=repo.main, local_only=True)
+
+    assert wanted in str(refused.value)
+    assert lane_prune.prune(repo.main, {}, records=no_records) == [
+        f"lane cleanup: kept k12-moved: {wanted}"
+    ]
+
+
+def test_create_names_the_git_version_it_needs(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    repo = make_repo(tmp_path)
+    real = lane_lock.git
+
+    def old(args: list[str], **kwargs: object) -> object:
+        if args == ["--version"]:
+            return subprocess.CompletedProcess(args, 0, "git version 2.32.7\n", "")
+        return real(args, **kwargs)  # type: ignore[arg-type]
+
+    monkeypatch.setattr(lane_lock, "git", old)
+
+    with pytest.raises(SystemExit, match=r"needs git 2\.33 or later.*this is git 2\.32"):
+        _created(repo, "k13-old")
+
+    assert repo.branches() == ""

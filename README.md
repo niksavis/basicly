@@ -89,7 +89,7 @@ explains.
 [Unblock a commit](docs/how-to/unblock-a-commit.md) explains each refusal and its fix.
 
 `basicly worktree create` locks each worktree it makes, so another tool cannot remove it by
-mistake. Remove one with `basicly worktree cleanup NAME`. To remove one by hand, unlock it
+mistake. The lock needs git 2.33 or later. Remove one with `basicly worktree cleanup NAME`. To remove one by hand, unlock it
 first. Do not use `--force`:
 
 ```sh

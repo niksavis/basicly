@@ -1,5 +1,8 @@
 from __future__ import annotations
 
+import re
+import shlex
+import sys
 from collections.abc import Iterator
 from contextlib import contextmanager
 from pathlib import Path
@@ -8,10 +11,20 @@ from . import lane_meta
 from .checkout import git
 
 MARK = "basicly lane: "
+MINIMUM_GIT = (2, 33)
 
 
-def add_options(meta: lane_meta.LaneMeta | None) -> list[str]:
-    return ["--lock", "--reason", f"{MARK}{meta.record}"] if meta else []
+def add_options(main: Path | str | None, meta: lane_meta.LaneMeta | None) -> list[str]:
+    if meta is None:
+        return []
+    found = re.search(r"(\d+)\.(\d+)", git(["--version"], cwd=main).stdout)
+    if found and (int(found[1]), int(found[2])) < MINIMUM_GIT:
+        needed = ".".join(map(str, MINIMUM_GIT))
+        raise SystemExit(
+            f"basicly worktree create needs git {needed} or later to lock the lane; "
+            f"this is git {found[0]}. Upgrade git, then run it again."
+        )
+    return ["--lock", "--reason", f"{MARK}{meta.record}"]
 
 
 def _reason(main: Path, path: Path) -> str | None:
@@ -35,6 +48,16 @@ def held_by_other(main: Path, path: Path, branch: str | None) -> bool:
     return reason is not None and not _own(main, reason, branch)
 
 
+def mismatch(main: Path, path: Path, branch: str | None) -> str:
+    reason = _reason(main, path)
+    if reason is None or not reason.startswith(MARK) or _own(main, reason, branch):
+        return ""
+    return (
+        f"locked as {reason!r}, which does not match its record; "
+        f"run: git worktree unlock {shlex.quote(str(path))}"
+    )
+
+
 @contextmanager
 def lifted(main: Path, path: Path, branch: str | None) -> Iterator[None]:
     reason = _reason(main, path)
@@ -46,7 +69,17 @@ def lifted(main: Path, path: Path, branch: str | None) -> Iterator[None]:
         yield
     finally:
         if path.exists():
-            git(["worktree", "lock", "--reason", reason, str(path)], cwd=main, check=False)
+            _lock_again(main, path, reason)
+
+
+def _lock_again(main: Path, path: Path, reason: str) -> None:
+    argv = ["worktree", "lock", "--reason", reason, str(path)]
+    if git(argv, cwd=main, check=False).returncode != 0:
+        print(
+            f"warning: lane {path.name} is left without its basicly lock; "
+            f"run: {shlex.join(['git', *argv])}",
+            file=sys.stderr,
+        )
 
 
 def release_missing(main: Path, path: Path, branch: str | None) -> None:
