@@ -121,7 +121,7 @@ def _run(
         else:
             proc = _spawn(command, repo_root, capture=capture, jobs=jobs)
     except OSError as exc:
-        return execution_failure(name, command, exc)
+        return execution_failure(name, command, exc, repo_root)
     output = f"{proc.stdout or ''}{proc.stderr or ''}"
     failed = proc.returncode != 0
     detail = (

@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import json
 import os
+import shlex
 from collections.abc import Sequence
 from dataclasses import dataclass, replace
 from datetime import UTC, datetime
@@ -47,7 +48,16 @@ class VerifyReport:
         return tuple(r.name for r in self.results if r.status == "fail")
 
 
-def execution_failure(name: str, command: Sequence[str], error: OSError) -> CheckResult:
+def _venv_remedy(command: Sequence[str], root: Path | None) -> str:
+    bare = Path(command[0]).name == command[0]
+    if root is None or not bare or command[0] == "uv" or not (root / ".venv").is_dir():
+        return ""
+    return f"; to use the project .venv, run: uv run {shlex.join(command)}"
+
+
+def execution_failure(
+    name: str, command: Sequence[str], error: OSError, root: Path | None = None
+) -> CheckResult:
     missing = isinstance(error, FileNotFoundError)
     detail = (
         f"command not found: {command[0]} — install it or edit [[verify.checks]] in basicly.toml"
@@ -59,7 +69,7 @@ def execution_failure(name: str, command: Sequence[str], error: OSError) -> Chec
         name,
         "fail",
         127 if missing else 126,
-        detail,
+        detail + _venv_remedy(command, root),
         command=tuple(command),
         infrastructure_error=True,
     )
