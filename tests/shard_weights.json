@@ -2025,7 +2025,7 @@
   "tests/test_orch_state.py::test_fault_herdr_hanging_is_cut_off_within_the_timeout": 1.1,
   "tests/test_orch_state.py::test_stdout_stays_empty_on_permission_request": 0.1,
   "tests/test_orch_status.py::test_pid_and_its_start_come_as_a_pair_and_only_on_linux[linux-fields0-True]": 0.2,
-  "tests/test_orchestration_agent_markdownlint.py::test_every_projected_orchestrator_agent_passes_the_repository_markdownlint_rules": 3.7,
+  "tests/test_orchestration_agent_markdownlint.py::test_every_installed_markdown_file_passes_the_default_markdownlint_rules": 3.7,
   "tests/test_orchestration_catalog.py::test_the_orchestration_catalog_reaches_a_consumer_only_when_enabled": 4.6,
   "tests/test_own_backups.py::test_backups_deletes_the_older_version_and_its_own_bundle": 0.5,
   "tests/test_own_backups.py::test_backups_keeps_everything_of_an_open_record": 0.1,
