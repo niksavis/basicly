@@ -25,6 +25,12 @@ DIST_SOURCE = wheel_url(__version__)
 _RELEASE = re.compile(r"(\d+)\.(\d+)\.(\d+)")
 
 
+def pinned_build(version: str) -> str | None:
+    if _RELEASE.fullmatch(version) is None:
+        return None
+    return f"uvx --from {wheel_url(version)} basicly build"
+
+
 def engine_gap(pinned: str | None, running: str = __version__) -> str | None:
     have, want = _RELEASE.fullmatch(running), _RELEASE.fullmatch(pinned or "")
     if have is None or want is None:
