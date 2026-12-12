@@ -1,1 +1,0 @@
-- `basicly build` writes nothing and exits 1 when the engine version differs from the version that installed the core catalog. It names the pinned `uvx --from <wheel> basicly build` command and `basicly install`, instead of stamping the new version and leaving `basicly check` to fail (basicly-6iss73v).
