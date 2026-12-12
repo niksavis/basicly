@@ -32,6 +32,7 @@ _FIELD_TYPES: dict[str, Callable[[str], object]] = {"priority": _priority}
 _GATE_PASS_STATUS = "pass"  # noqa: S105 — a gate verdict, not a credential
 
 CREATED_STATUS = "open"
+DEFAULT_RECORD_TYPE = "feature"
 
 
 def _payload(**fields: object) -> dict[str, object]:
@@ -119,6 +120,7 @@ def _create_drafts(kit_module: Any, args: Sequence[str], stdout: str) -> list[ob
             parent = value
         elif name is not None:
             fields[name] = _FIELD_TYPES.get(name, str)(value)
+    _declared_type(fields, args)
     status = reply.get("status")
     drafts: list[object] = [
         events.Draft(record, events.KIND_CREATED, _payload(**fields)),
@@ -135,6 +137,16 @@ def _create_drafts(kit_module: Any, args: Sequence[str], stdout: str) -> list[ob
             _edge_draft(kit_module, record, parent, kit_module.DEFAULT_VOCABULARY.parent_child_type)
         )
     return drafts
+
+
+def _declared_type(fields: dict[str, object], args: Sequence[str]) -> None:
+    record_types = owned_store.packaged_kit("record_types")
+    kind = fields.setdefault(record_types.TYPE_FIELD, DEFAULT_RECORD_TYPE)
+    if kind not in record_types.RECORD_TYPES:
+        raise TrackerDivergenceError(
+            f"{kind!r} is not a record type; use one of {', '.join(record_types.RECORD_TYPES)} "
+            f"with --type: {' '.join(args)}"
+        )
 
 
 def _edge_draft(

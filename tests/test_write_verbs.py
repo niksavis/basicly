@@ -140,6 +140,28 @@ def test_a_create_whose_values_sit_on_their_flags_records_both_fields(kit: Any) 
 @pytest.mark.parametrize(
     "argv",
     [
+        ["create", "a real title"],
+        ["create", "a child title", "--parent", "b-1"],
+    ],
+)
+def test_an_engine_create_or_child_without_a_type_records_the_default_type(
+    kit: Any, argv: list[str]
+) -> None:
+    drafts: list[Any] = mirror.drafts(kit, argv, json.dumps({"id": "b-9"}))
+
+    created = next(draft for draft in drafts if draft.kind == kit.events.KIND_CREATED)
+    assert created.payload["issue_type"] == write_verbs.DEFAULT_RECORD_TYPE
+    assert write_verbs.DEFAULT_RECORD_TYPE in owned_store.packaged_kit("record_types").RECORD_TYPES
+
+
+def test_an_engine_create_with_an_undeclared_type_is_refused_before_any_draft(kit: Any) -> None:
+    with pytest.raises(TrackerDivergenceError, match="not a record type"):
+        mirror.drafts(kit, ["create", "a real title", "-t", "story"], json.dumps({"id": "b-9"}))
+
+
+@pytest.mark.parametrize(
+    "argv",
+    [
         ["close", "b-1", "b-2", "b-3"],
         ["dep", "add", "b-1", "b-2", "-t", "blocks"],
         ["update", "b-1", "b-2", "-p", "1"],
