@@ -49,6 +49,12 @@ def load_goal(path: Path, goal_id: str | None) -> tuple[str, str]:
     data = read_json(path, "goal record")
     if isinstance(data, list) and len(data) == 1:
         data = data[0]
+    if isinstance(data, dict) and "fields" not in data and "links" in data:
+        shown = data.get("id") or "GOAL-ID"
+        raise InputError(
+            f"{path} is the summary of show --json, which holds no record body; "
+            f"run basicly tracker show {shown}, or the kit show command, without --json"
+        )
     fields = data.get("fields") if isinstance(data, dict) else None
     body = fields.get("description") if isinstance(fields, dict) else None
     if not isinstance(data, dict) or not isinstance(body, str):

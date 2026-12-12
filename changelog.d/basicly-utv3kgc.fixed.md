@@ -1,0 +1,1 @@
+- **North-star goal input.** `align.py` now refuses the short output of `basicly tracker show --json` with exit 2 and names the command that prints the whole goal record. The skill names `basicly tracker show GOAL-ID` beside the kit command (basicly-utv3kgc).
