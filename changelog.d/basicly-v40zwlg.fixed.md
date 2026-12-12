@@ -1,0 +1,1 @@
+- **Engine-created records carry a type.** `basicly tracker write -- create`, with or without `--parent`, records `issue_type` `task` when no `--type` is given, and refuses a type outside the declared set with the list of types. Records the engine creates no longer slip past the parent-type rule untyped (basicly-v40zwlg).
