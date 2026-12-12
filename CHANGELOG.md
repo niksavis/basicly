@@ -6,6 +6,11 @@ to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+This minor release adds a tracker kit command that moves a record to another parent, and makes the generated-file guard read only header markers.
+
+- **Move a record to another parent.** The kit `reparent RECORD NEW-PARENT` removes the old parent link and adds the new one in one write. A record whose dotted id names its parent stays where it is. The move writes its link events at a fresh generation, so a kit that predates event generations cannot read them; update every machine that shares the vault (basicly-92d823k).
+- **Header-only guard.** The guard against hand edits of generated files counts the marker only where a header comment line starts, in the first 30 lines. A file that only quotes the words is no longer refused, and agent files with the marker at line 16 are now protected (basicly-97p7m0m).
+
 ## v0.73.2 - 2026-12-12
 
 Delta: v0.73.1..v0.73.2
