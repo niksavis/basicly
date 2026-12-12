@@ -32,7 +32,7 @@ _FIELD_TYPES: dict[str, Callable[[str], object]] = {"priority": _priority}
 _GATE_PASS_STATUS = "pass"  # noqa: S105 — a gate verdict, not a credential
 
 CREATED_STATUS = "open"
-DEFAULT_RECORD_TYPE = "task"
+DEFAULT_RECORD_TYPE = "feature"
 
 
 def _payload(**fields: object) -> dict[str, object]:
