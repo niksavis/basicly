@@ -70,18 +70,33 @@ and are deferred. `basicly-92d823k` adds the command that moves them.
 
 ## Result
 
-The `align.py` run on the full goal record exited 2: the goal record's terminal line did not
-match the goal record shape. The same classification functions of `align.py`, `parents` and
-`lineage`, ran on the basicly ready set and record list read after the writes:
+`align.py` of the `north-star` skill ran after the writes on the goal record `dev-texcu5`, with
+the ready set and the record list of each of its 5 repositories. It exited 1: the goal is not
+aligned, because ready records outside the sort are orphans. None of the 130 sorted records is
+an orphan.
+
+| Anchor | Repository | Ready records under it |
+| --- | --- | --- |
+| `basicly-p2eti4a` | basicly | 57 |
+| `basicly-bi81emt` | basicly | 45 |
+| `handily-fwkt.8` | handily | 2 |
+| `steerly-u1elm` | steerly | 7 |
+| `term-rv9ucy` | terminal | 1 |
+| `dev-texcu5` | development | 0 |
 
 | Measure | Value |
 | --- | --- |
-| Basicly ready records | 114 |
-| Ready records under an anchor | 102 |
-| Sorted records in the ready set | 79 |
+| Orphans in all repositories | 19 |
 | Sorted records that are orphans | 0 |
-| Other ready orphans, not in the sort | 12 |
+| basicly orphans, not sorted | 12 |
+| Orphans of other repositories | 7 |
+| Anchors with no ready record | 1 |
 
-The 12 other orphans: `basicly-gtb19bg.2`, `basicly-gtb19bg.30.2`, `basicly-gtb19bg.30.4`, `basicly-4gtwwsw.38909`,
+Not sorted, basicly: `basicly-gtb19bg.2`, `basicly-gtb19bg.30.2`, `basicly-gtb19bg.30.4`, `basicly-4gtwwsw.38909`,
 `basicly-4gtwwsw.64392`, `basicly-4gtwwsw.79597`, `basicly-4zsx3bk.11`, `basicly-gtb19bg.29.6`,
 `basicly-gtb19bg.30206`, `basicly-gtb19bg.43.17`, `basicly-gtb19bg.69`, `basicly-uora5dm.2`.
+
+Not sorted, other repositories: `handily-m1xm6l`, `dev-tuirfi`, `dev-730t4y`, `dev-o4ex9f`, `dev-64vwnj`, `dev-pyltcq`,
+`dev-zylliz`.
+
+Anchors with no ready record: `dev-texcu5`.
