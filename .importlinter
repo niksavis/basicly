@@ -29,7 +29,7 @@ layers =
     claude_user_settings
     catalog_lint | contention | cost_rollup | curate | lane_create | lane_prune | own_cleanup_run | scaffold_write | tracker_query | tracker_verdict | tracker_write | user_skills
     tracker_board_json | lane_sweep
-    commit | merge | own_cleanup
+    commit | merge | own_cleanup | handover_claims
     own_backups | lane_bundle
     repair_brief | wip | working_set
     classify | context_meter | decompose | loop_state | plan_entry | retrospective | rubrics

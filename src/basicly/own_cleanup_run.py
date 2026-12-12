@@ -10,6 +10,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 from . import (
+    handover_claims,
     lane_lock,
     lane_owner,
     lefthook_binary,
@@ -247,6 +248,8 @@ def run(
         raise SystemExit(NO_SESSION)
     if not dry_run and not record:
         raise SystemExit(NO_RECORD)
+    if options.end:
+        handover_claims.check(main, environ, out)
     items = own_cleanup.plan(context(main, environ, session, options), environ)
     unknown = set(discard) - {item.name for item in items if item.kind == "worktree"}
     if unknown:
