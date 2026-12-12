@@ -6,6 +6,10 @@ to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## v0.73.0 - 2026-12-12
+
+Delta: v0.72.0..v0.73.0
+
 This minor release adds the `north-star` skill, removes the multi-lane supervisor that v0.72.0 deprecated, and makes `basicly build` refuse an engine that differs from the installed catalog.
 
 - **North-star skill.** A new skill keeps one standing goal in one tracker record and ends each run with one decision package. Its `align.py` script exits 1 when a ready record serves no anchor epic of the goal (basicly-k2nthbk).
@@ -14,6 +18,28 @@ This minor release adds the `north-star` skill, removes the multi-lane superviso
 - **Build version check.** `basicly build` writes nothing and exits 1 when the engine version differs from the version that installed the core catalog (basicly-6iss73v).
 - **Release checks.** `basicly release-checks` stores whether the live-ledger tests ran or were skipped (basicly-9kyzdk6).
 - **Push-time checks in this repository.** The pre-push hook runs the docs-index rule (basicly-wcam7oc) and six repository invariants as a script (basicly-01px61s).
+
+### Added
+
+- **New `north-star` skill.** It keeps one standing goal in one tracker record, refines it, derives the backlog, and ends with one decision package. `scripts/align.py` exits 1 when a ready record serves no anchor epic of the goal or an anchor has no ready work (basicly-k2nthbk).
+
+### Changed
+
+- `basicly release-checks` stores the lines it printed, including whether the live-ledger tests ran or were skipped, in the result file for the head, and the release procedure asks the cut session to quote that line in the release record (basicly-9kyzdk6).
+
+### Removed
+
+- `basicly usage lane-split` is removed with its module. It read lane transcripts that nothing writes since `loop supervise` went (basicly-oevyl3b).
+
+- `basicly loop supervise` and `basicly loop stop` are removed and exit 2 as unknown commands; run `basicly loop run <id>` for each record and watch with `basicly loop session`. The lane token ceiling and lane logs went with them: `[runner] lane_log_sessions` and `lane_token_ceiling` now warn and are refused next release. `loop session --json` drops `holder` and `supervised`. (basicly-sjds6xd)
+
+### Fixed
+
+- `basicly build` writes nothing and exits 1 when the engine version differs from the version that installed the core catalog. It names the pinned `uvx --from <wheel> basicly build` command and `basicly install`, instead of stamping the new version and leaving `basicly check` to fail (basicly-6iss73v).
+
+### Platform checks
+
+- macOS passed on the older commit aea69c4091fa, not on the release commit db4f7bc6e341 (<https://github.com/niksavis/basicly/actions/runs/48856012684>)
 
 ## v0.72.0 - 2026-12-11
 
