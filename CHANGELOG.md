@@ -6,8 +6,9 @@ to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
-This minor release removes the multi-lane supervisor that v0.72.0 deprecated, and makes `basicly build` refuse an engine that differs from the installed catalog.
+This minor release adds the `north-star` skill, removes the multi-lane supervisor that v0.72.0 deprecated, and makes `basicly build` refuse an engine that differs from the installed catalog.
 
+- **North-star skill.** A new skill keeps one standing goal in one tracker record and ends each run with one decision package. Its `align.py` script exits 1 when a ready record serves no anchor epic of the goal (basicly-k2nthbk).
 - **Supervisor removed.** `basicly loop supervise` and `basicly loop stop` exit 2 as unknown commands. Run `basicly loop run <id>` for each record and watch with `basicly loop session` (basicly-sjds6xd). `basicly usage lane-split` is removed with the lane logs it read (basicly-oevyl3b).
 - **Retired config keys.** `[runner] lane_log_sessions` and `[runner] lane_token_ceiling` now print a warning in `basicly loop preflight`. The next release refuses them, so remove them from `basicly.toml` (basicly-sjds6xd).
 - **Build version check.** `basicly build` writes nothing and exits 1 when the engine version differs from the version that installed the core catalog (basicly-6iss73v).
