@@ -2096,6 +2096,7 @@
    "sha256:f0394ccabc43ce4e6493d5e4d3755978d935a0e29b54ab4772c5e9ef3c39cd53",
    "sha256:f5f05e7b7db711a3929408df50d797b0bd78ab10892eca154d91375d8355abb5",
    "sha256:f9552df1a84e8dd2d60824e1d8541f36bbc1bc9163377b52ba8344156c29b5b1",
+   "sha256:f9c960eac55c703e30ae623d1dc464dc90ad295f05e359aab35544242edea0bf",
    "sha256:fb12372085ed1f5c1a9cd9e127ff06bb2375186307cf4ef9e3d789bd93f57c47",
    "sha256:fbea48e614f7de6f3256e4ae90a5b267445b093838ab904ef3d419788331ba45",
    "sha256:fcc86e509539b57f5b5b90a5ae4c1d576edd49b5fdb65dbb4660916472a327b8",
@@ -3220,18 +3221,21 @@
    "sha256:3b132264a07a7e7672d9579bc25bfaca0daf6fbd9f22ddad25e47b0037f07411"
   ],
   "skills/north-star/references/goal-record.md": [
-   "sha256:8e9f4ca60a5aeb3668bc2331a8a61967702682c6b8f088f795dc0ee6c1fcff75"
+   "sha256:8e9f4ca60a5aeb3668bc2331a8a61967702682c6b8f088f795dc0ee6c1fcff75",
+   "sha256:b056c85ef22ff345d6f6a55e4c6030ea8c338c6c33c0dfcc8f551a3cc0adfd6b"
   ],
   "skills/north-star/references/package.md": [
    "sha256:1df5c20cd5b1fd4255d3d6e38d2c07cf6193f89c43c9eb40eff79e2371642883"
   ],
   "skills/north-star/scripts/align.py": [
-   "sha256:3d41aa259fbde0ebf41b23d506785fc518b4e6e60940177bca8fe04a42fa35b7"
+   "sha256:3d41aa259fbde0ebf41b23d506785fc518b4e6e60940177bca8fe04a42fa35b7",
+   "sha256:9db7a5956cb2892c3a7075295d66e381d2f3ed6609d62115e6a834e967dfdf1b"
   ],
   "skills/north-star/scripts/package_check.py": [
    "sha256:779b282969598f7daa33477c15a480f8f46aad5817ec32a314bef44e5b00d276"
   ],
   "skills/north-star/skill.yaml": [
+   "sha256:0ce802c68e3d8ce7f2e6e4ded61e9ab82abb43dad7c0c0e33b67fb92dc5b29bd",
    "sha256:0e21808590236cb32209dc83022eb203874a6fdaf1c44d6968fdbdc4f5aef488"
   ],
   "skills/orchestration/evals.yaml": [
@@ -4368,6 +4372,7 @@
   "v0.71.2",
   "v0.71.3",
   "v0.72.0",
-  "v0.73.0"
+  "v0.73.0",
+  "v0.73.1"
  ]
 }
