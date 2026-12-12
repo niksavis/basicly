@@ -87,15 +87,27 @@ def test_reparent_refuses_a_record_with_no_parent_and_names_dep(ledger: Path) ->
 
 
 def test_reparent_refuses_a_parent_the_record_type_may_not_sit_under(ledger: Path) -> None:
-    old, record = _root(ledger, "old", "epic"), _root(ledger, "moved", "epic")
-    other = _root(ledger, "other", "epic")
-    child = _root(ledger, "task", "task")
-    commands.add_dependency(ledger, child, old, edge_type="parent-child")
+    epic, other = _root(ledger, "epic", "epic"), _root(ledger, "a task", "task")
+    record = _root(ledger, "moved", "task")
+    commands.add_dependency(ledger, record, epic, edge_type="parent-child")
+    before = events.read_events(ledger)[0]
 
-    with pytest.raises(events.LedgerError, match="holds no epic"):
-        commands.add_dependency(ledger, record, other, edge_type="parent-child")
-    commands.reparent(ledger, child, other)
-    assert _parents(ledger, child) == [other]
+    with pytest.raises(events.LedgerError, match="holds no task"):
+        commands.reparent(ledger, record, other)
+
+    assert events.read_events(ledger)[0] == before
+    assert _parents(ledger, record) == [epic]
+
+
+def test_reparent_moves_a_record_with_two_parents_to_the_one_new_parent(ledger: Path) -> None:
+    first, second, new = _root(ledger, "first"), _root(ledger, "second"), _root(ledger, "new")
+    record = _root(ledger, "moved")
+    commands.add_dependency(ledger, record, first, edge_type="parent-child")
+    commands.add_dependency(ledger, record, second, edge_type="parent-child")
+
+    commands.reparent(ledger, record, new)
+
+    assert _parents(ledger, record) == [new]
 
 
 def test_undep_still_refuses_a_parent_link_and_names_reparent(ledger: Path) -> None:
