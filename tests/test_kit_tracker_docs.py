@@ -33,6 +33,7 @@ REFUSED_ON_A_FRESH_LEDGER = {
     "apply-sheet": "no sheet at",
     "resolve": "no unresolved conflict",
     "undep": "nothing to retract",
+    "reparent": "has no parent to move from",
     "sync": "mirrors no other tracker",
     "vault-check": "vault-check could not read",
     "vault-show": "vault-check could not read",

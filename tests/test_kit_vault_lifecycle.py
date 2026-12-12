@@ -32,7 +32,18 @@ __all__ = ["_environment", "bare"]
 
 CRITERION = "When the fixture check runs, it shall report the saved result."
 TRIGGER = "When a team shares a task, I want to save its progress, so I can complete it."
-WORKS = ("update", "comment", "child", "dep", "undep", "review", "confirm", "close", "mark-ready")
+WORKS = (
+    "update",
+    "comment",
+    "child",
+    "dep",
+    "undep",
+    "reparent",
+    "review",
+    "confirm",
+    "close",
+    "mark-ready",
+)
 PROTOCOL = ("claim", "unassign")
 REFUSED = ("assign", "resolve", "acknowledge-loss", "delete")
 
@@ -40,7 +51,7 @@ REFUSED = ("assign", "resolve", "acknowledge-loss", "delete")
 def test_every_record_write_form_has_one_vault_contract_class() -> None:
     classified = ("create", *WORKS, *PROTOCOL, *REFUSED)
 
-    assert len(classified) == len(set(classified)) == 16
+    assert len(classified) == len(set(classified)) == 17
     assert set(classified) == {"create", *cli._WRITES}
 
 
@@ -52,7 +63,7 @@ def _run(root: Path, *argv: str) -> dict[str, Any]:
     return shown
 
 
-def _create(root: Path, title: str) -> str:
+def _create(root: Path, title: str, kind: str = "task") -> str:
     return _run(
         root,
         "create",
@@ -60,7 +71,7 @@ def _create(root: Path, title: str) -> str:
         "--title",
         title,
         "--field",
-        "issue_type=task",
+        f"issue_type={kind}",
         "--description",
         TRIGGER,
         "--acceptance",
@@ -118,12 +129,18 @@ def test_a_vault_born_record_can_complete_each_ordinary_write_without_local_even
         _run(root, "confirm", LEDGER, record, "--evidence", json.dumps(_confirm(review)))
     if verb == "undep":
         _run(root, "dep", LEDGER, record, other, "--type", "blocks")
+    new_parent = other
+    if verb == "reparent":
+        old_parent = _create(root, "An old parent", "epic")
+        _run(root, "dep", LEDGER, record, old_parent, "--type", "parent-child")
+        new_parent = _create(root, "A new parent", "epic")
     forms = {
         "update": ["--field", "priority=1"],
         "comment": ["A vault note"],
         "child": ["--title", "A child"],
         "dep": [other, "--type", "blocks"],
         "undep": [other, "--type", "blocks"],
+        "reparent": [new_parent],
         "review": ["--evidence", json.dumps(review)],
         "confirm": ["--evidence", json.dumps(_confirm(review) if verb == "confirm" else {})],
         "close": ["--reason", "The fixture check reported the saved result"],
@@ -146,6 +163,14 @@ def test_a_vault_born_record_can_complete_each_ordinary_write_without_local_even
         ),
         "dep": lambda: any(edge["id"] == other for edge in shown["dependencies"]),
         "undep": lambda: not any(edge["id"] == other for edge in shown["dependencies"]),
+        "reparent": lambda: (
+            [
+                edge["id"]
+                for edge in shown["dependencies"]
+                if edge["dependency_type"] == "parent-child"
+            ]
+            == [new_parent]
+        ),
         "review": lambda: bool(shown["fields"].get("process_review")),
         "confirm": lambda: bool(shown["fields"].get("process_confirmation")),
         "close": lambda: shown["status"] == "closed",

@@ -31,6 +31,7 @@ FORMS = {
     "comment": ["a useful note"],
     "dep": ["acme-other", "--type", "blocks"],
     "undep": ["acme-other", "--type", "blocks"],
+    "reparent": ["acme-other"],
     "delete": [],
     "assign": ["--to", "sam"],
     "claim": [],
