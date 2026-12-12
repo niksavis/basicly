@@ -137,6 +137,18 @@ def test_the_json_of_tracker_show_is_a_goal_record(tmp_path: Path) -> None:
     assert completed.stdout.startswith(f"goal record {_GOAL_ID}: aligned")
 
 
+def test_the_show_json_summary_is_refused_with_the_command_that_works(tmp_path: Path) -> None:
+    summary = [{"holder": None, "id": _GOAL_ID, "links": [], "status": "open"}]
+    goal = tmp_path / "goal.json"
+    goal.write_text(json.dumps(summary), encoding="utf-8")
+
+    completed = _run(_ALIGN, "--goal", str(goal), "--shape-only")
+
+    assert completed.returncode == 2
+    assert f"basicly tracker show {_GOAL_ID}" in completed.stderr
+    assert "--json" in completed.stderr
+
+
 @pytest.mark.parametrize(
     ("change", "expected"),
     [
