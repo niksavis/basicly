@@ -193,7 +193,7 @@ def cmd_list(args: argparse.Namespace) -> int:
         summary=getattr(args, "summary", False),
     )
     _report({"count": len(records), "records": records})
-    return 0
+    return 1 if getattr(args, "query", "") and not records else 0
 
 
 def status_map() -> dict[str, str]:
@@ -353,7 +353,12 @@ def add_parsers(tracker_sub: Any) -> None:
     )
     listing.add_argument("--limit", type=int, default=None, help="At most this many records")
     listing.add_argument(
-        "--query", default="", help="Only records that hold every word, in any order"
+        "--query",
+        default="",
+        help=(
+            "Only records that hold every word, in any order; "
+            "exits 1 when none matches (the kit list exits 0)"
+        ),
     )
     listing.add_argument(
         "--summary", action="store_true", help="Fetch prose and history only with show"

@@ -302,6 +302,18 @@ def test_one_relation_stated_by_two_events_shows_as_one_row(
 
 
 @pytest.mark.usefixtures("backlog")
+def test_a_query_that_matches_no_record_exits_one_and_still_prints_the_empty_result(capsys):
+    capsys.readouterr()
+
+    assert cli.main(["tracker", "list", "--summary", "--query", "parse absent"]) == 1
+    assert _json_out(capsys) == {"count": 0, "records": []}
+    assert cli.main(["tracker", "list", "--summary", "--query", "parse it"]) == 0
+    assert _json_out(capsys)["count"] == 1
+    assert cli.main(["tracker", "list", "--limit", "0"]) == 0
+    assert _json_out(capsys)["count"] == 0
+
+
+@pytest.mark.usefixtures("backlog")
 def test_summary_search_uses_canonical_fields_and_fetches_detail_only_when_needed(capsys):
     capsys.readouterr()
     assert cli.main(["tracker", "list", "--summary", "--query", "parse it"]) == 0
@@ -317,7 +329,7 @@ def test_summary_search_uses_canonical_fields_and_fetches_detail_only_when_neede
         ("it arse", 0),
         ("code parse", 1),
     ):
-        assert cli.main(["tracker", "list", "--summary", "--query", words]) == 0
+        assert cli.main(["tracker", "list", "--summary", "--query", words]) == (0 if count else 1)
         assert _json_out(capsys)["count"] == count
     assert cli.main(["tracker", "show", row["record"]]) == 0
     shown = _json_out(capsys)

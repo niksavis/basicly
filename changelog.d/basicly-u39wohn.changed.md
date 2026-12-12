@@ -1,0 +1,1 @@
+- **`basicly tracker list --query` exits 1 when no record matches.** It still prints the empty result. A script can now test the exit code. Without `--query` an empty list exits 0, and the kit `list` still exits 0 (basicly-u39wohn).
