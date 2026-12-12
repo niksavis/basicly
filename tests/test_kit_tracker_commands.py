@@ -356,6 +356,26 @@ def test_undep_retracts_an_edge_and_the_dependent_is_ready_again(ledger: Path) -
     assert listed[second] == [{"id": record, "dependency_type": "parent-child"}]
 
 
+def test_dep_after_undep_of_the_same_edge_holds_the_edge_again(ledger: Path) -> None:
+    record = root_of(ledger)
+    first = commands.create_child(ledger, record, {"title": "first"})[0].record
+    second = commands.create_child(ledger, record, {"title": "second"})[0].record
+
+    commands.add_dependency(ledger, second, first, edge_type="blocks")
+    commands.remove_dependency(ledger, second, first, edge_type="blocks")
+    again = commands.add_dependency(ledger, second, first, edge_type="blocks")
+    assert again
+    assert (first, "blocks") in _edges(ledger, second)
+
+    commands.remove_dependency(ledger, second, first, edge_type="blocks")
+    assert (first, "blocks") not in _edges(ledger, second)
+
+
+def _edges(ledger: Path, record: str) -> set[tuple[str, str]]:
+    listed = {row["record"]: row["dependencies"] for row in queries.query_records(ledger)}
+    return {(edge["id"], edge["dependency_type"]) for edge in listed[record]}
+
+
 def test_undep_of_an_edge_the_record_does_not_hold_is_refused(ledger: Path) -> None:
     record = root_of(ledger)
     child = commands.create_child(ledger, record, {"title": "a child"})[0].record
