@@ -178,6 +178,10 @@ def test_a_malformed_goal_record_exits_2_and_names_the_problem(
         (["--ready", "shop=SHOP"], "no ready set for pay"),
         (["--ready", "shop=SHOP", "--ready", "pay=SHOP", "--ready", "bogus=SHOP"], "has no goal"),
         (["--ready", "shop=STRINGS", "--ready", "pay=SHOP"], "not a list of records"),
+        (
+            ["--ready", "shop=SHOP", "--ready", "shop=SHOP", "--ready", "pay=SHOP"],
+            "names shop twice",
+        ),
     ],
 )
 def test_a_bad_align_input_exits_2_and_names_it(
@@ -202,6 +206,87 @@ def test_a_markdown_goal_without_its_id_is_refused_for_align(tmp_path: Path) -> 
 
     assert completed.returncode == 2
     assert "pass --goal-id" in completed.stderr
+
+
+_RETURNS = "- shop: A return takes one step (anchor: shop-r5t1)\n"
+
+
+def _two_area_goal(tmp_path: Path, extra: str = _RETURNS) -> Path:
+    text = _GOAL.read_text(encoding="utf-8")
+    goal = tmp_path / "goal.md"
+    goal.write_text(text.replace("- pay:", extra + "- pay:", 1), encoding="utf-8")
+    return goal
+
+
+def test_one_repository_with_two_goal_areas_reads_its_ready_set_once(tmp_path: Path) -> None:
+    label = {"record": "shop-r5t1.1", "title": "Print a return label"}
+    logo = {"record": "shop-x8", "title": "New logo"}
+    shop = _file(tmp_path, "shop.json", [_CHECKOUT, label, logo])
+    pay = _file(tmp_path, "pay.json", [_CARD_TOKEN])
+    goal = _two_area_goal(tmp_path)
+
+    completed = _run(
+        _ALIGN,
+        "--goal",
+        str(goal),
+        "--goal-id",
+        _GOAL_ID,
+        "--ready",
+        f"shop={shop}",
+        "--ready",
+        f"pay={pay}",
+        "--json",
+    )
+
+    assert completed.returncode == 1, completed.stdout + completed.stderr
+    result = json.loads(completed.stdout)
+    assert result["orphans"] == ["shop-x8"]
+    assert len(result["records"]) == 4
+    assert {a["anchor"]: a["ready_work"] for a in result["anchors"]} == {
+        "shop-k3m9": 1,
+        "shop-r5t1": 1,
+        "pay-7qx2": 1,
+    }
+
+
+def test_a_record_under_nested_anchors_counts_for_the_nearest(tmp_path: Path) -> None:
+    label = {"record": "shop-r5t1.1", "title": "Print a return label"}
+    shop = _file(tmp_path, "shop.json", [_CHECKOUT, label])
+    pay = _file(tmp_path, "pay.json", [_CARD_TOKEN])
+    nested = {
+        "record": "shop-r5t1",
+        "dependencies": [{"dependency_type": "parent-child", "id": "shop-k3m9"}],
+    }
+    records = _file(tmp_path, "records.json", [nested])
+
+    completed = _run(
+        _ALIGN,
+        "--goal",
+        str(_two_area_goal(tmp_path)),
+        "--goal-id",
+        _GOAL_ID,
+        "--ready",
+        f"shop={shop}",
+        "--ready",
+        f"pay={pay}",
+        "--records",
+        f"shop={records}",
+        "--json",
+    )
+
+    assert completed.returncode == 0, completed.stdout + completed.stderr
+    rows = {row["record"]: row.get("anchor") for row in json.loads(completed.stdout)["records"]}
+    assert rows["shop-r5t1.1"] == "shop-r5t1"
+    assert rows["shop-k3m9.2"] == "shop-k3m9"
+
+
+def test_one_anchor_on_two_goal_lines_is_refused(tmp_path: Path) -> None:
+    goal = _two_area_goal(tmp_path, "- shop: Same epic again (anchor: shop-k3m9)\n")
+
+    completed = _run(_ALIGN, "--goal", str(goal), "--shape-only")
+
+    assert completed.returncode == 2
+    assert "anchor shop-k3m9 appears in more than one repository goal" in completed.stderr
 
 
 _OPTION = "- Action: run the align script again.\n- Fails when: the ready set is stale.\n"

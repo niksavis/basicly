@@ -12,7 +12,7 @@ Terms used here:
 
 - **Goal record:** the one tracker record that holds the goal.
 - **Destination:** the goal sentence and its metrics, the first section of the goal record.
-- **Repository goal:** one line of the goal record per repository, with its anchor epic.
+- **Repository goal:** one line of the goal record per goal area of a repository, with its anchor epic. A repository can have more than one.
 - **Decision child:** a child record of the goal record that holds one open question.
 - **Ready set:** a file with the ready records of one repository, in the JSON form of the tracker ready command.
 
