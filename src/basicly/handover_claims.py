@@ -55,7 +55,7 @@ def held(claims: Claims, session: str) -> list[str]:
 
 
 def unassign(main: Path, record: str) -> str:
-    ledger = owned_store.ledger_dir(main)
+    ledger = tracker.ledger_dir(main)
     shown = ledger.relative_to(main) if ledger.is_relative_to(main) else ledger
     return f"python3 {KIT_CLI} unassign {shown.as_posix()} {record}"
 
@@ -71,9 +71,7 @@ def refusal(main: Path, records: Sequence[str]) -> str:
 
 def read(main: Path) -> Claims | None:
     vault_cli = owned_store.packaged_kit("vault_cli")
-    reached = vault_cli.presented(
-        owned_store.ledger_dir(main), time.time, all_projects=False, asked=""
-    )
+    reached = vault_cli.presented(tracker.ledger_dir(main), time.time, all_projects=False, asked="")
     if reached is None:
         return None
     holders = vault_cli.vault_fold.fold(vault_cli.vault_clone.valid_events(reached[1])).records
