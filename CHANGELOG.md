@@ -6,10 +6,26 @@ to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## v0.74.0 - 2026-12-12
+
+Delta: v0.73.2..v0.74.0
+
 This minor release adds a tracker kit command that moves a record to another parent, and makes the generated-file guard read only header markers.
 
 - **Move a record to another parent.** The kit `reparent RECORD NEW-PARENT` removes the old parent link and adds the new one in one write. A record whose dotted id names its parent stays where it is. The move writes its link events at a fresh generation, so a kit that predates event generations cannot read them; update every machine that shares the vault (basicly-92d823k).
 - **Header-only guard.** The guard against hand edits of generated files counts the marker only where a header comment line starts, in the first 30 lines. A file that only quotes the words is no longer refused, and agent files with the marker at line 16 are now protected (basicly-97p7m0m).
+
+### Added
+
+- **Move a record to another parent.** The tracker kit has a `reparent RECORD NEW-PARENT` command. It retracts the old parent link and adds the new one in one write. It refuses a record with no parent, a record whose dotted id names its parent, and a parent its type may not sit under (basicly-92d823k).
+
+### Fixed
+
+- **Generated-file guard reads only header markers.** The guard that refuses edits of generated files counts the marker only where a header comment line starts (`<!--`, `#` or `//`, after a byte order mark or spaces), in the first 30 lines. A file that only quotes the words is no longer refused, and agent files with the marker at line 16 are now protected (basicly-97p7m0m).
+
+### Platform checks
+
+- macOS passed on the older commit ab2f86e51ec2, not on the release commit 8aa910d0d6ab (<https://github.com/niksavis/basicly/actions/runs/49009957702>)
 
 ## v0.73.2 - 2026-12-12
 
