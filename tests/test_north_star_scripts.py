@@ -35,8 +35,8 @@ def _file(tmp_path: Path, name: str, records: Sequence[object]) -> Path:
 
 def _align(
     tmp_path: Path,
-    shop: list[object],
-    pay: list[object],
+    shop: Sequence[object],
+    pay: Sequence[object],
     *extra: str,
 ) -> subprocess.CompletedProcess[str]:
     return _run(
@@ -90,24 +90,51 @@ def test_an_anchor_with_only_itself_ready_exits_1_as_empty(tmp_path: Path) -> No
     assert result["empty_anchors"] == ["pay-7qx2"]
 
 
-@pytest.mark.parametrize(("with_records", "code"), [(False, 1), (True, 0)])
-def test_the_record_list_places_a_child_without_a_dotted_id(
-    tmp_path: Path, with_records: bool, code: int
+_LINKS = [
+    {"record": "pay-c4", "dependencies": [{"dependency_type": "parent-child", "id": "pay-m1"}]},
+    {"record": "pay-m1", "dependencies": [{"dependency_type": "parent-child", "id": "pay-7qx2"}]},
+    {
+        "record": "shop-k3m9.7",
+        "dependencies": [{"dependency_type": "parent-child", "id": "pay-m1"}],
+    },
+]
+
+
+@pytest.mark.parametrize(
+    ("ready", "with_records", "orphans"),
+    [
+        ("pay-c4", False, ["pay-c4"]),
+        ("pay-c4", True, []),
+        ("pay-c4.1", True, []),
+        ("shop-k3m9.7", True, ["shop-k3m9.7"]),
+    ],
+)
+def test_the_record_list_places_children_by_their_parent_link(
+    tmp_path: Path, ready: str, with_records: bool, orphans: list[str]
 ) -> None:
-    retry = {"record": "pay-c4", "title": "Retry a declined card"}
-    records = [
-        {"record": "pay-c4", "dependencies": [{"dependency_type": "parent-child", "id": "pay-m1"}]},
-        {
-            "record": "pay-m1",
-            "dependencies": [{"dependency_type": "parent-child", "id": "pay-7qx2"}],
-        },
-    ]
-    extra = ["--records", f"pay={_file(tmp_path, 'list.json', records)}"] if with_records else []
+    repo = ready.split("-", maxsplit=1)[0]
+    links = ["--records", f"{repo}={_file(tmp_path, 'list.json', _LINKS)}"] if with_records else []
+    shop = [_CHECKOUT] + ([{"record": ready}] if repo == "shop" else [])
+    pay = [_CARD_TOKEN] + ([{"record": ready}] if repo == "pay" else [])
 
-    completed = _align(tmp_path, [_CHECKOUT], [retry], *extra)
+    completed = _align(tmp_path, shop, pay, *links)
 
-    assert completed.returncode == code, completed.stdout + completed.stderr
-    assert json.loads(completed.stdout)["orphans"] == ([] if with_records else ["pay-c4"])
+    assert json.loads(completed.stdout)["orphans"] == orphans, completed.stdout + completed.stderr
+
+
+def test_the_json_of_tracker_show_is_a_goal_record(tmp_path: Path) -> None:
+    shown = {"record": _GOAL_ID, "fields": {"description": _GOAL.read_text(encoding="utf-8")}}
+    goal = tmp_path / "goal.json"
+    goal.write_text(json.dumps([shown]), encoding="utf-8")
+    shop = _file(tmp_path, "shop.json", [_CHECKOUT])
+    pay = _file(tmp_path, "pay.json", [_CARD_TOKEN])
+
+    completed = _run(
+        _ALIGN, "--goal", str(goal), "--ready", f"shop={shop}", "--ready", f"pay={pay}"
+    )
+
+    assert completed.returncode == 0, completed.stdout + completed.stderr
+    assert completed.stdout.startswith(f"goal record {_GOAL_ID}: aligned")
 
 
 @pytest.mark.parametrize(
@@ -116,6 +143,7 @@ def test_the_record_list_places_a_child_without_a_dotted_id(
         ("## Out of scope", "missing section: ## Out of scope"),
         ("(anchor: pay-7qx2)", "with one anchor"),
         ("(2026-12-01 09:30 UTC)", "carries its UTC time"),
+        (" UTC)", "carries its UTC time"),
         ("1. Median", "names no metric"),
     ],
 )

@@ -22,7 +22,7 @@ BULLET = re.compile(r"^\s*[-*]\s+(.*\S)\s*$")
 METRIC = re.compile(r"^\s*\d+\.\s+\S")
 REPO_GOAL = re.compile(r"^([A-Za-z0-9_.-]+):\s*(.+)$")
 ANCHOR = re.compile(r"\(anchor:\s*([A-Za-z0-9_.-]+)\s*\)")
-UTC_TIME = re.compile(r"\b\d{4}-\d{2}-\d{2}[ T]\d{2}:\d{2}(:\d{2})?Z?( UTC)?")
+UTC_TIME = re.compile(r"\b\d{4}-\d{2}-\d{2}[ T]\d{2}:\d{2}(:\d{2}(\.\d+)?)?(Z|\sUTC)(?![A-Za-z])")
 RECORD_LINE = re.compile(r"^([A-Za-z0-9_]+-[A-Za-z0-9_.]+)\b")
 REFERENCE = "see references/goal-record.md of the north-star skill"
 
@@ -180,13 +180,16 @@ def parents(records: list[dict[str, Any]]) -> dict[str, str]:
 
 
 def lineage(rid: str, parent_of: dict[str, str]) -> set[str]:
-    parts = rid.split(".")
-    found = {".".join(parts[:i]) for i in range(1, len(parts))}
+    found: set[str] = set()
     current = rid
-    while (above := parent_of.get(current)) and above not in found:
+    while True:
+        above = parent_of.get(current)
+        if above is None and "." in current:
+            above = current.rsplit(".", 1)[0]
+        if not above or above in found or above == rid:
+            return found
         found.add(above)
         current = above
-    return found
 
 
 def classify(

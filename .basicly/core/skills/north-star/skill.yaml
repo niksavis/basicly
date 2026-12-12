@@ -58,7 +58,14 @@ instructions: |
   2. **Claims and metrics.** Run the `falsify-first` skill on each metric and each claim of the Destination, by a fresh agent at tier `medium`. A metric with no measurement command or source cannot be measured. It becomes an open question.
   3. **Outside facts.** Send each fact that the goal takes from outside its repositories to the `researcher` agent. It runs at its own tier, `high`.
   4. **Closed choices.** Put each choice between two to four options to the `council` skill, with voters at tier `medium`. Record the majority and the dissent.
-  5. **Destination text.** Improve the Destination in graded rounds with the climb commands of the `swarm` skill: `swarm.py climb-init`, then one `swarm.py climb-round` per round, with graders at tier `medium`. Stop when `climb-round` prints stop. The result is a proposal for the package. Do not write it into the goal record.
+  5. **Destination text.** Improve the Destination in graded rounds with the climb commands of the `swarm` skill, with graders at tier `medium`. Choose 3 to 6 properties, such as `measurable`, `consistent` and `decisive`. Each grader reply holds a grade from 0 to 10 for every property, as the `swarm` brief for a climb says. Start once, then record each round with its replies in `DIR/rN`:
+
+     ```sh
+     python3 -B ${CLAUDE_SKILL_DIR}/../swarm/scripts/swarm.py climb-init --state DIR/climb.json --properties measurable,consistent,decisive
+     python3 -B ${CLAUDE_SKILL_DIR}/../swarm/scripts/swarm.py climb-round --state DIR/climb.json --lenses LENS1,LENS2,LENS3 --dir DIR/rN --refuted 0
+     ```
+
+     Stop when `climb-round` prints stop. The result is a proposal for the package. Do not write it into the goal record.
   6. **Open questions.** Make each open question a decision child with the tracker `child` command (`work-tracker` skill). Add one line per decision child to Open questions, its id first. When a decision child closes, move its line to Decisions so far.
 
   ## derive

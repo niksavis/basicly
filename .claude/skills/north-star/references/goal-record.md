@@ -32,4 +32,4 @@ The goal record never closes while the goal stands. A new goal is a new record. 
 
 An anchor with no `under-anchor` record is an empty anchor. The script exits 1 when it finds an orphan or an empty anchor. It exits 2 when the goal record has the wrong shape, a repository of the goal has no ready set, an input names a repository the goal does not name, or an input file is not a list of records.
 
-The script finds the parents of a record in two ways. A dotted id names its parents: `shop-a1b2.3` is under `shop-a1b2`. The record list (`--records`, the JSON of the tracker `list --summary` command) holds a `parent-child` link for each child, also for a child without a dotted id.
+The script finds the parent of a record in two ways. The record list (`--records`, the JSON of the tracker `list --summary` command) holds a `parent-child` link for each child. When a record has a link, the link wins, because a record can move to a new parent and keep its id. When it has none, a dotted id names its parent: `shop-a1b2.3` is under `shop-a1b2`. The script follows parents up to the top.
