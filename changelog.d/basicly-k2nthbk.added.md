@@ -1,0 +1,1 @@
+- **New `north-star` skill.** It keeps one standing goal in one tracker record, refines it, derives the backlog, and ends with one decision package. `scripts/align.py` exits 1 when a ready record serves no anchor epic of the goal or an anchor has no ready work (basicly-k2nthbk).
