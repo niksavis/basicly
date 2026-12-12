@@ -6,10 +6,24 @@ to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## v0.73.1 - 2026-12-12
+
+Delta: v0.73.0..v0.73.1
+
 This patch release fixes two input problems of the `north-star` align script.
 
 - **Goal record from the engine.** `align.py` refuses the short output of `basicly tracker show --json` with exit 2 and names the command that prints the whole goal record. The skill names `basicly tracker show GOAL-ID` beside the kit command (basicly-utv3kgc).
 - **Goal areas.** One repository can now have more than one goal line, each with its own anchor epic. `align.py` reads its ready set once and counts a record for its nearest anchor (basicly-w113jia).
+
+### Fixed
+
+- **North-star goal input.** `align.py` now refuses the short output of `basicly tracker show --json` with exit 2 and names the command that prints the whole goal record. The skill names `basicly tracker show GOAL-ID` beside the kit command (basicly-utv3kgc).
+
+- **North-star goal areas.** A goal record can now give one repository more than one goal line, each with its own anchor epic. `align.py` reads the ready set of that repository once, counts a record for its nearest anchor, and refuses an anchor on two lines or a repository given twice to `--ready` (basicly-w113jia).
+
+### Platform checks
+
+- macOS passed on the older commit e08df3959663, not on the release commit c0e3a904b015 (<https://github.com/niksavis/basicly/actions/runs/48982946419>)
 
 ## v0.73.0 - 2026-12-12
 

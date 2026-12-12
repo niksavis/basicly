@@ -1,1 +1,0 @@
-- **North-star goal areas.** A goal record can now give one repository more than one goal line, each with its own anchor epic. `align.py` reads the ready set of that repository once, counts a record for its nearest anchor, and refuses an anchor on two lines or a repository given twice to `--ready` (basicly-w113jia).
