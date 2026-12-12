@@ -37,6 +37,7 @@ UNPAIRED_EXEMPTIONS: dict[str, str] = {
     "swarm": "operator: the driving session starts and merges the fresh agents",
     "council": "operator: the driving session runs the vote and reports to the user",
     "hill-climb": "operator: the driving session revises between graded rounds",
+    "north-star": "operator: the driving session runs the modes and hands over the package",
 }
 
 
