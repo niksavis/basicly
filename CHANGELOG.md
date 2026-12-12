@@ -6,10 +6,26 @@ to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## v0.73.2 - 2026-12-12
+
+Delta: v0.73.1..v0.73.2
+
 This patch release makes a session give back its claims when it hands over, and makes a tracker search that finds nothing fail.
 
 - **Handover gives back the claim.** `basicly cleanup --end` refuses while the session still holds an open record that carries its handover note, and names the plain `unassign` command. The session-finish steps give the claim back before the cleanup (basicly-o8p1zko).
 - **Empty search fails.** `basicly tracker list --query` exits 1 when no record matches and still prints the empty result. The kit `list` keeps exit 0 (basicly-u39wohn).
+
+### Changed
+
+- **`basicly tracker list --query` exits 1 when no record matches.** It still prints the empty result. A script can now test the exit code. Without `--query` an empty list exits 0, and the kit `list` still exits 0 (basicly-u39wohn).
+
+### Fixed
+
+- **Handover releases its claim.** `basicly cleanup --end` refuses while the session still holds an open record that carries its session handover note, and names the plain `unassign` command. The session-finish steps now write the note, give the claim back, then clean up, so the next session needs no take-over (basicly-o8p1zko).
+
+### Platform checks
+
+- macOS passed on the older commit a7e71b215fe5, not on the release commit 40b70e818902 (<https://github.com/niksavis/basicly/actions/runs/48990424504>)
 
 ## v0.73.1 - 2026-12-12
 
