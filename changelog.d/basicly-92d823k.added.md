@@ -1,1 +1,0 @@
-- **Move a record to another parent.** The tracker kit has a `reparent RECORD NEW-PARENT` command. It retracts the old parent link and adds the new one in one write. It refuses a record with no parent, a record whose dotted id names its parent, and a parent its type may not sit under (basicly-92d823k).

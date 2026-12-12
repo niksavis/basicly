@@ -1,1 +1,0 @@
-- **Generated-file guard reads only header markers.** The guard that refuses edits of generated files counts the marker only where a header comment line starts (`<!--`, `#` or `//`, after a byte order mark or spaces), in the first 30 lines. A file that only quotes the words is no longer refused, and agent files with the marker at line 16 are now protected (basicly-97p7m0m).
