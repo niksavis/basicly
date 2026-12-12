@@ -807,6 +807,21 @@ def all_records(repo_root: Path) -> list[dict]:
     ]
 
 
+def vault_holders(repo_root: Path) -> Mapping[str, Any] | None:
+    vault_cli = owned_store.packaged_kit("vault_cli")
+    reached = vault_cli.presented(ledger_dir(repo_root), time.time, all_projects=False, asked="")
+    if reached is None:
+        return None
+    return vault_cli.vault_fold.fold(vault_cli.vault_clone.valid_events(reached[1])).records
+
+
+def ledger_shown(repo_root: Path) -> str:
+    ledger = ledger_dir(repo_root)
+    return (
+        ledger.relative_to(repo_root) if ledger.is_relative_to(repo_root) else ledger
+    ).as_posix()
+
+
 def export_comment_texts(record: Mapping[str, object]) -> list[str]:
     comments = record.get("comments")
     if not isinstance(comments, list):

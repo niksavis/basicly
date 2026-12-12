@@ -1,0 +1,1 @@
+- **Handover releases its claim.** `basicly cleanup --end` refuses while the session still holds an open record that carries its session handover note, and names the plain `unassign` command. The session-finish steps now write the note, give the claim back, then clean up, so the next session needs no take-over (basicly-o8p1zko).
