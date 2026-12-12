@@ -100,3 +100,44 @@ Not sorted, other repositories: `handily-m1xm6l`, `dev-tuirfi`, `dev-730t4y`, `d
 `dev-zylliz`.
 
 Anchors with no ready record: `dev-texcu5`.
+
+## Orphan roots (orphan-roots-2026-12-12)
+
+The 12 basicly orphans outside the sort have dotted ids, so each id names its parent and the
+record cannot move alone. `basicly-uhh5nwy` placed their 4 root records on 2026-12-12.
+
+| Root | Orphans under it | Result |
+| --- | --- | --- |
+| `basicly-uora5dm` | 1 | linked under `basicly-bi81emt` |
+| `basicly-gtb19bg` | 7 | refused by the epic rule; anchor line added to `dev-texcu5` |
+| `basicly-4gtwwsw` | 3 | refused by the epic rule; anchor line added to `dev-texcu5` |
+| `basicly-4zsx3bk` | 1 | refused by the epic rule; anchor line added to `dev-texcu5` |
+
+The epic rule: the tracker kit refuses a parent-child edge from one epic to another epic.
+
+`align.py` ran after the change on the goal record `dev-texcu5`, with the ready set and the
+record list of each of its 5 repositories. It exited 1.
+
+| Anchor | Repository | Ready records under it |
+| --- | --- | --- |
+| `basicly-p2eti4a` | basicly | 57 |
+| `basicly-bi81emt` | basicly | 46 |
+| `basicly-gtb19bg` | basicly | 7 |
+| `basicly-4gtwwsw` | basicly | 3 |
+| `basicly-4zsx3bk` | basicly | 1 |
+| `handily-fwkt.8` | handily | 2 |
+| `steerly-u1elm` | steerly | 9 |
+| `term-rv9ucy` | terminal | 1 |
+| `dev-texcu5` | development | 0 |
+
+| Measure | Value |
+| --- | --- |
+| Orphans in all repositories | 7 |
+| basicly orphans | 0 |
+| Orphans of other repositories | 7 |
+| Anchors with no ready record | 1 |
+
+Orphans of other repositories: `handily-m1xm6l`, `dev-tuirfi`, `dev-730t4y`, `dev-o4ex9f`, `dev-64vwnj`, `dev-pyltcq`,
+`dev-zylliz`.
+
+Anchors with no ready record: `dev-texcu5`.
