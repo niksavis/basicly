@@ -102,3 +102,24 @@ def test_a_broad_run_is_refused_even_for_the_holder(planned_repo: Path) -> None:
 
     assert done.returncode == 2
     assert "local-test-guard: refusing" in done.stderr
+
+
+def test_a_planned_file_beside_a_changed_one_is_admitted(planned_repo: Path) -> None:
+    (planned_repo / "tests" / "test_new.py").write_text("def test_y() -> None:\n    pass\n")
+
+    done = _guard(
+        "uv run pytest tests/test_new.py tests/test_b.py -q",
+        planned_repo,
+        BASICLY_HOLDER="dev-h0ld",
+    )
+
+    assert done.returncode == 0, done.stderr
+
+
+def test_the_test_file_of_a_changed_module_is_admitted(planned_repo: Path) -> None:
+    (planned_repo / "src").mkdir()
+    (planned_repo / "src" / "b.py").write_text("VALUE = 1\n")
+
+    done = _guard(PLANNED, planned_repo)
+
+    assert done.returncode == 0, done.stderr

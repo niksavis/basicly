@@ -20,6 +20,7 @@ from guard_shell import (
     strip_heredocs,
     tool_arguments,
 )
+from local_runs import Related, admitted_refusal, module_test
 
 LT_ALLOWED = (
     "run the one test file you changed, for example uv run pytest tests/test_x.py -q, "
@@ -108,7 +109,12 @@ def lt_unplanned(paths: list[str], planned: Planned | None) -> list[str]:
     return [path for path in paths if path not in held]
 
 
-def lt_pytest(args: list[str], changed_of: Changed, planned: Planned | None = None) -> str | None:
+def lt_pytest(
+    args: list[str],
+    changed_of: Changed,
+    planned: Planned | None = None,
+    related: Related | None = None,
+) -> str | None:
     paths = [path.removeprefix("./") for path in lt_paths(args)]
     if not paths:
         return "pytest with no test file runs the whole suite"
@@ -117,15 +123,14 @@ def lt_pytest(args: list[str], changed_of: Changed, planned: Planned | None = No
         return f"pytest over the folder {folders[0]} runs a test set"
     changed = changed_of()
     unchanged = [path for path in dict.fromkeys(paths) if path not in (changed or frozenset())]
-    if len(set(paths)) > 1 and unchanged:
-        count = len(set(paths))
-        return f"pytest over {count} test files, {len(unchanged)} of them unchanged, is a test set"
-    if changed is not None and (unchanged := lt_unplanned(unchanged, planned)):
-        return (
-            f"pytest over the unchanged test file {unchanged[0]}: a local run names a test "
-            "file this branch changed or staged, or one that a record you hold plans in review"
-        )
-    return None
+    if changed is None:
+        if len(set(paths)) > 1 and unchanged:
+            count = len(set(paths))
+            return f"pytest over {count} test files, {len(unchanged)} unchanged, is a test set"
+        return None
+    if related is not None:
+        unchanged = [path for path in unchanged if not related(path)]
+    return admitted_refusal(paths, lt_unplanned(unchanged, planned))
 
 
 def lt_npm(tokens: list[str]) -> str | None:
@@ -147,14 +152,17 @@ def lt_basicly(words: list[str]) -> str | None:
 
 
 def lt_segment_refusal(
-    tokens: list[str], changed_of: Changed, planned: Planned | None = None
+    tokens: list[str],
+    changed_of: Changed,
+    planned: Planned | None = None,
+    related: Related | None = None,
 ) -> str | None:
     tokens = lt_strip(tokens)
     if not tokens:
         return None
     head = Path(tokens[0]).name
     if head in {"pytest", "py.test"}:
-        return lt_pytest(tokens[1:], changed_of, planned)
+        return lt_pytest(tokens[1:], changed_of, planned, related)
     if head in LT_NPM:
         return lt_npm(tokens)
     if head == "basicly":
@@ -162,9 +170,14 @@ def lt_segment_refusal(
     return None
 
 
-def lt_refusal(command: str, changed_of: Changed, planned: Planned | None = None) -> str | None:
+def lt_refusal(
+    command: str,
+    changed_of: Changed,
+    planned: Planned | None = None,
+    related: Related | None = None,
+) -> str | None:
     for segment in split_pipeline_segments(strip_heredocs(command)):
-        found = lt_segment_refusal(segment_tokens(segment), changed_of, planned)
+        found = lt_segment_refusal(segment_tokens(segment), changed_of, planned, related)
         if found:
             return f"{found}: {segment.strip()!r}"
     return None
@@ -302,7 +315,12 @@ def local_test_guard(payload: dict) -> Outcome | None:
         return nested
     cwd = lt_directory(command, Path(str(payload.get("cwd") or ".")))
     changed = remembered(lambda: lt_changed_files(cwd))
-    found = lt_refusal(command, changed, lambda: lt_planned_files(cwd))
+    found = lt_refusal(
+        command,
+        changed,
+        lambda: lt_planned_files(cwd),
+        lambda path: module_test(cwd, path, changed() or frozenset()),
+    )
     if not found:
         return None
     reason = f"local-test-guard: refusing {found}. Local runs stay small: {LT_ALLOWED}"

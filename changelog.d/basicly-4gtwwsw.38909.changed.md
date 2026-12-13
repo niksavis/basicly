@@ -1,0 +1,1 @@
+- **The local test guard admits the tests a change needs.** It now runs a test file named after a changed module or importing it, and a file a held record plans in review, also beside other files in one run. A run with no file or a folder is still refused (basicly-4gtwwsw.38909).

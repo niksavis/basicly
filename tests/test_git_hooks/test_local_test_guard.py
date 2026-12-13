@@ -268,3 +268,40 @@ def test_a_held_open_record_plans_its_checks_after_its_lane_merged(tmp_path: Pat
     assert planned == frozenset({"tests/test_goal.py"})
     command = "uv run pytest tests/test_goal.py -q -k name"
     assert rule.refusal(command, frozenset(), lambda: planned) is None
+
+
+def test_the_test_file_of_a_changed_module_passes_by_name_or_import(tmp_path: Path) -> None:
+    rule = _rule()
+    tests = tmp_path / "tests"
+    tests.mkdir()
+    (tests / "test_kit_scheduler.py").write_text("x = 1\n", encoding="utf-8")
+    (tests / "test_board.py").write_text("from basicly import cli, scheduler\n", encoding="utf-8")
+    (tests / "test_other.py").write_text("from basicly import cli\n", encoding="utf-8")
+    changed = frozenset({"src/basicly/scheduler.py"})
+
+    def related(path: str) -> bool:
+        return bool(rule.module_test(tmp_path, path, changed))
+
+    assert related("tests/test_kit_scheduler.py")
+    assert related("tests/test_board.py")
+    assert not related("tests/test_other.py")
+    command = "uv run pytest tests/test_kit_scheduler.py tests/test_board.py -q"
+    assert rule.refusal(command, changed, related=related) is None
+    refused = str(rule.refusal("uv run pytest tests/test_other.py -q", changed, related=related))
+    assert "the unchanged test file tests/test_other.py" in refused
+
+
+def test_several_files_pass_when_each_is_changed_planned_or_of_a_changed_module() -> None:
+    rule = _rule()
+    command = "uv run pytest tests/test_a.py tests/test_b.py tests/test_c.py -q"
+    changed = frozenset({"tests/test_a.py", "src/c.py"})
+
+    def planned() -> frozenset[str]:
+        return frozenset({"tests/test_b.py"})
+
+    def related(path: str) -> bool:
+        return path == "tests/test_c.py"
+
+    assert rule.refusal(command, changed, planned, related) is None
+    assert "1 of them unchanged" in str(rule.refusal(command, changed, planned))
+    assert rule.refusal("uv run pytest -q", changed, planned, related) is not None
