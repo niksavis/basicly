@@ -31,3 +31,11 @@ def test_the_same_criterion_in_backticks_is_accepted() -> None:
 
 def test_an_empty_criterion_still_has_no_criterion_text() -> None:
     assert evidence.entry_fault(_check("  "), KEYS, False) == "has no criterion text"
+
+
+def test_a_todo_criterion_is_told_to_reword_it() -> None:
+    fault = evidence.entry_fault(_check("fix the TODO later"), KEYS, False)
+
+    assert fault is not None
+    assert "'TODO'" in fault
+    assert "reword it" in fault

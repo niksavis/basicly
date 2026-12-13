@@ -55,7 +55,7 @@ def criterion_fault(value: object) -> str:
     named = ", ".join(repr(one) for one in dict.fromkeys(found))
     return (
         f"criterion reads {named} as an unfilled placeholder; put literal angle-bracket text "
-        "in backticks, in the record's acceptance criteria and in this check"
+        "in backticks or reword it, in the record's acceptance criteria and in this check"
     )
 
 
