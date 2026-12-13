@@ -6,6 +6,10 @@ to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+This patch release lets the local test guard run the tests a change needs.
+
+- **The local test guard admits the tests a change needs.** It runs a test file a held record plans in review, and up to 5 test files named after a changed module or importing it, also beside changed files in one run. A run with no file, a folder or an unrelated unchanged file is still refused (basicly-4gtwwsw.38909).
+
 ## v0.74.3 - 2026-12-13
 
 Delta: v0.74.2..v0.74.3
