@@ -50,7 +50,7 @@ def test_only_guard_dispatched_agent_entries_carry_the_dispatch_key() -> None:
         if "dispatch" in entry
     }
 
-    assert len(marked) == 22
+    assert len(marked) == 27
     assert carried == {
         (f"basicly-{spec.manager}-{spec.stage}", spec.id) for spec in specs if spec.dispatch
     }

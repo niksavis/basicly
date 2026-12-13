@@ -4,6 +4,7 @@ import importlib.util
 import json
 import sys
 import time
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from typing import Any
 
@@ -118,7 +119,7 @@ def test_the_guard_passes_the_nudge_without_a_decision(
     outcome = guard.evaluate(guard.PRE_CHECKS, payload)
 
     assert outcome.code == 0
-    assert (tmp_path / ".basicly" / "usage" / "steps" / "s6.json").is_file()
+    assert (tmp_path / ".basicly" / "usage" / "steps" / "s6.jsonl").is_file()
     assert "test-discipline" in json.loads(outcome.out)["hookSpecificOutput"]["additionalContext"]
     assert "step-nudge" not in [check.check_id for check in guard.CODEX_PRE_CHECKS]
     assert "step-nudge" not in [check.check_id for check in guard.COPILOT_PRE_CHECKS]
@@ -189,7 +190,7 @@ def test_a_command_that_failed_twice_names_correct_or_session_finish(tmp_path: P
     stops.on_failure({**failed, "tool_input": {"command": "uv run pytest x"}}, tmp_path)
 
     assert "correct or session-finish" in _reason(stops.on_stop(_stop(), tmp_path))
-    stored = (tmp_path / ".basicly" / "usage" / "steps" / "s1.json").read_text(encoding="utf-8")
+    stored = (tmp_path / ".basicly" / "usage" / "steps" / "s1.jsonl").read_text(encoding="utf-8")
     assert "pytest" not in stored
 
 
@@ -222,7 +223,7 @@ def test_an_edit_another_check_refused_is_not_recorded(
     outcome = guard.evaluate((refuse, *guard.PRE_CHECKS), payload)
 
     assert outcome.code == 2
-    assert not (tmp_path / ".basicly" / "usage" / "steps" / "s8.json").exists()
+    assert not (tmp_path / ".basicly" / "usage" / "steps" / "s8.jsonl").exists()
 
 
 def test_a_rewritten_state_does_not_allow_a_second_stop_block(tmp_path: Path) -> None:
@@ -240,3 +241,20 @@ def test_a_long_blank_prompt_is_read_in_linear_time(tmp_path: Path) -> None:
 
     assert nudge.on_prompt({"session_id": "s10", "prompt": " \n" * 40000 + "x"}, tmp_path) is None
     assert time.monotonic() - started < 1.0
+
+
+def test_parallel_hooks_keep_every_recorded_skill(tmp_path: Path) -> None:
+    def record(worker: int) -> None:
+        for step in range(50):
+            payload = {
+                "session_id": "s11",
+                "tool_name": "Skill",
+                "tool_input": {"skill": f"k{worker}-{step}"},
+            }
+            nudge.after_tool(payload, tmp_path)
+
+    with ThreadPoolExecutor(max_workers=8) as pool:
+        list(pool.map(record, range(8)))
+
+    held = nudge.load(nudge.state_file({"session_id": "s11"}, tmp_path))
+    assert len(nudge.named(held, "skills")) == 400

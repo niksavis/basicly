@@ -21,11 +21,7 @@ def on_failure(payload: dict, root: Path | None = None) -> Outcome | None:
     if path is None or not isinstance(command, str) or not command.strip():
         return None
     key = hashlib.sha256(" ".join(command.split()).encode("utf-8")).hexdigest()[:16]
-    held = load(path)
-    failures = _failures(held)
-    failures[key] = int(failures.get(key, 0)) + 1
-    held["failures"] = failures
-    save(path, held)
+    save(path, {"failures": {key: 1}})
     return None
 
 
