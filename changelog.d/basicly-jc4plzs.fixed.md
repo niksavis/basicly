@@ -1,1 +1,0 @@
-- **identity-guard admits the committer on a root LICENSE copyright line.** A line `Copyright (c) YEAR NAME` in a root `LICENSE`, `LICENSE.md`, `LICENSE.txt` or `COPYING` may name your git user.name or basicly.holder; the name anywhere else stays refused (basicly-jc4plzs).
