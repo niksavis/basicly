@@ -1,0 +1,1 @@
+- **The session start names a broken tracker setting.** When `.basicly-tracker.toml` lacks a setting, the SessionStart hook prints the missing setting and its form, not only `ConfigError` (basicly-4vrza48).
