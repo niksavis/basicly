@@ -240,7 +240,9 @@ def orientation(found: Place | None, spawn: Spawn, clock: Callable[[], float]) -
 
 def read_failure(error: BaseException) -> str:
     if type(error).__name__ == "ConfigError":
-        return f"tracker: start-up read failed: {str(error)[:REASON_CAP]}"
+        text = str(error)
+        kept = text if len(text) <= REASON_CAP else "..." + text[-REASON_CAP:]
+        return f"tracker: start-up read failed: {kept}"
     return f"tracker: start-up read failed ({type(error).__name__}); {BOOTSTRAP}"
 
 

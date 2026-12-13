@@ -285,3 +285,16 @@ def test_another_read_failure_keeps_the_bootstrap_remedy() -> None:
     assert GS.read_failure(OSError("disk")) == (
         "tracker: start-up read failed (OSError); run `basicly tracker bootstrap`"
     )
+
+
+def test_a_deep_checkout_keeps_the_missing_setting(tmp_path: Path) -> None:
+    root = tmp_path.joinpath(*["deep-folder-name"] * 14)
+    (root / ".git").mkdir(parents=True)
+    (root / ".basicly-tracker.toml").write_text('prefix = "demo"\n', encoding="utf-8")
+
+    with pytest.raises(ValueError) as raised:
+        GS.place(root)
+    line = GS.read_failure(raised.value)
+
+    assert line.startswith("tracker: start-up read failed: ...")
+    assert line.endswith('set vault, as in vault = "URL"')
