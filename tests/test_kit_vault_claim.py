@@ -174,8 +174,9 @@ def test_a_claim_past_its_deadline_exits_4_and_names_the_share_and_the_claim(
     def refusing(args: list[str], cwd: Path, **options: Any) -> str:
         if "push" in args:
             raise git_runner.GitCommandError("push", 1, "rejected")
-        if args[0] == "fetch":
-            time.sleep(fetch_s)
+        options["timeout"] = git_runner.DEFAULT_TIMEOUT
+        if args[0] == "fetch" and fetch_s > options["timeout"]:
+            raise git_runner.GitTimeoutError("the fetch outlived its timeout")
         return git_runner.run(args, cwd, **options)
 
     reads = itertools.count()
