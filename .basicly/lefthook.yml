@@ -182,7 +182,10 @@ commit-msg:
         PYTHONIOENCODING: utf-8
         BASICLY_HOOK_SPECS: '[{"id": "commit-msg-script", "script": ".basicly/core/hooks/commit-msg.py",
           "stage": "commit-msg", "pass_filenames": true, "always_run": false, "files":
-          "", "manager": "git", "technologies": [], "matcher": ""}, {"id": "tracker-commit-msg-script",
+          "", "manager": "git", "technologies": [], "matcher": ""}, {"id": "internal-info-scan-commit-msg",
+          "script": ".basicly/core/hooks/internal-info-scan.py", "stage": "commit-msg",
+          "pass_filenames": true, "always_run": false, "files": "", "manager": "git",
+          "technologies": [], "matcher": ""}, {"id": "tracker-commit-msg-script",
           "script": ".basicly/core/hooks/tracker-commit-msg.py", "stage": "commit-msg",
           "pass_filenames": true, "always_run": false, "files": "", "manager": "git",
           "technologies": [], "matcher": ""}, {"id": "tracker-claim-script", "script":

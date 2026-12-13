@@ -67,6 +67,7 @@ def test_manifest_lists_every_catalog_hook() -> None:
         "secret-scan",
         "tracker-path-scan",
         "internal-info-scan",
+        "internal-info-scan-commit-msg",
         "kit-boundary",
         "no-comments",
         "git-env-check",
