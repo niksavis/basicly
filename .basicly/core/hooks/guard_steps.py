@@ -40,12 +40,12 @@ def state_file(payload: dict, root: Path | None = None) -> Path | None:
 def load(path: Path) -> dict:
     held: dict = {}
     try:
-        lines = path.read_text(encoding="utf-8").splitlines()
+        lines = path.read_bytes().splitlines()
     except OSError:
         return held
     for line in lines:
         try:
-            delta = json.loads(line)
+            delta = json.loads(line.decode("utf-8"))
         except ValueError:
             continue
         for key, value in delta.items() if isinstance(delta, dict) else ():
@@ -57,7 +57,8 @@ def fold(held: dict, key: str, value: object) -> None:
     if isinstance(value, bool):
         held[key] = held.get(key) is True or value
     elif isinstance(value, int):
-        held[key] = int(held.get(key, 0)) + value
+        prior = held.get(key)
+        held[key] = (prior if type(prior) is int else 0) + value
     elif isinstance(value, list):
         raw = held.get(key)
         found = raw if isinstance(raw, list) else []
@@ -75,7 +76,7 @@ def save(path: Path, delta: dict) -> None:
     ignore = path.parent.parent / ".gitignore"
     if not ignore.exists():
         ignore.write_text("*\n", encoding="utf-8")
-    line = (json.dumps(delta, sort_keys=True) + "\n").encode("utf-8")
+    line = ("\n" + json.dumps(delta, sort_keys=True) + "\n").encode("utf-8")
     handle = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_APPEND, 0o600)
     try:
         os.write(handle, line)

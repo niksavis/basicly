@@ -258,3 +258,16 @@ def test_parallel_hooks_keep_every_recorded_skill(tmp_path: Path) -> None:
 
     held = nudge.load(nudge.state_file({"session_id": "s11"}, tmp_path))
     assert len(nudge.named(held, "skills")) == 400
+
+
+def test_a_damaged_line_loses_only_itself(tmp_path: Path) -> None:
+    path = nudge.state_file({"session_id": "s12"}, tmp_path)
+    path.parent.mkdir(parents=True)
+    path.write_bytes(b'{"skills": ["re\xff\n{"refusals": [1]}\n')
+    nudge.save(path, {"edited": True})
+    nudge.save(path, {"refusals": 1})
+
+    held = nudge.load(path)
+
+    assert held["edited"] is True
+    assert held["refusals"] == 1
