@@ -1,0 +1,1 @@
+- **Confirm accepts real output that names pending.** Kit `confirm` no longer refuses a result as not run when the word sits in a JSON key, a backtick span or a `file:line:` match line. A bare placeholder such as `pending` or `will run after landing` is still refused (basicly-x31rtw1).

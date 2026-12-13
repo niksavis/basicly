@@ -19,7 +19,20 @@ def _check(result: str) -> dict[str, object]:
 
 @pytest.mark.parametrize(
     "result",
-    ["pending the cut; verified after the tag push", "not run yet", "will run after landing"],
+    [
+        "pending the cut; verified after the tag push",
+        "not run yet",
+        "will run after landing",
+        "pending",
+        "Pending.",
+        "not yet",
+        "has not run",
+        "did not run",
+        "to be run in CI",
+        "check pending",
+        '{"bucket": "pending"}',
+        "the share is `queued` and pending",
+    ],
 )
 def test_a_confirm_result_that_says_the_check_has_not_run_is_refused(result: str) -> None:
     fault = evidence.entry_fault(_check(result), KEYS, True)
@@ -27,6 +40,14 @@ def test_a_confirm_result_that_says_the_check_has_not_run_is_refused(result: str
     assert fault is not None and "has not run" in fault
 
 
-@pytest.mark.parametrize("result", ["81 passed, 2 skipped in 4.25s", "tutorial walk: 0 failure(s)"])
+@pytest.mark.parametrize(
+    "result",
+    [
+        "81 passed, 2 skipped in 4.25s",
+        "tutorial walk: 0 failure(s)",
+        '{"fetched": true, "pending": 0, "shared": 1}',
+        "skill.yaml:26: own pending writes are visible and marked `pending` until shared.",
+    ],
+)
 def test_a_confirm_result_with_real_output_is_accepted(result: str) -> None:
     assert evidence.entry_fault(_check(result), KEYS, True) is None
