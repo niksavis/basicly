@@ -6,6 +6,11 @@ to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+This patch release fixes two tracker writes: a link added again after its removal is written again, and a record the engine creates always carries a type.
+
+- **A link added again is written again.** In the tracker kit, `dep` after an `undep` of the same link now writes the link again (basicly-dsnt771).
+- **Engine-created records carry a type.** `basicly tracker write -- create` records the `feature` type when no `--type` is given, and refuses a type outside the declared set (basicly-v40zwlg).
+
 ## v0.74.0 - 2026-12-12
 
 Delta: v0.73.2..v0.74.0
