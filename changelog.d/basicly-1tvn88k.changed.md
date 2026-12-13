@@ -1,0 +1,1 @@
+- **Faster all-projects read.** `basicly tracker list --json --all-projects` folds the vault events once and ranks each project with its own template, instead of refolding every event once per project. The output is the same; on a 4,000-record vault the read went from about 6 s to about 3.7 s (basicly-1tvn88k).
