@@ -6,9 +6,21 @@ to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## v0.74.2 - 2026-12-13
+
+Delta: v0.74.1..v0.74.2
+
 This patch release lets the engine share queued tracker writes.
 
 - **Share queued tracker writes from the engine.** `basicly tracker sync --urgent` shares this clone's queued vault writes, then fetches. It reads the vault from `.basicly-tracker.toml` (basicly-gztrzkb).
+
+### Fixed
+
+- **Share queued tracker writes from the engine.** `basicly tracker sync --urgent` shares this clone's queued vault writes, retrying until `--deadline`, then fetches. It reads the vault from `.basicly-tracker.toml`, so no session needs the kit form with `--vault` (basicly-gztrzkb).
+
+### Platform checks
+
+- macOS passed on the older commit 4039edd87954, not on the release commit 7a5c97fc7032 (<https://github.com/niksavis/basicly/actions/runs/49101639984>)
 
 ## v0.74.1 - 2026-12-13
 

@@ -1,1 +1,0 @@
-- **Share queued tracker writes from the engine.** `basicly tracker sync --urgent` shares this clone's queued vault writes, retrying until `--deadline`, then fetches. It reads the vault from `.basicly-tracker.toml`, so no session needs the kit form with `--vault` (basicly-gztrzkb).
