@@ -6,6 +6,8 @@ to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+This patch release makes the served board answer page reads at once after a vault move or a board write.
+
 ## v0.74.4 - 2026-12-13
 
 Delta: v0.74.3..v0.74.4
