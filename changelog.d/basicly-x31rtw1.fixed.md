@@ -1,1 +1,0 @@
-- **Confirm accepts real output that names pending.** Kit `confirm` no longer refuses a result as not run when the word sits in a JSON key or in a match line that starts with a path and a line number. A placeholder such as `pending`, `will run after landing` or `10:15: not run` is still refused (basicly-x31rtw1).

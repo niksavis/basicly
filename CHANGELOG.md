@@ -6,10 +6,26 @@ to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## v0.74.3 - 2026-12-13
+
+Delta: v0.74.2..v0.74.3
+
 This patch release makes the all-projects tracker read faster and stops confirm from refusing real test output.
 
 - **Faster all-projects read.** `basicly tracker list --json --all-projects` folds the vault events once and ranks each project with its own template. The output is the same, and a 4,000-record vault read went from about 6 s to about 3.7 s (basicly-1tvn88k).
 - **Confirm accepts real output that names pending.** `confirm` ignores JSON keys and search match lines with a path when it looks for a not-run result, so real output that holds the word pending is accepted (basicly-x31rtw1).
+
+### Changed
+
+- **Faster all-projects read.** `basicly tracker list --json --all-projects` folds the vault events once and ranks each project with its own template, instead of refolding every event once per project. The output is the same; on a 4,000-record vault the read went from about 6 s to about 3.7 s (basicly-1tvn88k).
+
+### Fixed
+
+- **Confirm accepts real output that names pending.** Kit `confirm` no longer refuses a result as not run when the word sits in a JSON key or in a match line that starts with a path and a line number. A placeholder such as `pending`, `will run after landing` or `10:15: not run` is still refused (basicly-x31rtw1).
+
+### Platform checks
+
+- macOS passed on the older commit a27071176712, not on the release commit fb23bde57843 (<https://github.com/niksavis/basicly/actions/runs/49109143553>)
 
 ## v0.74.2 - 2026-12-13
 
