@@ -52,7 +52,14 @@ CLAUDE_MANAGER = "claude"
 COPILOT_MANAGER = "copilot"
 CODEX_MANAGER = "codex"
 HOOK_MANAGERS = (GIT_MANAGER, CLAUDE_MANAGER, CODEX_MANAGER, COPILOT_MANAGER)
-GUARD_STAGES = ("pretooluse", "posttooluse", "sessionstart", "userpromptsubmit")
+GUARD_STAGES = (
+    "pretooluse",
+    "posttooluse",
+    "posttoolusefailure",
+    "sessionstart",
+    "userpromptsubmit",
+    "stop",
+)
 CODEX_GUARD_STAGES = ("pretooluse", "sessionstart")
 COPILOT_GUARD_STAGES = ("pretooluse",)
 

@@ -21,7 +21,13 @@ ROOT = Path(__file__).resolve().parent.parent
 HOOKS = ROOT / ".basicly" / "core" / "hooks"
 GUARD = HOOKS / "guard.py"
 NOT_IN_GUARD = frozenset({"headroom-guard"})
-CANNOT_BLOCK = frozenset({"token-redaction", "tier-injection", "tool-usage"})
+CANNOT_BLOCK = frozenset({
+    "token-redaction",
+    "tier-injection",
+    "tool-usage",
+    "step-nudge",
+    "step-record",
+})
 QUOTED_REFUSALS = ('py"te"st', "p\\ytest -q", "left'hook' run", 'g"it" reset --hard')
 
 

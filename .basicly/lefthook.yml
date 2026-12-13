@@ -78,6 +78,9 @@ basicly-claude-pretooluse:
           "dispatch": "guard"}, {"id": "local-test-guard", "script": ".basicly/core/hooks/guard.py",
           "stage": "pretooluse", "pass_filenames": false, "always_run": false, "files":
           "", "manager": "claude", "technologies": [], "matcher": "Bash|PowerShell",
+          "dispatch": "guard"}, {"id": "step-nudge", "script": ".basicly/core/hooks/guard.py",
+          "stage": "pretooluse", "pass_filenames": false, "always_run": false, "files":
+          "", "manager": "claude", "technologies": [], "matcher": "Edit|Write|MultiEdit|NotebookEdit",
           "dispatch": "guard"}, {"id": "headroom-guard", "script": ".basicly/core/hooks/headroom-guard.py",
           "stage": "pretooluse", "pass_filenames": false, "always_run": false, "files":
           "", "manager": "claude", "technologies": [], "matcher": "", "dispatch":
@@ -246,6 +249,60 @@ basicly-claude-posttooluse:
           "guard"}, {"id": "token-redaction", "script": ".basicly/core/hooks/token-redaction.py",
           "stage": "posttooluse", "pass_filenames": false, "always_run": false, "files":
           "", "manager": "claude", "technologies": [], "matcher": "Bash", "dispatch":
+          "guard"}, {"id": "step-record", "script": ".basicly/core/hooks/guard.py",
+          "stage": "posttooluse", "pass_filenames": false, "always_run": false, "files":
+          "", "manager": "claude", "technologies": [], "matcher": "Skill|Agent", "dispatch":
+          "guard"}]'
+        BASICLY_FOLD_COMMAND: '["uvx", "--from", "https://github.com/niksavis/basicly/releases/download/v0.74.6/basicly-0.74.6-py3-none-any.whl",
+          "basicly", "tracker", "fold"]'
+basicly-claude-posttoolusefailure:
+  commands:
+    basicly-dispatch:
+      run: uv run --no-project --no-python-downloads python -X utf8 ".basicly/core/hooks/lefthook-runtime.py"
+        dispatch
+      use_stdin: true
+      env:
+        UV_PYTHON: '>=3.14'
+        PYTHONUTF8: '1'
+        PYTHONIOENCODING: utf-8
+        BASICLY_HOOK_SPECS: '[{"id": "step-failure", "script": ".basicly/core/hooks/guard.py",
+          "stage": "posttoolusefailure", "pass_filenames": false, "always_run": false,
+          "files": "", "manager": "claude", "technologies": [], "matcher": "Bash|PowerShell",
+          "dispatch": "guard"}]'
+        BASICLY_FOLD_COMMAND: '["uvx", "--from", "https://github.com/niksavis/basicly/releases/download/v0.74.6/basicly-0.74.6-py3-none-any.whl",
+          "basicly", "tracker", "fold"]'
+basicly-claude-userpromptsubmit:
+  commands:
+    basicly-dispatch:
+      run: uv run --no-project --no-python-downloads python -X utf8 ".basicly/core/hooks/lefthook-runtime.py"
+        dispatch
+      use_stdin: true
+      env:
+        UV_PYTHON: '>=3.14'
+        PYTHONUTF8: '1'
+        PYTHONIOENCODING: utf-8
+        BASICLY_HOOK_SPECS: '[{"id": "step-prompt", "script": ".basicly/core/hooks/guard.py",
+          "stage": "userpromptsubmit", "pass_filenames": false, "always_run": false,
+          "files": "", "manager": "claude", "technologies": [], "matcher": "*", "dispatch":
+          "guard"}, {"id": "session-brief", "script": ".basicly/core/hooks/session-brief.py",
+          "stage": "userpromptsubmit", "pass_filenames": false, "always_run": false,
+          "files": "", "manager": "claude", "technologies": [], "matcher": "*", "dispatch":
+          "guard"}]'
+        BASICLY_FOLD_COMMAND: '["uvx", "--from", "https://github.com/niksavis/basicly/releases/download/v0.74.6/basicly-0.74.6-py3-none-any.whl",
+          "basicly", "tracker", "fold"]'
+basicly-claude-stop:
+  commands:
+    basicly-dispatch:
+      run: uv run --no-project --no-python-downloads python -X utf8 ".basicly/core/hooks/lefthook-runtime.py"
+        dispatch
+      use_stdin: true
+      env:
+        UV_PYTHON: '>=3.14'
+        PYTHONUTF8: '1'
+        PYTHONIOENCODING: utf-8
+        BASICLY_HOOK_SPECS: '[{"id": "step-stop", "script": ".basicly/core/hooks/guard.py",
+          "stage": "stop", "pass_filenames": false, "always_run": false, "files":
+          "", "manager": "claude", "technologies": [], "matcher": "*", "dispatch":
           "guard"}]'
         BASICLY_FOLD_COMMAND: '["uvx", "--from", "https://github.com/niksavis/basicly/releases/download/v0.74.6/basicly-0.74.6-py3-none-any.whl",
           "basicly", "tracker", "fold"]'
@@ -277,22 +334,6 @@ basicly-claude-sessionstart:
         BASICLY_HOOK_SPECS: '[{"id": "session-start", "script": ".basicly/core/hooks/session-start.py",
           "stage": "sessionstart", "pass_filenames": false, "always_run": false, "files":
           "", "manager": "claude", "technologies": [], "matcher": "*", "dispatch":
-          "guard"}]'
-        BASICLY_FOLD_COMMAND: '["uvx", "--from", "https://github.com/niksavis/basicly/releases/download/v0.74.6/basicly-0.74.6-py3-none-any.whl",
-          "basicly", "tracker", "fold"]'
-basicly-claude-userpromptsubmit:
-  commands:
-    basicly-dispatch:
-      run: uv run --no-project --no-python-downloads python -X utf8 ".basicly/core/hooks/lefthook-runtime.py"
-        dispatch
-      use_stdin: true
-      env:
-        UV_PYTHON: '>=3.14'
-        PYTHONUTF8: '1'
-        PYTHONIOENCODING: utf-8
-        BASICLY_HOOK_SPECS: '[{"id": "session-brief", "script": ".basicly/core/hooks/session-brief.py",
-          "stage": "userpromptsubmit", "pass_filenames": false, "always_run": false,
-          "files": "", "manager": "claude", "technologies": [], "matcher": "*", "dispatch":
           "guard"}]'
         BASICLY_FOLD_COMMAND: '["uvx", "--from", "https://github.com/niksavis/basicly/releases/download/v0.74.6/basicly-0.74.6-py3-none-any.whl",
           "basicly", "tracker", "fold"]'

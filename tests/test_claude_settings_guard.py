@@ -241,6 +241,9 @@ def test_guard_dispatch_marks_exactly_the_checks_guard_runs() -> None:
     assert [
         spec_id for spec_id in marked if not any(spec_id in ids for ids in by_event.values())
     ] == [
+        "step-failure",
+        "step-prompt",
+        "step-stop",
         "session-start",
         "session-brief",
     ]

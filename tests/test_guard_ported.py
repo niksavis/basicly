@@ -154,9 +154,7 @@ def test_session_brief_saves_the_same_through_guard_prompt(tmp_path: Path) -> No
 
 
 @pytest.mark.parametrize("on", [True, False])
-def test_the_prompt_group_is_projected_only_when_session_brief_is_on(
-    tmp_path: Path, on: bool
-) -> None:
+def test_the_prompt_group_runs_session_brief_only_when_it_is_on(tmp_path: Path, on: bool) -> None:
     if on:
         (tmp_path / ".basicly-tracker-settings.json").write_text('{"session_brief": true}')
     specs = enabled_hook_specs(tmp_path, claude_hook_specs(load_hook_specs()))
@@ -166,5 +164,6 @@ def test_the_prompt_group_is_projected_only_when_session_brief_is_on(
     commands = " ".join(
         hook["command"] for group in hooks.get("UserPromptSubmit", []) for hook in group["hooks"]
     )
-    assert ('"$g" claude prompt' in commands) is on
+    assert '"$g" claude prompt' in commands
+    assert ("session-brief" in {spec.id for spec in specs}) is on
     assert "lefthook-runtime.py" not in json.dumps(hooks)

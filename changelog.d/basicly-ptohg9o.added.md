@@ -1,0 +1,1 @@
+- Claude Code hooks now point an agent at the right skill or agent: one-line hints for test-discipline and root-cause, and one Stop block per session that asks for the reviewer agent, validate-as-consumer, and correct or session-finish after a refused or repeated failing command.

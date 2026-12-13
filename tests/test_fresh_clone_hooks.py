@@ -27,6 +27,10 @@ ALLOWED = {
     ],
     "SessionStart": [{"source": "startup"}],
     "UserPromptSubmit": [{"session_id": "s-1", "prompt": "hello"}],
+    "PostToolUseFailure": [
+        {"session_id": "s-1", "tool_name": "Bash", "tool_input": {"command": "false"}}
+    ],
+    "Stop": [{"session_id": "s-1"}],
 }
 
 
