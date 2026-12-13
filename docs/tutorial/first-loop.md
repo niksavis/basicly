@@ -117,7 +117,7 @@ Hooks
 ┃ manager ┃ specs ┃ projection ┃ activation ┃
 ┡━━━━━━━━━╇━━━━━━━╇━━━━━━━━━━━━╇━━━━━━━━━━━━┩
 │ git     │ 20    │ in sync    │ installed  │
-│ claude  │ 15    │ in sync    │ active     │
+│ claude  │ 20    │ in sync    │ active     │
 │ copilot │ 4     │ in sync    │ active     │
 └─────────┴───────┴────────────┴────────────┘
 agent hooks: active on claude, copilot; the git hooks stay the commit-time floor

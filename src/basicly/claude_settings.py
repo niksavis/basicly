@@ -6,6 +6,7 @@ from pathlib import Path, PurePosixPath
 from typing import TYPE_CHECKING
 
 from . import hook_python
+from .hook_events import AGENT_HOOK_EVENTS, GUARD_EVENTS
 from .lefthook_config import GUARD_DISPATCH, GUARD_PROJECT_DISPATCH
 from .projection import atomic_write_text
 
@@ -37,18 +38,6 @@ RUNTIME_SCRIPT = "lefthook-runtime.py"
 GUARD_SCRIPT = "guard.py"
 GUARD_MATCHER = "Bash|PowerShell|Edit|Write|MultiEdit|NotebookEdit|Read|Grep|Agent"
 DEFAULT_WRITE_MATCHER = "Edit|Write|NotebookEdit"
-AGENT_HOOK_EVENTS = {
-    "pretooluse": "PreToolUse",
-    "posttooluse": "PostToolUse",
-    "sessionstart": "SessionStart",
-    "userpromptsubmit": "UserPromptSubmit",
-}
-GUARD_EVENTS = {
-    "pretooluse": "pre",
-    "posttooluse": "post",
-    "sessionstart": "start",
-    "userpromptsubmit": "prompt",
-}
 
 
 def _load_settings(path: Path) -> dict:

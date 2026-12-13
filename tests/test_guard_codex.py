@@ -62,6 +62,7 @@ def test_codex_table_maps_write_tools_to_apply_patch_and_drops_tools_codex_lacks
         check.check_id
         for check in guard.PRE_CHECKS
         if {"Bash", "Edit", "Write", "NotebookEdit"} & set(check.tools)
+        and check.check_id not in guard.CLAUDE_ONLY
     }
 
 

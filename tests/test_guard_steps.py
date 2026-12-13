@@ -1,0 +1,242 @@
+from __future__ import annotations
+
+import importlib.util
+import json
+import sys
+import time
+from pathlib import Path
+from typing import Any
+
+import pytest
+
+HOOKS = Path(__file__).resolve().parents[1] / ".basicly" / "core" / "hooks"
+
+
+def _load(name: str, file: str) -> Any:
+    sys.path.insert(0, str(HOOKS))
+    spec = importlib.util.spec_from_file_location(name, HOOKS / file)
+    assert spec is not None and spec.loader is not None
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+nudge = _load("guard_steps", "guard_steps.py")
+stops = _load("guard_stop_under_test", "guard_stop.py")
+
+
+def _edit(path: str, session: str = "s1") -> dict:
+    return {"session_id": session, "tool_name": "Edit", "tool_input": {"file_path": path}}
+
+
+def _context(outcome: Any) -> str:
+    assert outcome is not None
+    assert outcome.code == 0
+    reply = json.loads(outcome.out)["hookSpecificOutput"]
+    assert "permissionDecision" not in reply
+    return reply["additionalContext"]
+
+
+def test_the_first_test_edit_names_test_discipline_once(tmp_path: Path) -> None:
+    first = _context(nudge.before_write(_edit("tests/test_x.py"), tmp_path))
+
+    assert "test-discipline" in first
+    assert len(first.splitlines()) == 1
+    assert nudge.before_write(_edit("tests/test_y.py"), tmp_path) is None
+
+
+def test_a_loaded_skill_silences_its_nudge(tmp_path: Path) -> None:
+    skill = {"session_id": "s1", "tool_name": "Skill", "tool_input": {"skill": "test-discipline"}}
+    nudge.after_tool(skill, tmp_path)
+
+    assert nudge.before_write(_edit("src/a_test.py"), tmp_path) is None
+
+
+def test_a_bug_prompt_names_root_cause_before_the_first_code_edit(tmp_path: Path) -> None:
+    prompt = {"session_id": "s1", "prompt": "Title\nType: bug\nContext: it fails"}
+
+    assert "root-cause" in _context(nudge.on_prompt(prompt, tmp_path))
+    assert nudge.on_prompt(prompt, tmp_path) is None
+    assert nudge.before_write(_edit("src/app.py"), tmp_path) is None
+
+
+def test_a_steps_to_reproduce_section_marks_a_bug_session(tmp_path: Path) -> None:
+    held = nudge.state_file({"session_id": "s2"}, tmp_path)
+    nudge.save(held, {"bug": True})
+
+    assert "root-cause" in _context(nudge.before_write(_edit("src/app.py", "s2"), tmp_path))
+    assert "root-cause" in _context(
+        nudge.on_prompt({"session_id": "s7", "prompt": "## Steps to Reproduce\n1. run"}, tmp_path)
+    )
+
+
+def test_a_feature_session_gets_no_code_nudge(tmp_path: Path) -> None:
+    nudge.on_prompt({"session_id": "s3", "prompt": "Add a flag. Type: feature"}, tmp_path)
+
+    assert nudge.before_write(_edit("src/app.py", "s3"), tmp_path) is None
+
+
+def test_agents_skills_and_refusals_are_recorded_per_session(tmp_path: Path) -> None:
+    agent = {"session_id": "s4", "tool_name": "Agent", "tool_input": {"subagent_type": "reviewer"}}
+    skill = {"session_id": "s4", "tool_name": "Skill", "tool_input": {"skill": "plugin:root-cause"}}
+    nudge.after_tool(agent, tmp_path)
+    nudge.after_tool(skill, tmp_path)
+    nudge.note_refusal({"session_id": "s4"}, tmp_path)
+
+    held = nudge.load(nudge.state_file({"session_id": "s4"}, tmp_path))
+    assert held["agents"] == ["reviewer"]
+    assert nudge.named(held, "skills") == {"root-cause"}
+    assert held["refusals"] == 1
+    assert nudge.load(nudge.state_file({"session_id": "s5"}, tmp_path)) == {}
+
+
+@pytest.mark.parametrize("session", ["", "../escape", "a/b", None, "x" * 200])
+def test_an_unsafe_session_id_writes_nothing(tmp_path: Path, session: object) -> None:
+    payload = {
+        "session_id": session,
+        "tool_name": "Edit",
+        "tool_input": {"file_path": "tests/t.py"},
+    }
+
+    assert nudge.before_write(payload, tmp_path) is None
+    assert not (tmp_path / ".basicly").exists()
+
+
+def test_the_guard_passes_the_nudge_without_a_decision(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(nudge, "HOOKS_DIR", tmp_path / ".basicly" / "core" / "hooks")
+    monkeypatch.setitem(sys.modules, "guard_steps", nudge)
+    guard = _load("guard_with_step_nudge", "guard.py")
+    payload = {
+        "session_id": "s6",
+        "cwd": str(tmp_path),
+        "tool_name": "Write",
+        "tool_input": {"file_path": str(tmp_path / "tests" / "test_new.py"), "content": "x"},
+    }
+
+    outcome = guard.evaluate(guard.PRE_CHECKS, payload)
+
+    assert outcome.code == 0
+    assert (tmp_path / ".basicly" / "usage" / "steps" / "s6.json").is_file()
+    assert "test-discipline" in json.loads(outcome.out)["hookSpecificOutput"]["additionalContext"]
+    assert "step-nudge" not in [check.check_id for check in guard.CODEX_PRE_CHECKS]
+    assert "step-nudge" not in [check.check_id for check in guard.COPILOT_PRE_CHECKS]
+
+
+def _stop(session: str = "s1", **extra: object) -> dict:
+    return {"session_id": session, **extra}
+
+
+def _reason(outcome: Any) -> str:
+    assert outcome is not None
+    assert outcome.code == 0
+    reply = json.loads(outcome.out)
+    assert reply["decision"] == "block"
+    assert len(reply["reason"].splitlines()) == 1
+    return reply["reason"]
+
+
+def test_a_session_that_edited_is_blocked_once_until_review_and_validation(tmp_path: Path) -> None:
+    nudge.before_write(_edit("src/app.py"), tmp_path)
+
+    reason = _reason(stops.on_stop(_stop(), tmp_path))
+
+    assert "reviewer" in reason
+    assert "validate-as-consumer" in reason
+    assert "root-cause" not in reason
+    assert stops.on_stop(_stop(), tmp_path) is None
+
+
+def test_a_continued_stop_is_never_blocked(tmp_path: Path) -> None:
+    nudge.before_write(_edit("src/app.py"), tmp_path)
+
+    assert stops.on_stop(_stop(stop_hook_active=True), tmp_path) is None
+
+
+def test_a_session_that_did_every_step_stops_freely(tmp_path: Path) -> None:
+    nudge.on_prompt({"session_id": "s1", "prompt": "Type: bug"}, tmp_path)
+    nudge.before_write(_edit("src/app.py"), tmp_path)
+    for tool, field, value in (
+        ("Agent", "subagent_type", "reviewer"),
+        ("Skill", "skill", "validate-as-consumer"),
+        ("Skill", "skill", "root-cause"),
+    ):
+        nudge.after_tool(
+            {"session_id": "s1", "tool_name": tool, "tool_input": {field: value}}, tmp_path
+        )
+
+    assert stops.on_stop(_stop(), tmp_path) is None
+
+
+def test_a_read_only_session_stops_freely(tmp_path: Path) -> None:
+    assert stops.on_stop(_stop(), tmp_path) is None
+
+
+def test_a_bug_session_without_root_cause_is_told_to_load_it(tmp_path: Path) -> None:
+    nudge.on_prompt({"session_id": "s1", "prompt": "## Steps to Reproduce"}, tmp_path)
+
+    assert "root-cause" in _reason(stops.on_stop(_stop(), tmp_path))
+
+
+def test_a_command_that_failed_twice_names_correct_or_session_finish(tmp_path: Path) -> None:
+    failed = {
+        "session_id": "s1",
+        "tool_name": "Bash",
+        "tool_input": {"command": "uv run  pytest x"},
+    }
+    stops.on_failure(failed, tmp_path)
+    stops.on_failure({**failed, "tool_input": {"command": "uv run pytest x"}}, tmp_path)
+
+    assert "correct or session-finish" in _reason(stops.on_stop(_stop(), tmp_path))
+    stored = (tmp_path / ".basicly" / "usage" / "steps" / "s1.json").read_text(encoding="utf-8")
+    assert "pytest" not in stored
+
+
+def test_one_failure_alone_asks_for_nothing(tmp_path: Path) -> None:
+    failed = {"session_id": "s1", "tool_name": "Bash", "tool_input": {"command": "false"}}
+    stops.on_failure(failed, tmp_path)
+
+    assert stops.on_stop(_stop(), tmp_path) is None
+
+
+def test_a_hook_refusal_names_correct_or_session_finish(tmp_path: Path) -> None:
+    nudge.note_refusal({"session_id": "s1"}, tmp_path)
+
+    assert "correct or session-finish" in _reason(stops.on_stop(_stop(), tmp_path))
+
+
+def test_an_edit_another_check_refused_is_not_recorded(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(nudge, "HOOKS_DIR", tmp_path / ".basicly" / "core" / "hooks")
+    monkeypatch.setitem(sys.modules, "guard_steps", nudge)
+    guard = _load("guard_with_a_refusal", "guard.py")
+    refuse = guard.Check("refuse-all", ("Write",), lambda _: guard.Outcome(2, "", "no\n"))
+    payload = {
+        "session_id": "s8",
+        "tool_name": "Write",
+        "tool_input": {"file_path": str(tmp_path / "tests" / "test_new.py"), "content": "x"},
+    }
+
+    outcome = guard.evaluate((refuse, *guard.PRE_CHECKS), payload)
+
+    assert outcome.code == 2
+    assert not (tmp_path / ".basicly" / "usage" / "steps" / "s8.json").exists()
+
+
+def test_a_rewritten_state_does_not_allow_a_second_stop_block(tmp_path: Path) -> None:
+    path = nudge.state_file({"session_id": "s9"}, tmp_path)
+    nudge.save(path, {"edited": True})
+    assert stops.on_stop(_stop("s9"), tmp_path) is not None
+
+    nudge.save(path, {"edited": True})
+
+    assert stops.on_stop(_stop("s9"), tmp_path) is None
+
+
+def test_a_long_blank_prompt_is_read_in_linear_time(tmp_path: Path) -> None:
+    started = time.monotonic()
+
+    assert nudge.on_prompt({"session_id": "s10", "prompt": " \n" * 40000 + "x"}, tmp_path) is None
+    assert time.monotonic() - started < 1.0

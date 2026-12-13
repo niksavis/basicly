@@ -242,9 +242,9 @@ def test_the_pairing_rule_would_catch_an_unconsumed_stage() -> None:
     specs = load_hook_specs()
     consumed = {spec.stage for spec in specs if spec.manager == "claude"}
 
-    widened = {**claude_settings.AGENT_HOOK_EVENTS, "stop": "Stop"}
+    widened = {**claude_settings.AGENT_HOOK_EVENTS, "subagentstop": "SubagentStop"}
 
-    assert sorted(set(widened) - consumed) == ["stop"]
+    assert sorted(set(widened) - consumed) == ["subagentstop"]
 
 
 def _as_the_host_would_run(settings: dict, event: str, tool: str) -> list[str]:
