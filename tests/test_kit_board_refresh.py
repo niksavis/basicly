@@ -1,31 +1,20 @@
 from __future__ import annotations
 
-import importlib.util
 import json
-import sys
 import threading
 from collections.abc import Iterator
 from pathlib import Path
-from typing import Any
 
 import pytest
 
 from tests.kit_board_client import Client
+from tests.kit_modules import load
 
 KIT_DIR = Path(__file__).parent.parent / ".basicly" / "core" / "kit" / "board"
 TRIGGER = "When the vault moves, I want the board to answer at once, so I can keep reading."
 
 
-def _load(path: Path, name: str) -> Any:
-    spec = importlib.util.spec_from_file_location(name, path)
-    assert spec and spec.loader
-    module = importlib.util.module_from_spec(spec)
-    sys.modules[name] = module
-    spec.loader.exec_module(module)
-    return module
-
-
-server = _load(KIT_DIR / "server.py", "basicly_tracker_kit_server")
+server = load(KIT_DIR / "server.py", "basicly_tracker_kit_server")
 refresh = server.refresh
 cli = server.tracker_cli()
 
