@@ -1,0 +1,1 @@
+- **The served board answers page reads at once after a vault move.** `basicly tracker serve` builds each view in a background thread, fetches every 25 s and serves the page reads from the last built view, so a head move or a board write no longer makes a read wait for a rebuild (basicly-r6k9x0s).

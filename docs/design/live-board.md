@@ -139,7 +139,7 @@ Board JSON stays: it is the read model for levels 0 and 1, and steerly reads its
 | D4 product anchors | the Orchestrator rewrites the goal record lines as `- REPO: GOAL (anchor: ID)`, gated by `align.py` |
 | D5 bet status | status and resolution of benchmark record dev-tuirfi, with the resolution values supported and refuted |
 | D6 session truth | orch session files through `orch_state/store.sessions`, then vault claims |
-| D7 ranking | blocked from edges and lazy ready; the per-project ranking loop is fixed in slice 1 |
+| D7 ranking | blocked from edges; ready is computed once per built view, never on a page read; the per-project ranking loop is fixed in slice 1 |
 | D8 privacy | field allowlist plus `redact_committed`, pinned by a test |
 | D9 age limits | board constants: 2 x `FRESH_S` for data, 2 hours for a working record |
 | D10 other trackers | principal, 2026-12-13 11:53 UTC: no connector except our own tracker for now; nothing for beads_rust, beads, Jira or beans, and no reading of their data |
@@ -149,7 +149,7 @@ Board JSON stays: it is the read model for levels 0 and 1, and steerly reads its
 Each slice is one record and one pull request. The order was re-cut on 2026-12-13 after the measurements above: the cold cost is the view rebuild and the uncached all-projects read, not the page.
 
 1. **Rank all projects in one fold.** The all-projects read folds once and ranks each project with its own template. Demo: the old and new reads print the same records and ready flags on one vault head, and the new one is faster (measured 6.1 s to 3.7 s mean, 3 runs each).
-2. **Serve fetches and rebuilds on a timer; reads never wait.** The view rebuild moves off the request path. Demo: after `sync --urgent` on a second clone, `/api/v1/version` changes within 35 s and answers under 0.2 s; with the network down, reads still answer and carry `fetched_at`.
+2. **Serve fetches and rebuilds on a timer; reads never wait.** A thread in the serve process fetches every 25 s, rebuilds the view when the clone moved and stores the answers of the page reads; a board write rebuilds before it answers. Demo: after `sync --urgent` on a second clone, the served record shows the change within 35 s; with the network down, reads answer from the last built view. Measured on 2026-12-13 with the page load (`/version` every 2 s, the 8 page reads in parallel every 15 s and on each version change, a board write each 60 s), 240 s per run, 3 runs: no read over 1 s (maximum 0.49, 0.46 and 0.40 s); before, on the same load, the maximum was 18.5 s. An engine-owned child process was not built: the thread met the target, works without the engine and keeps the engine redaction in the same process. A child process that built the view without stored answers still gave reads up to 2.4 s.
 3. **`serve --all-projects`.** Demo: `curl -s 127.0.0.1:8766/api/v1/records/handily-fwkt` answers 200.
 4. **Provider with levels 0 to 2 and the factory route.** Needs D1 and D4. Demo: `curl -s 127.0.0.1:8766/api/v1/factory | jq '.products|length'` prints the product count.
 5. **Session and CI `live` key, token and data-age check.** Demo: the three fixtures exit 1, 0 and 1.
