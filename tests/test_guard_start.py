@@ -266,3 +266,35 @@ def test_with_no_engine_the_printed_claim_command_claims_the_task(tmp_path: Path
     assert words[:2] == ["python3", ".basicly/core/kit/tracker/cli.py"]
     assert json.loads(run(sys.executable, *words[1:]))["record"] == record
     assert f"commit subject: type(scope): subject ({record})" in shown
+
+
+def test_a_config_without_a_vault_names_the_missing_setting(
+    repo: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    (repo / ".basicly-tracker.toml").write_text('prefix = "demo"\n', encoding="utf-8")
+
+    assert GS.start({"cwd": str(repo)}) == 0
+    shown = capsys.readouterr().out.splitlines()
+
+    assert shown[0].startswith("tracker: start-up read failed: ")
+    assert shown[0].endswith('set vault, as in vault = "URL"')
+    assert "ConfigError" not in shown[0]
+
+
+def test_another_read_failure_keeps_the_bootstrap_remedy() -> None:
+    assert GS.read_failure(OSError("disk")) == (
+        "tracker: start-up read failed (OSError); run `basicly tracker bootstrap`"
+    )
+
+
+def test_a_deep_checkout_keeps_the_missing_setting(tmp_path: Path) -> None:
+    root = tmp_path.joinpath(*["deep-folder-name"] * 14)
+    (root / ".git").mkdir(parents=True)
+    (root / ".basicly-tracker.toml").write_text('prefix = "demo"\n', encoding="utf-8")
+
+    with pytest.raises(ValueError) as raised:
+        GS.place(root)
+    line = GS.read_failure(raised.value)
+
+    assert line.startswith("tracker: start-up read failed: ...")
+    assert line.endswith('set vault, as in vault = "URL"')
