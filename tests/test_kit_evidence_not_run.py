@@ -32,6 +32,12 @@ def _check(result: str) -> dict[str, object]:
         "check pending",
         '{"bucket": "pending"}',
         "the share is `queued` and pending",
+        "`pending`",
+        "Result: `not run`",
+        "`will run after landing`",
+        "10:15: not run",
+        "Status:2: not run",
+        '{"pending":}',
     ],
 )
 def test_a_confirm_result_that_says_the_check_has_not_run_is_refused(result: str) -> None:
@@ -46,7 +52,7 @@ def test_a_confirm_result_that_says_the_check_has_not_run_is_refused(result: str
         "81 passed, 2 skipped in 4.25s",
         "tutorial walk: 0 failure(s)",
         '{"fetched": true, "pending": 0, "shared": 1}',
-        "skill.yaml:26: own pending writes are visible and marked `pending` until shared.",
+        "skills/work-tracker/skill.yaml:26:  own pending writes stay marked pending until shared",
     ],
 )
 def test_a_confirm_result_with_real_output_is_accepted(result: str) -> None:

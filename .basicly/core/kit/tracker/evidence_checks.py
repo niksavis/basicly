@@ -35,10 +35,8 @@ _NOT_RUN = re.compile(
     r"will\s+(?:be\s+)?run|to\s+be\s+run|verified\s+after)\b",
     re.IGNORECASE,
 )
-_OUTPUT_SPANS = re.compile(
-    r'"[^"\n]*"\s*:|`[^`\n]*`|^[^\s:]+:\d+(?::\d+)?:.*$',
-    re.MULTILINE,
-)
+_JSON_KEY = re.compile(r'"[^"\n]*"\s*:')
+_MATCH_LINE = re.compile(r"^[^\s:]*[./][^\s:]*:\d+(?::\d+)?:.*$", re.MULTILINE)
 
 
 def filled_text(value: object) -> bool:
@@ -51,7 +49,10 @@ def filled_text(value: object) -> bool:
 
 
 def says_not_run(result: object) -> bool:
-    return bool(_NOT_RUN.search(_OUTPUT_SPANS.sub(" ", str(result))))
+    text = str(result)
+    if not _MATCH_LINE.search(text) and not re.search(r"[^\W_]", _JSON_KEY.sub(" ", text)):
+        return True
+    return bool(_NOT_RUN.search(_JSON_KEY.sub(" ", _MATCH_LINE.sub(" ", text))))
 
 
 def criterion_key(text: object) -> str:
