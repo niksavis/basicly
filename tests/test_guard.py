@@ -207,8 +207,13 @@ def test_parity_of_a_payload_two_checks_refuse() -> None:
 def test_parity_of_local_test_over_one_named_file(command: str) -> None:
     rules = importlib.import_module("guard_tests")
     cwd = rules.lt_directory(command, ROOT)
+    changed = rules.remembered(lambda: rules.lt_changed_files(cwd))
     found = rules.lt_refusal(
-        command, lambda: rules.lt_changed_files(cwd), lambda: rules.lt_planned_files(cwd)
+        command,
+        changed,
+        lambda: rules.lt_planned_files(cwd),
+        lambda path: rules.module_test(cwd, path, changed() or frozenset()),
+        lambda path: (cwd / path).is_file(),
     )
 
     done = _run([str(GUARD), "claude", "pre"], _bash(command))
