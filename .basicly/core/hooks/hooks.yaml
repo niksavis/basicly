@@ -113,7 +113,7 @@ hooks:
   # suppresses publishes them itself, into this repo and into every consumer that
   # installs the catalog. Inert until configured.
   - id: internal-info-scan
-    description: "Block a commit that stages an internal-only identifier (basicly-0n3d)."
+    description: "Block a commit that stages a private fact, from the shipped phrases, or an internal-only identifier (basicly-0n3d, basicly-c5a0tde)."
     script: internal-info-scan.py
     stage: pre-commit
     always_run: true
@@ -150,6 +150,11 @@ hooks:
   - id: commit-msg-script
     description: "Validate conventional commit message format."
     script: commit-msg.py
+    stage: commit-msg
+    pass_filenames: true
+  - id: internal-info-scan-commit-msg
+    description: "Block a commit message that holds a private fact or an internal-only identifier (basicly-c5a0tde)."
+    script: internal-info-scan.py
     stage: commit-msg
     pass_filenames: true
   - id: tracker-commit-msg-script

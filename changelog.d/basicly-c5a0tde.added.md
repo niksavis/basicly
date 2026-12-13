@@ -1,0 +1,1 @@
+- **The commit scan refuses private facts with no setup.** `internal-info-scan` now ships a phrase list for wording that says which employer or company pays for a tool, checks commit messages as well as staged lines, and finds the local `[[privacy.denied]]` list of the main checkout from a lane. The reviewer agent gains a `privacy` lens (basicly-c5a0tde).
