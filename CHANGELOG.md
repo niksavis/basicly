@@ -6,6 +6,8 @@ to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+This patch release refuses private facts in commits with no setup and admits the committer on a root LICENSE copyright line.
+
 ## v0.74.5 - 2026-12-13
 
 Delta: v0.74.4..v0.74.5
