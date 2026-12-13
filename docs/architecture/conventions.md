@@ -220,7 +220,6 @@ vendor sources read on 2026-12-05, how Claude Code, Codex and Copilot run hooks 
 instruction and skill files.
 
 The ongoing harness redesign keeps its bounded evidence in
-[harness-activity-board.md](../design/harness-activity-board.md),
 [harness-baseline-trials.md](../design/harness-baseline-trials.md),
 [harness-context-delivery.md](../design/harness-context-delivery.md),
 [harness-guidance.md](../design/harness-guidance.md),
@@ -239,6 +238,8 @@ The [capability file](../design/capability-file.md) design states the file a rep
 so that skills draw Mermaid diagrams only where they render.
 The [orphan sort of 2026-12-12](../design/orphan-sort-2026-12-12.md) lists the record ids that
 the sort linked under an anchor epic or deferred, with the counts and the orphan check.
+The [live board](../design/live-board.md) design states how the served board shows the goal,
+the products, the record tree and one record in real time, and its tracker connector interface.
 
 The [value pilot](../research/harness-value-pilot.md) and its JSON record the measured comparison.
 They leave monetary cost and broader reliability unresolved.
