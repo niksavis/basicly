@@ -88,3 +88,32 @@ def test_a_snapshot_state_holding_only_the_holder_passes() -> None:
 
     assert guard.name_findings([(snapshot, state)], "Dana Doe", "Dana Doe") == []
     assert guard.name_findings([(snapshot, leaked)], "Dana Doe", "Dana Doe") == [snapshot]
+
+
+def test_a_root_licence_copyright_line_may_name_the_committer() -> None:
+    lines = [
+        ("LICENSE", "Copyright (c) 2026 Dana Doe"),
+        ("LICENSE.md", "Copyright (c) 2024-2026 Dana Doe.\r"),
+        ("COPYING", "Copyright (c) 2026 dd"),
+    ]
+
+    assert guard.name_findings(lines, "Dana Doe", "dd") == []
+
+
+def test_the_name_outside_the_root_licence_copyright_line_is_found() -> None:
+    lines = [
+        ("LICENSE", "Maintained by Dana Doe"),
+        ("LICENSE.txt", "Copyright (c) 2026 Dana Doe and contributors"),
+        ("README.md", "Copyright (c) 2026 Dana Doe"),
+        ("docs/LICENSE", "Copyright (c) 2026 Dana Doe"),
+        ("COPYING", "copyright (c) 2026 Dana Doe"),
+        ("LICENSE.md", "Copyright (c) 2026 dana doe <dana@example.invalid>"),
+    ]
+
+    assert guard.name_findings(lines, "Dana Doe", "Dana Doe") == [
+        "COPYING",
+        "LICENSE",
+        "LICENSE.txt",
+        "README.md",
+        "docs/LICENSE",
+    ]
