@@ -1,1 +1,0 @@
-- **A link added again is written again.** In the tracker kit, `dep` after an `undep` of the same link wrote no event and left the link missing. A link and its retraction now get a fresh event generation, like a status or a field, so `dep`, `undep`, `dep` holds the link again (basicly-dsnt771).

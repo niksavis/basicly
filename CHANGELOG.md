@@ -6,10 +6,24 @@ to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## v0.74.1 - 2026-12-13
+
+Delta: v0.74.0..v0.74.1
+
 This patch release fixes two tracker writes: a link added again after its removal is written again, and a record the engine creates always carries a type.
 
 - **A link added again is written again.** In the tracker kit, `dep` after an `undep` of the same link now writes the link again (basicly-dsnt771).
 - **Engine-created records carry a type.** `basicly tracker write -- create` records the `feature` type when no `--type` is given, and refuses a type outside the declared set (basicly-v40zwlg).
+
+### Fixed
+
+- **A link added again is written again.** In the tracker kit, `dep` after an `undep` of the same link wrote no event and left the link missing. A link and its retraction now get a fresh event generation, like a status or a field, so `dep`, `undep`, `dep` holds the link again (basicly-dsnt771).
+
+- **Engine-created records carry a type.** `basicly tracker write -- create`, with or without `--parent`, records `issue_type` `feature` when no `--type` is given, so it owes the same review as before, and refuses a type outside the declared set with the list of types. Records the engine creates no longer slip past the parent-type rule untyped (basicly-v40zwlg).
+
+### Platform checks
+
+- macOS passed on the older commit 8b91f8bd8024, not on the release commit ebb9cc22eb47 (<https://github.com/niksavis/basicly/actions/runs/49017029954>)
 
 ## v0.74.0 - 2026-12-12
 
