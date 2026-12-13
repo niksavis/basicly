@@ -6,6 +6,11 @@ to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+This patch release makes the all-projects tracker read faster and stops confirm from refusing real test output.
+
+- **Faster all-projects read.** `basicly tracker list --json --all-projects` folds the vault events once and ranks each project with its own template. The output is the same, and a 4,000-record vault read went from about 6 s to about 3.7 s (basicly-1tvn88k).
+- **Confirm accepts real output that names pending.** `confirm` ignores JSON keys and search match lines with a path when it looks for a not-run result, so real output that holds the word pending is accepted (basicly-x31rtw1).
+
 ## v0.74.2 - 2026-12-13
 
 Delta: v0.74.1..v0.74.2
