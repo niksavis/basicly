@@ -8,7 +8,7 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from guard_related import Planned, Related, judged
+from guard_related import Planned, Present, Related, judged
 from guard_shell import segment_tokens, split_pipeline_segments, strip_heredocs
 
 ALLOWED = (
@@ -89,6 +89,7 @@ def _pytest(
     changed: frozenset[str] | None,
     planned: Planned | None = None,
     related: Related | None = None,
+    present: Present | None = None,
 ) -> str | None:
     paths = [path.removeprefix("./") for path in _paths(args)]
     if not paths:
@@ -102,7 +103,7 @@ def _pytest(
             count = len(set(paths))
             return f"pytest over {count} test files, {len(unchanged)} unchanged, is a test set"
         return None
-    return judged(paths, unchanged, planned, related)
+    return judged(paths, unchanged, planned, related, present)
 
 
 def _npm(tokens: list[str]) -> str | None:
@@ -130,13 +131,14 @@ def segment_refusal(
     changed: frozenset[str] | None,
     planned: Planned | None = None,
     related: Related | None = None,
+    present: Present | None = None,
 ) -> str | None:
     tokens = _strip(tokens)
     if not tokens:
         return None
     head = Path(tokens[0]).name
     if head in {"pytest", "py.test"}:
-        return _pytest(tokens[1:], changed, planned, related)
+        return _pytest(tokens[1:], changed, planned, related, present)
     if head in _NPM:
         return _npm(tokens)
     if head == "basicly":
@@ -149,9 +151,10 @@ def refusal(
     changed: frozenset[str] | None = None,
     planned: Planned | None = None,
     related: Related | None = None,
+    present: Present | None = None,
 ) -> str | None:
     for segment in split_pipeline_segments(strip_heredocs(command)):
-        found = segment_refusal(segment_tokens(segment), changed, planned, related)
+        found = segment_refusal(segment_tokens(segment), changed, planned, related, present)
         if found:
             return f"{found}: {segment.strip()!r}"
     return None

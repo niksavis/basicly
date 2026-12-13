@@ -332,3 +332,22 @@ def test_more_than_five_tests_of_changed_modules_in_one_run_are_refused() -> Non
     refused = str(rule.refusal("uv run pytest " + " ".join(files), frozenset(), None, related))
     assert "at most 5" in refused
     assert rule.refusal("uv run pytest " + " ".join(files[:5]), frozenset(), None, related) is None
+
+
+def test_a_missing_test_file_is_refused_before_the_planned_files_are_read() -> None:
+    rule = _rule()
+    asked: list[bool] = []
+
+    def planned() -> frozenset[str]:
+        asked.append(True)
+        return frozenset({"tests/test_gone.py"})
+
+    def present(path: str) -> bool:
+        return path != "tests/test_gone.py"
+
+    refused = rule.refusal(
+        "uv run pytest tests/test_gone.py -q", frozenset(), planned, None, present
+    )
+
+    assert "missing test file tests/test_gone.py" in str(refused)
+    assert asked == []
