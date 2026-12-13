@@ -1,0 +1,1 @@
+- `tracker review` now names an angle-bracket word in a criterion and says to put it in backticks, in place of the misleading 'has no criterion text'.
