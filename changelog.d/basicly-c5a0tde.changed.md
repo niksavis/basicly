@@ -1,0 +1,1 @@
+- **AGENTS.md gains a rule against private facts about a person.** The Never list now forbids writing who employs someone, their clients, which account, plan or company pays for a tool, or any personal detail, and asks to name a tool by its vendor only (basicly-c5a0tde).

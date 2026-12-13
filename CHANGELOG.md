@@ -6,6 +6,8 @@ to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+This patch release points Claude Code sessions at the right skill and agent with one-line hints and one end-of-session check, adds a rule against writing private facts about a person, and makes two refusals name their fix.
+
 ## v0.74.6 - 2026-12-13
 
 Delta: v0.74.5..v0.74.6
