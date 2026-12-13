@@ -6,6 +6,24 @@ to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## v0.74.6 - 2026-12-13
+
+Delta: v0.74.5..v0.74.6
+
+This patch release refuses private facts in commits with no setup and admits the committer on a root LICENSE copyright line.
+
+### Added
+
+- **The commit scan refuses private facts with no setup.** `internal-info-scan` now ships a phrase list for wording that says which employer or company pays for a tool, checks commit messages as well as staged lines, and finds the local `[[privacy.denied]]` list of the main checkout from a lane. The reviewer agent gains a `privacy` lens (basicly-c5a0tde).
+
+### Fixed
+
+- **identity-guard admits the committer on a root LICENSE copyright line.** A line `Copyright (c) YEAR NAME` in a root `LICENSE`, `LICENSE.md`, `LICENSE.txt` or `COPYING` may name your git user.name or basicly.holder; the name anywhere else stays refused (basicly-jc4plzs).
+
+### Platform checks
+
+- macOS passed on the older commit 7a82612d385b, not on the release commit 790c1b80a3da (<https://github.com/niksavis/basicly/actions/runs/49143518759>)
+
 ## v0.74.5 - 2026-12-13
 
 Delta: v0.74.4..v0.74.5
