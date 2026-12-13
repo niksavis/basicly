@@ -272,6 +272,7 @@ def test_a_held_open_record_plans_its_checks_after_its_lane_merged(tmp_path: Pat
 
 def test_the_test_file_of_a_changed_module_passes_by_name_or_import(tmp_path: Path) -> None:
     rule = _rule()
+    related_rule = importlib.import_module("guard_related")
     tests = tmp_path / "tests"
     tests.mkdir()
     (tests / "test_kit_scheduler.py").write_text("x = 1\n", encoding="utf-8")
@@ -280,7 +281,7 @@ def test_the_test_file_of_a_changed_module_passes_by_name_or_import(tmp_path: Pa
     changed = frozenset({"src/basicly/scheduler.py"})
 
     def related(path: str) -> bool:
-        return bool(rule.module_test(tmp_path, path, changed))
+        return bool(related_rule.module_test(tmp_path, path, changed))
 
     assert related("tests/test_kit_scheduler.py")
     assert related("tests/test_board.py")
@@ -305,3 +306,29 @@ def test_several_files_pass_when_each_is_changed_planned_or_of_a_changed_module(
     assert rule.refusal(command, changed, planned, related) is None
     assert "1 of them unchanged" in str(rule.refusal(command, changed, planned))
     assert rule.refusal("uv run pytest -q", changed, planned, related) is not None
+
+
+def test_a_quoted_name_a_short_stem_or_a_generic_stem_relates_no_test(tmp_path: Path) -> None:
+    _rule()
+    related_rule = importlib.import_module("guard_related")
+    tests = tmp_path / "tests"
+    tests.mkdir()
+    (tests / "test_loader.py").write_text('load("scheduler.py")\n', encoding="utf-8")
+    (tests / "test_cli.py").write_text("from basicly import cli\n", encoding="utf-8")
+    (tests / "test_ids.py").write_text("import ids\n", encoding="utf-8")
+    changed = frozenset({"src/scheduler.py", "src/basicly/cli.py", "src/ids.py"})
+
+    for name in ("test_loader.py", "test_cli.py", "test_ids.py"):
+        assert not related_rule.module_test(tmp_path, f"tests/{name}", changed), name
+
+
+def test_more_than_five_tests_of_changed_modules_in_one_run_are_refused() -> None:
+    rule = _rule()
+    files = [f"tests/test_{index}.py" for index in range(6)]
+
+    def related(path: str) -> bool:
+        return path in files
+
+    refused = str(rule.refusal("uv run pytest " + " ".join(files), frozenset(), None, related))
+    assert "at most 5" in refused
+    assert rule.refusal("uv run pytest " + " ".join(files[:5]), frozenset(), None, related) is None

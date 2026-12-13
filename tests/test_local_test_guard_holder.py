@@ -117,9 +117,12 @@ def test_a_planned_file_beside_a_changed_one_is_admitted(planned_repo: Path) -> 
 
 
 def test_the_test_file_of_a_changed_module_is_admitted(planned_repo: Path) -> None:
+    (planned_repo / "tests" / "test_board.py").write_text("def test_z() -> None:\n    pass\n")
+    _git(planned_repo, "add", ".")
+    _git(planned_repo, "commit", "-q", "-m", "board test")
     (planned_repo / "src").mkdir()
-    (planned_repo / "src" / "b.py").write_text("VALUE = 1\n")
+    (planned_repo / "src" / "board.py").write_text("VALUE = 1\n")
 
-    done = _guard(PLANNED, planned_repo)
+    done = _guard("uv run pytest tests/test_board.py -q", planned_repo)
 
     assert done.returncode == 0, done.stderr

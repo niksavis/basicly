@@ -9,6 +9,7 @@ import sys
 from collections.abc import Callable
 from pathlib import Path
 
+from guard_related import Present, Related, judged, module_test
 from guard_shell import (
     Outcome,
     deny_json,
@@ -20,7 +21,6 @@ from guard_shell import (
     strip_heredocs,
     tool_arguments,
 )
-from local_runs import Related, admitted_refusal, module_test
 
 LT_ALLOWED = (
     "run the one test file you changed, for example uv run pytest tests/test_x.py -q, "
@@ -102,18 +102,12 @@ def lt_paths(args: list[str]) -> list[str]:
     return found
 
 
-def lt_unplanned(paths: list[str], planned: Planned | None) -> list[str]:
-    if not paths or planned is None:
-        return paths
-    held = planned()
-    return [path for path in paths if path not in held]
-
-
 def lt_pytest(
     args: list[str],
     changed_of: Changed,
     planned: Planned | None = None,
     related: Related | None = None,
+    present: Present | None = None,
 ) -> str | None:
     paths = [path.removeprefix("./") for path in lt_paths(args)]
     if not paths:
@@ -128,9 +122,7 @@ def lt_pytest(
             count = len(set(paths))
             return f"pytest over {count} test files, {len(unchanged)} unchanged, is a test set"
         return None
-    if related is not None:
-        unchanged = [path for path in unchanged if not related(path)]
-    return admitted_refusal(paths, lt_unplanned(unchanged, planned))
+    return judged(paths, unchanged, planned, related, present)
 
 
 def lt_npm(tokens: list[str]) -> str | None:
@@ -156,13 +148,14 @@ def lt_segment_refusal(
     changed_of: Changed,
     planned: Planned | None = None,
     related: Related | None = None,
+    present: Present | None = None,
 ) -> str | None:
     tokens = lt_strip(tokens)
     if not tokens:
         return None
     head = Path(tokens[0]).name
     if head in {"pytest", "py.test"}:
-        return lt_pytest(tokens[1:], changed_of, planned, related)
+        return lt_pytest(tokens[1:], changed_of, planned, related, present)
     if head in LT_NPM:
         return lt_npm(tokens)
     if head == "basicly":
@@ -175,9 +168,10 @@ def lt_refusal(
     changed_of: Changed,
     planned: Planned | None = None,
     related: Related | None = None,
+    present: Present | None = None,
 ) -> str | None:
     for segment in split_pipeline_segments(strip_heredocs(command)):
-        found = lt_segment_refusal(segment_tokens(segment), changed_of, planned, related)
+        found = lt_segment_refusal(segment_tokens(segment), changed_of, planned, related, present)
         if found:
             return f"{found}: {segment.strip()!r}"
     return None
@@ -320,6 +314,7 @@ def local_test_guard(payload: dict) -> Outcome | None:
         changed,
         lambda: lt_planned_files(cwd),
         lambda path: module_test(cwd, path, changed() or frozenset()),
+        lambda path: (cwd / path).is_file(),
     )
     if not found:
         return None

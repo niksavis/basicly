@@ -5,10 +5,10 @@ import os
 import re
 import subprocess  # nosec B404
 import sys
-from collections.abc import Callable
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+from guard_related import Planned, Related, judged
 from guard_shell import segment_tokens, split_pipeline_segments, strip_heredocs
 
 ALLOWED = (
@@ -84,71 +84,6 @@ def _paths(args: list[str]) -> list[str]:
     return found
 
 
-Planned = Callable[[], frozenset[str]]
-Related = Callable[[str], bool]
-TEST_PREFIX = "test_"
-
-
-def _module_stems(changed: frozenset[str]) -> set[str]:
-    return {
-        Path(path).stem
-        for path in changed
-        if path.endswith(".py")
-        and not Path(path).name.startswith(TEST_PREFIX)
-        and Path(path).stem != "__init__"
-    }
-
-
-def _names_module(stem: str, name: str, text: str) -> bool:
-    if name == TEST_PREFIX + stem or name.startswith(f"{TEST_PREFIX}{stem}_"):
-        return True
-    if name.endswith("_" + stem):
-        return True
-    word = re.escape(stem)
-    found = re.search(
-        rf"\bbasicly\.{word}\b|^\s*(?:from\s+\S+\s+)?import\s+[ \t\w,]*\b{word}\b"
-        rf"|[\"']{word}(?:\.py)?[\"']",
-        text,
-        re.MULTILINE,
-    )
-    return found is not None
-
-
-def module_test(cwd: Path, path: str, changed: frozenset[str]) -> bool:
-    name = Path(path).stem
-    stems = _module_stems(changed)
-    if not name.startswith(TEST_PREFIX) or not stems:
-        return False
-    try:
-        text = (cwd / path).read_text(encoding="utf-8")
-    except OSError, UnicodeDecodeError:
-        text = ""
-    return any(_names_module(stem, name, text) for stem in stems)
-
-
-def admitted_refusal(paths: list[str], unadmitted: list[str]) -> str | None:
-    if not unadmitted:
-        return None
-    reason = (
-        "a local run names test files this branch changed or staged, test files of "
-        "modules it changed, or ones that a record you hold plans in review"
-    )
-    named = len(set(paths))
-    if named > 1:
-        return (
-            f"pytest over {named} test files, {len(unadmitted)} of them unchanged and "
-            f"unplanned, such as {unadmitted[0]}: {reason}"
-        )
-    return f"pytest over the unchanged test file {unadmitted[0]}: {reason}"
-
-
-def _unplanned(paths: list[str], planned: Planned | None) -> list[str]:
-    if not paths or planned is None:
-        return paths
-    held = planned()
-    return [path for path in paths if path not in held]
-
-
 def _pytest(
     args: list[str],
     changed: frozenset[str] | None,
@@ -167,9 +102,7 @@ def _pytest(
             count = len(set(paths))
             return f"pytest over {count} test files, {len(unchanged)} unchanged, is a test set"
         return None
-    if related is not None:
-        unchanged = [path for path in unchanged if not related(path)]
-    return admitted_refusal(paths, _unplanned(unchanged, planned))
+    return judged(paths, unchanged, planned, related)
 
 
 def _npm(tokens: list[str]) -> str | None:
