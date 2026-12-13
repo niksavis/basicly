@@ -6,7 +6,19 @@ to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## v0.74.5 - 2026-12-13
+
+Delta: v0.74.4..v0.74.5
+
 This patch release makes the served board answer page reads at once after a vault move or a board write.
+
+### Changed
+
+- **The served board answers page reads at once after a vault move.** `basicly tracker serve` builds each view in a background thread, fetches every 25 s and serves the page reads from the last built view, so a head move or a board write no longer makes a read wait for a rebuild (basicly-r6k9x0s).
+
+### Platform checks
+
+- macOS passed on the older commit 660981146bf8, not on the release commit 3b6d6e966ba0 (<https://github.com/niksavis/basicly/actions/runs/49124625950>)
 
 ## v0.74.4 - 2026-12-13
 
