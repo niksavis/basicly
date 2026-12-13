@@ -7,7 +7,7 @@ from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
 from basicly import tracker_query
-from tests.test_kit_vault_share import _machine, bare
+from tests.test_kit_vault_share import _ids, _machine, _write, bare, vault_clone, vault_queue
 from tests.test_kit_vault_view import WANT, _carry, _push, _read, _record, _view, vault_view
 
 if TYPE_CHECKING:
@@ -161,3 +161,41 @@ def test_tracker_sync_names_the_missing_vault_and_fails(
 
     assert tracker_query.cmd_sync(argparse.Namespace()) == 1
     assert "names no vault" in capsys.readouterr().err
+
+
+def test_tracker_sync_urgent_shares_the_queued_writes_without_a_vault_argument(
+    tmp_path: Path,
+    bare: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    _push(tmp_path, bare, "m1", _carry(_record("acme-a1")))
+    _repository(tmp_path, bare, monkeypatch)
+    state = tmp_path / "state"
+    clone = vault_clone.locate(state, str(bare))
+    queued = _write(clone, state, 2, "urgent")
+
+    assert tracker_query.cmd_sync(argparse.Namespace(urgent=True, deadline=10.0)) == 0
+
+    report = json.loads(capsys.readouterr().out)
+    assert report["fetched"] is True
+    assert vault_queue.pending(clone.folder / vault_queue.QUEUE_NAME) == []
+    assert all(_ids(bare)[event] == 1 for event in queued)
+
+
+def test_tracker_sync_without_urgent_only_fetches_and_keeps_the_queue(
+    tmp_path: Path,
+    bare: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    _push(tmp_path, bare, "m1", _carry(_record("acme-a1")))
+    _repository(tmp_path, bare, monkeypatch)
+    state = tmp_path / "state"
+    clone = vault_clone.locate(state, str(bare))
+    _write(clone, state, 1, "later")
+
+    assert tracker_query.cmd_sync(argparse.Namespace(urgent=False, deadline=10.0)) == 0
+
+    capsys.readouterr()
+    assert len(vault_queue.pending(clone.folder / vault_queue.QUEUE_NAME)) == 1

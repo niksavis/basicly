@@ -3,6 +3,7 @@ from __future__ import annotations
 import argparse
 import importlib.util
 import json
+import os
 import sys
 import time
 from collections.abc import Callable, Mapping, Sequence
@@ -12,6 +13,8 @@ from typing import Any
 from basicly import __version__, owned_store, redact, tracker_board_json, ui
 
 QUERIES_KIT_MODULE = "queries"
+VAULT_SHARE_KIT_MODULE = "vault_share"
+URGENT_DEADLINE_S = 10.0
 BOARD_KIT = "board"
 BOARD_ENTRY = "server.py"
 SERVE_COMMAND = "basicly tracker serve"
@@ -27,6 +30,10 @@ RUNS_REPOSITORY_KIT = " (runs this repository's tracker kit code)"
 
 
 class BoardKitMissingError(LookupError):
+    pass
+
+
+class SyncShareError(ValueError):
     pass
 
 
@@ -296,7 +303,18 @@ def cmd_serve(args: argparse.Namespace) -> int:
     return int(server.run(args, redact.redact_committed))
 
 
-def cmd_sync(_args: argparse.Namespace) -> int:
+def _share_now(view: Any, clone: Any, deadline: float) -> dict[str, object]:
+    share = owned_store.packaged_kit(VAULT_SHARE_KIT_MODULE)
+    state = view.vault_clone.state_root(os.environ, Path.home(), windows=os.name == "nt")
+    plan = share.Plan(time.time, urgent=True, deadline_s=deadline)
+    try:
+        return dict(share.share(clone, state, plan=plan))
+    except share.ShareError as error:
+        left = len(share.prune(clone))
+        raise SyncShareError(f"{error}; {left} events stay queued") from None
+
+
+def cmd_sync(args: argparse.Namespace) -> int:
     reach = owned_store.vault_context(Path.cwd())
     if reach is None:
         ui.fail(
@@ -305,12 +323,19 @@ def cmd_sync(_args: argparse.Namespace) -> int:
         )
         return 1
     view, clone, _config = reach
+    shared: dict[str, object] = {}
+    if getattr(args, "urgent", False):
+        try:
+            shared = _share_now(view, clone, float(getattr(args, "deadline", URGENT_DEADLINE_S)))
+        except SyncShareError as error:
+            ui.fail(f"basicly tracker sync --urgent could not share the queued writes: {error}")
+            return 1
     try:
         fetched = view.sync(clone, clock=time.time)
     except (ValueError, view.git_runner.GitRunnerError, view.events.LedgerError) as error:
         ui.fail(f"basicly tracker sync could not fetch the vault: {error}")
         return 1
-    _report(fetched)
+    _report({**shared, **fetched})
     return 0
 
 
@@ -338,7 +363,20 @@ def add_parsers(tracker_sub: Any) -> None:
             view.add_argument("--limit", type=int, default=None, help="At most this many")
             owned_store.packaged_kit("arguments").all_projects_argument(view)
 
-    tracker_sub.add_parser("sync", help="Fetch the vault now and refresh the local tracker view")
+    sync = tracker_sub.add_parser(
+        "sync", help="Fetch the vault now and refresh the local tracker view"
+    )
+    sync.add_argument(
+        "--urgent",
+        action="store_true",
+        help="Share this clone's queued writes now, retrying until --deadline, then fetch",
+    )
+    sync.add_argument(
+        "--deadline",
+        type=float,
+        default=URGENT_DEADLINE_S,
+        help="Seconds for an urgent share",
+    )
 
     show = tracker_sub.add_parser("show", help="Print one record's folded state")
     show.add_argument("record", help="The record id")
