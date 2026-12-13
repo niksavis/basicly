@@ -38,17 +38,13 @@ def _capture(repo_root: Path) -> tuple[Any, Any, Path, list[dict], list[dict], s
 def _ready(view: Any, found: list, published: list[dict], ledger: Path, prefix: str) -> set[str]:
     scheduler = owned_store.packaged_kit("scheduler")
     projects = {event.record.partition("-")[0] for event in found}
-    candidates = {}
+    templates = {}
     for project in sorted(projects):
         template = view.vault_template.carried(published, project)
         if template is None:
             template = view.templates.read(ledger) if project == prefix and ledger.is_dir() else {}
-        parsed = view.templates.parse(template, ledger / view.templates.TEMPLATE_FILE)
-        candidates.update({
-            record: candidate
-            for record, candidate in scheduler.candidates_from_events(found, parsed).items()
-            if record.partition("-")[0] == project
-        })
+        templates[project] = view.templates.parse(template, ledger / view.templates.TEMPLATE_FILE)
+    candidates = scheduler.candidates_by_project(found, templates)
     return {row.record for row in scheduler.rank(candidates).records}
 
 

@@ -135,10 +135,10 @@ def test_a_publication_during_the_read_does_not_mix_head_records_and_holders(
     assert context is not None
     view, clone, _ = context
     scheduler = owned_store.packaged_kit("scheduler")
-    candidates = scheduler.candidates_from_events
+    candidates = scheduler.candidates_by_project
     writer = []
 
-    def publish(found: list, template: object) -> dict:
+    def publish(found: list, templates: dict) -> dict:
         if not writer:
             writer.append(
                 _push(
@@ -149,9 +149,9 @@ def test_a_publication_during_the_read_does_not_mix_head_records_and_holders(
                 )
             )
             view.vault_clone.fetch(clone, clock=time.time)
-        return candidates(found, template)
+        return candidates(found, templates)
 
-    monkeypatch.setattr(scheduler, "candidates_from_events", publish)
+    monkeypatch.setattr(scheduler, "candidates_by_project", publish)
 
     assert cli.main(["tracker", "list", "--json", "--all-projects"]) == 0
 

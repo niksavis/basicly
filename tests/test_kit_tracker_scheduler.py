@@ -300,3 +300,35 @@ def test_an_empty_ledger_ranks_to_an_empty_answer_carrying_its_policy(tmp_path: 
     ranking = scheduler.ranking(tmp_path)
     assert ranking.records == ()
     assert ranking.schema == scheduler.SCHEMA
+
+
+def test_one_fold_per_project_template_equals_the_per_project_candidates(tmp_path: Path) -> None:
+    _write(tmp_path, CLOCK_A)
+    events.append(
+        tmp_path,
+        [
+            events.Draft("other-dd04", events.KIND_CREATED, {"title": "other", **SHAPED}),
+            events.Draft("other-dd04", events.KIND_STATUS, {"status": "open"}),
+            events.Draft(
+                "other-dd04",
+                events.KIND_EDGE,
+                {
+                    ledger_keys.EDGE_FROM: "other-dd04",
+                    ledger_keys.EDGE_TO: "sched-aa01",
+                    ledger_keys.EDGE_TYPE: "blocks",
+                },
+            ),
+        ],
+        clock=_fixed(CLOCK_A[-1] + 60),
+    )
+    found = events.read_events(tmp_path)[0]
+    templates = {"other": None, "sched": None}
+    expected = {}
+    for project, template in templates.items():
+        expected.update({
+            record: candidate
+            for record, candidate in scheduler.candidates_from_events(found, template).items()
+            if record.partition("-")[0] == project
+        })
+
+    assert scheduler.candidates_by_project(found, templates) == expected

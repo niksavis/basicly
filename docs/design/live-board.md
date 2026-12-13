@@ -1,6 +1,6 @@
 # Live board
 
-Design for basicly-0xau7su, 2026-12-13. Design only; the Orchestrator decides the open decisions before any build.
+Design for basicly-0xau7su, 2026-12-13. The Orchestrator decided D1 to D9 on 2026-12-13 at 11:50 UTC as recommended; the principal decided D10 at 11:53 UTC (see Decisions).
 
 The live board extends the kit board that the principal already watches (`basicly tracker serve`). It adds no second board. It adds a view across projects, a goal and tree view, and session and CI state per record. Method: one architect draft, one researcher report on other trackers, and three review lenses (claim check, simplicity and reuse, real time and connector risk). The lenses corrected the draft; this note holds the corrected design.
 
@@ -34,7 +34,8 @@ Measured on the live server (port 8766, GET only, 2026-12-13):
 - A local comment write moved `/api/v1/version` and the record showed the comment within about 2 s after the write ended.
 - `/api/v1/records/handily-fwkt` answers 404: the server sees only the `basicly` prefix.
 - The 15 s refresh reads the four open status lists (about 160 KB) plus `/ready`, `/blocked` and `/refine`. Closed records load once and on demand.
-- `/ready` took 7.6, 6.6 and 1.3 s cold, then 0.05 s warm. The cold cost is the ready ranking, which runs the readiness check once per project over all events (about 4 s on the backlog vault, measured in process by the architect).
+- After a vault head move (`basicly tracker sync` printed `moved: true`), the first read paid the view rebuild: `/version` 3.5 s, then `/records?status=in_progress` 0.62 s and `/ready` 0.42 s; repeats 0.33 s and 0.05 s. After a local write, `/ready` took 1.0 s once, then 0.05 s. The cold cost of the served board is the view rebuild, paid by whichever read comes first, usually the 2 s version poll. A review lens saw 7.6 and 6.6 s cold on `/ready` once; that was not reproduced.
+- `basicly tracker list --json --all-projects` (Board JSON) took 8.6 and 7.6 s with no cache. Its ready step ranked each project over all events, so it refolded everything once per project (slice 1).
 
 Read paths that matter:
 
@@ -97,11 +98,13 @@ Other trackers (sources checked 2026-12-13 by the researcher):
 | Tracker | Read | Change signal | Fit |
 | --- | --- | --- | --- |
 | beads (gastownhall/beads, Dolt store) | `bd export` or `bd list --json --all -n 0` | `bd events tail` (opt-in), `--updated-after` | needs a small contract-v1 wrapper |
-| beads_rust (`br`) | `br list --json --all` | auto-flushed `.beads/issues.jsonl` | licence rider bars Anthropic agents from running it; decision D10 |
+| beads_rust (`br`) | `br list --json --all` | auto-flushed `.beads/issues.jsonl` | licence rider bars Anthropic agents from running it |
 | beans (hmans/beans) | `beans list --json` | watch `.beans/` | no holder, no comments, no history; level 3 shows the item only |
 | Jira Cloud | `/rest/api/3/search/jql`, paged | webhooks need admin or app and expire; poll `updated >=` | token from the environment; per-connector latency limit |
 
 handily today reads beads and beans as files, not through the argv contract. A beads or beans connector is new code.
+
+By D10, version 1 builds and tests only the connector for our own tracker. No connector for beads, beads_rust, Jira or beans is built, and the board reads none of their data. The contract stays so that others can plug in later.
 
 ## Sessions and CI
 
@@ -126,25 +129,27 @@ The check fails when a vault's fetch age (`fetched_age`) or the CI check age is 
 
 Board JSON stays: it is the read model for levels 0 and 1, and steerly reads its `ready` field.
 
-## Open decisions
+## Decisions
 
-1. **D1, where the cross-project view runs.** (a) Add `serve --all-projects` to the kit, threaded into `read_ledger`, plus an engine-side provider passed into `run` for the dev goal, sessions and CI. (b) A new engine server. (c) Kit only, with no sessions and no CI. **Recommend (a).** It fails if the provider must import engine code into the kit; the provider stays in the engine and passes a callable. Port 8765 gets nothing until the workspace leaves 0.74.0.
-2. **D2, connector form.** (a) argv contract v1, additive. (b) Python protocol. **Recommend (a):** the foreign CLIs are not Python and handily already reads contract v1 for user adapters. It fails on process start cost (0.3 to 1 s per poll); `changes` keeps that to one cheap call.
-3. **D3, push or poll.** (a) Keep the 2 s version poll. (b) Server-sent events. **Recommend (a),** already built. It fails if the token read ever waits on a fetch; reads never wait.
-4. **D4, product anchors.** (a) Rewrite the goal record's repository goals as `- REPO: GOAL (anchor: ID)` lines and gate them with `align.py`. (b) Parse the prose. **Recommend (a).** It fails if a later edit turns the list back into prose; the gate catches that.
-5. **D5, bet status.** (a) Status and resolution of one named benchmark record. (b) A line in the goal record. **Recommend (a).** It fails because `completed` cannot say supported or refuted; the record needs a resolution value for that.
-6. **D6, session truth.** (a) orch session files through `orch_state/store.sessions`, then vault claims. (b) steerly `needs`. **Recommend (a);** (b) would turn the dependency around, since steerly calls basicly. It fails for sessions on other machines, which show as claims.
-7. **D7, ranking.** (a) Rank on every change (about 4 s). (b) Show blocked from edges and load ready lazily, now. (c) Fix the per-project loop in the ranking. **Recommend (b) now and (c) as a tracker bug.** It fails if steerly needs `ready` fresh on every poll; it still gets it from Board JSON.
-8. **D8, privacy.** (a) A field allowlist plus `redact_committed`. (b) Redaction only. **Recommend (a),** with a test that pins the allowlist. It fails when someone adds a field without review; the pin test refuses it.
-9. **D9, age threshold.** (a) Board constants: 2 x `FRESH_S` for data, 2 hours for a working record. (b) Import orch's `STALE_AFTER`. **Recommend (a):** `STALE_AFTER` means a session file is not updated, a different fact.
-10. **D10, beads_rust.** (a) No `br` connector; read its `.beads/issues.jsonl` file as data. (b) No support. (c) Ask for legal advice. **Recommend (a) only after the principal decides,** because its licence rider withholds rights from Anthropic and counts running it in automated pipelines as use.
+| Decision | Outcome |
+| --- | --- |
+| D1 cross-project view | `serve --all-projects` in the kit plus an engine-side provider for the goal, sessions and CI. The workspace moves to the current release through dev. |
+| D2 connector form | argv contract v1, additive |
+| D3 push or poll | keep the 2 s version poll; reads never wait on a fetch |
+| D4 product anchors | the Orchestrator rewrites the goal record lines as `- REPO: GOAL (anchor: ID)`, gated by `align.py` |
+| D5 bet status | status and resolution of benchmark record dev-tuirfi, with the resolution values supported and refuted |
+| D6 session truth | orch session files through `orch_state/store.sessions`, then vault claims |
+| D7 ranking | blocked from edges and lazy ready; the per-project ranking loop is fixed in slice 1 |
+| D8 privacy | field allowlist plus `redact_committed`, pinned by a test |
+| D9 age limits | board constants: 2 x `FRESH_S` for data, 2 hours for a working record |
+| D10 other trackers | principal, 2026-12-13 11:53 UTC: no connector except our own tracker for now; nothing for beads_rust, beads, Jira or beans, and no reading of their data |
 
 ## Build order
 
-Each slice is one record and one pull request.
+Each slice is one record and one pull request. The order was re-cut on 2026-12-13 after the measurements above: the cold cost is the view rebuild and the uncached all-projects read, not the page.
 
-1. **Fast ready.** D7(b) on the existing page, and a tracker bug for the per-project ranking loop. Demo: `curl -s -o /dev/null -w '%{time_total}' 127.0.0.1:8766/api/v1/ready` under 0.5 s cold.
-2. **Serve fetches on a timer, reads never wait.** Demo: after `sync --urgent` on a second clone, `/api/v1/version` changes within 35 s; with the network down, reads still answer and carry `fetched_at`.
+1. **Rank all projects in one fold.** The all-projects read folds once and ranks each project with its own template. Demo: the old and new reads print the same records and ready flags on one vault head, and the new one is faster (measured 6.1 s to 3.7 s mean, 3 runs each).
+2. **Serve fetches and rebuilds on a timer; reads never wait.** The view rebuild moves off the request path. Demo: after `sync --urgent` on a second clone, `/api/v1/version` changes within 35 s and answers under 0.2 s; with the network down, reads still answer and carry `fetched_at`.
 3. **`serve --all-projects`.** Demo: `curl -s 127.0.0.1:8766/api/v1/records/handily-fwkt` answers 200.
 4. **Provider with levels 0 to 2 and the factory route.** Needs D1 and D4. Demo: `curl -s 127.0.0.1:8766/api/v1/factory | jq '.products|length'` prints the product count.
 5. **Session and CI `live` key, token and data-age check.** Demo: the three fixtures exit 1, 0 and 1.
