@@ -257,8 +257,8 @@ def guard_command(hooks_relpath: str, event: str = "pre") -> str:
     )
 
 
-def _guard_hook(hooks_relpath: str, event: str) -> dict:
-    block = {"onFailure": "block"} if event == "pre" else {}
+def _guard_hook(hooks_relpath: str, event: str, claude_event: str) -> dict:
+    block = {"onFailure": "block"} if claude_event == "PreToolUse" else {}
     return {
         "type": "command",
         "shell": "bash",
@@ -295,9 +295,10 @@ def _event_groups(specs: list[HookSpec], hooks_relpath: str) -> dict[str, list[d
     for event in dict.fromkeys(guard_event(spec) for spec in guarded):
         staged = [spec for spec in guarded if guard_event(spec) == event]
         matcher = {"pre": GUARD_MATCHER, "project": tool_matcher(staged)}.get(event, "*")
-        groups.setdefault(AGENT_HOOK_EVENTS[staged[0].stage], []).append({
+        claude_event = AGENT_HOOK_EVENTS[staged[0].stage]
+        groups.setdefault(claude_event, []).append({
             "matcher": matcher,
-            "hooks": [_guard_hook(hooks_relpath, event)],
+            "hooks": [_guard_hook(hooks_relpath, event, claude_event)],
         })
     runtime = [spec for spec in specs if not guard_dispatched(spec)]
     for stage in dict.fromkeys(spec.stage for spec in runtime):

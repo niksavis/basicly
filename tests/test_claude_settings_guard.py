@@ -127,6 +127,7 @@ def test_guard_runtime_group_matches_only_the_tools_of_the_remaining_pretooluse_
                 {
                     "type": "command",
                     "shell": "bash",
+                    "onFailure": "block",
                     "command": claude_settings.guard_command(HOOKS, "project"),
                 }
             ],
@@ -404,3 +405,23 @@ def test_generated_guard_command_run_by_bash_names_a_missing_python(tmp_path: Pa
     print(f"no Python on PATH -> exit {done.returncode}: {done.stderr.strip()}")
     assert done.returncode != 0
     assert "no Python found" in done.stderr
+
+
+def _guard_hooks(groups: list[dict]) -> list[dict]:
+    return [hook for group in groups for hook in group["hooks"] if '/guard.py"' in hook["command"]]
+
+
+def test_every_pre_tool_use_guard_hook_blocks_when_it_cannot_run() -> None:
+    hooks = _guard_hooks(_projected(_catalog())["PreToolUse"])
+
+    assert {'"$g" claude pre' in hook["command"] for hook in hooks} == {True, False}
+    assert [hook.get("onFailure") for hook in hooks] == ["block"] * len(hooks)
+
+
+def test_the_generated_settings_block_every_pre_tool_use_guard_hook() -> None:
+    path = REPO_ROOT / claude_settings.CLAUDE_SETTINGS_PATH
+    settings = json.loads(path.read_text(encoding="utf-8"))
+    hooks = _guard_hooks(settings["hooks"]["PreToolUse"])
+
+    assert len(hooks) == 2
+    assert [hook.get("onFailure") for hook in hooks] == ["block", "block"]
