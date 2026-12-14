@@ -6,7 +6,29 @@ to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## v0.74.7 - 2026-12-14
+
+Delta: v0.74.6..v0.74.7
+
 This patch release points Claude Code sessions at the right skill and agent with one-line hints and one end-of-session check, adds a rule against writing private facts about a person, and makes two refusals name their fix.
+
+### Added
+
+- Claude Code hooks now point an agent at the right skill or agent: one-line hints for test-discipline and root-cause, and one Stop block per session that asks for the reviewer agent, validate-as-consumer, and correct or session-finish after a refused or repeated failing command. (basicly-ptohg9o)
+
+### Changed
+
+- **AGENTS.md gains a rule against private facts about a person.** The Never list now forbids writing who employs someone, their clients, which account, plan or company pays for a tool, or any personal detail, and asks to name a tool by its vendor only (basicly-c5a0tde).
+
+### Fixed
+
+- **The session start names a broken tracker setting.** When `.basicly-tracker.toml` lacks a setting, the SessionStart hook prints the missing setting and its form, not only `ConfigError` (basicly-4vrza48).
+
+- `tracker review` now names an angle-bracket word in a criterion and says to put it in backticks, in place of the misleading 'has no criterion text'. (basicly-8ge9nis)
+
+### Platform checks
+
+- macOS passed on the older commit 66aa704fc404, not on the release commit bc0a643ee53c (<https://github.com/niksavis/basicly/actions/runs/49147409140>)
 
 ## v0.74.6 - 2026-12-13
 
