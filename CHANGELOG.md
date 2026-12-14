@@ -6,6 +6,8 @@ to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+This patch release makes the Claude Code guard hook for Edit, Write and NotebookEdit block the tool call when it cannot run, as the main guard hook already does. Run `basicly install` to update `.claude/settings.json`.
+
 ## v0.74.7 - 2026-12-14
 
 Delta: v0.74.6..v0.74.7
