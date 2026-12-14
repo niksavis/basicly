@@ -1,1 +1,0 @@
-- The Claude Code guard hook for Edit, Write and NotebookEdit now blocks the tool call when it cannot run (no Python, a missing guard.py or a crash), like the main guard hook. Before, Claude Code let the edit go ahead. Run `basicly install` to update `.claude/settings.json`. (basicly-k5ary5v)
