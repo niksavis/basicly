@@ -37,7 +37,7 @@ def reviewer_call(root: Path | None = None) -> dict:
         module = importlib.util.module_from_spec(spec)
         spec.loader.exec_module(module)
         alias, _ = module.resolve_alias(call, root or HOOKS_DIR.parents[2])
-    except ImportError, OSError, ValueError, AttributeError:
+    except ImportError, OSError, ValueError, AttributeError, TypeError:
         return call
     return {**call, "model": alias} if isinstance(alias, str) and alias else call
 

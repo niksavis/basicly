@@ -318,3 +318,16 @@ def test_the_stop_nudge_names_the_model_the_tier_hook_wants(tmp_path: Path) -> N
 
 def test_without_a_model_map_the_nudge_names_no_model(tmp_path: Path) -> None:
     assert stops.reviewer_call(tmp_path) == {"subagent_type": "reviewer"}
+
+
+def test_an_old_tier_kit_keeps_the_stop_nudge(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    old_kit = tmp_path / "claude_tier_hook.py"
+    old_kit.write_text("def resolve_alias(tool_input, cwd):\n    return None\n", encoding="utf-8")
+    monkeypatch.setattr(stops, "TIER_HOOK", old_kit)
+    nudge.before_write(_edit("src/app.py"), tmp_path)
+
+    reason = _reason(stops.on_stop(_stop(), tmp_path))
+
+    assert "start the reviewer agent (Agent tool, subagent_type reviewer)" in reason
