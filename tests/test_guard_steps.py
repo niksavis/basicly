@@ -271,3 +271,50 @@ def test_a_damaged_line_loses_only_itself(tmp_path: Path) -> None:
 
     assert held["edited"] is True
     assert held["refusals"] == 1
+
+
+REPO = Path(__file__).resolve().parents[1]
+TIER_KIT = REPO / ".basicly" / "core" / "kit" / "tier"
+
+
+def _tier_hook() -> Any:
+    sys.path.insert(0, str(TIER_KIT))
+    spec = importlib.util.spec_from_file_location(
+        "claude_tier_hook_under_test", TIER_KIT / "claude_tier_hook.py"
+    )
+    assert spec is not None and spec.loader is not None
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+def _tree_with_the_model_map(tmp_path: Path) -> Path:
+    for relative in (".basicly/core/models/model-map.json", ".claude/agents/reviewer.md"):
+        target = tmp_path / relative
+        target.parent.mkdir(parents=True, exist_ok=True)
+        target.write_text((REPO / relative).read_text(encoding="utf-8"), encoding="utf-8")
+    return tmp_path
+
+
+def test_the_nudged_reviewer_call_passes_the_tier_hook(tmp_path: Path) -> None:
+    root = _tree_with_the_model_map(tmp_path)
+    tool_input = stops.reviewer_call(root)
+
+    payload = {"tool_name": "Agent", "tool_input": tool_input, "cwd": str(root)}
+    bare = {**payload, "tool_input": {"subagent_type": "reviewer"}}
+
+    assert _tier_hook().rewrite(bare)["hookSpecificOutput"]["permissionDecision"] == "deny"
+    assert _tier_hook().rewrite(payload) is None
+
+
+def test_the_stop_nudge_names_the_model_the_tier_hook_wants(tmp_path: Path) -> None:
+    root = _tree_with_the_model_map(tmp_path)
+    nudge.before_write(_edit("src/app.py"), root)
+
+    reason = _reason(stops.on_stop(_stop(), root))
+
+    assert 'model "opus"' in reason
+
+
+def test_without_a_model_map_the_nudge_names_no_model(tmp_path: Path) -> None:
+    assert stops.reviewer_call(tmp_path) == {"subagent_type": "reviewer"}
