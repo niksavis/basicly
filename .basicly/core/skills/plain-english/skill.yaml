@@ -33,7 +33,7 @@ upstream:
         from: technical-writing
       - text: Hedge once.
         from: technical-writing
-description: "Writes plain prose for any reader: READMEs, docs pages, release notes, records. Use when writing or editing text for a person or to remove AI writing."
+description: "Writes plain prose: READMEs, docs pages, design docs, release notes. Use when writing or editing text for a reader, or to remove signs of AI writing."
 instructions: |
   # Plain English
 

@@ -2,8 +2,8 @@
 schema_version: 1
 name: reviewer
 purpose: Reviews a change along one named lens.
-triggers: "Use on any diff or component; name `correctness`, `security` or `privacy`."
-returns: "Returns findings with `path:line` evidence."
+triggers: "Use on a diff or component; name `correctness`, `security` or `privacy`. Supersedes the retired `code-reviewer`."
+returns: "Returns `path:line` findings."
 posture: Read-only.
 tier: high
 tools: [Read, Grep, Glob, Bash]

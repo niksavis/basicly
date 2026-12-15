@@ -13,7 +13,7 @@ upstream:
         from: principle-attack-the-premise
       - section: Check a number this session produced
         from: [benchmark-checklist, principle-explain-the-number]
-description: "Tries to break a claim, root cause or number with a counterexample. Use before one enters a plan, design or report, or after two fixes on it failed."
+description: "Tries to break a claim, root cause, coverage claim or number. Use before one enters a plan, design, gate or report, or after two fixes on it failed."
 covers:
   work_types: [feature, epic]
   phases: [decompose]

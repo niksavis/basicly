@@ -7,7 +7,7 @@ invocation: model
 upstream:
   - source: pstack
     whole: correct
-description: "Makes a repeated agent mistake impossible with a type, lint or check, not a rule. Use when the principal corrects the same mistake again."
+description: "Makes a repeated agent mistake impossible with a type, lint or check, or else a rule. Use when the principal corrects the same mistake again."
 instructions: |
   # Correct
 
