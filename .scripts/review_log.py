@@ -3,7 +3,7 @@ from __future__ import annotations
 import argparse
 import json
 import re
-import subprocess
+import subprocess  # nosec B404 - starts this repository's own tracker cli.py
 import sys
 from collections.abc import Iterator
 from dataclasses import dataclass
@@ -119,7 +119,7 @@ def first_nudge(session: Path) -> str | None:
 
 
 def nudged_runs(projects: Path, root: Path, since: datetime) -> list[Run]:
-    slug = re.sub(r"[^A-Za-z0-9]", "-", str(root))
+    slug = re.sub(r"[^A-Za-z0-9]", "-", str(root.resolve()))
     runs = []
     for session in sorted(projects.glob(f"{slug}*/*.jsonl")):
         if session.stat().st_mtime < since.timestamp():
@@ -133,7 +133,11 @@ def nudged_runs(projects: Path, root: Path, since: datetime) -> list[Run]:
         if nudge is None:
             continue
         for meta in metas:
-            run = read_run(meta.with_name(meta.name.replace(".meta.json", ".jsonl")))
+            try:
+                run = read_run(meta.with_name(meta.name.replace(".meta.json", ".jsonl")))
+            except (OSError, ValueError) as error:
+                print(f"review_log: skipped {meta.name}: {error}", file=sys.stderr)
+                continue
             if run.started > nudge:
                 runs.append(run)
     return sorted(runs, key=lambda run: run.started)
@@ -164,7 +168,7 @@ def table(rows: dict[str, tuple[str, ...]]) -> str:
 
 
 def listing(root: Path) -> dict:
-    done = subprocess.run(
+    done = subprocess.run(  # nosec B603 - argv is fixed, no shell
         [sys.executable, str(root / TRACKER), "list", str(root / ".basicly" / "ledger")],
         capture_output=True,
         text=True,

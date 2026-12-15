@@ -111,6 +111,31 @@ def test_missing_lists_only_a_nudged_review_without_a_log_line(
     assert [line.split(",")[0] for line in out] == ["review-log: run bare"]
 
 
+def test_missing_reads_a_relative_root_as_the_checkout_it_names(
+    world: list[str], monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    root = Path(world[1])
+    root.mkdir()
+    monkeypatch.chdir(root)
+    assert review.main(["missing", "--root", ".", *world[2:]]) == 0
+    assert "run bare," in capsys.readouterr().out
+
+
+def test_missing_skips_a_reviewer_without_a_readable_transcript_and_names_it(
+    world: list[str], capsys: pytest.CaptureFixture[str]
+) -> None:
+    folder = next(Path(world[3]).glob("*/s1/subagents"))
+    for name in ("absent", "empty"):
+        meta = folder / f"agent-{name}.meta.json"
+        meta.write_text('{"agentType": "reviewer"}', encoding="utf-8")
+    (folder / "agent-empty.jsonl").touch()
+    assert review.main(["missing", *world]) == 0
+    captured = capsys.readouterr()
+    assert "run bare," in captured.out
+    assert "agent-absent" in captured.err
+    assert "agent-empty" in captured.err
+
+
 def test_table_shows_each_log_line_and_a_count_per_size_class(
     world: list[str], capsys: pytest.CaptureFixture[str]
 ) -> None:
