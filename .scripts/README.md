@@ -98,6 +98,16 @@ The Claude effort policy follows [Claude's model configuration](https://code.cla
 Advisor configuration follows [Claude's advisor documentation](https://code.claude.com/docs/en/advisor).
 The general evaluation method follows [Anthropic's Fable prompting guide](https://platform.claude.com/docs/en/build-with-claude/prompt-engineering/prompting-claude-fable-5-2).
 
+## Review log
+
+After the fixes, the author of a change writes one comment on its record for each review: `review-log: run ID, lines N, cost_k N, seconds N, true medium or higher defects N`. The last number counts the findings of this review that proved true. A later line for the same run replaces the earlier one.
+
+- `uv run python .scripts/review_log.py run ID` prints the line from the transcript of one reviewer run. `lines` comes from the first git summary ("3 files changed, ...") in any tool result, or is `unknown`. Check it against the reviewed range and correct it by hand. Replace the last `N`.
+- `uv run python .scripts/review_log.py missing --root CHECKOUT` lists each review that started after the Stop hook asked for one and has no line. CHECKOUT is the main checkout, where the sessions ran.
+- `uv run python .scripts/review_log.py table` prints all lines and a count per size class.
+
+Cost is in thousands of input tokens: a cache write counts 1.25 (2 for one hour), a cache read 0.1, an output token 5. The script reads Claude Code transcripts only.
+
 ## Git hooks
 
 Git hook scripts moved to [`.basicly/core/hooks/`](../.basicly/core/hooks/) — they
