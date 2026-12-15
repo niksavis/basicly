@@ -1,0 +1,1 @@
+- The `reviewer` agent sizes its work by the change: 12 tool calls up to 200 lines, 20 up to 500, 40 above; a `security` or full review has no limit. It was 31 percent cheaper on 3 paired replays, with the same known defects found. It rated two known defects minor and passed where the old review failed. It preloads only `falsify-first`.
