@@ -6,7 +6,25 @@ to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## v0.74.9 - 2026-12-15
+
+Delta: v0.74.8..v0.74.9
+
 This patch release makes the end-of-session check name the reviewer model, so that the suggested review starts at the first try (basicly-zmdyktb). The reviewer now sizes its work by the change and was 31 percent cheaper on 3 paired replays, with the same known defects found (basicly-q3bbvu1). CI and the release checks run on Linux only (basicly-20ogpkg). Run `basicly install` to update the hooks and agents.
+
+### Changed
+
+- CI and the release checks run on Linux only for now. The macOS and Windows installs stay, but no workflow tests them before a release, and the release notes say that macOS is not declared. (basicly-20ogpkg)
+
+- The `reviewer` agent sizes its work by the change: 12 tool calls up to 200 lines, 20 up to 500, 40 above; a `security` or full review has no limit. It was 31 percent cheaper on 3 paired replays, with the same known defects found. It rated two known defects minor and passed where the old review failed. It preloads only `falsify-first`. (basicly-q3bbvu1)
+
+### Fixed
+
+- The Claude Code Stop hook that asks for the reviewer agent now names the model the tier hook wants, such as `model "opus"`, so the first reviewer call is no longer refused. Without a model map it names no model, as before. A broken tier kit keeps the reminder and prints one line that names the fault. (basicly-zmdyktb)
+
+### Platform checks
+
+- macOS not declared in .github/workflows/compatibility.yml
 
 ## v0.74.8 - 2026-12-14
 
