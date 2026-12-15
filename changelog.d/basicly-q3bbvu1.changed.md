@@ -1,0 +1,1 @@
+- The `reviewer` agent sizes its work by the change: 12 tool calls up to 200 changed lines, 20 up to 500 and 40 above. It preloads only `falsify-first`. A `security` review, or a caller who asks for a full review, has no limit.

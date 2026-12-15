@@ -30,6 +30,10 @@ UNPAIRED_EXEMPTIONS: dict[str, str] = {
         "diagnostic: any role runs it on itself when guidance looks missing, so it belongs "
         "to no single role"
     ),
+    "blast-radius": (
+        "on demand: the reviewer reads it when a finding needs it; a preload adds its "
+        "cost to every review"
+    ),
     "python": "environment: reached from the listing by whichever role needs the platform",
     "cli-tools": "environment: reached from the listing by whichever role runs a shell task",
     "node": "environment: reached from the listing by whichever role needs the platform",
