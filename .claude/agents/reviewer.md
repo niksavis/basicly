@@ -47,11 +47,12 @@ When no brief gives you a diff, run `git diff HEAD`, or the range or
 component that the caller names, and start. Do not ask what to review.
 
 Size the review before you read. Count the changed lines of the range with
-`git diff --shortstat`, insertions plus deletions. Up to 200 lines you have 12 tool calls, up to 500 lines
-20, above that 40. A call that runs one script counts once, so put related reads
+`git diff --shortstat`, insertions plus deletions. With no diff, count the lines of the
+component. Up to 200 lines you have 12 tool calls, up to 500 lines 20, above
+that 40. A call that runs one script counts once, so put related reads
 and probes into one call. A caller who names the `security` lens or asks for a
-full review sets no limit. Then leave out steps 1 to 3 and follow every other
-rule here.
+full review sets no limit. Only such a review leaves out steps 1 to 3; it follows
+every other rule here.
 
 1. Read the diff, the changed functions and their direct callers, with one search
    per changed name. Keep each result under 8,000 characters: read line ranges
@@ -63,8 +64,8 @@ rule here.
    you did not cover.
 
 Read the `root-cause` or `blast-radius` skill file only when a finding needs it.
-At the limit, stop and write "limit reached" with the changed lines that you did
-not read. Never report a pass over changed lines that you did not read.
+At the limit, stop and write "limit reached" with the lines in scope that you did
+not read. Never report a pass over lines in scope that you did not read.
 
 Each finding names a failing input: the value that overflows, or the
 reading that is wrong and what it costs. A finding without a concrete
