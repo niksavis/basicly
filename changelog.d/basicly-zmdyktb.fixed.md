@@ -1,1 +1,0 @@
-- The Claude Code Stop hook that asks for the reviewer agent now names the model the tier hook wants, such as `model "opus"`, so the first reviewer call is no longer refused. Without a model map it names no model, as before. A broken tier kit keeps the reminder and prints one line that names the fault. (basicly-zmdyktb)
