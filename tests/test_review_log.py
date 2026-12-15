@@ -116,8 +116,8 @@ def test_missing_reads_a_relative_root_as_the_checkout_it_names(
 ) -> None:
     root = Path(world[1])
     root.mkdir()
-    monkeypatch.chdir(root)
-    assert review.main(["missing", "--root", ".", *world[2:]]) == 0
+    monkeypatch.chdir(root.parent)
+    assert review.main(["missing", "--root", "repo", *world[2:]]) == 0
     assert "run bare," in capsys.readouterr().out
 
 
