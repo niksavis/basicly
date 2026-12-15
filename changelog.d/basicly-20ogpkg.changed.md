@@ -1,0 +1,1 @@
+- CI and the release checks run on Linux only for now. The macOS and Windows installs stay, but no workflow tests them before a release, and the release notes say that macOS is not declared. (basicly-20ogpkg)
