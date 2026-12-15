@@ -4,6 +4,7 @@ import hashlib
 import importlib.util
 import json
 import os
+import sys
 from pathlib import Path
 
 from guard_shell import Outcome
@@ -30,6 +31,8 @@ def on_failure(payload: dict, root: Path | None = None) -> Outcome | None:
 
 def reviewer_call(root: Path | None = None) -> dict:
     call = {"subagent_type": "reviewer"}
+    if not TIER_HOOK.is_file():
+        return call
     try:
         spec = importlib.util.spec_from_file_location("guard_stop_tier_hook", TIER_HOOK)
         if spec is None or spec.loader is None:
@@ -37,7 +40,12 @@ def reviewer_call(root: Path | None = None) -> dict:
         module = importlib.util.module_from_spec(spec)
         spec.loader.exec_module(module)
         alias, _ = module.resolve_alias(call, root or HOOKS_DIR.parents[2])
-    except ImportError, OSError, ValueError, AttributeError, TypeError:
+    except Exception as exc:  # noqa: BLE001 - a type list missed two kit faults; the nudge must survive any
+        print(
+            f"basicly: {TIER_HOOK.name} failed ({type(exc).__name__}); "
+            "the reviewer step names no model",
+            file=sys.stderr,
+        )
         return call
     return {**call, "model": alias} if isinstance(alias, str) and alias else call
 

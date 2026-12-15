@@ -331,3 +331,42 @@ def test_an_old_tier_kit_keeps_the_stop_nudge(
     reason = _reason(stops.on_stop(_stop(), tmp_path))
 
     assert "start the reviewer agent (Agent tool, subagent_type reviewer)" in reason
+
+
+@pytest.mark.parametrize(
+    ("kit", "error"),
+    [
+        ("<<<<<<< ours\nx = 1\n", "SyntaxError"),
+        ("def resolve_alias(tool_input, cwd):\n    return {}['model']\n", "KeyError"),
+    ],
+)
+def test_a_broken_tier_kit_keeps_the_stop_nudge_and_names_the_fault(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+    kit: str,
+    error: str,
+) -> None:
+    broken_kit = tmp_path / "claude_tier_hook.py"
+    broken_kit.write_text(kit, encoding="utf-8")
+    monkeypatch.setattr(stops, "TIER_HOOK", broken_kit)
+    nudge.before_write(_edit("src/app.py"), tmp_path)
+
+    reason = _reason(stops.on_stop(_stop(), tmp_path))
+
+    assert "start the reviewer agent (Agent tool, subagent_type reviewer)" in reason
+    assert "validate-as-consumer" in reason
+    report = capsys.readouterr().err
+    assert report.count("\n") == 1
+    assert error in report
+    assert "claude_tier_hook.py" in report
+    assert str(tmp_path) not in report
+
+
+def test_a_tree_without_the_tier_kit_reports_no_fault(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    monkeypatch.setattr(stops, "TIER_HOOK", tmp_path / "claude_tier_hook.py")
+
+    assert stops.reviewer_call(tmp_path) == {"subagent_type": "reviewer"}
+    assert capsys.readouterr().err == ""
