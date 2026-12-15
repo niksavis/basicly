@@ -6,6 +6,8 @@ to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+This patch release makes the end-of-session check name the reviewer model, so that the suggested review starts at the first try (basicly-zmdyktb). The reviewer now sizes its work by the change and was 31 percent cheaper on 3 paired replays, with the same known defects found (basicly-q3bbvu1). CI and the release checks run on Linux only (basicly-20ogpkg). Run `basicly install` to update the hooks and agents.
+
 ## v0.74.8 - 2026-12-14
 
 Delta: v0.74.7..v0.74.8
