@@ -56,6 +56,12 @@ def seeded(tmp_path: Path) -> Path:
         f"uv tool install 'git+https://x/basicly@v{CURRENT}#subdirectory=packages/basicly-board'\n",
         encoding="utf-8",
     )
+    for pace in (Path("packages/basicly-pace"), Path(".basicly/core/kit/pace")):
+        (root / pace).mkdir(parents=True, exist_ok=True)
+        (root / pace / "README.md").write_text(
+            f"uv tool install 'git+https://x/basicly@v{CURRENT}#subdirectory=packages/basicly-pace'\n",
+            encoding="utf-8",
+        )
     (root / "CHANGELOG.md").write_text(
         "# Changelog\n\n## [Unreleased]\n\nSummary.\n", encoding="utf-8"
     )

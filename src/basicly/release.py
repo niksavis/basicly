@@ -45,6 +45,8 @@ PIN_FILES = (
     Path("packages/basicly-tracker/README.md"),
     Path("packages/basicly-board/README.md"),
     Path("packages/basicly-orch/README.md"),
+    Path("packages/basicly-pace/README.md"),
+    Path(".basicly/core/kit/pace/README.md"),
 )
 PIN_GLOBS = ("docs/how-to/*.md", "docs/tutorial/*.md", ".basicly/tracker-bootstrap.py")
 
