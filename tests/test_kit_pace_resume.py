@@ -37,7 +37,7 @@ def _look(machine: Machine, host: str = "claude"):
 
 
 def _document(machine: Machine, now: int = NOW, host: str = "claude") -> dict:
-    return resume.document(_look(machine, host)(now), now)
+    return resume.document(_look(machine, host)(now), now, Settings())
 
 
 def _hook(machine: Machine, now: int = NOW, host: str = "claude") -> str:
@@ -153,7 +153,7 @@ def test_the_wait_ends_ten_seconds_after_the_reset(machine: Machine) -> None:
     machine.claude(five=window(96.0, RESET))
     clock = Clock(RESET - 90)
 
-    code, line = resume.wait(RESET, _look(machine), clock, clock.sleep)
+    code, line = resume.wait(RESET, _look(machine), Settings(), clock, clock.sleep)
 
     assert (code, clock.at) == (0, RESET + 10)
     assert "is over; go on with the saved work" in line
@@ -163,7 +163,7 @@ def test_a_wait_for_a_window_that_is_long_over_returns_at_once(machine: Machine)
     machine.claude(five=window(3.0, RESET + 5 * HOUR, read=RESET + 600))
     clock = Clock(RESET + 900)
 
-    assert resume.wait(RESET, _look(machine), clock, clock.sleep)[0] == 0
+    assert resume.wait(RESET, _look(machine), Settings(), clock, clock.sleep)[0] == 0
     assert clock.slept == []
 
 
@@ -171,7 +171,7 @@ def test_a_reset_that_moved_is_read_again_until_it_passed(machine: Machine) -> N
     machine.claude(five=window(96.0, RESET + 120))
     clock = Clock(RESET)
 
-    assert resume.wait(RESET, _look(machine), clock, clock.sleep)[0] == 0
+    assert resume.wait(RESET, _look(machine), Settings(), clock, clock.sleep)[0] == 0
     assert RESET + 120 <= clock.at < RESET + 130
 
 
@@ -179,7 +179,7 @@ def test_a_window_that_does_not_end_stops_the_wait_after_five_minutes(machine: M
     machine.claude(five=window(96.0, RESET + 590))
     clock = Clock(RESET)
 
-    code, line = resume.wait(RESET, _look(machine), clock, clock.sleep)
+    code, line = resume.wait(RESET, _look(machine), Settings(), clock, clock.sleep)
 
     assert (code, clock.at) == (3, RESET + 310)
     assert "the window still runs" in line
@@ -189,12 +189,41 @@ def test_a_new_window_that_is_full_or_a_weekly_stop_does_not_go_on(machine: Mach
     clock = Clock(RESET + 60)
     new = window(97.0, RESET + 5 * HOUR, read=RESET + 50)
     machine.claude(five=new)
-    assert resume.wait(RESET, _look(machine), clock, clock.sleep)[0] == 3
+    code, line = resume.wait(RESET, _look(machine), Settings(), clock, clock.sleep)
+    assert code == 3 and f"--wait {RESET + 5 * HOUR}" in line
 
     weekly = window(96.0, RESET + DAY, read=RESET + 50)
     machine.claude(five=window(96.0, RESET), seven=weekly)
-    code, line = resume.wait(RESET, _look(machine), clock, clock.sleep)
-    assert code == 3 and "do not go on yet" in line and "weekly" in line
+    code, line = resume.wait(RESET, _look(machine), Settings(), clock, clock.sleep)
+    assert code == 3 and "plan no other resume" in line and "weekly" in line
+
+
+@pytest.mark.parametrize(("age", "used", "code"), [(605, 97.0, 3), (605, 80.0, 0), (30, 80.0, 0)])
+def test_an_old_weekly_reading_stops_the_resume_only_at_the_limit(
+    machine: Machine, age: int, used: float, code: int
+) -> None:
+    clock = Clock(RESET + 10)
+    weekly = window(used, RESET + DAY, read=RESET + 10 - age)
+    machine.claude(five=window(96.0, RESET), seven=weekly)
+
+    assert resume.wait(RESET, _look(machine), Settings(), clock, clock.sleep)[0] == code
+
+
+def test_two_short_windows_get_one_request_each(machine: Machine) -> None:
+    def both(five: float, one: float) -> str:
+        machine.rollout(event(NOW, limit(five, 300, RESET), limit(one, 60, NOW + 1200)))
+        return _hook(machine, host="codex")
+
+    assert f"--wait {RESET}`" in both(96.0, 5.0)
+    assert f"--wait {NOW + 1200}`" not in both(96.0, 96.0)
+    assert "--wait" not in both(96.0, 5.0)
+
+
+def test_a_full_window_without_a_reset_time_gives_no_other_time(machine: Machine) -> None:
+    unknown = {"used_percent": 96.0, "window_minutes": 300}
+    machine.rollout(event(NOW, unknown, limit(5.0, 60, NOW + 1200)))
+
+    assert _document(machine, host="codex")["reason"] == "no-reset-time"
 
 
 def test_the_command_answers_and_refuses_a_wrong_time(machine: Machine) -> None:
@@ -206,7 +235,7 @@ def test_the_command_answers_and_refuses_a_wrong_time(machine: Machine) -> None:
     assert (code, json.loads(out)["reason"], err) == (0, "no-source", "")
     assert run()[:2] == (0, "claude: unknown: the host has no reading on this machine\n")
     assert run("--wait")[0] == 1
-    for wrong in ("-5", str(int(time.time()) + 3 * DAY)):
+    for wrong in ("0", "-5", str(int(time.time()) + 3 * DAY)):
         code, out, err = run("--wait", wrong)
         assert (code, out) == (2, "") and "--wait takes a reset time" in err
     assert run("--wait", str(int(time.time()) - 60))[0] == 0

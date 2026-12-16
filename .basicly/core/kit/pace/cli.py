@@ -27,6 +27,7 @@ if TYPE_CHECKING:
     from pace_settings import Settings
 
 HOSTS = pace_base.HOSTS
+NEXT = -1
 NO_CLAUDE = "no usage reading of Claude Code on this machine"
 NO_CODEX = "no Codex session file of the last days on this machine"
 NO_LIMITS = "the newest Codex session files hold no usage numbers"
@@ -39,6 +40,12 @@ SETUP = {
     "uninstall": "remove exactly what init wrote for the host",
     "status": "say if the host is installed and current",
 }
+
+
+def epoch(given: str) -> int:
+    if not given.isdecimal() or int(given) == 0:
+        raise argparse.ArgumentTypeError(f"--wait takes a reset time in epoch seconds, not {given}")
+    return int(given)
 
 
 def parse(argv: list[str]) -> argparse.Namespace:
@@ -59,9 +66,9 @@ def parse(argv: list[str]) -> argparse.Namespace:
     form.add_argument("--json", action="store_true", help=f"print {pace_resume.SCHEMA}")
     form.add_argument(
         "--wait",
-        type=int,
+        type=epoch,
         nargs="?",
-        const=0,
+        const=NEXT,
         metavar="EPOCH",
         help="wait until this reset passed; without a value, the reset of the running window",
     )
@@ -117,22 +124,25 @@ def resume(
 
     host = look(now)
     if args.json:
-        sys.stdout.write(json.dumps(pace_resume.document(host, now), indent=2) + "\n")
+        sys.stdout.write(json.dumps(pace_resume.document(host, now, settings), indent=2) + "\n")
         return 0
     if args.wait is None:
-        sys.stdout.write(pace_resume.text(host, now))
+        sys.stdout.write(pace_resume.text(host, now, settings))
         return 0
-    found, _ = pace_resume.find(host, now)
-    until = args.wait or (found.window.resets_at if found is not None else None)
+    found, _ = pace_resume.find(host, now, settings)
+    until = args.wait
+    if until == NEXT:
+        until = found.window.resets_at if found is not None else None
     if until is None:
-        sys.stderr.write(f"basicly-pace: no reset to wait for: {pace_resume.text(host, now)}")
+        shown = pace_resume.text(host, now, settings)
+        sys.stderr.write(f"basicly-pace: no reset to wait for: {shown}")
         return 1
-    if not 0 < until <= now + pace_resume.FARTHEST_S:
+    if until > now + pace_resume.FARTHEST_S:
         sys.stderr.write(
             "basicly-pace: --wait takes a reset time of the next 24 hours in epoch seconds\n"
         )
         return 2
-    code, line = pace_resume.wait(until, look)
+    code, line = pace_resume.wait(until, look, settings)
     sys.stdout.write(line)
     return code
 

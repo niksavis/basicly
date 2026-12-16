@@ -32,8 +32,8 @@ python3 .basicly/kit/pace/cli.py resume --host claude   # how to go on after the
 2. Run `resume --host` with your own host and do what its line says. In Claude Code that is one
    `CronCreate` job at the reset. In another agent it is the command `resume --wait`, which ends
    after the reset.
-3. After the wait, exit 0 means: go on with the saved work. With exit 3, do not go on. Follow the
-   advice that it prints.
+3. After the wait, exit 0 means: go on with the saved work. With exit 3, do not go on. Do what its
+   last line says.
 
 Plan one resume per window. When the hook line already asked for it, or a job exists, plan no other.
 Plan none when no work is left. Before a reset of the weekly window, `resume` gives no time.

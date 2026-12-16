@@ -94,7 +94,7 @@ in the other kits. Without `init`, `basicly-pace` runs from `uvx` with the same 
 | `show --json` | Prints the schema `basicly.pace.v1` |
 | `hook --host claude` | Reads the hook JSON of the host on stdin and prints one line for the agent when the advice changes. `codex` is the other value |
 | `resume --host claude` | Prints the next reset and how this agent goes on after it. `--json` prints the schema `basicly.pace.resume.v1` with the time and a cron line in local time |
-| `resume --host claude --wait EPOCH` | Waits until 10 seconds after this reset, then exits. Exit 0: go on. Exit 3: the old window still runs, or the new advice is not `start` |
+| `resume --host claude --wait EPOCH` | Waits until 10 seconds after this reset, then exits. Exit 0: go on. Exit 3: a window is still at its limit. Without EPOCH it takes the reset of the running window |
 | `init --host claude` | Shows what it writes for this user, then writes it. `--yes` writes without a question. Exit 3 when nothing was written. `codex` is the other value |
 | `uninstall --host claude` | Removes exactly what `init --host` wrote |
 | `status --host claude` | Exit 0 when the host is installed and current, else 1 |
@@ -148,6 +148,7 @@ moved, it reads again every 5 seconds for at most 5 minutes.
 **Not covered:**
 
 - A closed session. The job of Claude Code lives in the session, and a wait ends with its agent.
+- The hour in which the clocks go back. The job can then run one hour early and wait.
 - A machine that sleeps at the reset. The wait goes on when the machine is awake again.
 - A stop for a weekly window. The kit then gives no resume.
 - Work that the agent did not save. The kit cannot see if work is left, so the agent decides.

@@ -9,13 +9,14 @@ from typing import TYPE_CHECKING, Any
 
 import pace_hosts
 import pace_plan as plan
-from pace_text import UNKNOWN, advice_line, when
-from pace_windows import CYCLE_APART_S, DAY_MIN, label
+from pace_text import UNKNOWN, when
+from pace_windows import CLOCK_S, CYCLE_APART_S, DAY_MIN, label
 
 if TYPE_CHECKING:
     from collections.abc import Callable
 
     from pace_plan import Pace
+    from pace_settings import Settings
     from pace_text import Host
 
 SCHEMA = "basicly.pace.resume.v1"
@@ -39,20 +40,32 @@ FARTHEST_S = DAY_MIN * 60 + CYCLE_APART_S
 GO_ON, NOT_YET = 0, 3
 
 
-def find(host: Host, now: int) -> tuple[Pace | None, str | None]:
+def is_full(p: Pace, now: int, settings: Settings) -> bool:
+    if p.advice == plan.FINISH:
+        return True
+    runs = (p.window.resets_at or 0) > now and p.window.read_at <= now + CLOCK_S
+    return runs and p.window.used >= plan.stop_at(p.long, settings)
+
+
+def find(host: Host, now: int, settings: Settings) -> tuple[Pace | None, str | None]:
     if not host.paces:
         return None, NO_SOURCE
-    stops = [p for p in host.decision.binding if p.advice != plan.START]
-    if any(p.long for p in stops):
+    if any(p.long and is_full(p, now, settings) for p in host.paces):
         return None, WEEKLY
     short = [p for p in host.paces if not p.long]
     if not short:
         return None, NO_SHORT
-    live = [p for p in short if (p.window.resets_at or 0) > now]
-    if not live:
-        over = any(p.window.resets_at is not None for p in short)
-        return None, plan.PAST_RESET if over else plan.NO_RESET
-    return max([p for p in live if p in stops] or live, key=lambda p: p.window.resets_at or 0), None
+    stops = [p for p in short if stopped(p, host)]
+    found = stops or [p for p in short if (p.window.resets_at or 0) > now]
+    if any(p.window.resets_at is None for p in found or short):
+        return None, plan.NO_RESET
+    if not found:
+        return None, plan.PAST_RESET
+    return max(found, key=lambda p: p.window.resets_at or 0), None
+
+
+def stopped(p: Pace, host: Host) -> bool:
+    return not p.long and p in host.decision.binding and p.advice != plan.START
 
 
 def resume_at(resets_at: int) -> int:
@@ -88,20 +101,20 @@ def ask(host: str, resets_at: int) -> str:
     )
 
 
-def note(host: Host, noted: object, now: int) -> tuple[str, int | None]:
-    kept = noted if isinstance(noted, int) else None
-    chosen = host.decision
-    if chosen.advice in {None, plan.START}:
+def note(host: Host, noted: object, now: int, settings: Settings) -> tuple[str, dict[str, int]]:
+    seen = noted if isinstance(noted, dict) else {}
+    kept = {k: v for k, v in seen.items() if isinstance(v, int) and v + CYCLE_APART_S > now}
+    found, _ = find(host, now, settings)
+    if found is None or found.window.resets_at is None or not stopped(found, host):
         return "", kept
-    found, _ = find(host, now)
-    resets = found.window.resets_at if found is not None else None
-    if resets is None or (kept is not None and abs(resets - kept) <= CYCLE_APART_S):
+    name, resets = str(found.window.minutes), found.window.resets_at
+    if name in kept and abs(resets - kept[name]) <= CYCLE_APART_S:
         return "", kept
-    return ask(host.name, resets), resets
+    return ask(host.name, resets), {**kept, name: resets}
 
 
-def document(host: Host, now: int) -> dict[str, Any]:
-    found, reason = find(host, now)
+def document(host: Host, now: int, settings: Settings) -> dict[str, Any]:
+    found, reason = find(host, now, settings)
     resets = found.window.resets_at if found is not None else None
     at = None if resets is None else resume_at(resets)
     return {
@@ -119,8 +132,8 @@ def document(host: Host, now: int) -> dict[str, Any]:
     }
 
 
-def text(host: Host, now: int) -> str:
-    found, reason = find(host, now)
+def text(host: Host, now: int, settings: Settings) -> str:
+    found, reason = find(host, now, settings)
     if found is None or found.window.resets_at is None:
         return f"{host.name}: {UNKNOWN}: {WHY[reason or NO_SOURCE]}\n"
     resets = found.window.resets_at
@@ -135,9 +148,19 @@ def runs(host: Host, until: int, now: int) -> bool:
     return any(end > now and abs(end - until) <= CYCLE_APART_S for end in ends)
 
 
+def not_yet(host: Host, why: str, now: int, settings: Settings) -> tuple[int, str]:
+    found, reason = find(host, now, settings)
+    if found is not None and found.window.resets_at is not None:
+        then = ask(host.name, found.window.resets_at)
+    else:
+        then = f"plan no other resume: {WHY[reason or NO_SOURCE]}"
+    return NOT_YET, f"{host.name}: {why}; do not go on yet\n{then}\n"
+
+
 def wait(
     until: int,
     look: Callable[[int], Host],
+    settings: Settings,
     clock: Callable[[], float] = time.time,
     sleep: Callable[[float], None] = time.sleep,
 ) -> tuple[int, str]:
@@ -146,9 +169,14 @@ def wait(
     end = clock() + LATE_S
     while runs(host := look(int(clock())), until, int(clock())):
         if clock() >= end:
-            return NOT_YET, f"{host.name}: the window still runs, its reset moved\n"
+            return not_yet(host, "the window still runs, its reset moved", int(clock()), settings)
         sleep(AGAIN_S)
-    over = f"{host.name}: the window that ended at {when(until, int(clock()))} is over"
-    if host.decision.advice in {None, plan.START}:
-        return GO_ON, f"{over}; go on with the saved work\n"
-    return NOT_YET, f"{over}, but do not go on yet\n{advice_line(host)}\n"
+    now = int(clock())
+    full = next((p for p in host.paces if is_full(p, now, settings)), None)
+    if full is not None:
+        return not_yet(
+            host, f"the {label(full.window.minutes)} window is at its limit", now, settings
+        )
+    careful = " and start no other task" if host.decision.advice == plan.HOLD else ""
+    over = f"{host.name}: the window that ended at {when(until, now)} is over"
+    return GO_ON, f"{over}; go on with the saved work{careful}\n"

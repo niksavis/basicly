@@ -106,7 +106,7 @@ def compare(host: Host, memory: Memory, now: int, settings: Settings) -> tuple[s
         before = chosen.advice
     reached, kept = guard(host, memory.get("guard"), now, settings)
     parts += reached
-    again, noted = pace_resume.note(host, memory.get("resume"), now)
+    again, noted = pace_resume.note(host, memory.get("resume"), now, settings)
     parts += [again] if again else []
     line = f"Usage pace of {host.name}: {'; '.join(parts)}" if parts else ""
     return line, {"advice": before, "guard": kept, "resume": noted}
