@@ -25,8 +25,9 @@ class Window:
 
 
 def is_number(value: object) -> TypeIs[int | float]:
-    known = isinstance(value, int | float) and not isinstance(value, bool)
-    return known and -LARGEST < value < LARGEST
+    if isinstance(value, bool) or not isinstance(value, int | float):
+        return False
+    return -LARGEST < value < LARGEST
 
 
 def percent(value: object) -> float | None:
