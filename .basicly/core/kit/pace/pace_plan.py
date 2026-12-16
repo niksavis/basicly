@@ -80,10 +80,19 @@ def stop_at(long: bool, settings: Settings) -> float:
     return min(settings.weekly_stop if long else settings.wrap_up, settings.target)
 
 
-def advise(used: float, projected: float | None, long: bool, settings: Settings) -> str:
-    if used >= stop_at(long, settings):
+def near_limit(window: Window, burn: float | None, now: int, settings: Settings) -> bool:
+    if not burn or burn < 0 or is_long(window.minutes):
+        return False
+    to_target_s = (settings.target - window.used) * HOUR_S / burn
+    return to_target_s - (now - window.read_at) <= settings.save_s
+
+
+def advise(
+    used: float, projected: float | None, stop: float, near: bool, settings: Settings
+) -> str:
+    if used >= stop:
         return FINISH
-    if projected is not None and projected >= settings.target and not long:
+    if projected is not None and projected >= settings.target and near:
         return FINISH
     return HOLD if max(used, projected or 0.0) >= settings.hold else START
 
@@ -108,7 +117,10 @@ def pace(window: Window, now: int, max_age_s: int, settings: Settings) -> Pace:
         reason = TOO_YOUNG
     else:
         projected = window.used + burn * (window.resets_at - now) / HOUR_S
-    advice = advise(window.used, projected, is_long(window.minutes), settings)
+    near = near_limit(window, burn, now, settings)
+    advice = advise(
+        window.used, projected, stop_at(is_long(window.minutes), settings), near, settings
+    )
     return Pace(window, window.used, burn, basis, projected, advice, reason)
 
 

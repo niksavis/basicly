@@ -1,0 +1,1 @@
+- `basicly-pace` says `hold` and not `finish` when the projection passes the target but the limit is not near. `finish` comes from the used percent, or when the limit is at most 15 minutes away at the current burn. (basicly-yusafkh)
