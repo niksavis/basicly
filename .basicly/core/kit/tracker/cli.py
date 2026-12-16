@@ -50,6 +50,7 @@ pin = _load("pin.py", "basicly_tracker_kit_pin")
 settings = _load("settings.py", "basicly_tracker_kit_settings")
 refine_sheet = _load("refine_sheet.py", "basicly_tracker_kit_refine_sheet")
 claim_timing = _load("claim_timing.py", "basicly_tracker_kit_claim_timing")
+first_task = _load("first_task.py", "basicly_tracker_kit_first_task")
 events = snapshot.events
 ids = events.ids
 
@@ -272,6 +273,8 @@ def _migration(
 
 def _run(args: argparse.Namespace, redact: Callable[[str], str] | None) -> tuple[int, Any]:
     clock = events.wall_clock(getattr(args, "clock", None))
+    if args.command in first_task.VERBS:
+        return first_task.run(args, lambda argv: invoke(_parsed(argv), redact))
     if args.command == "bootstrap":
         return _load("bootstrap.py", "basicly_tracker_bootstrap").run(args.repository, clock)
     return _run_command(args, redact, clock)
@@ -366,8 +369,24 @@ def invoke(args: argparse.Namespace, redact: Callable[[str], str] | None = None)
 
 
 def command_names() -> list[str]:
-    parser = arguments.parser(refine_sheet.add_parsers)
+    parser = arguments.parser(_extended)
     return sorted(next(one.choices for one in parser._actions if isinstance(one.choices, dict)))
+
+
+def _extended(sub: Any) -> None:
+    refine_sheet.add_parsers(sub)
+    first_task.add_parsers(sub)
+
+
+def _parsed(given: Sequence[str]) -> argparse.Namespace:
+    given, check = first_task.split_check(given)
+    argv = list(vault_config.with_vault(given, Path.cwd(), vault_arguments.routed_verbs(given)))
+    verb = argv[0] if argv else ""
+    routed = "--vault" in argv or verb in vault_arguments.VAULT_ONLY
+    form = vault_arguments.FORMS.get(verb) if routed else None
+    parsed = (form() if form else arguments.parser(_extended)).parse_args(argv)
+    parsed.after_dashes = check
+    return parsed
 
 
 def main(argv: Sequence[str] | None = None, *, redact: Callable[[str], str] | None = None) -> int:
@@ -375,12 +394,7 @@ def main(argv: Sequence[str] | None = None, *, redact: Callable[[str], str] | No
     argv = list(sys.argv[1:] if argv is None else argv)
     if argv[:1] == ["bootstrap"]:
         return int(_load("bootstrap.py", "basicly_tracker_bootstrap").main(argv[1:]))
-    argv = list(vault_config.with_vault(argv, Path.cwd(), vault_arguments.routed_verbs(argv)))
-    verb = argv[0] if argv else ""
-    routed = "--vault" in argv or verb in vault_arguments.VAULT_ONLY
-    form = vault_arguments.FORMS.get(verb) if routed else None
-    parser = form() if form else arguments.parser(refine_sheet.add_parsers)
-    args = parser.parse_args(argv)
+    args = _parsed(argv)
     with commands.vault_write.given_session(os.environ, getattr(args, "session", None)):
         code, report = invoke(args, redact)
     claim_timing.add_total(report, _STARTED)

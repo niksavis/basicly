@@ -238,6 +238,15 @@ def test_the_documents_name_commands_at_all() -> None:
     assert len(DOCUMENTED) >= 30
 
 
+START = [
+    "start",
+    ".basicly/ledger",
+    "--title=Save a row",
+    "--why=A row is lost.",
+    "--check=When a row is saved, the file shall hold it.",
+]
+
+
 @pytest.mark.parametrize("command", DOCUMENTED)
 def test_every_documented_command_runs_on_a_fresh_install(
     command: str, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
@@ -271,6 +280,10 @@ def test_every_documented_command_runs_on_a_fresh_install(
     if argv[0] == "mark-ready":
         claimed = _run(repo, ["claim", ".basicly/ledger", first])
         assert claimed.returncode == 0, claimed.stdout + claimed.stderr
+    if argv[0] == "finish":
+        started = _run(repo, START)
+        assert started.returncode == 0, started.stdout + started.stderr
+        argv[2] = json.loads(started.stdout)["record"]
     loss = _seed_documented_loss(repo, argv) if argv[0] == "acknowledge-loss" else None
 
     done = _run(repo, argv)
@@ -313,7 +326,7 @@ def test_every_documented_command_runs_on_a_fresh_install(
 
 
 def test_the_reference_names_every_command_the_parser_defines() -> None:
-    parser = cli.arguments.parser(cli.refine_sheet.add_parsers)
+    parser = cli.arguments.parser(cli._extended)
     commands = next(
         action.choices for action in parser._actions if isinstance(action.choices, dict)
     )
