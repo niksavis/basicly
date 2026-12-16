@@ -79,7 +79,9 @@ def test_optional_budget_command_is_documented_without_grants() -> None:
 def test_baselines_keep_one_owner_and_make_orchestration_explicit(path: str) -> None:
     text = (ROOT / path).read_text(encoding="utf-8")
     work = _section(text, "Work")
-    assert "- Track work in the tracker. One record, one branch, one pull request" in work
+    assert (
+        "- When you deliver work, track it in the tracker: one record, one branch, one pull" in work
+    )
     assert "Use `basicly loop` for non-trivial work" not in text
 
 
@@ -91,3 +93,13 @@ def test_observer_repair_does_not_depend_on_a_working_controller(path: str) -> N
         text, "Done"
     )
     assert LOCAL_SCOPE in _section(text, "Work")
+
+
+@pytest.mark.parametrize("path", ["AGENTS.md"])
+def test_only_a_task_that_asks_for_delivery_needs_the_delivery_steps(path: str) -> None:
+    done = _section((ROOT / path).read_text(encoding="utf-8"), "Done")
+    assert (
+        "When the task asks you to deliver, commit, push or open a pull request, done means" in done
+    )
+    assert "When the task asks only for a change, done means the change is made and checked" in done
+    assert "do not file a record, branch, commit or open a pull request unasked" in done

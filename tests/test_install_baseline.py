@@ -167,7 +167,7 @@ def test_guidance_install_and_upgrade_preserve_local_and_scoped_rules(tmp_path: 
         assert result.returncode == 0, result.stdout + result.stderr
         text = (tmp_path / "AGENTS.md").read_text(encoding="utf-8")
         assert "Preserve the consumer-specific invariant." in text
-        assert "One record, one branch, one pull request" in text
+        assert "one record, one branch, one pull request" in text
         assert "If you think a gate is wrong, say so and stop." in text
         assert "Decide small, reversible things yourself." in text
         assert "read or write a `.env*` file" in text

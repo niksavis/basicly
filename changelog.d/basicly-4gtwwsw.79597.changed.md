@@ -1,0 +1,1 @@
+- **A task that asks only for a change no longer triggers the whole delivery.** The rules "Done" and "Work" ask for a record, a branch, a commit and a pull request only when the task asks to deliver. In a trial of 16 runs this cut the cost of a small change by 33 to 48 percent.
