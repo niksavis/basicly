@@ -27,7 +27,7 @@ def load(path: Path, name: str) -> Any:
 
 
 cli = load(KIT / "cli.py", "basicly_pace_under_test")
-Settings = cli.pace_settings.Settings
+Settings = cli.pace_config.Settings
 
 
 class Machine:
@@ -37,6 +37,7 @@ class Machine:
         self.env = {
             "BASICLY_USAGE_SNAPSHOT_DIR": str(self.state),
             "CODEX_HOME": str(self.codex),
+            "XDG_CONFIG_HOME": str(root / "config"),
         }
 
     def document(self, name: str, **fields: object) -> None:
