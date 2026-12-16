@@ -11,6 +11,8 @@ from pathlib import Path
 
 import pytest
 
+from basicly import __version__, scaffolds, tracker_agent
+
 pytestmark = pytest.mark.fresh_runtime
 
 
@@ -90,6 +92,12 @@ def test_distributions_bundle_verified_assets_and_sdist_rebuilds_offline(
     assert build.returncode == 0, build.stdout + build.stderr
     wheel = next(output.glob("*.whl"))
     sdist = next(output.glob("*.tar.gz"))
+    published = f"https://github.com/niksavis/basicly/releases/download/v{__version__}/{wheel.name}"
+    launcher = tracker_agent.write_launch(
+        tmp_path / "consumer", version=__version__, tool="basicly"
+    )
+    assert published in launcher.read_text(encoding="utf-8")
+    assert published == scaffolds.DIST_SOURCE
     manifest = json.loads((work_repo / "src/basicly/lefthook_assets/manifest.json").read_text())
     with zipfile.ZipFile(wheel) as archive:
         assert {

@@ -1,0 +1,1 @@
+- `orch-statusline-tap` stores a used percent above 100 as 100. Before, it dropped the reading, so `orch pace` could not see a used-up window. (basicly-wcn7duo)

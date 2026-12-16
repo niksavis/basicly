@@ -23,7 +23,7 @@ Each writer writes its own file in one folder. The reader reads every file in th
 | --- | --- |
 | Folder | `BASICLY_USAGE_SNAPSHOT_DIR` when set; else `$XDG_STATE_HOME/basicly/usage-snapshots/` (an absolute `XDG_STATE_HOME` only, else `~/.local/state`); on Windows `%LOCALAPPDATA%\\basicly\\usage-snapshots\\` |
 | File | `<writer>.json`. The writer name is lower-case letters, digits and dashes, at most 40 characters |
-| Writers | `statusline` (`orch-statusline-tap`, basicly-orch package), `handily-board` |
+| Writers | `statusline` (`orch-statusline-tap`, basicly-orch package), `handily-board`, `pace-claude` (`basicly-pace record`). `pace-codex` is reserved |
 | Owner | basicly owns the format. Other writers write the same format and read nothing of basicly |
 | Format | JSON, UTF-8 |
 
@@ -38,7 +38,9 @@ A writer computes the folder itself. It needs no basicly code.
 | `writer` | the writer name; it equals the file name without `.json` |
 | `written_at` | Unix epoch seconds of the write |
 | `windows.five_hour`, `windows.seven_day` | one window object each; a window can be absent |
-| window `used_percentage` | number, 0 to 100, from `rate_limits.<window>.used_percentage` |
+| `host` | optional, `claude` or `codex`. Without it the host is `claude` |
+| `other_windows` | optional, a list of window objects that each also have `minutes`. A writer for a host other than Claude Code puts every window here, because `orch pace` reads `windows` as Claude Code numbers and ignores this field |
+| window `used_percentage` | number, 0 to 100, from `rate_limits.<window>.used_percentage`. A writer stores a higher value as 100, so that a reader sees a used-up window |
 | window `resets_at` | integer, Unix epoch seconds, from `rate_limits.<window>.resets_at`. A writer that gets ISO text converts it |
 | window `read_at` | integer, Unix epoch seconds of the newest accepted reading |
 | window `readings` | list of `[epoch seconds, percent]` pairs, oldest first, at most 360 |

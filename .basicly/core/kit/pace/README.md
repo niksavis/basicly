@@ -1,0 +1,206 @@
+# Pace kit
+
+**A limit must not stop the work before it is saved. This kit shows how fast each usage window
+fills and gives one advice: `start`, `hold` or `finish`.** The kit needs no basicly: only the
+Python 3.14 standard library, no network, no subprocess and no credential file.
+
+```console
+$ python3 .basicly/kit/pace/cli.py
+claude
+  5-hour: 50.0% used, burn 12.4%/h (last 60 min), 74.9% at the reset 13:08 UTC (in 2h00m), read 1m ago
+  weekly: 30.0% used, burn 0.4%/h (window average), 70.0% at the reset 2026-12-20 11:08 UTC (in 4d00h), read 1m ago
+  advice: start: more work fits (decided by the 5-hour window)
+codex
+  weekly: 70.0% used, burn 0.6%/h (window average), 98.0% at the reset 2026-12-18 11:08 UTC (in 2d00h), read 10m ago
+  advice: hold: do not start more work (decided by the weekly window)
+```
+
+The numbers in this example are invented.
+
+| File | What it does |
+| --- | --- |
+| `cli.py` | the `show` and `record` commands |
+| `pace_windows.py` | one usage window, its name, and the merge of readings of the same window |
+| `pace_state.py` | reads and writes the usage files in the state folder |
+| `pace_codex.py` | reads the usage numbers from the Codex session files |
+| `pace_plan.py` | the burn, the projection and the advice |
+| `pace_text.py` | the text and the JSON output |
+| `pace_settings.py` | the thresholds and the age limits |
+| `GUIDANCE.md` | the kit skill `usage-pace`, which `init` writes into each agent skill root |
+| `INSTRUCTION.md` | the always-on block that `--with-instructions` writes |
+
+## Install
+
+```sh
+uvx --from git+https://github.com/niksavis/basicly#subdirectory=packages/basicly-pace basicly-pace init
+```
+
+`init` copies the kit into `.basicly/kit/pace` and writes the skill into
+`.claude/skills/pace/` and `.agents/skills/pace/`. `update`, `status` and `uninstall` work as
+in the other kits. Without `init`, `basicly-pace` runs from `uvx` with the same commands.
+
+## Commands
+
+| Command | Behaviour |
+| --- | --- |
+| `show` (the default) | Prints each window and one advice per host, for every host that has a source. Exit 0, also when all is unknown |
+| `show --host claude` | Prints only this host. `codex` is the other value |
+| `show --json` | Prints the schema `basicly.pace.v1` |
+| `record --host claude` | Reads the status line JSON of Claude Code on stdin, saves the numbers and prints nothing. Exit 1 and one line on stderr when stdin is not JSON or the folder is not writable |
+
+`show` writes nothing.
+
+## Where the numbers come from
+
+| Host | Source |
+| --- | --- |
+| Claude Code | The status line input, `rate_limits.five_hour` and `rate_limits.seven_day`. Something must record it, see below |
+| Codex | The session files `$CODEX_HOME/sessions/YYYY/MM/DD/rollout-*.jsonl`, or `~/.codex/sessions` without `CODEX_HOME`. Nothing to set up |
+| Copilot | No source found, checked 2026-12-16 |
+
+**Claude Code gives these numbers to the status line and not to hooks.** The
+`rate_limit_event` of `claude -p` is not used, because no vendor page names it.
+
+**From Codex the kit uses three numbers and the time**: `used_percent`, `window_minutes` and
+`resets_at` of each limit. It does not use or print the plan, the limit name or the credits. It
+reads the newest 20 files of the newest 31 day folders, at most the last 4 MiB of each file and
+32 MiB in total. It does not read compressed session files (`.jsonl.zst`). When the newest event
+carries no numbers, the kit uses the newest event that does.
+
+**The kit never merges two hosts.** Each host has its own account. The kit cannot see a change
+of account on the same host. The old account's reading can hold the advice back until its window
+resets or the new account reports that window.
+
+**The percent of a window does not fall before its reset.** An idle Claude Code session can still
+show an older, lower number, so the kit ignores a lower one. When the host really lowers the
+percent, the window is `unknown` until the percent is back or the window resets. Codex writes only
+after an answer, so a lower Codex percent counts 10 minutes after the last higher one.
+
+## Record from Claude Code
+
+When `orch-statusline-tap` or another writer of the same format already records the numbers,
+there is nothing to do. Else call `record` from your status line. This script keeps an existing
+status line: it gives the same input to both commands and prints only the output of yours.
+
+```sh
+#!/bin/sh
+input=$(cat)
+printf '%s' "$input" | basicly-pace record --host claude 2>/dev/null
+printf '%s' "$input" | bash "$HOME/.claude/statusline.sh"
+```
+
+1. Install the command, so that the status line does not wait for `uvx`:
+   `uv tool install 'git+https://github.com/niksavis/basicly#subdirectory=packages/basicly-pace'`.
+2. Save the script, for example as `~/.claude/statusline-pace.sh`. Put your own status line
+   command in the last line.
+3. Set it in `~/.claude/settings.json`:
+
+   ```json
+   "statusLine": { "type": "command", "command": "sh ~/.claude/statusline-pace.sh" }
+   ```
+
+4. Send one message in Claude Code and run `basicly-pace`.
+
+`record` took 37 to 54 ms in 20 runs of `cli.py` with a small input (measured 2026-12-16 on WSL).
+Claude Code sends `rate_limits` only after the first answer of
+a session, and only for a subscription account. Without it, `record` writes nothing and exits 0.
+
+## Windows
+
+**The data decides which windows exist.** No 5-hour window is assumed: an account with only a
+weekly window gets its advice from the weekly window. The name of a window comes from its
+length, for example `5-hour`, `weekly` or `90-minute`. A window without a length is the `window of
+unknown length`.
+
+## Burn and projection
+
+| Window | Burn |
+| --- | --- |
+| at most one day long | the rise over the last 60 minutes, when readings span at least 15 minutes; else the window average. The percent at the start of the hour comes from the readings before and after it |
+| longer than one day | the window average |
+
+The window average is the used percent divided by the time since the window started. It is
+unknown while the window is younger than a tenth of its length, or a seventh for a long window:
+30 minutes of a 5-hour window, 24 hours of a weekly window. The projection at the reset is the
+used percent plus the burn times the hours to the reset.
+
+**The average of a weekly window counts nights and breaks.** Early in the week it can be too high
+or too low. For this reason a weekly projection can say `hold` but never `finish`.
+
+## The rule for the advice
+
+For each window:
+
+1. `finish` when the used percent is at or above `wrap_up`, or `weekly_stop` for a long window.
+   A window of at most one day also says `finish` when the projection reaches `target`.
+2. Else `hold` when the projection is at or above `hold`.
+3. Else `start`.
+
+When the projection is unknown, the used percent alone takes its place and the line says so.
+
+The host gets one advice, the most careful one of the windows that count:
+
+- A window of at most one day always counts.
+- **The weekly guard:** a longer window counts from `weekly_guard` percent used on. Below that it
+  is shown and does not change the advice.
+- When no shorter window has a usable reading, the longer window always counts.
+- **An old reading can make the advice more careful and never less.** When another window has a
+  fresh reading, one that is past the age limit and at most one hour old still means `finish` at
+  `wrap_up` or `weekly_stop`, and `hold` for a longer window at `weekly_guard`.
+- **`start` needs a fresh reading of each window that counts.** Without one, `start` becomes
+  `unknown` until the next reading or the reset of that window.
+
+## Settings
+
+`pace_settings.Settings` holds the defaults. No file changes them yet.
+
+| Setting | Default | Meaning |
+| --- | --- | --- |
+| `target` | 100 | the percent that the window can reach at the reset |
+| `hold` | 90 | the projection from which no more work starts |
+| `wrap_up` | 95 | the used percent of a window of at most one day that means `finish` |
+| `weekly_guard` | 50 | the used percent from which a longer window counts |
+| `weekly_stop` | 95 | the used percent of a longer window that means `finish` |
+| `max_age_s` | 600 | the age in seconds after which a reading of Claude Code is unknown |
+| `codex_max_age_s` | 21600 | the same for Codex |
+
+**Codex has a limit of 6 hours because it writes a reading only while it works.** When Codex does
+not run on this machine, only another machine can raise the percent, so an older reading is still
+useful. 6 hours is about 4% of a weekly window. The limit is an assumption, not a measurement.
+
+## Unknown
+
+The kit prints `unknown`, the reason and the fix in one line. It never prints a number that no
+host gave. The JSON has the same states in `state` and `reason`:
+
+| `reason` | Meaning |
+| --- | --- |
+| `no-source` | the host has no reading on this machine |
+| `old-reading` | the last reading is past the age limit |
+| `past-reset` | the window reset and has no newer reading |
+| `clock` | the reading is from the future |
+| `no-reset-time` | the percent is known and the projection is not. A reset time later than the window is long counts as missing |
+| `too-young` | the percent is known and the burn is not |
+
+A percent over 100 is shown as 100. A window that reset more than a day before the newest
+reading of its host is not shown, because the host no longer reports it.
+
+## The state folder
+
+`BASICLY_USAGE_SNAPSHOT_DIR` when set; else `$XDG_STATE_HOME/basicly/usage-snapshots`, or
+`~/.local/state` without it; on Windows `%LOCALAPPDATA%\\basicly\\usage-snapshots`. The kit reads
+the file of each writer and writes only `pace-claude.json`. The format is
+`basicly.usage-snapshot` version 1, which `orch pace` also reads. Two fields are optional:
+
+- `host`: `claude` or `codex`. Without it the host is `claude`.
+- `other_windows`: a list of window objects with `minutes`, for each window that is not the
+  5-hour or the weekly window of Claude Code.
+
+**A writer for another host must put every window into `other_windows`**, also a weekly one. A
+reader that does not know `host` takes `windows` as Claude Code numbers and would mix two
+accounts. The name `pace-codex` is reserved and has no writer yet.
+
+## Failure mode
+
+**`show` fails open.** A file that it cannot read counts as no reading, and the output says
+`unknown`. `record` never changes the status line: its stdout is always empty.
