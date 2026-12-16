@@ -3,6 +3,7 @@ from __future__ import annotations
 import json
 import os
 import time
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from typing import Any
 
@@ -76,7 +77,7 @@ def test_the_weekly_guard_line_comes_once_for_each_weekly_window(machine: Machin
     assert _ask(machine) == ""
 
     _five(machine, 10.0, seven=window(50.0, NOW + DAY))
-    assert "the weekly window now counts for the advice (weekly: 50.0% used" in _ask(machine)
+    assert "the weekly window reached the weekly guard of 50% (weekly: 50.0% used" in _ask(machine)
     _five(machine, 10.0, seven=window(51.0, NOW + DAY + 5))
     assert _ask(machine) == ""
 
@@ -85,7 +86,64 @@ def test_the_weekly_guard_line_comes_once_for_each_weekly_window(machine: Machin
         five=window(10.0, later + 2 * HOUR, read=later),
         seven=window(50.0, later + DAY, read=later),
     )
-    assert "the weekly window now counts" in _ask(machine, now=later)
+    assert "reached the weekly guard" in _ask(machine, now=later)
+
+
+def test_the_guard_line_comes_once_also_without_a_reset_time(machine: Machine) -> None:
+    def weekly(used: float, resets: int | None) -> str:
+        found = {**window(used, 0), "resets_at": resets}
+        _five(machine, 10.0, seven=found)
+        return _ask(machine)
+
+    assert "reached the weekly guard" in weekly(60.0, None)
+    assert (weekly(60.0, NOW + DAY), weekly(61.0, None)) == ("", "")
+    assert weekly(2.0, None) == ""
+    assert "reached the weekly guard" in weekly(60.0, None)
+
+
+def test_calls_at_the_same_time_give_one_line(machine: Machine) -> None:
+    machine.run("record", "--host", "claude", stdin=_status(97.0))
+    asked = json.dumps({"session_id": "s", "hook_event_name": TOOL}).encode()
+
+    with ThreadPoolExecutor(6) as pool:
+        calls = [
+            pool.submit(machine.run, "hook", "--host", "claude", stdin=asked) for _ in range(6)
+        ]
+
+    assert len([c for c in calls if c.result().stdout]) == 1
+    assert [p.suffix for p in (machine.state / "sessions").iterdir()] == [".json"]
+
+
+def test_a_lock_of_a_dead_call_does_not_silence_the_session(machine: Machine) -> None:
+    _five(machine, 91.0)
+    lock = hook.place(machine.state, "claude", "one").with_suffix(".lock")
+    lock.parent.mkdir(parents=True)
+    lock.touch()
+    assert _ask(machine, TOOL) == ""
+
+    old = time.time() - 60
+    os.utime(lock, (old, old))
+
+    assert "hold" in _ask(machine, TOOL)
+
+
+def test_a_prompt_gets_the_line_when_the_memory_cannot_be_written(machine: Machine) -> None:
+    _five(machine, 96.0)
+    (machine.state / "sessions").write_text("a file, not a folder", encoding="utf-8")
+
+    assert "finish" in _ask(machine, PROMPT)
+    assert _ask(machine, TOOL) == ""
+
+
+@pytest.mark.parametrize("args", [(), ("--host", "copilot")])
+def test_a_wrong_hook_command_never_ends_with_2(machine: Machine, args: tuple[str, ...]) -> None:
+    assert machine.run("hook", *args).returncode == 1
+
+
+def test_a_huge_number_in_a_state_file_is_no_reading(machine: Machine) -> None:
+    _five(machine, 10**400)
+
+    assert machine.host("claude")["state"] == "unknown"
 
 
 def test_the_guard_and_a_change_share_one_line(machine: Machine) -> None:
@@ -93,7 +151,7 @@ def test_the_guard_and_a_change_share_one_line(machine: Machine) -> None:
 
     line = _ask(machine)
 
-    assert "finish" in line and "; the weekly window now counts" in line and "\n" not in line
+    assert "finish" in line and "; the weekly window reached" in line and "\n" not in line
 
 
 def test_unknown_is_silent_and_keeps_the_last_advice(machine: Machine) -> None:

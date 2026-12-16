@@ -1,6 +1,5 @@
 from __future__ import annotations
 
-import math
 from dataclasses import dataclass
 from typing import TypeIs
 
@@ -11,6 +10,7 @@ CYCLE_APART_S = 600
 LOWER_AFTER_S = 600
 CLOCK_S = 60
 ROUNDING = 1.0
+LARGEST = 1e15
 
 Reading = tuple[float, float]
 
@@ -25,7 +25,8 @@ class Window:
 
 
 def is_number(value: object) -> TypeIs[int | float]:
-    return isinstance(value, int | float) and not isinstance(value, bool) and math.isfinite(value)
+    known = isinstance(value, int | float) and not isinstance(value, bool)
+    return known and -LARGEST < value < LARGEST
 
 
 def percent(value: object) -> float | None:

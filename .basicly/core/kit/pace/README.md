@@ -100,8 +100,8 @@ in the other kits. Without `init`, `basicly-pace` runs from `uvx` with the same 
 
 ## The hook
 
-**`hook` tells the agent about a new advice, so that it does not have to ask.** Claude Code and
-Codex call it at `UserPromptSubmit` and `PostToolUse`. It prints one line in two cases:
+**`hook` tells the agent about a new advice, so that it does not have to ask.** It is made for the
+hook events `UserPromptSubmit` and `PostToolUse` of Claude Code and Codex. It prints one line in two cases:
 
 - The advice is not the one that this session heard last. A first `start` prints nothing.
 - A window longer than one day reaches `weekly_guard`. This comes once for each such window.
@@ -110,14 +110,16 @@ Codex call it at `UserPromptSubmit` and `PostToolUse`. It prints one line in two
 Usage pace of claude: hold (before: start): do not start more work (5-hour: 84.0% used, 100.8% at the reset, resets 13:10 UTC (in 1h02m))
 ```
 
-Else it prints nothing. It also prints nothing when the advice is `unknown`, and the last known
-advice stays. The exit code is always 0, so the hook never blocks the work. A wrong settings file
-gives one line on stderr.
+Else it prints nothing. An `unknown` advice is no change, and the last known advice stays. The exit
+code is 0, or 1 for a wrong command, and never 2. So the hook never blocks the work. A wrong
+settings file gives one line on stderr.
 
 - **Each session hears each change.** The last advice of a session is a small file in the folder
   `sessions` of the state folder. The file name is a hash of the session id. Files that did not
   change for 8 days go away.
 - **Between tools it looks at most once in 60 seconds.** A new prompt always looks.
+- **Calls at the same time give one line.** One call answers, the others print nothing.
+- **Without a writable folder only a prompt gets the line**, and then each prompt gets it again.
 - **A subagent hears nothing.** The main session gets the line and decides.
 
 ## Where the numbers come from
@@ -272,7 +274,8 @@ reading of its host is not shown, because the host no longer reports it.
 
 `BASICLY_USAGE_SNAPSHOT_DIR` when set; else `$XDG_STATE_HOME/basicly/usage-snapshots`, or
 `~/.local/state` without it; on Windows `%LOCALAPPDATA%\basicly\usage-snapshots`. The kit reads
-the file of each writer and writes only `pace-claude.json`. The format is
+the file of each writer. `record` writes only `pace-claude.json`, and `hook` only the folder
+`sessions`. The format is
 `basicly.usage-snapshot` version 1, which `orch pace` also reads. Two fields are optional:
 
 - `host`: `claude` or `codex`. Without it the host is `claude`.

@@ -1,7 +1,9 @@
 from __future__ import annotations
 
+import contextlib
 import hashlib
 import json
+import os
 import time
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
@@ -18,10 +20,13 @@ if TYPE_CHECKING:
     from pace_settings import Settings
     from pace_text import Host
 
-EVENTS = ("UserPromptSubmit", "PostToolUse")
+PROMPT, TOOL = "UserPromptSubmit", "PostToolUse"
+EVENTS = (PROMPT, TOOL)
 FOLDER = "sessions"
 STEP_S = 60
 KEEP_S = 8 * 24 * 3600
+WAIT_S = 1.0
+STALE_S = 10
 
 Memory = dict[str, Any]
 
@@ -52,7 +57,7 @@ def recall(target: Path) -> Memory:
 def waits(memory: Memory, event: str, now: int) -> bool:
     checked = memory.get("checked_at")
     recent = isinstance(checked, int) and 0 <= now - checked < STEP_S
-    return event == "PostToolUse" and recent
+    return event == TOOL and recent
 
 
 def state(p: Pace, now: int) -> str:
@@ -63,16 +68,28 @@ def state(p: Pace, now: int) -> str:
     return used if resets is None else f"{used}, resets {when(resets, now)}"
 
 
-def guarded(host: Host, settings: Settings) -> list[Pace]:
-    return [p for p in host.paces if p.long and (p.used or 0.0) >= settings.weekly_guard]
-
-
-def is_new(p: Pace, seen: object) -> bool:
-    before = seen.get(str(p.window.minutes)) if isinstance(seen, dict) else None
+def is_new(p: Pace, kept: Memory) -> bool:
+    before, resets = kept.get(str(p.window.minutes)), p.window.resets_at
     if not isinstance(before, int):
         return True
-    resets = p.window.resets_at
-    return resets is not None and abs(resets - before) > CYCLE_APART_S
+    return bool(before and resets) and abs((resets or 0) - before) > CYCLE_APART_S
+
+
+def guard(host: Host, seen: object, now: int, settings: Settings) -> tuple[list[str], Memory]:
+    kept = dict(seen) if isinstance(seen, dict) else {}
+    parts = []
+    for p in host.paces:
+        if not p.long or p.used is None:
+            continue
+        name = str(p.window.minutes)
+        if p.used < settings.weekly_guard:
+            kept.pop(name, None)
+            continue
+        if is_new(p, kept):
+            at = f"reached the weekly guard of {settings.weekly_guard:g}%"
+            parts.append(f"the {label(p.window.minutes)} window {at} ({state(p, now)})")
+        kept[name] = p.window.resets_at or kept.get(name) or 0
+    return parts, kept
 
 
 def compare(host: Host, memory: Memory, now: int, settings: Settings) -> tuple[str, Memory]:
@@ -86,31 +103,66 @@ def compare(host: Host, memory: Memory, now: int, settings: Settings) -> tuple[s
                 f"{chosen.advice}{changed}: {MEANING[chosen.advice]} ({state(chosen.by, now)})"
             )
         before = chosen.advice
-    seen = memory.get("guard")
-    kept = dict(seen) if isinstance(seen, dict) else {}
-    for p in guarded(host, settings):
-        if is_new(p, kept):
-            parts.append(
-                f"the {label(p.window.minutes)} window now counts for the advice ({state(p, now)})"
-            )
-            kept[str(p.window.minutes)] = p.window.resets_at or 0
+    reached, kept = guard(host, memory.get("guard"), now, settings)
+    parts += reached
     line = f"Usage pace of {host.name}: {'; '.join(parts)}" if parts else ""
     return line, {"advice": before, "guard": kept}
 
 
+def _age(path: Path) -> float:
+    try:
+        return time.time() - path.stat().st_mtime
+    except OSError:
+        return 0.0
+
+
 def prune(where: Path) -> None:
-    now = time.time()
-    for path in (where / FOLDER).glob("*.json"):
+    try:
+        old = [p for p in (where / FOLDER).iterdir() if _age(p) > KEEP_S]
+        for path in old:
+            path.unlink(missing_ok=True)
+    except OSError:
+        return
+
+
+def claim(lock: Path, wait_s: float) -> bool:
+    end = time.monotonic() + wait_s
+    try:
+        lock.parent.mkdir(parents=True, exist_ok=True)
+    except OSError:
+        return True
+    while True:
         try:
-            if now - path.stat().st_mtime > KEEP_S:
-                path.unlink()
+            os.close(os.open(lock, os.O_CREAT | os.O_EXCL | os.O_WRONLY))
+        except FileExistsError:
+            if _age(lock) > STALE_S:
+                lock.unlink(missing_ok=True)
+            elif time.monotonic() >= end:
+                return False
+            else:
+                time.sleep(0.02)
         except OSError:
-            continue
+            return True
+        else:
+            return True
+
+
+def free(lock: Path) -> None:
+    with contextlib.suppress(OSError):
+        lock.unlink(missing_ok=True)
 
 
 def answer(event: str, line: str) -> str:
     found = {"hookSpecificOutput": {"hookEventName": event, "additionalContext": line}}
     return json.dumps(found) + "\n"
+
+
+def save(target: Path, memory: Memory) -> bool:
+    try:
+        pace_state.write(target, memory)
+    except OSError:
+        return False
+    return True
 
 
 def run(
@@ -126,12 +178,20 @@ def run(
     now = int(time.time()) if now is None else now
     name, event = asked
     target = place(where, host, name)
-    memory = recall(target)
-    if waits(memory, event, now):
+    if waits(recall(target), event, now):
         return ""
-    seen, settings = look(now)
-    line, fresh = compare(seen, memory, now, settings)
-    if not memory:
-        prune(where)
-    pace_state.write(target, {**fresh, "checked_at": now})
-    return answer(event, line) if line else ""
+    lock = target.with_suffix(".lock")
+    if not claim(lock, WAIT_S if event == PROMPT else 0.0):
+        return ""
+    try:
+        memory = recall(target)
+        if waits(memory, event, now):
+            return ""
+        seen, settings = look(now)
+        line, fresh = compare(seen, memory, now, settings)
+        if not memory:
+            prune(where)
+        saved = save(target, {**fresh, "checked_at": now})
+    finally:
+        free(lock)
+    return answer(event, line) if line and (saved or event == PROMPT) else ""

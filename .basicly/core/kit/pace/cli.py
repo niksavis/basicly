@@ -151,7 +151,13 @@ def setup(args: argparse.Namespace, environ: Mapping[str, str], out: TextIO, err
 
 
 def main(argv: list[str] | None = None) -> int:
-    args = parse(list(sys.argv[1:] if argv is None else argv))
+    given = list(sys.argv[1:] if argv is None else argv)
+    try:
+        args = parse(given)
+    except SystemExit as stop:
+        if stop.code and given[:1] == ["hook"]:
+            return 1
+        raise
     environ, now = dict(os.environ), int(time.time())
     if args.verb == "record":
         code = record(sys.stdin.buffer.read(), environ, now, sys.stderr)
