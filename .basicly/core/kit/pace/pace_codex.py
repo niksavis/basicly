@@ -5,7 +5,7 @@ from collections.abc import Iterator, Mapping
 from datetime import datetime
 from pathlib import Path
 
-from pace_windows import Window, by_length, percent, positive, reset_at
+from pace_windows import LOWER_AFTER_S, Window, by_length, percent, positive, reset_at
 
 HOME_ENV = "CODEX_HOME"
 DAYS_MAX = 31
@@ -112,4 +112,4 @@ def read(root: Path, now: int) -> tuple[int, list[Window]]:
         return len(files), []
     _, shown = max(found, key=lambda e: e[0])
     windows = [w for _, e in found for m, w in e.items() if m in shown]
-    return len(files), by_length(windows, now)
+    return len(files), by_length(windows, now, LOWER_AFTER_S)

@@ -68,9 +68,13 @@ reads the newest 20 files of the newest 31 day folders, at most the last 4 MiB o
 carries no numbers, the kit uses the newest event that does.
 
 **The kit never merges two hosts.** Each host has its own account. The kit cannot see a change
-of account on the same host. After such a change the numbers can be those of the old account
-for 10 minutes after its last reading, and that reading can hold the advice back for one hour. A percent that falls before the reset counts from the same
-moment on, because an idle session can still show an older, lower number.
+of account on the same host. The old account's reading can hold the advice back until its window
+resets or the new account reports that window.
+
+**The percent of a window does not fall before its reset.** An idle Claude Code session can still
+show an older, lower number, so the kit ignores a lower one. When the host really lowers the
+percent, the window is `unknown` until the percent is back or the window resets. Codex writes only
+after an answer, so a lower Codex percent counts 10 minutes after the last higher one.
 
 ## Record from Claude Code
 
@@ -140,10 +144,10 @@ The host gets one advice, the most careful one of the windows that count:
 - **The weekly guard:** a longer window counts from `weekly_guard` percent used on. Below that it
   is shown and does not change the advice.
 - When no shorter window has a usable reading, the longer window always counts.
-- **An old reading can make the advice more careful and never less, for one hour.** The percent of
-  a window does not fall before its reset. When another window has a fresh reading, one that is
-  past the age limit and at most one hour old still means
-  `finish` at `wrap_up` or `weekly_stop`, and `hold` for a longer window at `weekly_guard`.
+- **An old reading can make the advice more careful and never less.** When another window has a
+  fresh reading, one that is past the age limit and at most one hour old still means `finish` at
+  `wrap_up` or `weekly_stop`, and `hold` for a longer window at `weekly_guard`. After one hour,
+  a longer window that was at `weekly_guard` turns `start` into `unknown` until its reset.
 
 ## Settings
 

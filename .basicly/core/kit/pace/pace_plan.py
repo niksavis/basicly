@@ -45,6 +45,7 @@ class Decision:
     advice: str | None = None
     by: Pace | None = None
     binding: tuple[Pace, ...] = ()
+    blocked: Pace | None = None
 
 
 def young_s(minutes: int) -> int:
@@ -120,6 +121,11 @@ def at_least(p: Pace, now: int, settings: Settings) -> str | None:
     return HOLD if p.long and p.window.used >= settings.weekly_guard else None
 
 
+def hidden(p: Pace, settings: Settings) -> bool:
+    running = p.reason == OLD_READING and p.window.resets_at is not None
+    return running and p.long and p.window.used >= settings.weekly_guard
+
+
 def decide(paces: list[Pace], now: int, settings: Settings) -> Decision:
     known = [p for p in paces if p.used is not None]
     short = [p for p in known if not p.long]
@@ -130,4 +136,8 @@ def decide(paces: list[Pace], now: int, settings: Settings) -> Decision:
     found = [(p.advice or START, p) for p in binding]
     found += [(least, p) for p in paces if (least := at_least(p, now, settings)) is not None]
     advice, by = max(found, key=lambda pair: ADVICE.index(pair[0]))
-    return Decision(advice, by, tuple(p for _, p in found))
+    counted = tuple(p for _, p in found)
+    blocked = next((p for p in paces if hidden(p, settings)), None)
+    if advice == START and blocked is not None:
+        return Decision(binding=counted, blocked=blocked)
+    return Decision(advice, by, counted)

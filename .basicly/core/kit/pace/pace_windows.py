@@ -64,33 +64,28 @@ def same_cycle(one: Window, other: Window) -> bool:
     return abs(one.resets_at - other.resets_at) <= CYCLE_APART_S
 
 
-def rising(marks: list[Reading], drop_restarts: bool) -> list[Reading]:
+def rising(marks: list[Reading], wait_s: int | None) -> list[Reading]:
     kept: list[Reading] = []
-    before: list[Reading] = []
     for at, used in marks:
-        if before and used > before[-1][1] - ROUNDING:
-            kept, before = before, []
         top = kept[-1][1] if kept else 0.0
         if used > top - ROUNDING:
             kept.append((at, max(used, top)))
-        elif drop_restarts:
+        elif wait_s is not None and at - kept[-1][0] > wait_s:
             kept = [(at, used)]
-        elif at - kept[-1][0] > LOWER_AFTER_S:
-            kept, before = [(at, used)], before or kept
     return kept
 
 
-def combine(found: list[Window], now: int) -> Window:
+def combine(found: list[Window], now: int, wait_s: int | None = None) -> Window:
     found = [w for w in found if w.read_at <= now + CLOCK_S] or found
     live = [w for w in found if w.resets_at is None or w.resets_at > now]
     newest = max(live or found, key=lambda w: w.read_at)
     cycle = [w for w in found if same_cycle(w, newest)]
     marks = {r for w in cycle for r in w.readings} | {(float(w.read_at), w.used) for w in cycle}
-    kept = rising(sorted(marks), drop_restarts=newest.resets_at is None)
+    kept = rising(sorted(marks), 0 if newest.resets_at is None else wait_s)
     read_at, used = kept[-1]
     return Window(newest.minutes, used, newest.resets_at, int(read_at), tuple(kept))
 
 
-def by_length(found: list[Window], now: int) -> list[Window]:
+def by_length(found: list[Window], now: int, wait_s: int | None = None) -> list[Window]:
     lengths = sorted({w.minutes for w in found}, key=lambda m: (m is None, m or 0))
-    return [combine([w for w in found if w.minutes == m], now) for m in lengths]
+    return [combine([w for w in found if w.minutes == m], now, wait_s) for m in lengths]

@@ -101,6 +101,17 @@ def test_codex_readings_have_their_own_age_limit(machine: Machine) -> None:
     assert machine.host("codex", now=NOW + 2 * HOUR)["state"] == "unknown"
 
 
+def test_a_lower_codex_percent_counts_after_ten_minutes(machine: Machine) -> None:
+    weekly = [(30, 60.0), (25, 20.0), (0, 21.0)]
+    lines = [event(NOW - ago * 60, limit(used, 10080, NOW + 3 * DAY)) for ago, used in weekly]
+
+    machine.rollout(*lines[:2])
+    assert machine.host("codex")["windows"][0]["used_percent"] == 60.0
+
+    machine.rollout(*lines)
+    assert machine.host("codex")["windows"][0]["used_percent"] == 21.0
+
+
 def test_a_codex_reading_inside_the_age_limit_is_unknown_after_its_reset(machine: Machine) -> None:
     machine.rollout(event(NOW - HOUR, limit(30.0, 10080, NOW - 60)))
 

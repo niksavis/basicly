@@ -92,10 +92,16 @@ def window_line(p: Pace, host: Host, now: int) -> str:
     return f"{start}{p.projected:.1f}% at the reset {reset}, {read}"
 
 
+def no_advice(decision: Decision) -> str:
+    if decision.blocked is None:
+        return "no window has a usable reading"
+    return f"the {label(decision.blocked.window.minutes)} window has no fresh reading"
+
+
 def advice_line(host: Host) -> str:
     chosen = host.decision
     if chosen.by is None or chosen.advice is None:
-        return f"  advice: {UNKNOWN}: no window has a usable reading"
+        return f"  advice: {UNKNOWN}: {no_advice(chosen)}"
     by = f"decided by the {label(chosen.by.window.minutes)}"
     by = by if chosen.by.window.minutes is None else f"{by} window"
     if chosen.by.used is None:
@@ -155,7 +161,7 @@ def _host(host: Host, now: int) -> dict[str, Any]:
         "host": host.name,
         "state": UNKNOWN if by is None else "known",
         "reason": "no-source" if host.missing else None,
-        "detail": host.missing or None,
+        "detail": host.missing or (no_advice(chosen) if by is None else None),
         "fix": host.fix or None,
         "advice": chosen.advice,
         "advice_basis": basis,

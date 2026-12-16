@@ -40,22 +40,23 @@ def test_an_idle_session_cannot_lower_the_recorded_percent(machine: Machine) -> 
     assert (weekly["used_percent"], weekly["read_at"]) == (60.0, NOW - 300)
 
 
-@pytest.mark.parametrize(
-    ("used", "resets"),
-    [(97.0, NOW + 2 * DAY), (5.0, NOW + 6 * DAY)],
-    ids=["another account", "a percent that fell"],
-)
-def test_a_lower_or_earlier_window_counts_after_ten_minutes(
-    machine: Machine, used: float, resets: int
-) -> None:
+def test_the_window_of_another_account_counts_after_ten_minutes(machine: Machine) -> None:
     machine.record({"seven_day": {"used_percentage": 20.0, "resets_at": NOW + 6 * DAY}})
-    new = {"seven_day": {"used_percentage": used, "resets_at": resets}}
+    new = {"seven_day": {"used_percentage": 97.0, "resets_at": NOW + 2 * DAY}}
 
     machine.record(new, now=NOW + 300)
     assert machine.host("claude", now=NOW + 300)["windows"][0]["used_percent"] == 20.0
 
     machine.record(new, now=NOW + 660)
-    assert machine.host("claude", now=NOW + 660)["windows"][0]["used_percent"] == used
+    assert machine.host("claude", now=NOW + 660)["windows"][0]["used_percent"] == 97.0
+
+
+def test_a_percent_that_fell_inside_a_window_is_unknown(machine: Machine) -> None:
+    for ago, used in ((20, 60.0), (5, 10.0), (0, 11.0)):
+        limits = {"five_hour": {"used_percentage": used, "resets_at": NOW + 2 * HOUR}}
+        machine.record(limits, now=NOW - ago * 60)
+
+    assert machine.host("claude")["state"] == "unknown"
 
 
 def test_one_idle_reading_between_two_higher_ones_makes_no_burn(machine: Machine) -> None:
