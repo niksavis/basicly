@@ -1,1 +1,0 @@
-- `basicly-pace hook --host claude` (or `codex`) gives the agent one line when the advice changes, and one when a weekly window reaches the guard. Else it prints nothing. It never blocks the work. (basicly-txzjet8)

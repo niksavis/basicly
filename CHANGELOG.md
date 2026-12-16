@@ -6,7 +6,41 @@ to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## v0.75.0 - 2026-12-16
+
+Delta: v0.74.11..v0.75.0
+
 This release adds the pacing kit `basicly-pace`, which works with and without basicly. It shows how fast each usage window of Claude Code and Codex fills, and gives one advice: `start`, `hold` or `finish` (basicly-wcn7duo). `basicly-pace init --host claude` (or `codex`) sets it up for one user: it shows each change first, keeps your own status line, and adds a hook that tells the agent about a new advice (basicly-txzjet8, basicly-abbxjdr). `uninstall --host` leaves the settings file byte for byte as it was. Your own limits go into one file (basicly-20gxdmo). To get it without basicly, run `uv tool install 'git+https://github.com/niksavis/basicly@v0.75.0#subdirectory=packages/basicly-pace'`. `basicly install` puts the kit into `.basicly/core/kit/pace`; there the command is `python3 .basicly/core/kit/pace/cli.py init --host claude`. The Windows commands are not tested on a real Windows host. For maintainers, `basicly release` now makes the tag only when a consumer proof passed on the same files (basicly-ezukks5).
+
+### Added
+
+- `basicly-pace` reads its limits from one TOML file per user, `~/.config/basicly/pace.toml`, or the file that `BASICLY_PACE_CONFIG` names. `basicly-pace settings` prints the values in use. A wrong value is refused by name and gives no advice. (basicly-20gxdmo)
+
+- `basicly-pace init --host claude` (or `codex`) sets up the pacing kit for one user: the hook, the recording status line around your own, and the skill. It shows each change first. `uninstall --host` leaves the settings file byte for byte as it was. (basicly-abbxjdr)
+
+- `basicly-pace hook --host claude` (or `codex`) gives the agent one line when the advice changes, and one when a weekly window reaches the guard. Else it prints nothing. It never blocks the work. (basicly-txzjet8)
+
+- **The new `basicly-pace` kit shows how fast each usage window fills.** It prints the used percent, the burn, the percent at the reset and one advice per host: `start`, `hold` or `finish`. It reads Claude Code and Codex numbers on this machine and prints `unknown` when a reading is missing. Run it with `uvx`; it needs no basicly (basicly-wcn7duo).
+
+### Changed
+
+- The skill and the always-on text of `basicly-pace` say what an agent does at each advice: take the next task, start nothing new, or save the work and stop. (basicly-1d2vf06)
+
+- `basicly release` refuses to tag a merged release while no green `consumer-proof.yml` run tested the same files as HEAD, or while gh cannot read the runs. A repository without that workflow sees no change. (basicly-ezukks5)
+
+### Fixed
+
+- `basicly consumer-proof` can prove a version that is not published yet: a consumer command that fetches its pinned basicly wheel gets the wheel under proof. Before, it got a 404 or the old published wheel. (basicly-ezukks5)
+
+- `basicly-pace` on a Python older than 3.14 ends with one line that names the command that works, and not with a traceback. (basicly-llzdpx9)
+
+- `orch-statusline-tap` stores a used percent above 100 as 100. Before, it dropped the reading, so `orch pace` could not see a used-up window. (basicly-wcn7duo)
+
+- `basicly-pace` says `hold` and not `finish` when the projection passes the target but the limit is not near. `finish` comes from the used percent, or when the limit is at most 15 minutes away at the current burn. (basicly-yusafkh)
+
+### Platform checks
+
+- macOS not declared in .github/workflows/compatibility.yml
 
 ## v0.74.11 - 2026-12-16
 

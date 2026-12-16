@@ -1,1 +1,0 @@
-- The skill and the always-on text of `basicly-pace` say what an agent does at each advice: take the next task, start nothing new, or save the work and stop. (basicly-1d2vf06)
