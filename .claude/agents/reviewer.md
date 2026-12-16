@@ -3,6 +3,7 @@ name: reviewer
 description: Reviews a change along one named lens. Use on a diff or component; name `correctness`, `security` or `privacy`. Supersedes the retired `code-reviewer`. Returns `path:line` findings. Read-only.
 tools: Read, Grep, Glob, Bash
 tier: high
+model: opus
 effort: high
 skills:
 - falsify-first

@@ -3,6 +3,7 @@ name: architect
 description: Surveys a codebase for structural decay. Use at a release boundary or when duplication or module count grew; not for a diff. Returns an ordered backlog. Writes only the architecture document.
 tools: Read, Grep, Glob, Bash, Write, Edit
 tier: high
+model: opus
 effort: high
 skills:
 - root-cause

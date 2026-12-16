@@ -222,14 +222,16 @@ with `--user`, or vendor the kit into that repository first.
 ## Where a tier is declared
 
 In a basicly repository, a subagent source declares `tier:` and the projector writes it into
-both `.claude/agents/<slug>.md` and `.github/agents/<slug>.agent.md`. In a repository without
+both `.claude/agents/<slug>.md` and `.github/agents/<slug>.agent.md`. The Claude file also
+carries the alias of that tier (`model: opus` for `high`), so a call of a shipped agent needs
+no model. An agent that a person starts as the main session carries no alias. In a repository without
 basicly, write `tier:` into the agent file's own frontmatter; the host ignores a key it does
 not know.
 
 **A provider model id never appears in an agent file**
 ([architecture D-09](../architecture/architecture.md#d-09--a-provider-model-id-never-appears-in-an-agent-file)),
-because a pinned id is not portable across agent families and a projected `model:` line would
-disable injection rather than implement it.
+because a pinned id is not portable across agent families. The alias in the Claude root is not
+an id: the host resolves it to the current model of that family.
 
 ## Transition with no-comment-ratchet
 

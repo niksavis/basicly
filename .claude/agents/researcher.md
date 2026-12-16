@@ -3,6 +3,7 @@ name: researcher
 description: Establishes a fact about an external tool or practice from primary sources. Use before code, a design or a claim depends on it. Returns each claim with its source and date. Read-only.
 tools: Read, Grep, Glob, Bash, WebFetch, WebSearch
 tier: high
+model: opus
 effort: high
 skills:
 - root-cause

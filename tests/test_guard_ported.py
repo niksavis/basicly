@@ -73,24 +73,38 @@ def _tight_module() -> str:
     return next(item.path for item in module.measure(REPO) if module.is_tight(item))
 
 
+def _consumer_agent_with_a_tier_and_no_model(root: Path) -> str:
+    models = CORE / "models" / "model-map.json"
+    (root / models).parent.mkdir(parents=True)
+    shutil.copyfile(REPO / models, root / models)
+    agent = root / ".claude" / "agents" / "scribe.md"
+    agent.parent.mkdir(parents=True)
+    agent.write_text("---\nname: scribe\ntier: low\n---\n", encoding="utf-8")
+    return str(root)
+
+
 @pytest.mark.parametrize(
     "tool_input",
     [
+        {"subagent_type": "scribe", "prompt": "p", "description": "d"},
         {"subagent_type": "tester", "prompt": "p", "description": "d"},
         {"subagent_type": "reviewer", "prompt": "p", "description": "d", "model": "sonnet"},
         {"subagent_type": "tester", "prompt": "p", "description": "d", "model": "opus"},
     ],
 )
-def test_tier_injection_answers_the_same_through_guard(tool_input: dict) -> None:
-    payload = {"tool_name": "Agent", "tool_input": tool_input, "cwd": str(REPO)}
+def test_tier_injection_answers_the_same_through_guard(tmp_path: Path, tool_input: dict) -> None:
+    consumer = _consumer_agent_with_a_tier_and_no_model(tmp_path)
+    cwd = consumer if tool_input["subagent_type"] == "scribe" else str(REPO)
+    payload = {"tool_name": "Agent", "tool_input": tool_input, "cwd": cwd}
 
     old = _old(REPO, "../kit/tier/claude_tier_hook.py", payload, _env())
 
     assert _new(REPO, "pre", payload, _env()) == old
 
 
-def test_tier_injection_refusal_comes_through_guard() -> None:
-    payload = {"tool_name": "Agent", "tool_input": {"subagent_type": "tester"}, "cwd": str(REPO)}
+def test_tier_injection_refusal_comes_through_guard(tmp_path: Path) -> None:
+    consumer = _consumer_agent_with_a_tier_and_no_model(tmp_path)
+    payload = {"tool_name": "Agent", "tool_input": {"subagent_type": "scribe"}, "cwd": consumer}
 
     code, out = _new(REPO, "pre", payload, _env())
 

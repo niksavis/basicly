@@ -3,6 +3,7 @@ name: designer
 description: Draws mocks and judges the UI and UX of a terminal, web, desktop or mobile surface. Use before a screen or interaction changes, or for a design review. Returns mocks and open questions. Read-only.
 tools: Read, Grep, Glob, Bash
 tier: high
+model: opus
 effort: high
 ---
 

@@ -203,8 +203,10 @@ sections:
       assistant messages. A `-p` spawn in a repository with no `.basicly/core` at all ran
       `scribe` (low) on `claude-haiku-4-5` for 0.10 usd. The projector emits `tier:` into both
       agent roots, `basicly install` and `basicly-tier init` both wire the hook, and uninstall
-      removes it while leaving an unrelated `Agent` hook alone. Architecture section 17 carries
-      the mechanism and D-09 the refusal that shapes it'
+      removes it while leaving an unrelated `Agent` hook alone. Since
+      basicly-p2eti4a.94436 the Claude root also carries the alias of the tier, so a first call
+      without a model is not refused. Architecture section 17 carries the mechanism and D-09 the
+      decision that shapes it'
   - name: Tier injection on copilot
     status: deferred
     record: basicly-a3yi

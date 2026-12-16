@@ -49,6 +49,7 @@ TECHNOLOGIES = {
 }
 
 MODEL_TIERS = ("low", "medium", "high", "maximum")
+CLAUDE_TIER_ALIASES = {"low": "haiku", "medium": "sonnet", "high": "opus", "maximum": "fable"}
 
 DEFAULT_SCOPE = ["**"]
 
