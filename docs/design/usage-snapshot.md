@@ -40,7 +40,7 @@ A writer computes the folder itself. It needs no basicly code.
 | `windows.five_hour`, `windows.seven_day` | one window object each; a window can be absent |
 | `host` | optional, `claude` or `codex`. Without it the host is `claude` |
 | `other_windows` | optional, a list of window objects that each also have `minutes`. A writer for a host other than Claude Code puts every window here, because `orch pace` reads `windows` as Claude Code numbers and ignores this field |
-| window `used_percentage` | number, 0 to 100, from `rate_limits.<window>.used_percentage` |
+| window `used_percentage` | number, 0 to 100, from `rate_limits.<window>.used_percentage`. A writer stores a higher value as 100, so that a reader sees a used-up window |
 | window `resets_at` | integer, Unix epoch seconds, from `rate_limits.<window>.resets_at`. A writer that gets ISO text converts it |
 | window `read_at` | integer, Unix epoch seconds of the newest accepted reading |
 | window `readings` | list of `[epoch seconds, percent]` pairs, oldest first, at most 360 |

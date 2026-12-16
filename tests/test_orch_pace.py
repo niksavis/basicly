@@ -53,6 +53,15 @@ def test_an_older_writer_cannot_lower_the_percent_or_refresh_the_reading() -> No
     assert five(first)["read_at"] == NOW
 
 
+def test_a_percent_above_100_is_stored_as_100(tmp_path: Path) -> None:
+    environ = {"BASICLY_USAGE_SNAPSHOT_DIR": str(tmp_path)}
+
+    assert snapshot.record(json.dumps(status(seven=104.0)).encode(), environ, NOW, "statusline")
+
+    stored = snapshot.windows(snapshot.load(tmp_path / "statusline.json"))
+    assert stored["seven_day"]["used_percentage"] == 100.0
+
+
 def test_a_reading_after_its_reset_time_is_dropped() -> None:
     assert merged(None, 10.0, FIVE_RESET) is None
 
