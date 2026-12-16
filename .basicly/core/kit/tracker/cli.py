@@ -226,12 +226,6 @@ def _relative(path: Path) -> str:
         return path.as_posix()
 
 
-def _states(directory: str) -> dict[str, Any]:
-    if not directory or not Path(directory).is_dir():
-        return {}
-    return events.fold(events.read_events(directory)[0]).records
-
-
 def _commit_check(args: argparse.Namespace) -> tuple[int, dict[str, object]]:
     message = Path(args.message).read_text(encoding="utf-8")
     changed = [line.strip() for line in sys.stdin] if args.stdin else list(args.path)
@@ -253,7 +247,7 @@ def _commit_check(args: argparse.Namespace) -> tuple[int, dict[str, object]]:
     runner = args.runner or commands.holders.kit_cli()
     shown = args.ledger_label or _relative(ledger)
     context = commands.claims.CommitContext(
-        committer, shown, runner, tuple(args.installed), lambda: _states(args.ledger_label)
+        committer, shown, runner, tuple(args.installed), args.ledger_label
     )
     if unreadable:
         raise commands.claims.UnclaimedError(

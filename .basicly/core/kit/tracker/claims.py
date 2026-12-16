@@ -3,7 +3,7 @@ from __future__ import annotations
 import importlib.util
 import re
 import sys
-from collections.abc import Callable, Iterable, Mapping
+from collections.abc import Iterable, Mapping
 from pathlib import Path
 from typing import Any, NamedTuple
 
@@ -40,7 +40,7 @@ class CommitContext(NamedTuple):
     ledger: str
     cli: str
     installed: tuple[str, ...] = ()
-    working: Callable[[], Mapping[str, Any]] = dict
+    working: str = ""
 
 
 def cited_id(token: str, states: Mapping[str, Any]) -> str:
@@ -79,6 +79,12 @@ def start_command(cli: str, ledger: str) -> str:
     )
 
 
+def _states(directory: str) -> Mapping[str, Any]:
+    if not directory or not Path(directory).is_dir():
+        return {}
+    return events.fold(events.read_events(directory)[0]).records
+
+
 def _holds(states: Mapping[str, Any], record: str, holder: str) -> bool:
     state = states.get(record)
     return (
@@ -92,7 +98,7 @@ def _holds(states: Mapping[str, Any], record: str, holder: str) -> bool:
 def _remedy(message: str, context: CommitContext) -> str:
     committer, ledger, cli, _installed, working = context
     stage = f"git add {ledger}"
-    states = working()
+    states = _states(working)
     ids = named_ids(message, states)
     if any(_holds(states, one, committer) for one in ids):
         return f"The claim is in {ledger} but it is not staged. Run `{stage}` and commit again"
@@ -107,7 +113,7 @@ def _remedy(message: str, context: CommitContext) -> str:
 
 
 def _unstaged(message: str, context: CommitContext) -> str:
-    if named_ids(message, context.working()):
+    if named_ids(message, _states(context.working)):
         return _remedy(message, context)
     return (
         "If you created it in this checkout, stage the ledger with "
