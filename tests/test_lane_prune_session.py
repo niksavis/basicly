@@ -69,6 +69,12 @@ def test_session_start_still_prints_each_failed_step_and_each_removal() -> None:
         "lane cleanup: kept b: tracker not read: no vault",
         "registry cleanup: kept c: could not remove it: in use",
         "registry cleanup: kept every entry: the registry is not readable: denied",
+        "lane cleanup: kept f: not clean: git status failed: fatal: index file corrupt",
+        "lane cleanup: kept g: a live session may work in it: git could not read its lock: x",
+        "lane cleanup: kept h: no local branch harness/h",
+        "registry cleanup: kept i: its creation time is not readable",
+        "registry cleanup: kept j: not a folder",
+        "registry cleanup: kept k: outside the allowed roots",
         "lane cleanup: removed d (merged, clean, no record found)",
     ]
 
