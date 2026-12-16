@@ -26,7 +26,7 @@ def _proved(listed: str) -> list[str] | None:
     return [sha for sha in found if isinstance(sha, str) and sha]
 
 
-def refusal(repo_root: Path, workflow: Path) -> str | None:
+def refusal(repo_root: Path, workflow: Path, tag: str) -> str | None:
     if not (repo_root / workflow).is_file():
         return None
     argv = ["run", "list", "--workflow", workflow.name, "--status", "success"]
@@ -41,7 +41,10 @@ def refusal(repo_root: Path, workflow: Path) -> str | None:
     if head is not None and any(_tree(repo_root, sha) == head for sha in proved):
         return None
     latest = f"the newest green run tested {proved[0][:12]}" if proved else "no run is green"
+    branch = f"release-{tag}"
+    start = f"gh workflow run {workflow.name} --ref"
     return (
-        f"no green consumer proof has the files of HEAD ({latest}); run `gh workflow run "
-        f"{workflow.name} --ref main`, wait for a green run, then run this command again"
+        f"no green consumer proof has the files of HEAD ({latest}); run `{start} main` when HEAD "
+        f"is the head of main, or else `git push origin HEAD:refs/heads/{branch}` and `{start} "
+        f"{branch}`; wait for a green run, then run this command again"
     )

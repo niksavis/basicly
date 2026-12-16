@@ -462,7 +462,7 @@ def _cut_reasons(repo_root: Path) -> list[str]:
 
 def _version_reasons(repo_root: Path, plan: ReleasePlan) -> list[str]:
     if _resuming(repo_root, plan):
-        proof = consumer_proof_tree.refusal(repo_root, consumer_proof.NIGHTLY)
+        proof = consumer_proof_tree.refusal(repo_root, consumer_proof.NIGHTLY, plan.tag)
         return release_resume.refusals(repo_root, plan.tag) + ([proof] if proof else [])
     reasons: list[str] = []
     if _parse(plan.version) <= _parse(plan.current_version):

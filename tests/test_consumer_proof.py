@@ -90,6 +90,22 @@ def test_a_failing_ci_command_fails_the_proof_and_names_the_consumer(tmp_path: P
     assert "$ false" in consumer_proof.tail(Path(str(item["log"])))
 
 
+def test_a_consumer_command_that_uses_its_release_pin_gets_the_wheel_under_proof(
+    tmp_path: Path,
+) -> None:
+    repo = workspace(tmp_path, '[["sh", "copy.sh"]]')
+    app = tmp_path / "app"
+    (app / "copy.sh").write_text('cat "$UV_OVERRIDE" > seen.txt\n', encoding="utf-8")
+    git(app, "add", "-A")
+    git(app, "commit", "-q", "-m", "chore: read the override")
+
+    assert prove(repo, tmp_path)["passed"] is True
+
+    name, _, uri = (tmp_path / "work" / "app" / "seen.txt").read_text().strip().partition(" @ ")
+    assert name == "tool"
+    assert uri == (tmp_path / "work" / "dist" / "tool-1.0.0-py3-none-any.whl").as_uri()
+
+
 def test_a_consumer_without_a_held_record_fails_before_its_commit(tmp_path: Path) -> None:
     repo = workspace(tmp_path)
 

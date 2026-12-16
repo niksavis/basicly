@@ -66,7 +66,8 @@ def test_a_proof_of_the_commit_before_the_release_commit_does_not_allow_the_tag(
 
     text = _no_tag(repo, _release(repo))
 
-    assert before[:12] in text and "gh workflow run consumer-proof.yml" in text
+    assert before[:12] in text and "gh workflow run consumer-proof.yml --ref main" in text
+    assert "git push origin HEAD:refs/heads/release-v0.6.0" in text
 
 
 @pytest.mark.parametrize("tested", ["release branch", "merge commit"])
