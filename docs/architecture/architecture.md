@@ -1213,17 +1213,15 @@ A test gates the committed map's shape offline.
 | in-harness | raises | a dispatch that cannot honour its tier is a bug |
 | portable kit — no dependencies, no imports, no `PATH`, no network, no subprocess | fails closed and quiet, leaving the spawn untouched | it runs on machines that may hold no map at all |
 
-**No projected agent file carries a model id, and that is a decision rather than a gap.**
-The injection mechanism leaves a definition that pins its own model alone, so a projected
-line would *disable* injection rather than implement it. A tier therefore reaches a spawn
-through a host hook that rewrites the spawn, or it does not reach one at all.
+**No projected agent file carries a provider model id**, by
+[D-09](#d-09--a-provider-model-id-never-appears-in-an-agent-file). A tier reaches a spawn on
+Claude in one of two ways. A shipped agent carries the alias of its tier in the Claude root,
+and the host reads it. For an agent that declares a tier and names no model, the host hook
+refuses the call and names the alias for the second call. No hook rewrites a call.
 
-**That places a hard requirement on the host, and it is the one a reader must take away:**
-a host can honour a declared tier only where its hook contract permits a spawn to be
-**rewritten**. A contract that is approve-or-deny cannot express "spawn this, but on that
-model". Where a host offers no such hook, the tier is declared, validated and unreachable,
-and the honest record is that the tier was *not honoured* rather than that it was
-satisfied.
+**A host honours a declared tier only where it reads one of the two.** Where a host does not,
+the tier is declared, validated and unreachable, and the honest record is that the tier was
+*not honoured* rather than that it was satisfied.
 
 Which hosts satisfy that requirement today is a status question.
 [`status.md`](status.md) answers it.
@@ -4657,16 +4655,23 @@ does not exist; [7. Quality attributes](#7-quality-attributes) records it as unm
 
 ### D-09 · A provider model id never appears in an agent file
 
-**Decision.** No projected agent file carries a provider model id, generated or not.
+**Decision.** No projected agent file carries a provider model id, generated or not. The
+Claude root, and only that root, carries the short alias of the declared tier (`haiku`,
+`sonnet`, `opus` or `fable`) in a `model:` line. An agent that a person starts as the main
+session (`codex_role: true`) carries no such line.
 
-**Because.** Two independent reasons. A provider id is not portable across agent families,
-and two surfaces spell the same model differently. And the tier-injection mechanism leaves a
-definition that pins its own model alone, so a projected model line would **disable**
-injection rather than implement it.
+**Because.** A provider id is not portable across agent families, and two surfaces spell the
+same model differently, so the Copilot and Codex roots name no model. An earlier second
+reason no longer holds: it said that a model line disables tier injection. Since commit
+`3d069ac98` the hook injects nothing. It refuses an Agent call that names no model, unless
+the definition names one, so without the line every first call of a shipped agent was refused
+(basicly-p2eti4a.94436). `claude --agent` also takes its model from the definition, and the
+model of a main session is the choice of the person.
 
-**Consequence.** The schema keeps the old key as a deprecated property so lint owns the
-actionable message, and the key stays on the reserved-frontmatter list so the per-family
-passthrough cannot smuggle an id back in.
+**Consequence.** A source still declares a tier and never a model. The schema keeps the old
+key as a deprecated property so lint owns the actionable message, and the key stays on the
+reserved-frontmatter list so the per-family passthrough cannot smuggle an id back in. A
+repository that changes its model map changes the resolver, not the alias of a shipped agent.
 
 ### D-10 · The catalog defines and the host executes
 

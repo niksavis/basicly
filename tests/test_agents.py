@@ -257,7 +257,7 @@ def test_render_agent_md_shape(tmp_path: Path, root: AgentOutputRoot) -> None:
 
 
 @pytest.mark.parametrize("root", AGENTS_OUTPUT_ROOTS, ids=lambda root: root.family)
-def test_render_carries_the_tier_and_never_a_model_line(
+def test_render_carries_the_tier_and_never_a_provider_model_id(
     tmp_path: Path, root: AgentOutputRoot
 ) -> None:
 
@@ -269,7 +269,7 @@ def test_render_carries_the_tier_and_never_a_model_line(
     (agent,) = discover_agents(_roots(tmp_path))
     rendered = render_agent_md(agent, {}, root)
     assert "tier: maximum" in rendered
-    assert "model:" not in rendered
+    assert ("model: fable" in rendered) is root.claude_passthrough
     assert "claude-" not in rendered
 
 

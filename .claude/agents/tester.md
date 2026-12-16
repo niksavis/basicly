@@ -3,6 +3,7 @@ name: tester
 description: Runs the repository's test suite or a named subset. Use after a code change for a pass or fail verdict without raw output. Returns the counts and each failure. Read-only apart from running the tests.
 tools: Read, Grep, Glob, Bash
 tier: low
+model: haiku
 effort: low
 ---
 

@@ -13,6 +13,7 @@ from .copilot_tools import (
 )
 from .projection import SyncResult, sync_file
 from .schema import (
+    CLAUDE_TIER_ALIASES,
     MODEL_TIERS,
     ValidationError,
     catalog_item_selected,
@@ -346,6 +347,8 @@ def render_agent_md(
     if agent.tier:
         front["tier"] = agent.tier
     if root.claude_passthrough:
+        if agent.tier in CLAUDE_TIER_ALIASES and not agent.codex_role:
+            front["model"] = CLAUDE_TIER_ALIASES[agent.tier]
         front.update(dict(agent.claude))
     frontmatter = yaml.safe_dump(front, sort_keys=False, width=100_000, allow_unicode=True)
     body = compose_body(agent, blocks)

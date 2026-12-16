@@ -3,6 +3,7 @@ name: auditor
 description: Audits a diff or component for security weaknesses. Use before you ship input handling, credentials, subprocess or network calls. Returns rated findings with path:line. Read-only.
 tools: Read, Grep, Glob
 tier: high
+model: opus
 effort: high
 skills:
 - falsify-first

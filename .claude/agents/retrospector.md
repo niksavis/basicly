@@ -3,6 +3,7 @@ name: retrospector
 description: Finds why a special-cause failure happened and names the control that would have refused it. Invoked when the gate-failure ledger fires a special-cause signal, which is a point beyond three sigma, or a non-random run or trend inside the limits. Returns a named control, its tier, the class of defects it covers, and the branch of the analysis not taken. Read-only.
 tools: Read, Grep, Glob, Bash
 tier: high
+model: opus
 effort: high
 skills:
 - root-cause

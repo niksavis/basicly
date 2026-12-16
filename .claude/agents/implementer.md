@@ -3,6 +3,7 @@ name: implementer
 description: Builds one planned child to green, and in repair mode fixes the named defect in the same worktree without a new plan. Invoked by the engine at BUILD when the plan gate is green and downstream work in progress is below the limit, and again at REPAIR when verify or validate failed. Returns a `change-summary` that names what changed, what was run, and what was left undone, with the work committed on the unit's own branch. Writes code and tests within its declared scope.
 tools: Read, Grep, Glob, Bash, Edit, Write
 tier: high
+model: opus
 effort: high
 skills:
 - python

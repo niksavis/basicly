@@ -3,6 +3,7 @@ name: decomposer
 description: Cuts a classified unit of work into children that can each be built, verified and demonstrated end to end. Invoked by the engine at DECOMPOSE, once `classification` and `change-shape` validate and the loop depth calls for a plan. Returns an `implementation-plan` in which every child carries testable acceptance criteria, scope globs, declared dependencies and the command that demonstrates it. Explicit spending limits remain optional. Read-only. It proposes a plan; the engine writes it.
 tools: Read, Grep, Glob, Bash
 tier: high
+model: opus
 effort: high
 skills:
 - decompose-plan

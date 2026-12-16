@@ -289,10 +289,14 @@ def _tier_hook() -> Any:
 
 
 def _tree_with_the_model_map(tmp_path: Path) -> Path:
-    for relative in (".basicly/core/models/model-map.json", ".claude/agents/reviewer.md"):
-        target = tmp_path / relative
+    relative = ".basicly/core/models/model-map.json"
+    for name, text in (
+        (relative, (REPO / relative).read_text(encoding="utf-8")),
+        (".claude/agents/reviewer.md", "---\nname: reviewer\ntier: high\n---\n"),
+    ):
+        target = tmp_path / name
         target.parent.mkdir(parents=True, exist_ok=True)
-        target.write_text((REPO / relative).read_text(encoding="utf-8"), encoding="utf-8")
+        target.write_text(text, encoding="utf-8")
     return tmp_path
 
 
