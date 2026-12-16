@@ -48,14 +48,13 @@ def is_full(p: Pace, now: int, settings: Settings) -> bool:
 
 
 def find(host: Host, now: int, settings: Settings) -> tuple[Pace | None, str | None]:
-    if not host.paces:
-        return None, NO_SOURCE
-    if any(p.long and is_full(p, now, settings) for p in host.paces):
-        return None, WEEKLY
     short = [p for p in host.paces if not p.long]
-    if not short:
-        return None, NO_SHORT
     stops = [p for p in short if stopped(p, host)]
+    only_long = not stops and host.decision.advice in {plan.HOLD, plan.FINISH}
+    if only_long or any(p.long and is_full(p, now, settings) for p in host.paces):
+        return None, WEEKLY
+    if not short:
+        return None, NO_SHORT if host.paces else NO_SOURCE
     found = stops or [p for p in short if (p.window.resets_at or 0) > now]
     if any(p.window.resets_at is None for p in found or short):
         return None, plan.NO_RESET
