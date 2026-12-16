@@ -19,12 +19,13 @@ The numbers in this example are invented.
 
 | File | What it does |
 | --- | --- |
-| `cli.py` | the `show`, `settings`, `hook` and `record` commands |
+| `cli.py` | the `show`, `resume`, `settings`, `hook` and `record` commands |
 | `pace_base.py` | the hosts and the check of the Python version |
 | `pace_windows.py` | one usage window, its name, and the merge of readings of the same window |
 | `pace_state.py` | reads and writes the usage files in the state folder |
 | `pace_codex.py` | reads the usage numbers from the Codex session files |
 | `pace_plan.py` | the burn, the projection and the advice |
+| `pace_resume.py` | the time of the next reset, the text for one resume, and the wait |
 | `pace_text.py` | the text and the JSON output |
 | `pace_hook.py` | one line for the agent when the advice changes |
 | `pace_setup.py` | `init`, `uninstall` and `status` for a host |
@@ -92,6 +93,8 @@ in the other kits. Without `init`, `basicly-pace` runs from `uvx` with the same 
 | `show --host claude` | Prints only this host. `codex` is the other value |
 | `show --json` | Prints the schema `basicly.pace.v1` |
 | `hook --host claude` | Reads the hook JSON of the host on stdin and prints one line for the agent when the advice changes. `codex` is the other value |
+| `resume --host claude` | Prints the next reset and how this agent goes on after it. `--json` prints the schema `basicly.pace.resume.v1` with the time and a cron line in local time |
+| `resume --host claude --wait EPOCH` | Waits until 10 seconds after this reset, then exits. Exit 0: go on. Exit 3: the old window still runs, or the new advice is not `start` |
 | `init --host claude` | Shows what it writes for this user, then writes it. `--yes` writes without a question. Exit 3 when nothing was written. `codex` is the other value |
 | `uninstall --host claude` | Removes exactly what `init --host` wrote |
 | `status --host claude` | Exit 0 when the host is installed and current, else 1 |
@@ -104,7 +107,7 @@ names the command that works.
 ## The hook
 
 **`hook` tells the agent about a new advice, so that it does not have to ask.** It is made for the
-hook events `UserPromptSubmit` and `PostToolUse` of Claude Code and Codex. It prints one line in two cases:
+hook events `UserPromptSubmit` and `PostToolUse` of Claude Code and Codex. It prints a line in these cases:
 
 - The advice is not the one that this session heard last. A first `start` prints nothing.
 - A window longer than one day reaches `weekly_guard`. This comes once for each such window.
@@ -112,6 +115,8 @@ hook events `UserPromptSubmit` and `PostToolUse` of Claude Code and Codex. It pr
 ```text
 Usage pace of claude: hold (before: start): do not start more work (5-hour: 84.0% used, 100.8% at the reset, resets 13:10 UTC (in 1h02m))
 ```
+
+A third line asks for one resume, see "Go on after the reset".
 
 Else it prints nothing. An `unknown` advice is no change, and the last known advice stays. The exit
 code is 0, or 1 for a wrong command, and never 2. So the hook never blocks the work. A wrong
@@ -124,6 +129,28 @@ settings file gives one line on stderr.
 - **Calls at the same time give one line.** One call answers, the others print nothing.
 - **Without a writable folder only a prompt gets the line**, and then each prompt gets it again.
 - **A subagent hears nothing.** The main session gets the line and decides.
+
+## Go on after the reset
+
+**An agent that stops for the 5-hour window must plan its own resume.** At `hold` or `finish` the
+hook line asks for it once per window, with the exact time and command. Without a hook,
+`resume --host claude` prints the same.
+
+| Agent | How it goes on |
+| --- | --- |
+| Claude Code | One `CronCreate` job in the open session, at the minute of the reset. For a reset at minute 00 or 30 it is one minute later, because Claude Code runs such a job up to 90 seconds early. The job first runs `resume --wait` |
+| Codex | It runs `resume --wait` and goes on when that ends. The command line of Codex has no scheduler (checked 2026-12-16 with 0.178.0) |
+| Copilot | No usage source, so no advice. A person can type `/after` in an open session |
+
+`--wait` reads the usage again after the reset. When the old window still shows because its reset
+moved, it reads again every 5 seconds for at most 5 minutes.
+
+**Not covered:**
+
+- A closed session. The job of Claude Code lives in the session, and a wait ends with its agent.
+- A machine that sleeps at the reset. The wait goes on when the machine is awake again.
+- A stop for a weekly window. The kit then gives no resume.
+- Work that the agent did not save. The kit cannot see if work is left, so the agent decides.
 
 ## Where the numbers come from
 
