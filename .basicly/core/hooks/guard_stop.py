@@ -10,6 +10,7 @@ from pathlib import Path
 from guard_shell import Outcome
 from guard_steps import HOOKS_DIR, load, named, save, state_file
 
+REFUSALS_THAT_ASK = 3
 TIER_HOOK = HOOKS_DIR.parent / "kit" / "tier" / "claude_tier_hook.py"
 
 
@@ -71,7 +72,7 @@ def missing_steps(held: dict, root: Path | None = None) -> list[str]:
     if held.get("bug") and "root-cause" not in skills:
         missing.append("load root-cause and write the cause chain")
     failures = _failures(held)
-    repeated = int(held.get("refusals", 0)) > 0 or any(
+    repeated = int(held.get("refusals", 0)) >= REFUSALS_THAT_ASK or any(
         int(count) >= 2 for count in failures.values()
     )
     if repeated and not {"correct", "session-finish"} & skills:

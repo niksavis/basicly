@@ -201,8 +201,26 @@ def test_one_failure_alone_asks_for_nothing(tmp_path: Path) -> None:
     assert stops.on_stop(_stop(), tmp_path) is None
 
 
-def test_a_hook_refusal_names_correct_or_session_finish(tmp_path: Path) -> None:
+@pytest.mark.parametrize("refusals", [1, 2])
+def test_one_or_two_refusals_and_a_clean_end_ask_for_nothing(tmp_path: Path, refusals: int) -> None:
+    for _ in range(refusals):
+        nudge.note_refusal({"session_id": "s1"}, tmp_path)
+
+    assert stops.on_stop(_stop(), tmp_path) is None
+
+
+def test_one_refusal_and_a_command_that_failed_twice_still_ask(tmp_path: Path) -> None:
     nudge.note_refusal({"session_id": "s1"}, tmp_path)
+    failed = {"session_id": "s1", "tool_name": "Bash", "tool_input": {"command": "uv run mypy"}}
+    stops.on_failure(failed, tmp_path)
+    stops.on_failure(failed, tmp_path)
+
+    assert "correct or session-finish" in _reason(stops.on_stop(_stop(), tmp_path))
+
+
+def test_three_hook_refusals_name_correct_or_session_finish(tmp_path: Path) -> None:
+    for _ in range(3):
+        nudge.note_refusal({"session_id": "s1"}, tmp_path)
 
     assert "correct or session-finish" in _reason(stops.on_stop(_stop(), tmp_path))
 
