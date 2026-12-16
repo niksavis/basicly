@@ -56,6 +56,23 @@ def test_the_generated_bootstrap_passes_ruff_with_and_without_the_s_rules(
     assert result.returncode == 0, result.stdout
 
 
+@pytest.mark.parametrize("tool", ["basicly", "basicly-tracker"])
+@pytest.mark.parametrize("version", ["0.1.2", "0.74.9", "0.74.10", "0.100.10", "10.100.100"])
+def test_the_generated_bootstrap_keeps_the_layout_of_ruff_format(
+    tmp_path: Path, version: str, tool: str
+) -> None:
+    path = tracker_agent.write_launch(tmp_path, version=version, tool=tool)
+
+    result = subprocess.run(
+        ["ruff", "format", "--isolated", "--line-length", "100", "--diff", str(path)],
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+
+    assert result.returncode == 0, result.stdout
+
+
 @pytest.mark.parametrize(
     ("before", "after", "state"),
     [("", '[lint]\nselect = ["S"]\n', "lacks"), ('[lint]\nselect = ["S"]\n', "", "carries")],
