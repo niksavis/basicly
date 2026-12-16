@@ -19,13 +19,14 @@ The numbers in this example are invented.
 
 | File | What it does |
 | --- | --- |
-| `cli.py` | the `show` and `record` commands |
+| `cli.py` | the `show`, `settings` and `record` commands |
 | `pace_windows.py` | one usage window, its name, and the merge of readings of the same window |
 | `pace_state.py` | reads and writes the usage files in the state folder |
 | `pace_codex.py` | reads the usage numbers from the Codex session files |
 | `pace_plan.py` | the burn, the projection and the advice |
 | `pace_text.py` | the text and the JSON output |
 | `pace_settings.py` | the thresholds and the age limits |
+| `pace_config.py` | finds and reads the settings file |
 | `GUIDANCE.md` | the kit skill `usage-pace`, which `init` writes into each agent skill root |
 | `INSTRUCTION.md` | the always-on block that `--with-instructions` writes |
 
@@ -46,6 +47,7 @@ in the other kits. Without `init`, `basicly-pace` runs from `uvx` with the same 
 | `show` (the default) | Prints each window and one advice per host, for every host that has a source. Exit 0, also when all is unknown |
 | `show --host claude` | Prints only this host. `codex` is the other value |
 | `show --json` | Prints the schema `basicly.pace.v1` |
+| `settings` | Prints each setting in use and the path of the settings file, as TOML |
 | `record --host claude` | Reads the status line JSON of Claude Code on stdin, saves the numbers and prints nothing. Exit 1 and one line on stderr when stdin is not JSON or the folder is not writable |
 
 `show` writes nothing.
@@ -154,7 +156,23 @@ The host gets one advice, the most careful one of the windows that count:
 
 ## Settings
 
-`pace_settings.Settings` holds the defaults. No file changes them yet.
+One TOML file sets the values for this user. The limits belong to the account and not to a
+repository, so there is no file per repository. The kit reads the first place that applies:
+
+1. the file that `BASICLY_PACE_CONFIG` names. It must exist.
+2. `$XDG_CONFIG_HOME/basicly/pace.toml`, or `~/.config/basicly/pace.toml` without it; on Windows
+   `%APPDATA%\\basicly\\pace.toml`. Without a file, the defaults apply.
+
+Write only the values that you change, for example:
+
+```toml
+weekly_stop = 98
+save_s = 1200
+```
+
+`basicly-pace settings` prints each value in use and the path of the file. **A wrong file gives no
+advice:** `show` and `settings` end with exit 2 and name the key, its value and the allowed range.
+`record` does not read the file.
 
 | Setting | Default | Meaning |
 | --- | --- | --- |

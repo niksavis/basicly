@@ -64,7 +64,7 @@ flag `init` says the block is available and where to read it.
 | `comments` | 12 | `.claude/skills/comments`, `.agents/skills/comments` | none |
 | `tracker` | 24 | `.claude/skills/tracker`, `.agents/skills/tracker` | `.gitattributes` gains `events-*.jsonl` and `pending-*.jsonl`, each `-text merge=union`; `.gitignore` gains the snapshot, checkpoint and vendored-cache paths; an optional read-only `post-merge` reminder reports pending shards |
 | `tier` | 7 | `.claude/skills/tier`, `.agents/skills/tier` | a `PreToolUse`/`Agent` hook in `.claude/settings.json`, pointing at the vendored hook |
-| `pace` | 10 | `.claude/skills/pace`, `.agents/skills/pace` | none |
+| `pace` | 11 | `.claude/skills/pace`, `.agents/skills/pace` | none |
 
 [measured 2026-09-16, `pace` 2026-12-16, by installing each kit from its own built wheel into a
 fresh `git init` directory]
@@ -232,6 +232,7 @@ network and reads no credential file.
 | `basicly-pace` or `basicly-pace show` | Print the used percent, the burn, the percent at the reset and one advice for each host that has a source. Exit 0, also when all is `unknown` |
 | `basicly-pace show --host {claude,codex}` | Print only this host |
 | `basicly-pace show --json` | Print the schema `basicly.pace.v1` |
+| `basicly-pace settings` | Print each setting in use and the path of the settings file. A wrong file ends with exit 2 and names the key |
 | `basicly-pace record --host claude` | Read the status line JSON of Claude Code on stdin, save the numbers and print nothing |
 
 Codex needs no setup. Claude Code gives the numbers only to the status line, so the status line

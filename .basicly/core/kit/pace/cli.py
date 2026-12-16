@@ -7,17 +7,19 @@ import sys
 import time
 from collections.abc import Mapping
 from pathlib import Path
-from typing import TextIO
+from typing import TYPE_CHECKING, TextIO
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 import pace_codex
+import pace_config
 import pace_plan
-import pace_settings
 import pace_state
 import pace_text
-from pace_settings import Settings
 from pace_windows import by_length
+
+if TYPE_CHECKING:
+    from pace_settings import Settings
 
 HOSTS = ("claude", "codex")
 NO_CLAUDE = "no usage reading of Claude Code on this machine"
@@ -36,6 +38,7 @@ def parse(argv: list[str]) -> argparse.Namespace:
     shown = verbs.add_parser("show", help="print the pace of each host (the default)")
     shown.add_argument("--host", choices=HOSTS, help="only this host")
     shown.add_argument("--json", action="store_true", help=f"print {pace_text.SCHEMA}")
+    verbs.add_parser("settings", help="print the settings in use and the file that sets them")
     saved = verbs.add_parser("record", help="save the status line JSON on stdin; print nothing")
     saved.add_argument("--host", choices=("claude",), required=True)
     bare = not argv or (argv[0].startswith("-") and argv[0] not in {"-h", "--help"})
@@ -94,7 +97,15 @@ def main(argv: list[str] | None = None) -> int:
     environ, now = dict(os.environ), int(time.time())
     if args.verb == "record":
         return record(sys.stdin.buffer.read(), environ, now, sys.stderr)
-    return show(args, environ, now, sys.stdout, pace_settings.Settings())
+    try:
+        settings = pace_config.read(environ)
+    except pace_config.ConfigError as error:
+        sys.stderr.write(f"basicly-pace: {error}\n")
+        return 2
+    if args.verb == "settings":
+        sys.stdout.write(pace_config.text(settings, pace_config.place(environ)))
+        return 0
+    return show(args, environ, now, sys.stdout, settings)
 
 
 if __name__ == "__main__":
