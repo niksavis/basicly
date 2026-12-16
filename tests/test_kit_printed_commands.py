@@ -208,7 +208,8 @@ def _values(world: World) -> dict[str, str]:
         "{}": "<json>",
         str(world.code): "$PWD",
     }
-    return {name: value for value, names in groups.items() for name in names.split()}
+    named = {name: value for value, names in groups.items() for name in names.split()}
+    return {**named, "{subject(fields, record)}": f"fix: a task ({world.record})"}
 
 
 def _argv(command: str, world: World) -> list[str]:
@@ -224,6 +225,8 @@ def _argv(command: str, world: World) -> list[str]:
     if "--" in argv:
         client = argv.index("--") + 1
         argv[client : client + 1] = [sys.executable, "-c", CLIENT]
+    if argv[0] == "git":
+        return argv
     if argv[0] == "python3":
         return [sys.executable, *argv[1:]]
     if argv[0] == "basicly":

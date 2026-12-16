@@ -71,6 +71,13 @@ def _describe(states: Mapping[str, Any], record: str) -> str:
     return f"{record} is {status} and held by {holder}"
 
 
+def start_command(cli: str, ledger: str) -> str:
+    return (
+        f'{cli} start {ledger} --type task --title "..." --why "..." '
+        '--check "When ..., ... shall ..."'
+    )
+
+
 def refuse_commit(
     states: Mapping[str, Any], message: str, changed: Iterable[str], context: CommitContext
 ) -> None:
@@ -88,7 +95,8 @@ def refuse_commit(
     if not states:
         raise UnclaimedError(
             f"this code commit has no record in the staged ledger {ledger}. File and claim "
-            f"a record, then stage it with `git add {ledger}` and commit again"
+            f"a record, then stage it with `git add {ledger}` and commit again; one command "
+            f"files and claims it: {start_command(cli, ledger)}"
         )
     ids = named_ids(message, states)
     if not committer:
@@ -109,10 +117,14 @@ def refuse_commit(
             f"hold. If you created it in this checkout, stage the ledger with `git add {ledger}` "
             f"and commit again"
         )
-    named = "; ".join(_describe(states, record) for record in ids) or "it names no record id"
-    target = ids[0] if ids else "<id>"
+    named = "; ".join(_describe(states, one) for one in ids) or "it names no record id"
+    remedy = (
+        f"Claim the record first. When none exists, make it (type task, bug or chore): "
+        f"{start_command(cli, ledger)}"
+    )
+    for record in ids[:1]:
+        remedy = f"Claim the record first: {cli} claim {ledger} {record}"
     raise UnclaimedError(
         f"this commit changes {len(code)} file(s) outside the ledger, but {committer} holds "
-        f"none of the records it names in progress ({named}). Claim the record first: "
-        f"{cli} claim {ledger} {target}"
+        f"none of the records it names in progress ({named}). {remedy}"
     )

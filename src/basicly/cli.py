@@ -5230,6 +5230,7 @@ def _add_tracker_parser(subparsers: argparse._SubParsersAction) -> None:
             "kit inside the installed basicly, never this repository's code. write, import, "
             "scrub, fold and serve run this repository's tracker kit code."
         ),
+        epilog=tracker_kit_verbs.FIRST_TASK,
     )
     tracker_sub = tracker_parser.add_subparsers(dest="tracker_command", required=True)
     tracker_query.add_parsers(tracker_sub)

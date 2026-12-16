@@ -12,11 +12,21 @@ KIT_ONLY_VERBS = frozenset({
     "confirm",
     "create",
     "dep",
+    "finish",
     "mark-ready",
     "review",
+    "start",
     "unassign",
     "update",
 })
+
+
+FIRST_TASK = (
+    f"To commit a change, make and claim its task (type task, bug or chore): "
+    f"{KIT_CLI} start .basicly/ledger "
+    '--type task --title "..." --why "..." --check "When ..., ... shall ...". '
+    "It prints the command that finishes the task."
+)
 
 
 def refusal(argv: Sequence[str]) -> str | None:
