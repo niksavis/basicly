@@ -212,7 +212,11 @@ def write(target: Path, document: Stored) -> None:
 
 
 def record(data: bytes, where: Path, now: int) -> bool:
-    found = incoming(json.loads(data.decode("utf-8")), now)
+    try:
+        status = json.loads(data.decode("utf-8"))
+    except RecursionError:
+        raise ValueError("nested too deeply") from None
+    found = incoming(status, now)
     target = where / f"{CLAUDE_WRITER}.json"
     merged = merge(load(target), found, now) if found else None
     if merged is None:

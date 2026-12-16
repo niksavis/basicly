@@ -140,7 +140,7 @@ also deletes your rules, and the files that you remove by hand.
 ## Install one kit alone
 
 A kit is a part of basicly that installs without the rest. There are five kits. Each has
-no dependencies and needs Python 3.9 or later.
+no dependencies. The packages need Python 3.14 or later, which `uv` installs when it is missing.
 
 | Kit | What it adds to a repository |
 | --- | --- |

@@ -20,6 +20,7 @@ The numbers in this example are invented.
 | File | What it does |
 | --- | --- |
 | `cli.py` | the `show`, `settings`, `hook` and `record` commands |
+| `pace_base.py` | the hosts and the check of the Python version |
 | `pace_windows.py` | one usage window, its name, and the merge of readings of the same window |
 | `pace_state.py` | reads and writes the usage files in the state folder |
 | `pace_codex.py` | reads the usage numbers from the Codex session files |
@@ -97,7 +98,8 @@ in the other kits. Without `init`, `basicly-pace` runs from `uvx` with the same 
 | `settings` | Prints each setting in use and the path of the settings file, as TOML |
 | `record --host claude` | Reads the status line JSON of Claude Code on stdin, saves the numbers and prints nothing. `--line` then prints one short status line. Exit 1 and one line on stderr when stdin is not JSON or the folder is not writable |
 
-`show` writes nothing.
+`show` writes nothing. With a Python older than 3.14 each command ends with exit 1 and one line that
+names the command that works.
 
 ## The hook
 

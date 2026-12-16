@@ -1,0 +1,1 @@
+- `basicly-pace` on a Python older than 3.14 ends with one line that names the command that works, and not with a traceback. (basicly-llzdpx9)

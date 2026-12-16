@@ -20,7 +20,7 @@ The reminder reports the explicit compaction command without changing the ledger
 a commit. The engine folds
 at the seam that commits tracker state, with a record id the commit-msg gate accepts.
 
-**Without basicly.** One line each, and no dependency beyond a Python 3.9 floor:
+**Without basicly.** One line each. The packages need Python 3.14 or later, which `uv` gets by itself:
 
 ```sh
 uv tool install 'git+https://github.com/niksavis/basicly#subdirectory=packages/basicly-tracker'
@@ -64,7 +64,7 @@ flag `init` says the block is available and where to read it.
 | `comments` | 12 | `.claude/skills/comments`, `.agents/skills/comments` | none |
 | `tracker` | 24 | `.claude/skills/tracker`, `.agents/skills/tracker` | `.gitattributes` gains `events-*.jsonl` and `pending-*.jsonl`, each `-text merge=union`; `.gitignore` gains the snapshot, checkpoint and vendored-cache paths; an optional read-only `post-merge` reminder reports pending shards |
 | `tier` | 7 | `.claude/skills/tier`, `.agents/skills/tier` | a `PreToolUse`/`Agent` hook in `.claude/settings.json`, pointing at the vendored hook |
-| `pace` | 15 | `.claude/skills/pace`, `.agents/skills/pace` | none; `init --host` sets up one user, see below |
+| `pace` | 16 | `.claude/skills/pace`, `.agents/skills/pace` | none; `init --host` sets up one user, see below |
 
 [measured 2026-09-16, `pace` 2026-12-16, by installing each kit from its own built wheel into a
 fresh `git init` directory]

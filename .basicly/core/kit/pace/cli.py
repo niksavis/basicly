@@ -11,6 +11,7 @@ from typing import TYPE_CHECKING, TextIO
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
+import pace_base
 import pace_codex
 import pace_config
 import pace_hook
@@ -24,7 +25,7 @@ from pace_windows import by_length
 if TYPE_CHECKING:
     from pace_settings import Settings
 
-HOSTS = ("claude", "codex")
+HOSTS = pace_base.HOSTS
 NO_CLAUDE = "no usage reading of Claude Code on this machine"
 NO_CODEX = "no Codex session file of the last days on this machine"
 NO_LIMITS = "the newest Codex session files hold no usage numbers"
@@ -98,7 +99,7 @@ def show(
 def record(data: bytes, environ: Mapping[str, str], now: int, err: TextIO) -> int:
     try:
         pace_state.record(data, pace_state.folder(environ), now)
-    except ValueError, RecursionError:
+    except ValueError:
         err.write("basicly-pace: stdin is not the status line JSON of Claude Code\n")
         return 1
     except OSError as error:
