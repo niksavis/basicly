@@ -22,8 +22,9 @@ KIT_ONLY_VERBS = frozenset({
 
 
 FIRST_TASK = (
-    f"To commit a change, make and claim its task: {KIT_CLI} start .basicly/ledger "
-    '--type bug|task|chore --title "..." --why "..." --check "When ..., ... shall ...". '
+    f"To commit a change, make and claim its task (type task, bug or chore): "
+    f"{KIT_CLI} start .basicly/ledger "
+    '--type task --title "..." --why "..." --check "When ..., ... shall ...". '
     "It prints the command that finishes the task."
 )
 

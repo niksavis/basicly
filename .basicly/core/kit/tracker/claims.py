@@ -73,7 +73,7 @@ def _describe(states: Mapping[str, Any], record: str) -> str:
 
 def start_command(cli: str, ledger: str) -> str:
     return (
-        f'{cli} start {ledger} --type bug|task|chore --title "..." --why "..." '
+        f'{cli} start {ledger} --type task --title "..." --why "..." '
         '--check "When ..., ... shall ..."'
     )
 
@@ -117,12 +117,13 @@ def refuse_commit(
             f"hold. If you created it in this checkout, stage the ledger with `git add {ledger}` "
             f"and commit again"
         )
-    named = "; ".join(_describe(states, record) for record in ids) or "it names no record id"
+    named = "; ".join(_describe(states, one) for one in ids) or "it names no record id"
     remedy = (
-        f"Claim the record first: {cli} claim {ledger} {ids[0]}"
-        if ids
-        else f"Claim the record first. When none exists, make it: {start_command(cli, ledger)}"
+        f"Claim the record first. When none exists, make it (type task, bug or chore): "
+        f"{start_command(cli, ledger)}"
     )
+    for record in ids[:1]:
+        remedy = f"Claim the record first: {cli} claim {ledger} {record}"
     raise UnclaimedError(
         f"this commit changes {len(code)} file(s) outside the ledger, but {committer} holds "
         f"none of the records it names in progress ({named}). {remedy}"
