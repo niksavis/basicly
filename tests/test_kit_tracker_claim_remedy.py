@@ -91,7 +91,11 @@ def test_a_claim_of_another_holder_stays_refused(repo: Path, gate: str) -> None:
     _git(repo, "add", LEDGER)
     _git(repo, "config", "basicly.holder", "Dev B")
 
-    assert "held by Dev A" in _refused(repo, record)
+    refusal = _refused(repo, record)
+
+    assert "held by Dev A" in refusal
+    assert f"claim {LEDGER} {record}" not in refusal
+    assert f"start {LEDGER} --type task" in refusal
 
 
 @pytest.mark.parametrize("damage", ("unreadable", "corrupt"))
@@ -107,7 +111,8 @@ def test_a_damaged_working_ledger_gives_a_plain_refusal(repo: Path, damage: str)
     refusal = _refused(repo, record)
 
     assert "Traceback" not in refusal
-    assert f"claim {LEDGER} {record}" in refusal
+    assert f"The ledger {LEDGER} cannot be read. Run `" in refusal
+    assert f"fsck {LEDGER}`" in refusal
 
 
 def test_a_commit_with_a_path_is_told_to_drop_the_path(repo: Path) -> None:

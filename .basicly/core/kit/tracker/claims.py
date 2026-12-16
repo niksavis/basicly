@@ -79,14 +79,14 @@ def start_command(cli: str, ledger: str) -> str:
     )
 
 
-def _working(directory: str) -> Mapping[str, Any]:
+def _working(directory: str) -> Mapping[str, Any] | None:
     if not directory or not Path(directory).is_dir():
         return {}
     try:
         found, unreadable = events.read_events(directory)
     except OSError:
-        return {}
-    return {} if unreadable else events.fold(found).records
+        return None
+    return None if unreadable else events.fold(found).records
 
 
 def _holds(states: Mapping[str, Any], record: str, holder: str) -> bool:
@@ -100,15 +100,20 @@ def _holds(states: Mapping[str, Any], record: str, holder: str) -> bool:
 
 
 def _claimable(states: Mapping[str, Any], record: str) -> bool:
-    return states[record].status not in HELD_STATUSES and not states[record].fields.get(
-        HOLDER_FIELD
-    )
+    state = states[record]
+    return state.status != "closed" and not state.fields.get(HOLDER_FIELD)
 
 
 def _remedy(states: Mapping[str, Any], message: str, context: CommitContext) -> str:
     committer, ledger, cli, _installed, working = context
-    known = {**states, **_working(working)}
-    ids = sorted(named_ids(message, known), key=lambda one: not _claimable(known, one))
+    held = _working(working)
+    if held is None:
+        return (
+            f"The ledger {ledger} cannot be read. Run `{cli} fsck {ledger}`, repair what it names "
+            "and commit again"
+        )
+    known = {**states, **held}
+    ids = named_ids(message, known)
     stage = f"git add {ledger}"
     if any(_holds(known, one, committer) for one in ids):
         return (
@@ -122,7 +127,7 @@ def _remedy(states: Mapping[str, Any], message: str, context: CommitContext) -> 
         )
     else:
         then = f" && {stage}, then commit again"
-    for record in ids[:1]:
+    for record in (one for one in ids if _claimable(known, one)):
         return f"Claim the record first: {cli} claim {ledger} {record}{then}"
     return (
         "Claim the record first. When none exists, make it (type task, bug or chore): "
@@ -131,7 +136,8 @@ def _remedy(states: Mapping[str, Any], message: str, context: CommitContext) -> 
 
 
 def _unstaged(message: str, context: CommitContext) -> str:
-    if named_ids(message, _working(context.working)):
+    held = _working(context.working)
+    if held is None or named_ids(message, held):
         return _remedy({}, message, context)
     return (
         "If you created it in this checkout, stage the ledger with "
