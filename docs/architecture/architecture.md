@@ -3732,7 +3732,7 @@ it in a tier.
 
 <!-- docs-claims:begin layering-contract -->
 
-The 65 tiers hold 183 modules and group into 9 bands. Every band may import every band below
+The 65 tiers hold 184 modules and group into 9 bands. Every band may import every band below
 it, and nothing above it. Every count here is derived from `.importlinter`. The band
 *boundaries* are not: 9 bands over the tier stack is an editorial reading the contract does not
 carry, so they are declared in `.scripts/docs_claim_layers.py` and the counts are derived
@@ -3744,7 +3744,7 @@ flowchart TB
   b2["2 · drivers — 8<br/>loop · release · usage_report"]
   b3["3 · loop mechanics — 56<br/>merge · decompose · policy · verify · decisions · plan_gate"]
   b4["4 · configuration and isolation — 2<br/>config · worktree"]
-  b5["5 · agent runtime — 10<br/>runner · context_window · claude_settings"]
+  b5["5 · agent runtime — 11<br/>runner · context_window · claude_settings"]
   b6["6 · projection — 18<br/>loader · planner · renderers · skills · agents · hooks · permissions"]
   b7["7 · records and telemetry — 20<br/>run_record · artifact_record · lens_review · spend_calibration"]
   b8["8 · tracker seam — 11<br/>owned_store · mirror · dispatch_phase"]

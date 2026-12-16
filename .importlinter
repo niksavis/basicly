@@ -50,7 +50,7 @@ layers =
     pyright_inputs
     task_context
     copilot_hooks
-    claude_settings | codex_hooks | codex_permissions | runner
+    claude_settings | codex_hooks | codex_permissions | consumer_proof_hook | runner
     context_window
     markdownlint
     instruction_limits | opt_in_refs

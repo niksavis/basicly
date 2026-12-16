@@ -4829,8 +4829,8 @@ def _add_release_parser(subparsers: argparse._SubParsersAction) -> None:
     proof_parser.add_argument(
         "--throwaway-vault",
         action="store_true",
-        help="Install the wheel and run each consumer's own CI only; skip the vault record "
-        "and the commit through the consumer hooks, so no vault is read or written",
+        help="Install the wheel, stage it, run each consumer's own pre-commit hook and CI; "
+        "skip the vault record and the commit; the hook sees an empty local vault, never yours",
     )
     subparsers.add_parser(
         "release-checks",

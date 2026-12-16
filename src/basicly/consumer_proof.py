@@ -14,7 +14,7 @@ from dataclasses import dataclass
 from datetime import UTC, datetime
 from pathlib import Path
 
-from basicly import gh_cli, worktree
+from basicly import consumer_proof_hook, gh_cli, worktree
 
 FORMAT = 1
 CONFIG_FILE = "basicly.toml"
@@ -220,8 +220,8 @@ def prove(clone: Path, consumer: Consumer, wheel: str, tools: Tools) -> dict[str
     run, env = tools.run, tools.env
     steps: list[dict[str, object]] = []
 
-    def step(name: str, argv: list[str]) -> bool:
-        code = run(argv, clone, env)
+    def step(name: str, argv: list[str], extra: dict[str, str] | None = None) -> bool:
+        code = run(argv, clone, {**env, **(extra or {})})
         steps.append({"step": name, "argv": argv, "exit": code})
         return code == 0
 
@@ -242,6 +242,8 @@ def prove(clone: Path, consumer: Consumer, wheel: str, tools: Tools) -> dict[str
                 SUBJECT.format(record=record),
             ],
         )
+    if passed and tools.throwaway:
+        passed = consumer_proof_hook.prove(clone, vault_url(clone), step)
     for argv in consumer.ci if passed else ():
         if not step("ci", [wheel if a == WHEEL else a for a in argv]):
             passed = False

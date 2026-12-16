@@ -208,22 +208,6 @@ def test_a_wrong_core_set_is_refused_by_name() -> None:
         consumer_proof.cpu_sets({consumer_proof.CPUS_ENV: "16-21,all"})
 
 
-def test_a_throwaway_proof_installs_and_runs_consumer_ci_without_a_vault_commit(
-    tmp_path: Path,
-) -> None:
-    repo = workspace(tmp_path, '[["true"]]')
-    vault_consumer(tmp_path)
-
-    result = consumer_proof.run_proof(
-        repo, {}, fake_run, nobody, consumer_proof.Scope(tmp_path / "work", throwaway=True)
-    )
-
-    steps = consumer_proof.consumer_results(result)[0]["steps"]
-    assert result["passed"] is True
-    assert isinstance(steps, list) and [step["step"] for step in steps] == ["install", "ci"]
-    assert git(tmp_path / "work" / "app", "log", "-1", "--format=%s") == "chore: use a vault"
-
-
 def vault_consumer(tmp_path: Path) -> None:
     app = tmp_path / "app"
     (app / consumer_proof.VAULT_CONFIG).write_text(

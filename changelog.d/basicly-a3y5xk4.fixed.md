@@ -1,0 +1,1 @@
+- **`basicly consumer-proof --throwaway-vault` runs the consumer's own pre-commit hook** on the staged install before the CI commands, as a real install commit does. A tracker hook sees an empty local vault, never the real one. A hook that fails also fails the proof.
