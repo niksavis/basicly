@@ -150,6 +150,18 @@ def setup(args: argparse.Namespace, environ: Mapping[str, str], out: TextIO, err
     return 1
 
 
+def report(args: argparse.Namespace, environ: Mapping[str, str], now: int) -> int:
+    try:
+        settings = pace_config.read(environ)
+    except pace_config.ConfigError as error:
+        sys.stderr.write(f"basicly-pace: {error}\n")
+        return 2
+    if args.verb == "settings":
+        sys.stdout.write(pace_config.text(settings, pace_config.place(environ)))
+        return 0
+    return show(args, environ, now, sys.stdout, settings)
+
+
 def main(argv: list[str] | None = None) -> int:
     given = list(sys.argv[1:] if argv is None else argv)
     try:
@@ -166,15 +178,7 @@ def main(argv: list[str] | None = None) -> int:
         return setup(args, environ, sys.stdout, sys.stderr)
     if args.verb == "hook":
         return hook(args.host, environ, sys.stdout, sys.stderr)
-    try:
-        settings = pace_config.read(environ)
-    except pace_config.ConfigError as error:
-        sys.stderr.write(f"basicly-pace: {error}\n")
-        return 2
-    if args.verb == "settings":
-        sys.stdout.write(pace_config.text(settings, pace_config.place(environ)))
-        return 0
-    return show(args, environ, now, sys.stdout, settings)
+    return report(args, environ, now)
 
 
 if __name__ == "__main__":

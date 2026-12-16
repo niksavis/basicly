@@ -5,6 +5,7 @@ import hashlib
 import json
 import os
 import re
+import shlex
 import stat
 import sys
 import tempfile
@@ -122,7 +123,7 @@ def sources(kit: Path) -> list[Path]:
 
 def skill_text(where: Place) -> bytes:
     text = (HERE / "GUIDANCE.md").read_text(encoding="utf-8")
-    command = f"{hosts.interpreter()} {where.cli}"
+    command = shlex.join([hosts.interpreter(), where.cli])
     text = KIT_COMMAND.sub(lambda _: command, text).replace("\n---\n", f"\n---\n{MARK}\n", 1)
     return text.encode("utf-8")
 
