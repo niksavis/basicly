@@ -1,0 +1,1 @@
+- **`basicly install` turns off the AI attribution of Claude Code by default.** It writes `attribution` with empty texts and no session link to `.claude/settings.json`. An `attribution` that you set stays, and `includeCoAuthoredBy: true` stays in force. To turn the attribution on, set one of them in that file.

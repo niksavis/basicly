@@ -75,7 +75,7 @@ def set_bg_isolation_none(repo_root: Path) -> bool:
     return True
 
 
-def _default_key(repo_root: Path, key: str, value: object) -> bool:
+def default_key(repo_root: Path, key: str, value: object) -> bool:
 
     path = repo_root / CLAUDE_SETTINGS_PATH
     settings = _load_settings(path)
@@ -88,15 +88,15 @@ def _default_key(repo_root: Path, key: str, value: object) -> bool:
 
 
 def default_subagent_cache_ttl(repo_root: Path) -> bool:
-    return _default_key(repo_root, SUBAGENT_CACHE_TTL_KEY, SUBAGENT_CACHE_TTL)
+    return default_key(repo_root, SUBAGENT_CACHE_TTL_KEY, SUBAGENT_CACHE_TTL)
 
 
 def default_prompt_cache_ttl(repo_root: Path) -> bool:
-    return _default_key(repo_root, PROMPT_CACHE_TTL_KEY, PROMPT_CACHE_TTL)
+    return default_key(repo_root, PROMPT_CACHE_TTL_KEY, PROMPT_CACHE_TTL)
 
 
 def default_skill_listing_budget(repo_root: Path) -> bool:
-    return _default_key(repo_root, SKILL_LISTING_BUDGET_KEY, SKILL_LISTING_BUDGET)
+    return default_key(repo_root, SKILL_LISTING_BUDGET_KEY, SKILL_LISTING_BUDGET)
 
 
 def skill_listing_budget(repo_root: Path) -> float:
