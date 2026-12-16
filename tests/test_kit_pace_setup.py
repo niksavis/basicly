@@ -228,11 +228,11 @@ def test_a_linked_settings_file_stays_a_link(home: Home) -> None:
 def test_a_file_without_access_gives_one_line_and_no_change(home: Home, mode: int) -> None:
     home.put(SETTINGS)
     home.verb("init", "--yes")
-    if os.access(home.settings, os.W_OK) and os.geteuid() == 0:
-        pytest.skip("root can write each file")
     before = home.files()
     for verb in ("init", "uninstall"):
         home.settings.chmod(mode)
+        if os.access(home.settings, os.W_OK):
+            pytest.skip("this user can write each file")
 
         done = home.verb(verb, "--yes")
 
