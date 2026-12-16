@@ -45,6 +45,8 @@ def test_plan_reports_the_tag_the_date_and_every_pin_site(repo: Path) -> None:
         "packages/basicly-tracker/README.md": 1,
         "packages/basicly-board/README.md": 1,
         "packages/basicly-orch/README.md": 1,
+        "packages/basicly-pace/README.md": 1,
+        ".basicly/core/kit/pace/README.md": 1,
     }
 
 
