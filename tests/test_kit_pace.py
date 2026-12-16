@@ -51,6 +51,63 @@ def test_the_weekly_window_limits_the_advice_from_the_guard_on(
     assert (found["advice"], found["decided_by"]) == (advice, by)
 
 
+@pytest.mark.parametrize(("used", "advice"), [(97.9, "hold"), (98.0, "finish")])
+@pytest.mark.parametrize("place", ["five", "seven"])
+def test_each_window_kind_has_its_own_finish_percent(
+    machine: Machine, place: str, used: float, advice: str
+) -> None:
+    machine.claude(**{place: window(used, NOW + 60)})
+    own = {"five": "wrap_up", "seven": "weekly_stop"}[place]
+
+    shown = machine.host("claude", settings=Settings(**{own: 98.0}))
+
+    assert shown["advice"] == advice
+
+
+@pytest.mark.parametrize(
+    ("old", "advice", "by"),
+    [(40.0, "start", "5-hour"), (60.0, "hold", "weekly"), (97.0, "finish", "weekly")],
+)
+def test_an_old_weekly_reading_can_only_make_the_advice_more_careful(
+    machine: Machine, old: float, advice: str, by: str
+) -> None:
+    machine.claude(window(10.0, NOW + 2 * HOUR), window(old, NOW + 2 * DAY, read=NOW - 11 * 60))
+
+    found = machine.host("claude")
+
+    assert (found["advice"], found["decided_by"]) == (advice, by)
+    assert found["windows"][1]["used_percent"] is None
+
+
+def test_the_burn_counts_the_rise_that_began_just_before_the_hour(machine: Machine) -> None:
+    marks = [(NOW - 61 * 60, 10.0), (NOW - 20 * 60, 50.0), (NOW, 51.0)]
+    machine.claude(window(51.0, NOW + 2 * HOUR, *marks))
+
+    (found,) = machine.host("claude")["windows"]
+
+    assert found["burn_percent_per_hour"] == pytest.approx(40.0, abs=0.1)
+    assert found["advice"] == "finish"
+
+
+@pytest.mark.parametrize("resets", [NOW * 1000, NOW + 30 * DAY])
+def test_an_impossible_reset_time_counts_as_missing(machine: Machine, resets: int) -> None:
+    machine.claude(window(20.0, resets))
+    machine.rollout(event(NOW - 60, limit(30.0, 10080, resets)))
+
+    assert machine.show().count("the host gave no reset time") == 2
+
+
+def test_every_line_with_a_reading_shows_its_age(machine: Machine) -> None:
+    machine.claude(
+        window(10.0, NOW + 2 * HOUR, read=NOW - 300), window(20.0, NOW + 3 * DAY, read=NOW - 120)
+    )
+    machine.rollout(event(NOW - 3 * HOUR, limit(30.0, 10080, NOW + 3 * DAY)))
+
+    lines = [line for line in machine.show().splitlines() if "% used" in line]
+
+    assert [line.rpartition("read ")[2] for line in lines] == ["5m ago", "2m ago", "3h00m ago"]
+
+
 def test_the_weekly_window_says_finish_only_from_its_own_stop(machine: Machine) -> None:
     machine.claude(seven=window(94.0, NOW + 3 * DAY))
     assert machine.host("claude")["advice"] == "hold"

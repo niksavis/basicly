@@ -6,7 +6,10 @@ from typing import TypeIs
 
 WEEK_MIN = 7 * 24 * 60
 DAY_MIN = 24 * 60
+YEAR_MIN = 366 * DAY_MIN
 CYCLE_APART_S = 600
+LOWER_AFTER_S = 600
+CLOCK_S = 60
 ROUNDING = 1.0
 
 Reading = tuple[float, float]
@@ -31,6 +34,12 @@ def percent(value: object) -> float | None:
 
 def positive(value: object) -> int | None:
     return int(value) if is_number(value) and value >= 1 else None
+
+
+def reset_at(value: object, read_at: float, minutes: int | None) -> int | None:
+    resets = positive(value)
+    longest = (min(minutes or YEAR_MIN, YEAR_MIN) + DAY_MIN) * 60
+    return resets if resets is not None and resets <= read_at + longest else None
 
 
 def label(minutes: int | None) -> str:
@@ -61,7 +70,7 @@ def rising(marks: list[Reading], drop_restarts: bool) -> list[Reading]:
         top = kept[-1][1] if kept else 0.0
         if used > top - ROUNDING:
             kept.append((at, max(used, top)))
-        elif drop_restarts:
+        elif drop_restarts or at - kept[-1][0] > LOWER_AFTER_S:
             kept = [(at, used)]
     return kept
 

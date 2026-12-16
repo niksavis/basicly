@@ -98,7 +98,10 @@ def advice_line(host: Host) -> str:
         return f"  advice: {UNKNOWN}: no window has a usable reading"
     by = f"decided by the {label(chosen.by.window.minutes)}"
     by = by if chosen.by.window.minutes is None else f"{by} window"
-    alone = ", from the used percent alone" if chosen.by.projected is None else ""
+    if chosen.by.used is None:
+        alone = ", its last reading is old and its percent cannot fall before the reset"
+    else:
+        alone = ", from the used percent alone" if chosen.by.projected is None else ""
     return f"  advice: {chosen.advice}: {MEANING[chosen.advice]} ({by}{alone})"
 
 
@@ -142,7 +145,12 @@ def _window(p: Pace, host: Host, now: int) -> dict[str, Any]:
 def _host(host: Host, now: int) -> dict[str, Any]:
     chosen = host.decision
     by = chosen.by
-    basis = None if by is None else "used-percent" if by.projected is None else "projection"
+    if by is None:
+        basis = None
+    elif by.used is None:
+        basis = "old-reading"
+    else:
+        basis = "used-percent" if by.projected is None else "projection"
     return {
         "host": host.name,
         "state": UNKNOWN if by is None else "known",

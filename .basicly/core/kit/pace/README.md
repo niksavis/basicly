@@ -69,7 +69,8 @@ carries no numbers, the kit uses the newest event that does.
 
 **The kit never merges two hosts.** Each host has its own account. The kit cannot see a change
 of account on the same host. After such a change the numbers can be those of the old account
-until the age limit passes.
+for 10 minutes after its last reading. A percent that falls before the reset counts from the same
+moment on, because an idle session can still show an older, lower number.
 
 ## Record from Claude Code
 
@@ -111,7 +112,7 @@ unknown length`.
 
 | Window | Burn |
 | --- | --- |
-| at most one day long | the rise over the last 60 minutes, when readings span at least 15 minutes; else the window average |
+| at most one day long | the rise over the last 60 minutes, when readings span at least 15 minutes; else the window average. The percent at the start of the hour comes from the readings before and after it |
 | longer than one day | the window average |
 
 The window average is the used percent divided by the time since the window started. It is
@@ -139,6 +140,9 @@ The host gets one advice, the most careful one of the windows that count:
 - **The weekly guard:** a longer window counts from `weekly_guard` percent used on. Below that it
   is shown and does not change the advice.
 - When no shorter window has a usable reading, the longer window always counts.
+- **An old reading can make the advice more careful and never less.** The percent of a window does
+  not fall before its reset. When another window has a fresh reading, an old one still means
+  `finish` at `wrap_up` or `weekly_stop`, and `hold` for a longer window at `weekly_guard`.
 
 ## Settings
 
@@ -156,7 +160,7 @@ The host gets one advice, the most careful one of the windows that count:
 
 **Codex has a limit of 6 hours because it writes a reading only while it works.** When Codex does
 not run on this machine, only another machine can raise the percent, so an older reading is still
-useful. 6 hours is about 4% of a weekly window. The limit is a choice, not a measurement.
+useful. 6 hours is about 4% of a weekly window. The limit is an assumption, not a measurement.
 
 ## Unknown
 
@@ -169,7 +173,7 @@ host gave. The JSON has the same states in `state` and `reason`:
 | `old-reading` | the last reading is past the age limit |
 | `past-reset` | the window reset and has no newer reading |
 | `clock` | the reading is from the future |
-| `no-reset-time` | the percent is known and the projection is not |
+| `no-reset-time` | the percent is known and the projection is not. A reset time later than the window is long counts as missing |
 | `too-young` | the percent is known and the burn is not |
 
 A percent over 100 is shown as 100. A window that reset more than a day before the newest

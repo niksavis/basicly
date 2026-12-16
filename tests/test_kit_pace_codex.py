@@ -101,6 +101,15 @@ def test_codex_readings_have_their_own_age_limit(machine: Machine) -> None:
     assert machine.host("codex", now=NOW + 2 * HOUR)["state"] == "unknown"
 
 
+def test_a_codex_reading_inside_the_age_limit_is_unknown_after_its_reset(machine: Machine) -> None:
+    machine.rollout(event(NOW - HOUR, limit(30.0, 10080, NOW - 60)))
+
+    found = machine.host("codex")
+
+    assert (found["state"], found["advice"]) == ("unknown", None)
+    assert "30" not in machine.show("--host", "codex")
+
+
 def test_the_codex_folder_is_codex_home_or_the_home_folder(tmp_path: Path) -> None:
     sessions = cli.pace_codex.sessions
 

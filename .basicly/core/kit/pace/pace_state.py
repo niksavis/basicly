@@ -9,7 +9,16 @@ from collections.abc import Mapping
 from pathlib import Path
 from typing import Any
 
-from pace_windows import CYCLE_APART_S, Window, is_number, percent, positive
+from pace_windows import (
+    CLOCK_S,
+    CYCLE_APART_S,
+    LOWER_AFTER_S,
+    Window,
+    is_number,
+    percent,
+    positive,
+    reset_at,
+)
 
 FORMAT = "basicly.usage-snapshot"
 VERSION = 1
@@ -60,7 +69,9 @@ def _window(minutes: int | None, value: object) -> Window | None:
     if used is None or read is None:
         return None
     marks = _readings(value.get("readings"))
-    return Window(minutes, used, positive(value.get("resets_at")), read, tuple(marks))
+    return Window(
+        minutes, used, reset_at(value.get("resets_at"), read, minutes), read, tuple(marks)
+    )
 
 
 def _valid(document: object) -> bool:
@@ -110,23 +121,24 @@ def drop_left(found: list[Window]) -> list[Window]:
     return [w for w in found if w.resets_at is None or newest - w.resets_at <= LEFT_S]
 
 
-def incoming(status: object) -> dict[str, tuple[float, int]]:
+def incoming(status: object, now: int) -> dict[str, tuple[float, int]]:
     limits = status.get("rate_limits") if isinstance(status, dict) else None
     found: dict[str, tuple[float, int]] = {}
-    for name in CLAUDE_WINDOWS:
+    for name, minutes in CLAUDE_WINDOWS.items():
         window = limits.get(name) if isinstance(limits, dict) else None
         if isinstance(window, dict):
             used = percent(window.get("used_percentage"))
-            resets = positive(window.get("resets_at"))
+            resets = reset_at(window.get("resets_at"), now, minutes)
             if used is not None and resets is not None:
                 found[name] = (used, resets)
     return found
 
 
-def _mergeable(window: object) -> bool:
+def _mergeable(window: object, minutes: int) -> bool:
     return (
         isinstance(window, dict)
         and all(is_number(window.get(k)) for k in ("used_percentage", "resets_at", "read_at"))
+        and reset_at(window["resets_at"], window["read_at"], minutes) is not None
         and bool(_readings(window.get("readings")))
     )
 
@@ -151,7 +163,10 @@ def merge_window(old: Stored | None, used: float, resets: int, now: int) -> Stor
     if old["resets_at"] <= now or moved > CYCLE_APART_S:
         return {**fresh, PREVIOUS: _carried(old["readings"], now)}
     readings = [list(r) for r in _readings(old["readings"])]
-    if moved < -CYCLE_APART_S or used < old["used_percentage"] or now < readings[-1][0]:
+    lower = moved < -CYCLE_APART_S or used < old["used_percentage"]
+    if old["read_at"] > now + CLOCK_S or (lower and now - old["read_at"] > LOWER_AFTER_S):
+        return fresh
+    if lower or now < readings[-1][0]:
         return None
     if len(readings) >= 2 and now - readings[-2][0] < STEP_S:
         readings = readings[:-1]
@@ -163,8 +178,8 @@ def merge(old: object, found: Mapping[str, tuple[float, int]], now: int) -> Stor
     named = old.get("windows") if isinstance(old, dict) and _valid(old) else None
     kept = {
         name: named[name]
-        for name in CLAUDE_WINDOWS
-        if isinstance(named, dict) and _mergeable(named.get(name))
+        for name, minutes in CLAUDE_WINDOWS.items()
+        if isinstance(named, dict) and _mergeable(named.get(name), minutes)
     }
     changed = {
         name: merged
@@ -196,7 +211,7 @@ def write(target: Path, document: Stored) -> None:
 
 
 def record(data: bytes, where: Path, now: int) -> bool:
-    found = incoming(json.loads(data.decode("utf-8")))
+    found = incoming(json.loads(data.decode("utf-8")), now)
     target = where / f"{CLAUDE_WRITER}.json"
     merged = merge(load(target), found, now) if found else None
     if merged is None:

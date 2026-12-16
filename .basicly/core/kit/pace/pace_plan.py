@@ -3,7 +3,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import TYPE_CHECKING
 
-from pace_windows import Window, is_long
+from pace_windows import CLOCK_S, Reading, Window, is_long
 
 if TYPE_CHECKING:
     from pace_settings import Settings
@@ -13,7 +13,6 @@ RECENT_S = HOUR_S
 MIN_SPAN_S = 900
 YOUNG_SHORT = 10
 YOUNG_LONG = 7
-CLOCK_S = 60
 START, HOLD, FINISH = "start", "hold", "finish"
 ADVICE = (START, HOLD, FINISH)
 RECENT = "last 60 min"
@@ -51,9 +50,19 @@ def young_s(minutes: int) -> int:
     return minutes * 60 // (YOUNG_LONG if is_long(minutes) else YOUNG_SHORT)
 
 
+def last_hour(readings: tuple[Reading, ...], now: int) -> list[Reading]:
+    edge = float(now - RECENT_S)
+    recent = [r for r in readings if r[0] >= edge]
+    before = [r for r in readings if r[0] < edge]
+    if not recent or not before:
+        return recent
+    (old_at, old), (new_at, new) = before[-1], recent[0]
+    return [(edge, old + (new - old) * (edge - old_at) / (new_at - old_at)), *recent]
+
+
 def rate(window: Window, now: int) -> tuple[float | None, str | None]:
     if not is_long(window.minutes):
-        recent = [r for r in window.readings if now - r[0] <= RECENT_S]
+        recent = last_hour(window.readings, now)
         if recent and recent[-1][0] - recent[0][0] >= MIN_SPAN_S:
             taken = recent[-1][0] - recent[0][0]
             return (recent[-1][1] - recent[0][1]) * HOUR_S / taken, RECENT
@@ -65,9 +74,12 @@ def rate(window: Window, now: int) -> tuple[float | None, str | None]:
     return window.used * HOUR_S / elapsed, AVERAGE
 
 
+def stop_at(long: bool, settings: Settings) -> float:
+    return min(settings.weekly_stop if long else settings.wrap_up, settings.target)
+
+
 def advise(used: float, projected: float | None, long: bool, settings: Settings) -> str:
-    stop = min(settings.weekly_stop if long else settings.wrap_up, settings.target)
-    if used >= stop:
+    if used >= stop_at(long, settings):
         return FINISH
     if projected is not None and projected >= settings.target and not long:
         return FINISH
@@ -98,6 +110,14 @@ def pace(window: Window, now: int, max_age_s: int, settings: Settings) -> Pace:
     return Pace(window, window.used, burn, basis, projected, advice, reason)
 
 
+def at_least(p: Pace, settings: Settings) -> str | None:
+    if p.reason != OLD_READING or p.window.resets_at is None:
+        return None
+    if p.window.used >= stop_at(p.long, settings):
+        return FINISH
+    return HOLD if p.long and p.window.used >= settings.weekly_guard else None
+
+
 def decide(paces: list[Pace], settings: Settings) -> Decision:
     known = [p for p in paces if p.used is not None]
     short = [p for p in known if not p.long]
@@ -105,5 +125,7 @@ def decide(paces: list[Pace], settings: Settings) -> Decision:
     binding = [*short, *guarded] if short else known
     if not binding:
         return Decision()
-    by = max(binding, key=lambda p: ADVICE.index(p.advice or START))
-    return Decision(by.advice, by, tuple(binding))
+    found = [(p.advice or START, p) for p in binding]
+    found += [(least, p) for p in paces if (least := at_least(p, settings)) is not None]
+    advice, by = max(found, key=lambda pair: ADVICE.index(pair[0]))
+    return Decision(advice, by, tuple(p for _, p in found))

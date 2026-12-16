@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import io
 import json
+import time
 from pathlib import Path
 
 import pytest
@@ -37,6 +38,41 @@ def test_an_idle_session_cannot_lower_the_recorded_percent(machine: Machine) -> 
     (weekly,) = machine.host("claude")["windows"]
 
     assert (weekly["used_percent"], weekly["read_at"]) == (60.0, NOW - 300)
+
+
+@pytest.mark.parametrize(
+    ("used", "resets"),
+    [(97.0, NOW + 2 * DAY), (5.0, NOW + 6 * DAY)],
+    ids=["another account", "a percent that fell"],
+)
+def test_a_lower_or_earlier_window_counts_after_ten_minutes(
+    machine: Machine, used: float, resets: int
+) -> None:
+    machine.record({"seven_day": {"used_percentage": 20.0, "resets_at": NOW + 6 * DAY}})
+    new = {"seven_day": {"used_percentage": used, "resets_at": resets}}
+
+    machine.record(new, now=NOW + 300)
+    assert machine.host("claude", now=NOW + 300)["windows"][0]["used_percent"] == 20.0
+
+    machine.record(new, now=NOW + 660)
+    assert machine.host("claude", now=NOW + 660)["windows"][0]["used_percent"] == used
+
+
+def test_a_reading_from_a_clock_that_ran_ahead_is_replaced(machine: Machine) -> None:
+    limits = {"seven_day": {"used_percentage": 20.0, "resets_at": NOW + 6 * DAY}}
+    machine.record(limits, now=NOW + DAY)
+
+    machine.record(limits, now=NOW)
+
+    assert machine.host("claude")["state"] == "known"
+
+
+def test_a_stored_impossible_reset_time_is_replaced_by_the_next_reading(machine: Machine) -> None:
+    machine.document("pace-claude", host="claude", windows={"five_hour": window(20.0, NOW * 1000)})
+
+    machine.record({"five_hour": {"used_percentage": 30.0, "resets_at": NOW + HOUR}})
+
+    assert machine.host("claude")["windows"][0]["used_percent"] == 30.0
 
 
 def test_the_old_reader_accepts_the_new_file_and_ignores_other_windows(machine: Machine) -> None:
@@ -130,7 +166,7 @@ def test_a_record_that_cannot_work_exits_1_with_one_line(tmp_path: Path) -> None
 
 
 def test_the_record_command_prints_nothing_and_show_reads_it_back(machine: Machine) -> None:
-    reading = {"seven_day": {"used_percentage": 12.5, "resets_at": 4_000_000_000}}
+    reading = {"seven_day": {"used_percentage": 12.5, "resets_at": int(time.time()) + DAY}}
     body = json.dumps({"rate_limits": reading}).encode()
 
     done = machine.run("record", "--host", "claude", stdin=body)

@@ -5,7 +5,7 @@ from collections.abc import Iterator, Mapping
 from datetime import datetime
 from pathlib import Path
 
-from pace_windows import Window, by_length, percent, positive
+from pace_windows import Window, by_length, percent, positive, reset_at
 
 HOME_ENV = "CODEX_HOME"
 DAYS_MAX = 31
@@ -86,7 +86,7 @@ def event(line: bytes) -> Event | None:
             continue
         minutes = positive(given.get("window_minutes"))
         if minutes not in found or used > found[minutes].used:
-            resets = positive(given.get("resets_at"))
+            resets = reset_at(given.get("resets_at"), at, minutes)
             found[minutes] = Window(minutes, used, resets, at, ((float(at), used),))
     return (at, found) if found else None
 
