@@ -6,7 +6,31 @@ to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## v0.77.0 - 2026-12-16
+
+Delta: v0.76.0..v0.77.0
+
 A small task in a repository with a tracker costs less. Two commands now carry it: `start` makes and claims the task, and `finish` records the result of the check, closes the task and prints the commit. In six measured runs of one small delivery the mean fell from 61 to 33 seconds and from 0.424 to 0.311 USD, and all six runs were accepted (basicly-xwf7p9p). Two hooks interrupt less. The Stop hook asks for a lesson after three refusals and no longer after one (basicly-p2eti4a.76570). The pipe guard lets a cut file list stand before another list (basicly-p2eti4a.99563). A refused claim now names the missing `git add` step (basicly-s0qwaoz). In a ledger with 3,000 records `basicly session start` took 9 seconds instead of 40 and prints one count for kept items (basicly-p2eti4a.23527). After an update, replace an older personal copy of the tracker skill, because its text still teaches the longer commands.
+
+### Added
+
+- A task that you deliver now needs two tracker commands. `start` files and claims the task. `finish` takes what your check printed, records the evidence, closes the task and prints the commit subject. The commit refusals and `basicly tracker --help` name the `start` command. (basicly-xwf7p9p)
+
+### Changed
+
+- `basicly session start` prints one count for the items that its cleanup keeps and no longer one line for each. It still prints each failed step and each removal. It also loads the tracker kit once, not once for each record, so it starts several times faster in a large ledger. (basicly-p2eti4a.23527)
+
+- The Stop hook asks for the skill correct or session-finish after three refusals or after the same command failed twice. One or two refusals ask for nothing. (basicly-p2eti4a.76570)
+
+- The pipe-status guard lets a pipeline that only lists or reads files end in `head` or another filter before `&&` when each command after it also only lists. Every other use stays refused, and the refusal names the ways out. (basicly-p2eti4a.99563)
+
+### Fixed
+
+- A commit refused for a missing claim now leads to a commit in one step: the refusal says when the claim is only not staged and prints `git add`, and else prints the claim and the `git add` command together. (basicly-s0qwaoz)
+
+### Platform checks
+
+- macOS not declared in .github/workflows/compatibility.yml
 
 ## v0.76.0 - 2026-12-16
 

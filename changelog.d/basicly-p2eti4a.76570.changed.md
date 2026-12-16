@@ -1,1 +1,0 @@
-- The Stop hook asks for the skill correct or session-finish after three refusals or after the same command failed twice. One or two refusals ask for nothing. (basicly-p2eti4a.76570)
