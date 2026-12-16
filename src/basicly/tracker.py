@@ -215,7 +215,11 @@ def owned_record(repo_root: Path, issue_id: str) -> dict | None:
         views = kit_module.views_from_events(found)
     except READ_FAILURES as exc:
         raise read_refused(exc) from exc
-    return _rendered(issue_id, state, views, ledger_fold.records)
+    return _rendered(issue_id, state, views, ledger_fold.records, _reserved_keys())
+
+
+def _reserved_keys() -> frozenset[str]:
+    return frozenset(owned_store.packaged_kit("ledger_keys").RESERVED_KEYS)
 
 
 def _rendered(
@@ -223,9 +227,9 @@ def _rendered(
     state: Any,
     views: Mapping[str, Any],
     states: Mapping[str, Any],
+    reserved: frozenset[str],
 ) -> dict:
 
-    reserved = owned_store.packaged_kit("ledger_keys").RESERVED_KEYS
     record: dict = {key: value for key, value in state.fields.items() if key not in reserved}
     record["id"] = issue_id
     record["status"] = state.status or ""
@@ -800,8 +804,9 @@ def all_records(repo_root: Path) -> list[dict]:
         views = kit_module.views_from_events(found)
     except READ_FAILURES as exc:
         raise read_refused(exc) from exc
+    reserved = _reserved_keys()
     return [
-        _rendered(issue_id, ledger_fold.records[issue_id], views, ledger_fold.records)
+        _rendered(issue_id, ledger_fold.records[issue_id], views, ledger_fold.records, reserved)
         for issue_id in sorted(ledger_fold.records)
         if not ledger_fold.records[issue_id].tombstoned
     ]
