@@ -17,6 +17,7 @@ import pace_config
 import pace_hook
 import pace_hosts
 import pace_plan
+import pace_resume
 import pace_setup
 import pace_state
 import pace_text
@@ -26,6 +27,7 @@ if TYPE_CHECKING:
     from pace_settings import Settings
 
 HOSTS = pace_base.HOSTS
+NEXT = -1
 NO_CLAUDE = "no usage reading of Claude Code on this machine"
 NO_CODEX = "no Codex session file of the last days on this machine"
 NO_LIMITS = "the newest Codex session files hold no usage numbers"
@@ -40,6 +42,12 @@ SETUP = {
 }
 
 
+def epoch(given: str) -> int:
+    if not given.isdecimal() or int(given) == 0:
+        raise argparse.ArgumentTypeError(f"--wait takes a reset time in epoch seconds, not {given}")
+    return int(given)
+
+
 def parse(argv: list[str]) -> argparse.Namespace:
     parser = argparse.ArgumentParser(
         prog="basicly-pace",
@@ -52,6 +60,18 @@ def parse(argv: list[str]) -> argparse.Namespace:
     verbs.add_parser("settings", help="print the settings in use and the file that sets them")
     hooked = verbs.add_parser("hook", help="answer a host hook: one line when the advice changes")
     hooked.add_argument("--host", choices=HOSTS, required=True)
+    again = verbs.add_parser("resume", help="print the next reset, or wait until it passed")
+    again.add_argument("--host", choices=HOSTS, required=True)
+    form = again.add_mutually_exclusive_group()
+    form.add_argument("--json", action="store_true", help=f"print {pace_resume.SCHEMA}")
+    form.add_argument(
+        "--wait",
+        type=epoch,
+        nargs="?",
+        const=NEXT,
+        metavar="EPOCH",
+        help="wait until this reset passed; without a value, the reset of the running window",
+    )
     saved = verbs.add_parser("record", help="save the status line JSON on stdin; print nothing")
     saved.add_argument("--host", choices=("claude",), required=True)
     saved.add_argument("--line", action="store_true", help="then print one short status line")
@@ -94,6 +114,37 @@ def show(
     else:
         out.write(pace_text.text(hosts, now))
     return 0
+
+
+def resume(
+    args: argparse.Namespace, environ: Mapping[str, str], now: int, settings: Settings
+) -> int:
+    def look(at: int) -> pace_text.Host:
+        return gather(args.host, environ, at, settings)
+
+    host = look(now)
+    if args.json:
+        sys.stdout.write(json.dumps(pace_resume.document(host, now, settings), indent=2) + "\n")
+        return 0
+    if args.wait is None:
+        sys.stdout.write(pace_resume.text(host, now, settings))
+        return 0
+    found, _ = pace_resume.find(host, now, settings)
+    until = args.wait
+    if until == NEXT:
+        until = found.window.resets_at if found is not None else None
+    if until is None:
+        shown = pace_resume.text(host, now, settings)
+        sys.stderr.write(f"basicly-pace: no reset to wait for: {shown}")
+        return 1
+    if until > now + pace_resume.FARTHEST_S:
+        sys.stderr.write(
+            "basicly-pace: --wait takes a reset time of the next 24 hours in epoch seconds\n"
+        )
+        return 2
+    code, line = pace_resume.wait(until, look, settings)
+    sys.stdout.write(line)
+    return code
 
 
 def record(data: bytes, environ: Mapping[str, str], now: int, err: TextIO) -> int:
@@ -161,6 +212,8 @@ def report(args: argparse.Namespace, environ: Mapping[str, str], now: int) -> in
     except pace_config.ConfigError as error:
         sys.stderr.write(f"basicly-pace: {error}\n")
         return 2
+    if args.verb == "resume":
+        return resume(args, environ, now, settings)
     if args.verb == "settings":
         sys.stdout.write(pace_config.text(settings, pace_config.place(environ)))
         return 0
