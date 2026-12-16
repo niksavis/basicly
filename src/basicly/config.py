@@ -414,6 +414,7 @@ CONFIG_SCHEMA: dict[str, Table] = {
         tables={
             "markdownlint": Table(keys=frozenset({"enabled"})),
             "comments": Table(keys=frozenset({"policy"})),
+            "ai-credit": Table(keys=frozenset({"enabled"})),
         }
     ),
     "tracker": Table(keys=frozenset({"mode", "prefix", "fold_on_merge"})),
