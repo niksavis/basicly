@@ -1,1 +1,0 @@
-- A session starts with about 900 fewer tokens in a consumer repository: the descriptions of 15 skills now have at most 150 characters and of 6 agents at most 200. The skill and agent bodies are unchanged and still load on demand.
