@@ -6,7 +6,27 @@ to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## v0.76.0 - 2026-12-16
+
+Delta: v0.75.0..v0.76.0
+
 Two changes save time and usage. First, work that stops for a usage window now goes on by itself: the pacing kit tells the agent to save its state and to plan one resume at the reset. `basicly-pace resume --host claude` prints the time, and `--wait` waits until the reset passed. Claude Code uses a job in the open session, Codex runs the command that waits. A closed session is not covered (basicly-ag9h1uo). Second, the rules `Done` and `Work` ask for a record, a branch, a commit and a pull request only when the task asks to deliver. In a trial a small change then cost 33 to 48 percent less; fewer of these runs left a test file, 2 of 8 against 6 of 8 (basicly-4gtwwsw.79597). The session start hook prints nothing in a repository without a tracker record (basicly-t685rkh). After an update, run `basicly-pace init --host claude` (or `codex`) again to get the new hook text.
+
+### Added
+
+- **Held work goes on by itself after the usage reset.** At `hold` or `finish` the pacing kit tells the agent to plan one resume, with the exact time. `basicly-pace resume --host claude` prints it, and `--wait` waits until the reset passed. A closed session is not covered. (basicly-ag9h1uo)
+
+### Changed
+
+- **A task that asks only for a change no longer triggers the whole delivery.** The rules "Done" and "Work" ask for a record, a branch, a commit and a pull request only when the task asks to deliver. In a trial of 16 runs this cut the cost of a small change by 33 to 48 percent. (basicly-4gtwwsw.79597)
+
+- The install commands of the pacing kit name a release, as those of the tracker and the board do. Each release moves them. (basicly-llzdpx9)
+
+- **The session start hook prints nothing in a repository that holds no tracker record.** Agents no longer look for tracker work that does not exist. (basicly-t685rkh)
+
+### Platform checks
+
+- macOS not declared in .github/workflows/compatibility.yml
 
 ## v0.75.0 - 2026-12-16
 
