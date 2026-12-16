@@ -1,0 +1,1 @@
+- A commit refused for a missing claim now leads to a commit in one step: the refusal says when the claim is only not staged and prints `git add`, and else prints the claim and the `git add` command together. (basicly-s0qwaoz)

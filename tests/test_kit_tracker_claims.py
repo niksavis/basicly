@@ -192,7 +192,7 @@ def test_an_unstaged_claim_cannot_authorize_a_code_commit(repo: Path, gate: str)
     _git(repo, "add", "app.py")
     refused = _git(repo, "commit", "-q", "-m", f"feat: value {record}")
     assert refused.returncode != 0
-    assert "Claim the record first" in refused.stderr
+    assert "is not staged. Run `git add .basicly/ledger`" in refused.stderr
     _git(repo, "add", ".basicly/ledger")
     assert _git(repo, "commit", "-q", "-m", f"feat: value {record}").returncode == 0
 

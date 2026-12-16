@@ -3,7 +3,7 @@ from __future__ import annotations
 import importlib.util
 import re
 import sys
-from collections.abc import Iterable, Mapping
+from collections.abc import Callable, Iterable, Mapping
 from pathlib import Path
 from typing import Any, NamedTuple
 
@@ -40,6 +40,7 @@ class CommitContext(NamedTuple):
     ledger: str
     cli: str
     installed: tuple[str, ...] = ()
+    working: Callable[[], Mapping[str, Any]] = dict
 
 
 def cited_id(token: str, states: Mapping[str, Any]) -> str:
@@ -78,11 +79,47 @@ def start_command(cli: str, ledger: str) -> str:
     )
 
 
+def _holds(states: Mapping[str, Any], record: str, holder: str) -> bool:
+    state = states.get(record)
+    return (
+        state is not None
+        and state.status in HELD_STATUSES
+        and state.fields.get("close_resolution") != "cancelled"
+        and str(state.fields.get(HOLDER_FIELD) or "") == holder
+    )
+
+
+def _remedy(message: str, context: CommitContext) -> str:
+    committer, ledger, cli, _installed, working = context
+    stage = f"git add {ledger}"
+    states = working()
+    ids = named_ids(message, states)
+    if any(_holds(states, one, committer) for one in ids):
+        return f"The claim is in {ledger} but it is not staged. Run `{stage}` and commit again"
+    for record in ids[:1]:
+        return (
+            f"Claim the record first: {cli} claim {ledger} {record} && {stage}, then commit again"
+        )
+    return (
+        "Claim the record first. When none exists, make it (type task, bug or chore): "
+        f"{start_command(cli, ledger)} && {stage}, then commit again and name the record id"
+    )
+
+
+def _unstaged(message: str, context: CommitContext) -> str:
+    if named_ids(message, context.working()):
+        return _remedy(message, context)
+    return (
+        "If you created it in this checkout, stage the ledger with "
+        f"`git add {context.ledger}` and commit again"
+    )
+
+
 def refuse_commit(
     states: Mapping[str, Any], message: str, changed: Iterable[str], context: CommitContext
 ) -> None:
 
-    committer, ledger, cli, installed = context
+    committer, ledger, _cli, installed, _working = context
     folders = (ledger.rstrip("/") + "/", *(one for one in installed if one.endswith("/")))
     files = {one for one in installed if not one.endswith("/")}
     code = [
@@ -92,39 +129,27 @@ def refuse_commit(
     ]
     if not code:
         return
-    if not states:
-        raise UnclaimedError(
-            f"this code commit has no record in the staged ledger {ledger}. File and claim "
-            f"a record, then stage it with `git add {ledger}` and commit again; one command "
-            f"files and claims it: {start_command(cli, ledger)}"
-        )
     ids = named_ids(message, states)
     if not committer:
         raise UnclaimedError(
             "no committer name: set git config user.name, which the claim records as the holder"
         )
-    if any(
-        states[record].status in HELD_STATUSES
-        and states[record].fields.get("close_resolution") != "cancelled"
-        and str(states[record].fields.get(HOLDER_FIELD) or "") == committer
-        for record in ids
-    ):
+    if any(_holds(states, record, committer) for record in ids):
         return
+    if not states:
+        raise UnclaimedError(
+            f"this code commit has no record in the staged ledger {ledger}. "
+            f"{_remedy(message, context)}"
+        )
     unknown = unknown_ids(message, states)
     if not ids and unknown:
         raise UnclaimedError(
             f"this commit names {', '.join(unknown)}, which the staged ledger {ledger} does not "
-            f"hold. If you created it in this checkout, stage the ledger with `git add {ledger}` "
-            f"and commit again"
+            f"hold. {_unstaged(message, context)}"
         )
     named = "; ".join(_describe(states, one) for one in ids) or "it names no record id"
-    remedy = (
-        f"Claim the record first. When none exists, make it (type task, bug or chore): "
-        f"{start_command(cli, ledger)}"
-    )
-    for record in ids[:1]:
-        remedy = f"Claim the record first: {cli} claim {ledger} {record}"
     raise UnclaimedError(
         f"this commit changes {len(code)} file(s) outside the ledger, but {committer} holds "
-        f"none of the records it names in progress ({named}). {remedy}"
+        f"none of the records it names in progress in the staged ledger ({named}). "
+        f"{_remedy(message, context)}"
     )
