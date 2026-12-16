@@ -114,3 +114,11 @@ def test_the_file_limit_grows_by_exactly_the_bytes_the_feature_adds() -> None:
         lambda item: str(item.output_path),
     )
     assert "CLAUDE.md: the rendered file is 6309 bytes, over the 6244-byte limit" in found
+
+
+def test_a_default_feature_counts_in_the_shared_core() -> None:
+    found = _breaches(_fragment("core", 4000), _fragment("rule", 97, requires=("ai-credit",)))
+
+    assert found == [
+        "CLAUDE.md: the shared core is 4097 bytes, over the 4096-byte limit (core, rule)"
+    ]

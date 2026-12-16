@@ -1144,12 +1144,11 @@ def load_enabled_features(repo_root: Path) -> frozenset[str]:
 
     data = _validated_documents(repo_root).get(CONFIG_FILE) or {}
     section = data.get("orchestration", {})
-    if not isinstance(section, dict) or "enabled" not in section:
-        return frozenset()
-    enabled = section["enabled"]
+    enabled = section.get("enabled", False) if isinstance(section, dict) else False
     if not isinstance(enabled, bool):
         raise ValueError("[orchestration] enabled must be true or false")
-    return frozenset({"orchestration"}) if enabled else frozenset()
+    credit = hook_runtime.load("commit-msg").ai_credit_enabled(repo_root)
+    return frozenset(name for name, on in (("orchestration", enabled), ("ai-credit", credit)) if on)
 
 
 def load_opt_in_skills(repo_root: Path) -> frozenset[str]:

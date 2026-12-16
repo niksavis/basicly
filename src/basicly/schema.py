@@ -61,7 +61,8 @@ def technology_selected(
     return selection is None or not technologies or bool(set(technologies) & selection)
 
 
-FEATURES = frozenset({"orchestration"})
+DEFAULT_FEATURES = frozenset({"ai-credit"})
+FEATURES = DEFAULT_FEATURES | {"orchestration"}
 
 
 EFFORT_LEVELS = ("low", "medium", "high", "xhigh", "max")

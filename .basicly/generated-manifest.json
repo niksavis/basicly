@@ -6,6 +6,7 @@
       "source_fragments": [
         "working-rules",
         "never",
+        "no-ai-author",
         "ask-first",
         "done",
         "work",
@@ -14,10 +15,11 @@
       ]
     },
     "AGENTS.md": {
-      "hash": "sha256:e23e6749769e26f9ff47c51e7e01dc6bbb7dcd674e3b6b6ff118ac4d8a459908",
+      "hash": "sha256:7324c1424e3bb164d2bc2658b25f6bbc1acd88d91c3405e70087fcbcbc028ab3",
       "source_fragments": [
         "working-rules",
         "never",
+        "no-ai-author",
         "ask-first",
         "done",
         "work",

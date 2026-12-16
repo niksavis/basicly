@@ -47,7 +47,7 @@ AI_TOOL = (
 )
 AI_GENERATED = re.compile(
     rf"(?:[^\w\s#`'\">+-]+ *)?Generated (?:with|by|using) "
-    rf"(?:\[{AI_TOOL}\]\([^)]*\)|{AI_TOOL})[.!]?"
+    rf"(?:\[{AI_TOOL}\]\([^)]*\)|{AI_TOOL}(?: \([^)]*\))?)[.!]?"
 )
 SCISSORS = "------------------------ >8 ------------------------"
 
@@ -125,15 +125,16 @@ def credits_ai(line: str) -> bool:
 
 
 def ai_credit_lines(text: str) -> list[str]:
-    return [line.strip() for line in text.partition(SCISSORS)[0].splitlines() if credits_ai(line)]
+    return [line.strip() for line in text.splitlines() if credits_ai(line)]
 
 
 def ai_credit_enabled(root: Path) -> bool:
     enabled = True
+    local = root / "basicly.local.toml"
     for path in (
         root / "basicly.toml",
         *sorted((root / "basicly.d").glob("*.toml")),
-        root / "basicly.local.toml",
+        local,
     ):
         if not path.is_file():
             continue
@@ -144,6 +145,11 @@ def ai_credit_enabled(root: Path) -> bool:
         settings = hooks.get("ai-credit", {}) if isinstance(hooks, dict) else None
         if not isinstance(settings, dict) or set(settings) - {"enabled"}:
             raise ValueError(f"{path.name}: hooks.ai-credit accepts only enabled")
+        if settings and path == local:
+            raise ValueError(
+                f"{path.name}: move hooks.ai-credit to basicly.toml; the instruction files that "
+                "every clone shares follow it"
+            )
         enabled = settings.get("enabled", enabled)
         if not isinstance(enabled, bool):
             raise ValueError(f"{path.name}: hooks.ai-credit.enabled must be true or false")
@@ -159,7 +165,7 @@ def pull_request_text(event_path: str) -> str:
 
 
 def _refuse_ai_credit(message: str) -> bool:
-    commit = ai_credit_lines(message)
+    commit = ai_credit_lines(message.partition(f"# {SCISSORS}\n")[0])
     pull = ai_credit_lines(pull_request_text(os.environ.get("GITHUB_EVENT_PATH", "")))
     for line in commit:
         print(f"ERROR: remove this line from the commit message: {line}", file=sys.stderr)

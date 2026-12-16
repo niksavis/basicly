@@ -106,16 +106,31 @@ def test_technology_selection_absent_means_everything(tmp_path: Path) -> None:
     assert load_technology_selection(tmp_path) is None
 
 
+def test_ai_credit_is_on_unless_the_hook_switch_turns_it_off(tmp_path: Path) -> None:
+    config = tmp_path / CONFIG_FILE
+    assert load_enabled_features(tmp_path) == frozenset({"ai-credit"})
+    config.write_text("[hooks.ai-credit]\nenabled = false\n", encoding="utf-8")
+    assert load_enabled_features(tmp_path) == frozenset()
+    config.write_text("[hooks.ai-credit]\nenabled = true\n", encoding="utf-8")
+    assert load_enabled_features(tmp_path) == frozenset({"ai-credit"})
+
+
+def test_a_machine_switch_for_ai_credit_is_refused(tmp_path: Path) -> None:
+    (tmp_path / LOCAL_CONFIG_FILE).write_text("[hooks.ai-credit]\nenabled = false\n", "utf-8")
+    with pytest.raises(ValueError, match=r"move hooks\.ai-credit to basicly\.toml"):
+        load_enabled_features(tmp_path)
+
+
 def test_orchestration_feature_is_off_unless_enabled_is_true(tmp_path: Path) -> None:
     config = tmp_path / CONFIG_FILE
     config.write_text(DEFAULT_CONFIG_TOML, encoding="utf-8")
-    assert load_enabled_features(tmp_path) == frozenset()
+    assert load_enabled_features(tmp_path) == frozenset({"ai-credit"})
     config.write_text(
         DEFAULT_CONFIG_TOML + "\n[orchestration]\nenabled = false\n", encoding="utf-8"
     )
-    assert load_enabled_features(tmp_path) == frozenset()
+    assert load_enabled_features(tmp_path) == frozenset({"ai-credit"})
     config.write_text(DEFAULT_CONFIG_TOML + "\n[orchestration]\nenabled = true\n", encoding="utf-8")
-    assert load_enabled_features(tmp_path) == frozenset({"orchestration"})
+    assert load_enabled_features(tmp_path) == frozenset({"ai-credit", "orchestration"})
     config.write_text(
         DEFAULT_CONFIG_TOML + '\n[orchestration]\nenabled = "yes"\n', encoding="utf-8"
     )

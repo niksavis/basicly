@@ -24,7 +24,15 @@ ROUTES = {
     "validate-as-consumer": "rendered page",
     "tier-injection": "specialist dispatch",
 }
-SECTIONS = ["Never", "Ask first", "Done", "Work", "Checks that run", "This repository: basicly"]
+SECTIONS = [
+    "Never",
+    "Authorship",
+    "Ask first",
+    "Done",
+    "Work",
+    "Checks that run",
+    "This repository: basicly",
+]
 NEVER_GATE = "Never skip, weaken or bypass a test, lint, type check or hook to make it pass"
 DELETED = "deleted: core-map row "
 DISPOSITIONS = {"retained", "deduplicated", "routed", "corrected", "deleted"}

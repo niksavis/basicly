@@ -11,6 +11,10 @@ These rules hold in every repository that installs basicly. Hooks and CI enforce
 - Never show internal details (a stack trace, a path, a secret) in an error that crosses a trust boundary. Log the detail and return a generic message. A usage error names the wrong input and the correct command.
 - Never skip, weaken or bypass a test, lint, type check or hook to make it pass (`--no-verify`, `core.hooksPath`, deleting the check). Fix the cause. If you think a gate is wrong, say so and stop.
 
+## Authorship
+
+- Never name Claude, Anthropic or another AI tool as author, co-author or contributor in a commit, pull request or release.
+
 ## Ask first
 
 Get explicit approval from the person before you:

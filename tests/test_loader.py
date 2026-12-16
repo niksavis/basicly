@@ -55,7 +55,9 @@ def test_a_fragment_that_requires_an_unknown_feature_is_refused(tmp_path: Path) 
         tmp_path / "bad.fragment.yaml",
         "id: bad\ndescription: x\ncategory: design\napplies_to: [all]\nrequires: [anything]",
     )
-    with pytest.raises(ValidationError, match="requires must list features from: orchestration"):
+    with pytest.raises(
+        ValidationError, match="requires must list features from: ai-credit, orchestration"
+    ):
         load_fragments(tmp_path, {"claude"})
 
 
