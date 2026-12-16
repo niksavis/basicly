@@ -102,3 +102,4 @@ def test_only_a_task_that_asks_for_delivery_needs_the_delivery_steps(path: str) 
         "When the task asks you to deliver, commit, push or open a pull request, done means" in done
     )
     assert "When the task asks only for a change, done means the change is made and checked" in done
+    assert "do not file a record, branch, commit or open a pull request unasked" in done
