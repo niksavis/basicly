@@ -97,6 +97,24 @@ def _missing_prefix(directory: str) -> str:
     return name
 
 
+def _claimed(
+    record: str, step: Step, places: tuple[str, Path], missing: tuple[str, str]
+) -> tuple[int, dict[str, Any]]:
+    directory, ledger = places
+    prefix, holder = missing
+    try:
+        if prefix:
+            settings.write(ledger, "prefix", prefix)
+        if holder:
+            commands.closing.git_runner.run(["config", "basicly.holder", holder], Path.cwd())
+    except (settings.SettingError, commands.closing.git_runner.GitRunnerError) as error:
+        return 1, {"refused": str(error)}
+    code, report = step(["claim", directory, record])
+    if code or _vault(directory) is None:
+        return code, report
+    return step(["update", directory, record, "--status=in_progress"])
+
+
 def _start(args: argparse.Namespace, step: Step) -> tuple[int, dict[str, Any]]:
     directory = args.directory
     fields = {
@@ -114,7 +132,7 @@ def _start(args: argparse.Namespace, step: Step) -> tuple[int, dict[str, Any]]:
         )
     local = _vault(directory) is None
     prefix = _missing_prefix(directory) if local else ""
-    unnamed = local and not commands.holders.chosen_holder(Path.cwd(), commands.environment())
+    unnamed = not commands.holders.chosen_holder(Path.cwd(), commands.environment())
     holder = f"dev-{secrets.token_hex(3)}" if unnamed else ""
     plan = [f"set the id prefix {prefix}"] if prefix else []
     plan += [f"set git config basicly.holder {holder}"] if holder else []
@@ -131,21 +149,14 @@ def _start(args: argparse.Namespace, step: Step) -> tuple[int, dict[str, Any]]:
     if code:
         return code, made
     record = str(made["record"])
-    if prefix:
-        settings.write(ledger, "prefix", prefix)
-    if holder:
-        commands.closing.git_runner.run(["config", "basicly.holder", holder], Path.cwd())
-    steps = [["claim", directory, record]]
-    steps += [] if local else [["update", directory, record, "--status=in_progress"]]
-    for argv in steps:
-        code, report = step(argv)
-        if code:
-            return code, {
-                **report,
-                "record": record,
-                "next": f"the task exists, so do not run start again; run: {_tool()} claim "
-                f"{directory} {record}",
-            }
+    code, report = _claimed(record, step, (directory, ledger), (prefix, holder))
+    if code:
+        return code, {
+            **report,
+            "record": record,
+            "next": f"the task exists, so do not run start again; run: {_tool()} claim "
+            f"{directory} {record}",
+        }
     return 0, {
         "record": record,
         "next": f"edit and run the check, then: {_tool()} finish {directory} {record} "
@@ -196,13 +207,17 @@ def subject(fields: dict[str, Any], record: str) -> str:
     return f"{kind}: {text or 'deliver the task'} ({record})"
 
 
-def _reviewed(shown: dict[str, Any], check: dict[str, Any]) -> bool:
-    if not (shown.get("process") or {}).get("review_current"):
+def _planned(shown: dict[str, Any], check: dict[str, Any], redo: str) -> bool:
+    saved = shown["fields"].get("process_review")
+    if not saved:
         return False
-    saved = json.loads(shown["fields"]["process_review"])["checks"]
-    return [(one["criterion"], one["command"]) for one in saved] == [
-        (check["criterion"], check["command"])
-    ]
+    plan = [(one["criterion"], one["command"]) for one in json.loads(saved)["checks"]]
+    if plan == [(check["criterion"], check["command"])] and shown["process"]["review_current"]:
+        return True
+    raise _refuse(
+        "nothing is written: the saved review plans another check or an older version of the "
+        f"task. Run its command {plan[0][1]}, or agree on a new plan with `{redo}`"
+    )
 
 
 def _finish(args: argparse.Namespace, step: Step) -> tuple[int, dict[str, Any]]:
@@ -223,7 +238,9 @@ def _finish(args: argparse.Namespace, step: Step) -> tuple[int, dict[str, Any]]:
     if fault := evidence_checks.check_fault(fields, [seen], completed=True):
         raise _refuse(f"nothing is written: {fault}")
     steps = []
-    if not small_task.small(fields) and not _reviewed(shown, check):
+    if not small_task.small(fields) and not _planned(
+        shown, check, f"{_tool()} review {directory} {record}"
+    ):
         steps.append([
             "review",
             directory,
@@ -232,8 +249,10 @@ def _finish(args: argparse.Namespace, step: Step) -> tuple[int, dict[str, Any]]:
         ])
     steps.append(["confirm", directory, record, f"--evidence={json.dumps({'checks': [seen]})}"])
     steps.append(["close", directory, record, f"--reason={fields['title']}: the check passed"])
-    for argv in steps:
+    for at, argv in enumerate(steps):
         code, report = step(argv)
+        if code and not at:
+            return code, report
         if code:
             return code, {
                 **report,

@@ -249,16 +249,53 @@ def test_finish_can_run_again_when_close_is_refused_after_confirm(
     assert _run(repo, "show", LEDGER, record)[1]["status"] == "closed"
 
 
-def test_finish_replaces_a_review_of_another_command(repo: Path) -> None:
+def test_finish_keeps_a_saved_plan_for_another_command(repo: Path) -> None:
     record = _run(repo, *START)[1]["record"]
     planned = {"criterion": CHECK, "command": ["python3", "other.py"], "expected": "it passes"}
     made = _run(repo, "review", LEDGER, record, f"--evidence={json.dumps({'checks': [planned]})}")
     assert made[0] == 0, made
+    before = _events(repo)
 
     code, report, _ = _finish(repo, record, "1 test OK")
 
-    assert code == 0, report
-    assert _run(repo, "show", LEDGER, record)[1]["status"] == "closed"
+    assert code == 1
+    assert "['python3', 'other.py']" in report["refused"]
+    assert _events(repo) == before
+
+
+def test_finish_uses_a_saved_plan_for_the_same_command(repo: Path) -> None:
+    record = _run(repo, *START)[1]["record"]
+    command = ["python3", "-m", "unittest", "test_clamp"]
+    planned = {"criterion": CHECK, "command": command, "expected": "five tests pass"}
+    made = _run(repo, "review", LEDGER, record, f"--evidence={json.dumps({'checks': [planned]})}")
+    assert made[0] == 0, made
+
+    assert _finish(repo, record, "5 tests OK")[0] == 0
+
+    kept = _run(repo, "show", LEDGER, record)[1]["fields"]["process_review"]
+    assert json.loads(kept)["checks"] == [planned]
+
+
+def test_start_names_the_record_when_git_config_fails_after_create(
+    repo: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    first_task = _module("first_task")
+    monkeypatch.chdir(repo)
+    args = argparse.Namespace(
+        command="start", directory=LEDGER, title="Fix clamp", why="It is wrong.", check=CHECK
+    )
+    args.type = "bug"
+    runner = first_task.commands.closing.git_runner
+
+    def refused(*_args: object, **_kwargs: object) -> str:
+        raise runner.GitRunnerError("config is locked")
+
+    monkeypatch.setattr(runner, "run", refused)
+
+    code, report = first_task.run(args, lambda argv: _run(repo, *argv)[:2])
+
+    assert (code, report["refused"]) == (1, "config is locked")
+    assert "do not run start again" in report["next"]
 
 
 def test_start_keeps_the_record_when_the_claim_is_refused(
