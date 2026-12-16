@@ -21,9 +21,9 @@ MARKER = {
     "notice": "The vault holds this history.",
     "prefix": "app",
     "schema": "basicly.tracker.retired-ledger.v1",
-    "vault_digest": hashlib.sha256(VAULT.encode()).hexdigest(),
 }
-REFRESH = "git diff --cached --quiet -- kit.txt || cp kit.txt bundled.txt"
+COPY = "git diff --cached --quiet -- kit.txt || cp kit.txt bundled.txt"
+REFRESH = f"{COPY}\ngit add bundled.txt"
 SAME = '[["cmp", "kit.txt", "bundled.txt"]]'
 
 
@@ -50,9 +50,14 @@ def _repository(path: Path, files: dict[str, str]) -> Path:
 
 
 def _throwaway_proof(
-    tmp_path: Path, hook: str | None, ci: str, tracker: dict[str, str] | None = None
+    tmp_path: Path,
+    hook: str | None,
+    ci: str,
+    tracker: dict[str, str] | None = None,
+    env: dict[str, str] | None = None,
 ) -> dict[str, object]:
-    _repository(tmp_path / "app", {"kit.txt": "old\n", "bundled.txt": "old\n", **(tracker or {})})
+    files = {"kit.txt": "old\n", "bundled.txt": "old\n", ".gitignore": "__pycache__/\n"}
+    _repository(tmp_path / "app", {**files, **(tracker or {})})
     tool = _repository(
         tmp_path / "tool",
         {"basicly.toml": f'[[release.consumers]]\nname = "app"\nci = {ci}\n'},
@@ -80,7 +85,7 @@ def _throwaway_proof(
         raise AssertionError("a throwaway proof reads no tracker record")
 
     result = consumer_proof.run_proof(
-        tool, {}, run, no_records, consumer_proof.Scope(tmp_path / "work", throwaway=True)
+        tool, env or {}, run, no_records, consumer_proof.Scope(tmp_path / "work", throwaway=True)
     )
     return consumer_proof.consumer_results(result)[0]
 
@@ -95,7 +100,7 @@ def test_a_throwaway_proof_runs_the_hook_that_refreshes_a_bundled_copy(tmp_path:
     item = _throwaway_proof(tmp_path, REFRESH, SAME)
 
     assert item["passed"] is True
-    assert _steps(item) == ["install", "stage", "pre-commit", "ci"]
+    assert _steps(item) == ["install", "stage", "pre-commit", "unstaged", "unstaged", "ci"]
 
 
 @pytest.mark.parametrize("hook", [None, "exit 0"], ids=["no-hook", "hook-without-refresh"])
@@ -108,6 +113,14 @@ def test_a_ci_failure_that_remains_after_the_hook_fails_the_proof(
     assert consumer_proof.failure(item) == "step ci exited 1"
 
 
+@pytest.mark.parametrize("hook", [COPY, "echo new > added.txt"], ids=["changed", "new-file"])
+def test_a_hook_that_leaves_a_file_unstaged_fails_the_proof(tmp_path: Path, hook: str) -> None:
+    item = _throwaway_proof(tmp_path, hook, '[["true"]]')
+
+    assert item["passed"] is False
+    assert consumer_proof.failure(item) == "step unstaged exited 1"
+
+
 def test_a_failing_consumer_hook_fails_the_proof_before_its_ci(tmp_path: Path) -> None:
     item = _throwaway_proof(tmp_path, "exit 3", '[["true"]]')
 
@@ -116,28 +129,39 @@ def test_a_failing_consumer_hook_fails_the_proof_before_its_ci(tmp_path: Path) -
     assert _steps(item) == ["install", "stage", "pre-commit"]
 
 
-def test_a_vault_consumer_runs_its_tracker_hook_against_a_throwaway_vault(tmp_path: Path) -> None:
-    tracker = {
-        consumer_proof.VAULT_CONFIG: f'vault = "{VAULT}"\nprefix = "app"\n',
-        ".basicly/ledger": json.dumps(MARKER),
+def _tracker(vault: str) -> dict[str, str]:
+    digest = hashlib.sha256(vault.encode()).hexdigest()
+    return {
+        consumer_proof.VAULT_CONFIG: f'vault = "{vault}"\nprefix = "app"\n',
+        ".basicly/ledger": json.dumps({**MARKER, "vault_digest": digest}),
     }
 
-    item = _throwaway_proof(tmp_path, SCAN, '[["true"]]', tracker)
+
+@pytest.mark.parametrize("vault", [VAULT, "app"], ids=["url", "name-equal-to-the-prefix"])
+def test_a_vault_consumer_runs_its_tracker_hook_against_a_throwaway_vault(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, vault: str
+) -> None:
+    tracker = _tracker(vault)
+    monkeypatch.setenv("BASICLY_TRACKER_STATE", str(tmp_path / "own-state"))
+
+    item = _throwaway_proof(tmp_path, SCAN, '[["true"]]', tracker, dict(os.environ))
 
     clone = tmp_path / "work" / "app"
     log = Path(str(item["log"])).read_text(encoding="utf-8")
     assert item["passed"] is True, log
-    assert _steps(item) == ["install", "vault", "vault", "stage", "pre-commit", "restore", "ci"]
+    assert _steps(item)[1:6] == ["vault", "vault", "stage", "pre-commit", "restore"]
     assert {name: (clone / name).read_text(encoding="utf-8") for name in tracker} == tracker
     assert _git(clone, "diff", "--cached", "--name-only", "--", *tracker) == ""
     assert "example.invalid" not in log
+    assert not (tmp_path / "own-state").exists()
 
 
 def test_a_tracker_hook_that_reaches_for_the_real_vault_fails_the_proof(tmp_path: Path) -> None:
-    tracker = {consumer_proof.VAULT_CONFIG: f'vault = "{VAULT}"\nprefix = "app"\n'}
-    hook = f"git show HEAD:{consumer_proof.VAULT_CONFIG} > {consumer_proof.VAULT_CONFIG}\n{SCAN}"
+    config = consumer_proof.VAULT_CONFIG
+    hook = f"git show HEAD:{config} > {config}\n{SCAN}"
 
-    item = _throwaway_proof(tmp_path, hook, '[["true"]]', tracker)
+    item = _throwaway_proof(tmp_path, hook, '[["true"]]', _tracker(VAULT))
 
     assert item["passed"] is False
     assert consumer_proof.failure(item).startswith("step pre-commit exited")
+    assert "configuration differ" in Path(str(item["log"])).read_text(encoding="utf-8")
