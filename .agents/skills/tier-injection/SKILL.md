@@ -46,7 +46,7 @@ It exits 0 with a `model` and an `alias`, or exits 1 with the `reason` that noth
 ## Behaviour to expect
 
 - The hook names an alias such as `opus`, not a model id. The `model` field of the Agent tool takes an alias. The frontmatter of a definition takes an alias or a full model id.
-- An unresolved tier declared by an agent refuses its spawn where this kit has an installed model map.
+- An unresolved tier of an agent file that names no model refuses the spawn where this kit has an installed model map.
   Repair the map or explicitly select a supported model.
   An optional default does not block a spawn.
 - The map records a concrete model version. Claude aliases select a family through the host's model settings.
