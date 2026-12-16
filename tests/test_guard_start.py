@@ -178,10 +178,18 @@ def test_a_folder_without_a_tracker_names_the_bootstrap(tmp_path: Path, capsys) 
     assert _start(tmp_path, capsys) == [GS.NO_TRACKER]
 
 
-def test_a_ledger_without_a_record_prints_nothing(tmp_path: Path, capsys) -> None:
+def test_a_ledger_without_a_record_prints_nothing_after_a_read(tmp_path: Path, capsys) -> None:
     ledger = tmp_path / ".basicly" / "ledger"
     ledger.mkdir(parents=True)
-    (ledger / "template.json").write_text("{}", encoding="utf-8")
+    (ledger / "events-0001.jsonl").touch()
+    listed = subprocess.run(
+        [sys.executable, str(GS.KIT_DIR / "cli.py"), "list", str(ledger)],
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    assert listed.returncode == 0, listed.stderr
+    assert (ledger / "snapshot.jsonl").is_file()
 
     assert GS.start({"cwd": str(tmp_path)}, Spawned(), lambda: 1000.0) == 0
 

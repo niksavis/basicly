@@ -116,7 +116,8 @@ def take_lines(answer: dict, root: Path) -> list[str]:
 
 
 def holds_no_record(found: Place) -> bool:
-    return found.clone is None and not any(found.view.glob("*.jsonl"))
+    logs = kit("ledger_files").ledger_paths(found.view)
+    return found.clone is None and not any(path.stat().st_size for path in logs)
 
 
 def refresh_failure(clone: Path | None) -> str | None:
