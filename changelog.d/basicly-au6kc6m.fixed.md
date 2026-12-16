@@ -1,1 +1,0 @@
-- **The generated `.basicly/tracker-bootstrap.py` passes `ruff format` again.** With v0.74.10 the longer version made the install write a layout that `ruff format --check` refuses, so an install commit could fail in a repository that checks that file. Run `basicly install`.
