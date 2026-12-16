@@ -92,3 +92,64 @@ def test_a_claim_of_another_holder_stays_refused(repo: Path, gate: str) -> None:
     _git(repo, "config", "basicly.holder", "Dev B")
 
     assert "held by Dev A" in _refused(repo, record)
+
+
+@pytest.mark.parametrize("damage", ("unreadable", "corrupt"))
+def test_a_damaged_working_ledger_gives_a_plain_refusal(repo: Path, damage: str) -> None:
+    record = _filed(repo, "engine")
+    log = next((repo / LEDGER).glob("pending-*.jsonl"))
+    if damage == "corrupt":
+        log.write_text(log.read_text(encoding="utf-8") + "<<<<<<< HEAD\n", encoding="utf-8")
+    else:
+        log.unlink()
+        log.mkdir()
+
+    refusal = _refused(repo, record)
+
+    assert "Traceback" not in refusal
+    assert f"claim {LEDGER} {record}" in refusal
+
+
+def test_a_commit_with_a_path_is_told_to_drop_the_path(repo: Path) -> None:
+    record = _filed(repo, "standalone")
+    _kit(repo, "claim", LEDGER, record)
+    _git(repo, "add", LEDGER)
+
+    refused = _git(repo, "commit", "-q", "-m", f"feat: value {record}", "--", "app.py")
+
+    assert refused.returncode != 0
+    assert "without a path argument" in refused.stderr
+
+
+def test_the_remedy_names_the_open_record_before_one_that_is_held(repo: Path) -> None:
+    held = _filed(repo, "engine")
+    _kit(repo, "claim", LEDGER, held)
+    others = [
+        _kit(repo, "create", LEDGER, "--prefix", "acme", "--title", f"y{number}", *SHAPED)["record"]
+        for number in range(3)
+    ]
+    _git(repo, "add", LEDGER)
+    _git(repo, "config", "basicly.holder", "Dev B")
+
+    for free in others:
+        assert f"claim {LEDGER} {free} && git add" in _refused(repo, f"{held} {free}")
+
+
+def test_a_redirected_lane_is_told_to_commit_the_ledger_where_it_lives(
+    repo: Path, tmp_path: Path
+) -> None:
+    record = _filed(repo, "engine")
+    lane = tmp_path / "lane"
+    assert _git(repo, "worktree", "add", "-b", "lane", str(lane)).returncode == 0
+    (lane / LEDGER / "redirect").write_text(str(repo), encoding="utf-8")
+    (lane / "app.py").write_text("VALUE = 1\n", encoding="utf-8")
+    _git(lane, "add", "app.py")
+
+    refusal = _refused(lane, record)
+    _kit(lane, "claim", LEDGER, record)
+    _git(repo, "add", LEDGER)
+    assert _git(repo, "commit", "-q", "-m", f"chore: claim {record}").returncode == 0
+
+    assert f"commit the ledger in the checkout that {LEDGER}/redirect names" in refusal
+    assert "git add" not in refusal
+    assert _git(lane, "commit", "-q", "-m", f"feat: value {record}").returncode == 0

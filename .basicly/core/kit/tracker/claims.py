@@ -79,10 +79,14 @@ def start_command(cli: str, ledger: str) -> str:
     )
 
 
-def _states(directory: str) -> Mapping[str, Any]:
+def _working(directory: str) -> Mapping[str, Any]:
     if not directory or not Path(directory).is_dir():
         return {}
-    return events.fold(events.read_events(directory)[0]).records
+    try:
+        found, unreadable = events.read_events(directory)
+    except OSError:
+        return {}
+    return {} if unreadable else events.fold(found).records
 
 
 def _holds(states: Mapping[str, Any], record: str, holder: str) -> bool:
@@ -95,26 +99,40 @@ def _holds(states: Mapping[str, Any], record: str, holder: str) -> bool:
     )
 
 
-def _remedy(message: str, context: CommitContext) -> str:
+def _claimable(states: Mapping[str, Any], record: str) -> bool:
+    return states[record].status not in HELD_STATUSES and not states[record].fields.get(
+        HOLDER_FIELD
+    )
+
+
+def _remedy(states: Mapping[str, Any], message: str, context: CommitContext) -> str:
     committer, ledger, cli, _installed, working = context
+    known = {**states, **_working(working)}
+    ids = sorted(named_ids(message, known), key=lambda one: not _claimable(known, one))
     stage = f"git add {ledger}"
-    states = _states(working)
-    ids = named_ids(message, states)
-    if any(_holds(states, one, committer) for one in ids):
-        return f"The claim is in {ledger} but it is not staged. Run `{stage}` and commit again"
-    for record in ids[:1]:
+    if any(_holds(known, one, committer) for one in ids):
         return (
-            f"Claim the record first: {cli} claim {ledger} {record} && {stage}, then commit again"
+            f"The claim is in {ledger} but it is not staged. Run `{stage}` and commit again "
+            "without a path argument"
         )
+    if working and (Path(working) / "redirect").is_file():
+        then = (
+            f", then commit the ledger in the checkout that {ledger}/redirect names, "
+            "then commit here again"
+        )
+    else:
+        then = f" && {stage}, then commit again"
+    for record in ids[:1]:
+        return f"Claim the record first: {cli} claim {ledger} {record}{then}"
     return (
         "Claim the record first. When none exists, make it (type task, bug or chore): "
-        f"{start_command(cli, ledger)} && {stage}, then commit again and name the record id"
+        f"{start_command(cli, ledger)}{then} and name the record id"
     )
 
 
 def _unstaged(message: str, context: CommitContext) -> str:
-    if named_ids(message, _states(context.working)):
-        return _remedy(message, context)
+    if named_ids(message, _working(context.working)):
+        return _remedy({}, message, context)
     return (
         "If you created it in this checkout, stage the ledger with "
         f"`git add {context.ledger}` and commit again"
@@ -145,7 +163,7 @@ def refuse_commit(
     if not states:
         raise UnclaimedError(
             f"this code commit has no record in the staged ledger {ledger}. "
-            f"{_remedy(message, context)}"
+            f"{_remedy(states, message, context)}"
         )
     unknown = unknown_ids(message, states)
     if not ids and unknown:
@@ -157,5 +175,5 @@ def refuse_commit(
     raise UnclaimedError(
         f"this commit changes {len(code)} file(s) outside the ledger, but {committer} holds "
         f"none of the records it names in progress in the staged ledger ({named}). "
-        f"{_remedy(message, context)}"
+        f"{_remedy(states, message, context)}"
     )
