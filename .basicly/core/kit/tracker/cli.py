@@ -246,7 +246,9 @@ def _commit_check(args: argparse.Namespace) -> tuple[int, dict[str, object]]:
     ledger = Path(args.directory).resolve()
     runner = args.runner or commands.holders.kit_cli()
     shown = args.ledger_label or _relative(ledger)
-    context = commands.claims.CommitContext(committer, shown, runner, tuple(args.installed))
+    context = commands.claims.CommitContext(
+        committer, shown, runner, tuple(args.installed), args.ledger_label
+    )
     if unreadable:
         raise commands.claims.UnclaimedError(
             f"the staged ledger {shown} has unreadable events; run `{runner} fsck {shown}` "
