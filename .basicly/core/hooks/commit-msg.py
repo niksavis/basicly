@@ -4,6 +4,7 @@ import json
 import os
 import re
 import sys
+import tomllib
 from pathlib import Path
 
 MIN_DESCRIPTION_LENGTH = 3
@@ -31,19 +32,24 @@ HEADER_PATTERN = re.compile(
 DESCRIPTION_PATTERN = re.compile(r"^[a-z][a-z0-9 -]*[a-z0-9]$")
 _ALLOWED_DESCRIPTION_CHAR = re.compile(r"[a-z0-9 -]")
 
-AI_NAME = (
-    r"(?:anthropic|openai|(?:anthropic )?claude(?: code)?(?: (?:opus|sonnet|haiku|fable))?"
-    r"|(?:openai )?(?:codex(?: cli)?|chatgpt|gpt)|(?:github )?copilot(?: cli)?)"
-    r"(?:[ -]v?\d[\w.]*)?(?:-swe-agent|-codex)?(?:\[bot\])?(?: *\([^)]*\))?"
-)
-AI_MAIL = r"(?:noreply|codex|claude)@(?:anthropic|openai)\.com"
-AI_CO_AUTHOR = re.compile(
-    rf"^\s*co-authored-by:\s*(?:@?{AI_NAME}\s*(?:<[^>]*>)?|.*<{AI_MAIL}>)\s*$", re.IGNORECASE
-)
-AI_GENERATED = re.compile(
-    rf"^[^\w#`'\">]*generated (?:with|by|using) (?:\[{AI_NAME}\]\([^)]*\)|{AI_NAME})[\s.!]*$",
+CLAUDE = r"claude(?:[ -](?:(?:code|opus|sonnet|haiku|fable)\b|v?\d)[^\[\]]*|.*\[bot\])"
+OTHER_AI = r"(?:github copilot|copilot|codex|openai|anthropic|chatgpt|gpt-?\d)(?![a-z]).*"
+AI_NAME = re.compile(rf"(?:{CLAUDE}|{OTHER_AI})", re.IGNORECASE)
+AI_MAIL = re.compile(
+    r"(?:(?:noreply|codex|claude)@(?:anthropic|openai)\.com"
+    r"|(?:\d+\+)?(?:claude|codex|copilot)@users\.noreply\.github\.com)",
     re.IGNORECASE,
 )
+CO_AUTHOR = re.compile(r"co-authored-by:([^<]*)(?:<([^>]*)>)?", re.IGNORECASE)
+AI_TOOL = (
+    r"(?:Anthropic|OpenAI|(?:Anthropic )?Claude(?: (?:Code|Opus|Sonnet|Haiku|Fable))?"
+    r"|(?:OpenAI )?(?:Codex(?: CLI)?|ChatGPT)|(?:GitHub )?Copilot(?: CLI)?)(?: v?\d[\w.]*)?"
+)
+AI_GENERATED = re.compile(
+    rf"(?:[^\w\s#`'\">+-]+ *)?Generated (?:with|by|using) "
+    rf"(?:\[{AI_TOOL}\]\([^)]*\)|{AI_TOOL})[.!]?"
+)
+SCISSORS = "------------------------ >8 ------------------------"
 
 ERROR_MESSAGE = """ERROR: Commit message does not follow conventional commit format.
 
@@ -106,12 +112,42 @@ def disallowed_description_chars(description: str) -> list[str]:
     return bad
 
 
+def credits_ai(line: str) -> bool:
+    if AI_GENERATED.fullmatch(line.strip(" \t_*")):
+        return True
+    found = CO_AUTHOR.match(line.strip())
+    if found is None:
+        return False
+    name, mail = found[1].strip(" \t@"), (found[2] or "").strip()
+    if AI_MAIL.fullmatch(mail) or AI_NAME.fullmatch(name):
+        return True
+    return name.lower() == "claude" and not mail
+
+
 def ai_credit_lines(text: str) -> list[str]:
-    return [
-        line.strip()
-        for line in text.splitlines()
-        if AI_CO_AUTHOR.match(line) or AI_GENERATED.match(line)
-    ]
+    return [line.strip() for line in text.partition(SCISSORS)[0].splitlines() if credits_ai(line)]
+
+
+def ai_credit_enabled(root: Path) -> bool:
+    enabled = True
+    for path in (
+        root / "basicly.toml",
+        *sorted((root / "basicly.d").glob("*.toml")),
+        root / "basicly.local.toml",
+    ):
+        if not path.is_file():
+            continue
+        try:
+            hooks = tomllib.loads(path.read_text(encoding="utf-8")).get("hooks", {})
+        except (OSError, ValueError) as error:
+            raise ValueError(f"{path.name}: cannot read hooks.ai-credit: {error}") from error
+        settings = hooks.get("ai-credit", {}) if isinstance(hooks, dict) else None
+        if not isinstance(settings, dict) or set(settings) - {"enabled"}:
+            raise ValueError(f"{path.name}: hooks.ai-credit accepts only enabled")
+        enabled = settings.get("enabled", enabled)
+        if not isinstance(enabled, bool):
+            raise ValueError(f"{path.name}: hooks.ai-credit.enabled must be true or false")
+    return enabled
 
 
 def pull_request_text(event_path: str) -> str:
@@ -151,7 +187,11 @@ def main() -> int:
     commit_msg_file = Path(sys.argv[1])
     message = commit_msg_file.read_text(encoding="utf-8").strip()
 
-    if _refuse_ai_credit(message):
+    try:
+        if ai_credit_enabled(Path.cwd()) and _refuse_ai_credit(message):
+            return 1
+    except ValueError as error:
+        print(f"commit-msg: {error}", file=sys.stderr)
         return 1
 
     if validate(message):

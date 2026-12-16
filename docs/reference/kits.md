@@ -252,3 +252,14 @@ The standalone command is `basicly-comments ratchet [paths...]`. It requires Git
 the same pure comparison module as the managed hook. The existing vendored `check`, `fix`
 and `languages` commands remain independent of Git. Remove the transition setting when
 strict enforcement can apply to the whole repository.
+
+## Commit authorship
+
+The commit-message hook and the CI job that runs it refuse a co-author line or a `Generated with`
+line that names an AI tool or its vendor, in a commit and in the text of a pull request. A human
+co-author passes. The check reads only new commits. To turn it off, add this to `basicly.toml`:
+
+```toml
+[hooks.ai-credit]
+enabled = false
+```
