@@ -42,7 +42,7 @@ def load(target: Path, *, named: bool) -> Settings:
         return Settings()
     except OSError as error:
         raise ConfigError(f"cannot read {target}: {error.strerror}") from None
-    except ValueError as error:
+    except (ValueError, RecursionError) as error:
         raise ConfigError(f"{target} is not valid TOML: {error}") from None
     known = [field.name for field in fields(Settings)]
     wrong = [name for name in found if name not in known]

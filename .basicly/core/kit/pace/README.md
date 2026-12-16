@@ -161,7 +161,7 @@ repository, so there is no file per repository. The kit reads the first place th
 
 1. the file that `BASICLY_PACE_CONFIG` names. It must exist.
 2. `$XDG_CONFIG_HOME/basicly/pace.toml`, or `~/.config/basicly/pace.toml` without it; on Windows
-   `%APPDATA%\\basicly\\pace.toml`. Without a file, the defaults apply.
+   `%APPDATA%\basicly\pace.toml`. Without a file, the defaults apply.
 
 Write only the values that you change, for example:
 
@@ -173,6 +173,10 @@ save_s = 1200
 `basicly-pace settings` prints each value in use and the path of the file. **A wrong file gives no
 advice:** `show` and `settings` end with exit 2 and name the key, its value and the allowed range.
 `record` does not read the file.
+
+Three pairs have an order: `hold` and `weekly_guard` must not be above `target`, and `weekly_guard`
+must not be above `weekly_stop`. **`target` also caps `wrap_up` and `weekly_stop`:** with a `target`
+of 80, `finish` comes at 80 percent.
 
 | Setting | Default | Meaning |
 | --- | --- | --- |
@@ -209,7 +213,7 @@ reading of its host is not shown, because the host no longer reports it.
 ## The state folder
 
 `BASICLY_USAGE_SNAPSHOT_DIR` when set; else `$XDG_STATE_HOME/basicly/usage-snapshots`, or
-`~/.local/state` without it; on Windows `%LOCALAPPDATA%\\basicly\\usage-snapshots`. The kit reads
+`~/.local/state` without it; on Windows `%LOCALAPPDATA%\basicly\usage-snapshots`. The kit reads
 the file of each writer and writes only `pace-claude.json`. The format is
 `basicly.usage-snapshot` version 1, which `orch pace` also reads. Two fields are optional:
 

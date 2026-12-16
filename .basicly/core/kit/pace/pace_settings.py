@@ -1,11 +1,11 @@
 from __future__ import annotations
 
-import math
 from dataclasses import dataclass
 
 PERCENTS = ("target", "hold", "wrap_up", "weekly_guard", "weekly_stop")
 AGES = ("save_s", "max_age_s", "codex_max_age_s")
 AGE_LIMIT_S = 7 * 24 * 3600
+ORDER = (("hold", "target"), ("weekly_guard", "target"), ("weekly_guard", "weekly_stop"))
 
 
 @dataclass(frozen=True)
@@ -30,12 +30,14 @@ class Settings:
                 raise ValueError(
                     f"{name} must be seconds above 0 and at most {AGE_LIMIT_S}, not {value!r}"
                 )
-        if self.hold > self.target:
-            raise ValueError(f"hold {self.hold:g} must not be above target {self.target:g}")
+        for low, high in ORDER:
+            small, big = getattr(self, low), getattr(self, high)
+            if small > big:
+                raise ValueError(f"{low} {small:g} must not be above {high} {big:g}")
 
     def age_limit(self, host: str) -> int:
         return self.codex_max_age_s if host == "codex" else self.max_age_s
 
 
 def _number(value: object) -> bool:
-    return isinstance(value, int | float) and not isinstance(value, bool) and math.isfinite(value)
+    return isinstance(value, int | float) and not isinstance(value, bool)
