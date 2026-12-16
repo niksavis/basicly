@@ -100,7 +100,7 @@ def test_a_throwaway_proof_runs_the_hook_that_refreshes_a_bundled_copy(tmp_path:
     item = _throwaway_proof(tmp_path, REFRESH, SAME)
 
     assert item["passed"] is True
-    assert _steps(item) == ["install", "stage", "pre-commit", "unstaged", "unstaged", "ci"]
+    assert _steps(item) == ["install", "stage", "pre-commit", *["unstaged"] * 3, "ci"]
 
 
 @pytest.mark.parametrize("hook", [None, "exit 0"], ids=["no-hook", "hook-without-refresh"])
@@ -113,7 +113,9 @@ def test_a_ci_failure_that_remains_after_the_hook_fails_the_proof(
     assert consumer_proof.failure(item) == "step ci exited 1"
 
 
-@pytest.mark.parametrize("hook", [COPY, "echo new > added.txt"], ids=["changed", "new-file"])
+@pytest.mark.parametrize(
+    "hook", [COPY, "echo new > added.txt", "rm bundled.txt"], ids=["changed", "new", "deleted"]
+)
 def test_a_hook_that_leaves_a_file_unstaged_fails_the_proof(tmp_path: Path, hook: str) -> None:
     item = _throwaway_proof(tmp_path, hook, '[["true"]]')
 

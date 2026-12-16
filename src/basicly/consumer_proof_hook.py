@@ -13,7 +13,8 @@ KIT_CLI = Path(".basicly") / "core" / "kit" / "tracker" / "cli.py"
 DIGEST = "vault_digest"
 STAGE = ["git", "add", "-A"]
 PRE_COMMIT = ["git", "hook", "run", "--ignore-missing", "pre-commit"]
-UNSTAGED = (["git", "add", "--intent-to-add", "."], ["git", "diff", "--exit-code", "--stat"])
+DIFF = ["git", "diff", "--exit-code", "--stat"]
+UNSTAGED = (DIFF, ["git", "add", "--intent-to-add", "."], DIFF)
 VAULT_LINE = re.compile(r'^(\s*vault\s*=\s*)"[^"]*"', re.MULTILINE)
 
 
