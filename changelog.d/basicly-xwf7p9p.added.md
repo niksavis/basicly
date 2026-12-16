@@ -1,1 +1,0 @@
-- A task that you deliver now needs two tracker commands. `start` files and claims the task. `finish` takes what your check printed, records the evidence, closes the task and prints the commit subject. The commit refusals and `basicly tracker --help` name the `start` command. (basicly-xwf7p9p)
