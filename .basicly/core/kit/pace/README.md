@@ -19,12 +19,13 @@ The numbers in this example are invented.
 
 | File | What it does |
 | --- | --- |
-| `cli.py` | the `show`, `settings` and `record` commands |
+| `cli.py` | the `show`, `settings`, `hook` and `record` commands |
 | `pace_windows.py` | one usage window, its name, and the merge of readings of the same window |
 | `pace_state.py` | reads and writes the usage files in the state folder |
 | `pace_codex.py` | reads the usage numbers from the Codex session files |
 | `pace_plan.py` | the burn, the projection and the advice |
 | `pace_text.py` | the text and the JSON output |
+| `pace_hook.py` | one line for the agent when the advice changes |
 | `pace_settings.py` | the thresholds and the age limits |
 | `pace_config.py` | finds and reads the settings file |
 | `GUIDANCE.md` | the kit skill `usage-pace`, which `init` writes into each agent skill root |
@@ -47,10 +48,33 @@ in the other kits. Without `init`, `basicly-pace` runs from `uvx` with the same 
 | `show` (the default) | Prints each window and one advice per host, for every host that has a source. Exit 0, also when all is unknown |
 | `show --host claude` | Prints only this host. `codex` is the other value |
 | `show --json` | Prints the schema `basicly.pace.v1` |
+| `hook --host claude` | Reads the hook JSON of the host on stdin and prints one line for the agent when the advice changes. `codex` is the other value |
 | `settings` | Prints each setting in use and the path of the settings file, as TOML |
 | `record --host claude` | Reads the status line JSON of Claude Code on stdin, saves the numbers and prints nothing. Exit 1 and one line on stderr when stdin is not JSON or the folder is not writable |
 
 `show` writes nothing.
+
+## The hook
+
+**`hook` tells the agent about a new advice, so that it does not have to ask.** Claude Code and
+Codex call it at `UserPromptSubmit` and `PostToolUse`. It prints one line in two cases:
+
+- The advice is not the one that this session heard last. A first `start` prints nothing.
+- A window longer than one day reaches `weekly_guard`. This comes once for each such window.
+
+```text
+Usage pace of claude: hold (before: start): do not start more work (5-hour: 84.0% used, 100.8% at the reset, resets 13:10 UTC (in 1h02m))
+```
+
+Else it prints nothing. It also prints nothing when the advice is `unknown`, and the last known
+advice stays. The exit code is always 0, so the hook never blocks the work. A wrong settings file
+gives one line on stderr.
+
+- **Each session hears each change.** The last advice of a session is a small file in the folder
+  `sessions` of the state folder. The file name is a hash of the session id. Files that did not
+  change for 8 days go away.
+- **Between tools it looks at most once in 60 seconds.** A new prompt always looks.
+- **A subagent hears nothing.** The main session gets the line and decides.
 
 ## Where the numbers come from
 

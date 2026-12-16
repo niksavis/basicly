@@ -13,6 +13,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 import pace_codex
 import pace_config
+import pace_hook
 import pace_plan
 import pace_state
 import pace_text
@@ -39,6 +40,8 @@ def parse(argv: list[str]) -> argparse.Namespace:
     shown.add_argument("--host", choices=HOSTS, help="only this host")
     shown.add_argument("--json", action="store_true", help=f"print {pace_text.SCHEMA}")
     verbs.add_parser("settings", help="print the settings in use and the file that sets them")
+    hooked = verbs.add_parser("hook", help="answer a host hook: one line when the advice changes")
+    hooked.add_argument("--host", choices=HOSTS, required=True)
     saved = verbs.add_parser("record", help="save the status line JSON on stdin; print nothing")
     saved.add_argument("--host", choices=("claude",), required=True)
     bare = not argv or (argv[0].startswith("-") and argv[0] not in {"-h", "--help"})
@@ -92,11 +95,26 @@ def record(data: bytes, environ: Mapping[str, str], now: int, err: TextIO) -> in
     return 0
 
 
+def hook(name: str, environ: Mapping[str, str], out: TextIO, err: TextIO) -> int:
+    def look(now: int) -> tuple[pace_text.Host, Settings]:
+        settings = pace_config.read(environ)
+        return gather(name, environ, now, settings), settings
+
+    where = pace_state.folder(environ)
+    try:
+        out.write(pace_hook.run(sys.stdin.buffer.read(), name, where, look))
+    except (pace_config.ConfigError, OSError) as error:
+        err.write(f"basicly-pace: {error}\n")
+    return 0
+
+
 def main(argv: list[str] | None = None) -> int:
     args = parse(list(sys.argv[1:] if argv is None else argv))
     environ, now = dict(os.environ), int(time.time())
     if args.verb == "record":
         return record(sys.stdin.buffer.read(), environ, now, sys.stderr)
+    if args.verb == "hook":
+        return hook(args.host, environ, sys.stdout, sys.stderr)
     try:
         settings = pace_config.read(environ)
     except pace_config.ConfigError as error:
