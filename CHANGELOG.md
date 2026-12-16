@@ -6,6 +6,8 @@ to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+This patch release shortens the descriptions of 15 skills and 6 agents, so that a session in a consumer repository starts with about 900 fewer tokens (basicly-3ui37co). The skill and agent bodies are unchanged and still load on demand. Run `basicly install` to update the skills and agents.
+
 ## v0.74.9 - 2026-12-15
 
 Delta: v0.74.8..v0.74.9
