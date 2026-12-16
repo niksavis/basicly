@@ -6,6 +6,8 @@ to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+This patch release keeps AI tools out of your commit authorship, as a default that you can change. The commit-message hook and CI refuse a co-author line or a `Generated with` line that names an AI tool, and the instruction files carry the same rule (basicly-kjnftjz). To turn off both, set `enabled = false` under `[hooks.ai-credit]` in `basicly.toml` and run `basicly install`. The install also writes an empty `attribution` into `.claude/settings.json`; to turn the attribution of Claude Code on, set your own `attribution` there (basicly-05c7nir). A session now starts a shipped agent at the first try, because each agent file for Claude Code names the model alias of its tier (basicly-p2eti4a.94436). The generated tracker bootstrap passes `ruff format` again (basicly-au6kc6m), and the consumer proof runs the pre-commit hook of the consumer (basicly-a3y5xk4). Run `basicly install` to get the changes.
+
 ## v0.74.10 - 2026-12-16
 
 Delta: v0.74.9..v0.74.10
