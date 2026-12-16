@@ -145,6 +145,10 @@ def setup(args: argparse.Namespace, environ: Mapping[str, str], out: TextIO, err
         return pace_setup.status(job, environ)
     except pace_setup.SetupError as error:
         err.write(f"basicly-pace: {error}\n")
+    except UnicodeEncodeError:
+        err.write(
+            f"basicly-pace: {where.settings} holds text that cannot be shown; nothing was changed\n"
+        )
     except OSError as error:
         err.write(f"basicly-pace: {error.filename}: {error.strerror}\n")
     return 1

@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import json
 import os
+import subprocess  # nosec B404
 import sys
 from pathlib import Path
 from typing import Any
@@ -9,6 +10,7 @@ from typing import Any
 import pytest
 
 from tests.pace_home import OWN_HOOK, SETTINGS, Home
+from tests.pace_machine import KIT
 
 pytestmark = pytest.mark.skipif(sys.platform == "win32", reason="the commands need a POSIX shell")
 
@@ -225,6 +227,51 @@ def test_a_note_of_a_stopped_run_does_not_hide_the_original(home: Home, stop: st
     assert home.verb("uninstall", "--yes").returncode == 0
 
     assert home.files() == before
+
+
+def test_a_stopped_second_init_after_a_python_change_can_go_on(home: Home) -> None:
+    home.put(SETTINGS, separators=(" , ", " : "))
+    before = home.files()
+    home.verb("init", "--yes")
+    (skill,) = home.root.rglob("SKILL.md")
+    code = (
+        "import runpy, sys; sys.path.insert(0, sys.argv[1]); import pace_hosts; "
+        "pace_hosts.interpreter = lambda: '/other/python3.14'; sys.argv = sys.argv[2:]; "
+        "runpy.run_path(sys.argv[0], run_name='__main__')"
+    )
+    skill.parent.chmod(0o500)
+    if os.access(skill.parent, os.W_OK):
+        pytest.skip("this user can write each folder")
+    asked = [str(KIT), str(KIT / "cli.py"), "init", "--host", home.host, "--yes"]
+    stopped = subprocess.run(  # nosec B603
+        [sys.executable, "-B", "-c", code, *asked], env=home.env, capture_output=True, check=False
+    )
+    assert stopped.returncode == 1
+    skill.parent.chmod(0o755)
+
+    assert home.verb("init", "--yes").returncode == 0
+    assert b"/other/python3.14" not in home.settings.read_bytes()
+    assert home.verb("uninstall", "--yes").returncode == 0
+
+    assert home.files() == before
+
+
+@pytest.mark.parametrize("text", ["{", "[]", "{}", '{"line": 3, "hooks": 1}'])
+def test_a_damaged_note_is_refused_and_nothing_changes(home: Home, text: str) -> None:
+    home.put(SETTINGS)
+    home.verb("init", "--yes")
+    (note,) = (home.root / ".local" / "share" / "basicly" / "pace").glob("*.json")
+    note.write_text(text, encoding="utf-8")
+    before = home.files()
+
+    for verb in ("init", "uninstall", "status"):
+        done = home.verb(verb, *([] if verb == "status" else ["--yes"]))
+
+        assert done.returncode == 1 and done.stderr.count(b"\n") == 1
+    assert home.files() == before
+
+    note.unlink()
+    assert b"note of init is gone" in home.verb("uninstall", "--yes").stderr
 
 
 def test_two_settings_folders_do_not_mix(claude: Home) -> None:
