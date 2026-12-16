@@ -1,0 +1,1 @@
+- **The session start hook prints nothing in a repository that holds no tracker record.** Agents no longer look for tracker work that does not exist.
