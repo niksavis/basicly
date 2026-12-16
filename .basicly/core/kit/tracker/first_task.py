@@ -37,10 +37,6 @@ VERBS = frozenset({"start", "finish"})
 FOREIGN_TRACKERS = (".beads",)
 SUBJECT_TYPES = {"bug": "fix", "chore": "chore"}
 SUBJECT_LIMIT = 60
-TAIL_LINES = 3
-RESULT_LIMIT = 300
-FAILED_LINES = 20
-_CONTROL = re.compile(r"\x1b\[[0-9;?]*[A-Za-z]|[\x00-\x08\x0b-\x1f\x7f]")
 _OUTSIDE_SUBJECT = re.compile(r"[^a-z0-9 -]+")
 
 
@@ -90,7 +86,8 @@ def _missing_prefix(directory: str) -> str:
         pass
     else:
         return ""
-    root = Path.cwd()
+    ledger = Path(directory).resolve()
+    root = next((one for one in ledger.parents if (one / ".git").exists()), ledger.parent.parent)
     name = settings.derived_prefix(root.name)
     if found := next((one for one in FOREIGN_TRACKERS if (root / one).exists()), ""):
         raise _refuse(
@@ -122,14 +119,10 @@ def _start(args: argparse.Namespace, step: Step) -> tuple[int, dict[str, Any]]:
     plan = [f"set the id prefix {prefix}"] if prefix else []
     plan += [f"set git config basicly.holder {holder}"] if holder else []
     sys.stderr.write(f"start: will {', '.join([*plan, 'create the task', 'claim it'])}\n")
-    if holder:
-        commands.closing.git_runner.run(["config", "basicly.holder", holder], Path.cwd())
-    if prefix:
-        Path(ledger).mkdir(parents=True, exist_ok=True)
-        settings.write(ledger, "prefix", prefix)
     code, made = step([
         "create",
         directory,
+        *([f"--prefix={prefix}"] if prefix else []),
         f"--title={args.title}",
         f"--field={shaping.TYPE_FIELD}={args.type}",
         f"--description={fields[shaping.DESCRIPTION_FIELD]}",
@@ -138,29 +131,26 @@ def _start(args: argparse.Namespace, step: Step) -> tuple[int, dict[str, Any]]:
     if code:
         return code, made
     record = str(made["record"])
+    if prefix:
+        settings.write(ledger, "prefix", prefix)
+    if holder:
+        commands.closing.git_runner.run(["config", "basicly.holder", holder], Path.cwd())
     steps = [["claim", directory, record]]
     steps += [] if local else [["update", directory, record, "--status=in_progress"]]
     for argv in steps:
         code, report = step(argv)
         if code:
-            return code, {**report, "record": record}
+            return code, {
+                **report,
+                "record": record,
+                "next": f"the task exists, so do not run start again; run: {_tool()} claim "
+                f"{directory} {record}",
+            }
     return 0, {
         "record": record,
         "next": f"edit and run the check, then: {_tool()} finish {directory} {record} "
         '--result "WHAT-IT-PRINTED" -- CHECK-COMMAND',
     }
-
-
-def _observed(command: Sequence[str], output: str) -> str:
-    if not command:
-        raise _refuse("finish needs the check command after --, for example: -- python3 test_x.py")
-    lines = [line.strip() for line in _CONTROL.sub("", output).splitlines() if line.strip()]
-    if not any(re.search(r"[^\W_]", line) for line in lines):
-        raise _refuse(
-            "nothing is written: the check printed no result; use a command that prints what it saw"
-        )
-    tail = " | ".join(lines[-TAIL_LINES:]).replace("`", "'")
-    return f"`{tail[-RESULT_LIMIT:]}`"
 
 
 def _criterion(shown: dict[str, Any], record: str, directory: str) -> str:
@@ -170,9 +160,9 @@ def _criterion(shown: dict[str, Any], record: str, directory: str) -> str:
             f"{record} is {shown.get('status') or 'not in this ledger'}; claim it first with "
             f"`{_tool()} claim {directory} {record}`"
         )
-    mine = commands.holders.chosen_holder(Path.cwd(), commands.environment())
+    mine, _source = commands.holders.holder_and_source(Path.cwd(), commands.environment())
     held = str(fields.get(commands.holders.HOLDER_FIELD) or "")
-    if _vault(directory) is None and held != mine:
+    if held != mine:
         raise _refuse(f"{record} is held by {held or 'nobody'}, not by {mine or 'you'}")
     found = evidence_checks.criteria(fields)
     if len(found) != 1:
@@ -206,22 +196,34 @@ def subject(fields: dict[str, Any], record: str) -> str:
     return f"{kind}: {text or 'deliver the task'} ({record})"
 
 
+def _reviewed(shown: dict[str, Any], check: dict[str, Any]) -> bool:
+    if not (shown.get("process") or {}).get("review_current"):
+        return False
+    saved = json.loads(shown["fields"]["process_review"])["checks"]
+    return [(one["criterion"], one["command"]) for one in saved] == [
+        (check["criterion"], check["command"])
+    ]
+
+
 def _finish(args: argparse.Namespace, step: Step) -> tuple[int, dict[str, Any]]:
     directory, record = args.directory, args.record
     command = args.after_dashes
     if args.check:
         raise _refuse(f"nothing is written: put the check after --, not {args.check[0]}")
+    if not command:
+        raise _refuse("finish needs the check command after --, for example: -- python3 test_x.py")
     _code, shown = step(["show", directory, record])
     if "refused" in shown:
         return 1, shown
     criterion = _criterion(shown, record, directory)
-    result = _observed(command, args.result)
     fields = shown["fields"]
     check = {"criterion": criterion, "command": list(command)}
     planned = {**check, "expected": "the command ends with 0 and prints its result"}
-    seen = {**check, "result": result, "exit_code": 0}
+    seen = {**check, "result": args.result.strip(), "exit_code": 0}
+    if fault := evidence_checks.check_fault(fields, [seen], completed=True):
+        raise _refuse(f"nothing is written: {fault}")
     steps = []
-    if not small_task.small(fields) and not fields.get("process_review"):
+    if not small_task.small(fields) and not _reviewed(shown, check):
         steps.append([
             "review",
             directory,
@@ -239,12 +241,15 @@ def _finish(args: argparse.Namespace, step: Step) -> tuple[int, dict[str, Any]]:
                 "next": f"{argv[0]} was refused; the steps before it are saved and the task "
                 "stays yours. Repair what the refusal names, then run the same finish again",
             }
-    staged = _stage(directory)
+    try:
+        staged = _stage(directory)
+    except commands.closing.git_runner.GitRunnerError:
+        staged = False
+    added = "your files" if staged or _vault(directory) else f"{directory} and your files"
     return 0, {
         "record": record,
-        "result": result,
         "staged": staged,
-        "next": f'git add your files, then run: git commit -m "{subject(fields, record)}"',
+        "next": f'git add {added}, then run: git commit -m "{subject(fields, record)}"',
     }
 
 

@@ -122,15 +122,18 @@ def test_start_refuses_a_repository_with_another_tracker(repo: Path) -> None:
     assert _git(repo, "config", "basicly.holder") == ""
 
 
-@pytest.mark.parametrize("result", ["", "   ", "---"])
-def test_finish_writes_nothing_without_a_result(repo: Path, result: str) -> None:
+@pytest.mark.parametrize(
+    "result",
+    ["", "   ", "---", "TODO", "<paste the output>", "not yet run\nline\nline\nline\nOK"],
+)
+def test_finish_writes_nothing_without_an_observed_result(repo: Path, result: str) -> None:
     record = _run(repo, *START)[1]["record"]
     before = _events(repo)
 
     ended, report, _ = _finish(repo, record, result)
 
     assert ended == 1
-    assert "the check printed no result" in report["refused"]
+    assert report["refused"].startswith("nothing is written: check 0 ")
     assert _events(repo) == before
 
 
@@ -178,7 +181,7 @@ def test_finish_records_the_evidence_closes_and_stages(repo: Path) -> None:
         {
             "criterion": CHECK,
             "command": ["python3", "-m", "unittest", "test_clamp"],
-            "result": "`7 tests OK`",
+            "result": "7 tests OK",
             "exit_code": 0,
         }
     ]
@@ -244,3 +247,84 @@ def test_finish_can_run_again_when_close_is_refused_after_confirm(
     assert _run(repo, "show", LEDGER, record)[1]["status"] == "in_progress"
     assert first_task.run(args, lambda argv: _run(repo, *argv)[:2])[0] == 0
     assert _run(repo, "show", LEDGER, record)[1]["status"] == "closed"
+
+
+def test_finish_replaces_a_review_of_another_command(repo: Path) -> None:
+    record = _run(repo, *START)[1]["record"]
+    planned = {"criterion": CHECK, "command": ["python3", "other.py"], "expected": "it passes"}
+    made = _run(repo, "review", LEDGER, record, f"--evidence={json.dumps({'checks': [planned]})}")
+    assert made[0] == 0, made
+
+    code, report, _ = _finish(repo, record, "1 test OK")
+
+    assert code == 0, report
+    assert _run(repo, "show", LEDGER, record)[1]["status"] == "closed"
+
+
+def test_start_keeps_the_record_when_the_claim_is_refused(
+    repo: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    first_task = _module("first_task")
+    monkeypatch.chdir(repo)
+    args = argparse.Namespace(
+        command="start", directory=LEDGER, title="Fix clamp", why="It is wrong.", check=CHECK
+    )
+    args.type = "bug"
+
+    def refused_at_claim(argv: list[str]) -> tuple[int, dict[str, Any]]:
+        return (1, {"refused": "not now"}) if argv[0] == "claim" else _run(repo, *argv)[:2]
+
+    code, report = first_task.run(args, refused_at_claim)
+
+    assert code == 1
+    assert report["next"].endswith(f"claim {LEDGER} {report['record']}")
+    assert _run(repo, "claim", LEDGER, report["record"])[0] == 0
+
+
+def test_start_sets_nothing_when_create_is_refused(
+    repo: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    first_task = _module("first_task")
+    monkeypatch.chdir(repo)
+    args = argparse.Namespace(
+        command="start", directory=LEDGER, title="Fix clamp", why="It is wrong.", check=CHECK
+    )
+    args.type = "bug"
+
+    code, _ = first_task.run(args, lambda _argv: (1, {"refused": "not now"}))
+
+    assert code == 1
+    assert not (repo / LEDGER).exists()
+    assert _git(repo, "config", "basicly.holder") == ""
+
+
+def test_start_sees_another_tracker_from_a_subfolder(repo: Path) -> None:
+    (repo / ".beads").mkdir()
+    (repo / "src").mkdir()
+
+    code, report, _ = _run(repo / "src", "start", f"../{LEDGER}", *START[2:])
+
+    assert code == 1
+    assert "set prefix demo" in report["refused"]
+
+
+def test_finish_reports_a_closed_task_when_git_cannot_stage(
+    repo: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    record = _run(repo, *START)[1]["record"]
+    first_task = _module("first_task")
+    monkeypatch.chdir(repo)
+    args = argparse.Namespace(
+        command="finish", directory=LEDGER, record=record, check=[], result="1 test OK"
+    )
+    args.after_dashes = ["python3", "-m", "unittest", "test_clamp"]
+
+    def refused(_directory: str) -> bool:
+        raise first_task.commands.closing.git_runner.GitRunnerError("no")
+
+    monkeypatch.setattr(first_task, "_stage", refused)
+
+    code, report = first_task.run(args, lambda argv: _run(repo, *argv)[:2])
+
+    assert (code, report["staged"]) == (0, False)
+    assert f"git add {LEDGER}" in report["next"]
