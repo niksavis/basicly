@@ -61,7 +61,9 @@ def test_a_frozen_release_finishes_started_work_and_reports_broader_blockers(tar
 def test_a_nonblocking_adjacent_bug_is_recorded_without_implementation(target: str) -> None:
     work = _section(target, "Work")
     assert f"- {DECIDE}" in work
-    assert "- Track work in the tracker. One record, one branch, one pull request" in work
+    assert (
+        "- When you deliver work, track it in the tracker: one record, one branch, one pull" in work
+    )
 
 
 @pytest.mark.parametrize("target", TARGETS)
