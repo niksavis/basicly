@@ -1,1 +1,0 @@
-- **Held work goes on by itself after the usage reset.** At `hold` or `finish` the pacing kit tells the agent to plan one resume, with the exact time. `basicly-pace resume --host claude` prints it, and `--wait` waits until the reset passed. A closed session is not covered.

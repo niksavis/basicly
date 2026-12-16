@@ -1025,7 +1025,8 @@
    "sha256:87dba3661a096277fe0d5f9233989956dfc910b3047fed5be76883df72796f13",
    "sha256:8b9647b679b62861c725b46771802c6b4bb9fb8da241f4ee8b1844aa9da44b4e",
    "sha256:b8be3d4648d86fb6ddc93791a4b132e639bdb4bb4e3a2e8fe0e60dbdb24885af",
-   "sha256:e690eaef39a08431b68817bde633031288966efd2ae61bf590c623690788636c"
+   "sha256:e690eaef39a08431b68817bde633031288966efd2ae61bf590c623690788636c",
+   "sha256:f4215691dd979fc1e66cbf98c2bb14e69724d5ddeb06ec074969aa5ce5541ffa"
   ],
   "kit/board/GUIDANCE.md": [
    "sha256:0aceedd1dcc9496836aaf5169b8b79feeb49d3616561b1b097f774cf32acff24",
@@ -1304,6 +1305,7 @@
    "sha256:7a27c8bf7418c2cef21f0b3e50a41d5380f9745c2e75e4a3a43e23b7c16d3dd7"
   ],
   "kit/orch/orch_pace/snapshot.py": [
+   "sha256:38c5b40002c17b04258ec93d1f78afb4504ee9dca1809c9dff68fe5d0e102099",
    "sha256:9577bb2e2d7595a3c7d717cedc7b9e0672aea1312ecbbc49cc8750ef50d310ff",
    "sha256:b27b1e28e232fa313437969435c3146e89d016f81fdb931e3d02369934ec762c"
   ],
@@ -1499,6 +1501,54 @@
    "sha256:5685ea0d163109aac87349971302b057927764dc3ddab0b62dbd14e00e172ea5",
    "sha256:736454a7df487764b9bc6b5fd3c245eb64bae2a97e156e1f9f9ec08a5e8b511e",
    "sha256:85fbdad05e5522a608c8b1279e2a735085ae2235f8892b9b4126446bf01cafb5"
+  ],
+  "kit/pace/GUIDANCE.md": [
+   "sha256:8e2245f1722fc70a16116911eff727c7fd47c30b347d8bf018c777c09e4e76c9"
+  ],
+  "kit/pace/INSTRUCTION.md": [
+   "sha256:06a77089d2cb1809c0b15cfcc837f385fd2ebefb29b643e187effd874cfb6a09"
+  ],
+  "kit/pace/README.md": [
+   "sha256:bcedf973d018f4c4eeb78e7f32cc62d1fbfd7c66e02f48d67c812901191f58c5"
+  ],
+  "kit/pace/cli.py": [
+   "sha256:e77819d67d0b069baf41bc242e62dad61758a3323c7defd7eb7bda631bc542bd"
+  ],
+  "kit/pace/pace_base.py": [
+   "sha256:44921dd60e669cd7dab6f56807ea5d6513c0d43a82e8e9ba7e481ecbe34c5f85"
+  ],
+  "kit/pace/pace_codex.py": [
+   "sha256:7014edc11c2a0e3c3ff44c17b90d03cdd1bb3872ae67e52ad42428da2c5355bc"
+  ],
+  "kit/pace/pace_config.py": [
+   "sha256:c9b7fc2f87a29c0b15dea3b15d191caf559e01798382a565620a76370ae539de"
+  ],
+  "kit/pace/pace_hook.py": [
+   "sha256:75443c19b0c65a542debccaca0470a4b9004a28ebf98886889ded2e2e8e60406"
+  ],
+  "kit/pace/pace_hosts.py": [
+   "sha256:21efa0b84b732cc3533effcdfc4084344364a232e063b682c559ffd1f3939756"
+  ],
+  "kit/pace/pace_json.py": [
+   "sha256:c3f14d118cead47a41b8f0f2a849a2161cd34deff4064235c6e9229a8a5acc72"
+  ],
+  "kit/pace/pace_plan.py": [
+   "sha256:783c4858b6879cca29462b6054161b62c5232afa9fb6b0c6e79cd5b3e2d8ae17"
+  ],
+  "kit/pace/pace_settings.py": [
+   "sha256:c2a4fa112c746d67ee0f1670b766caf1ac9090dfbe224fdd23d452e358fcf76f"
+  ],
+  "kit/pace/pace_setup.py": [
+   "sha256:40f4bc00b9541556cbcc9a95eca39ba43f5b43e1aea368b95b9678d499ec1de8"
+  ],
+  "kit/pace/pace_state.py": [
+   "sha256:d5d247bd298bbec6c857c35edd08b1e33dfb0c0b492e99a20aef22caa3b02cfe"
+  ],
+  "kit/pace/pace_text.py": [
+   "sha256:54aa5b5e444e24e8b7170fe08204d0ff2ebf971b9a827421d14d125012f3e88a"
+  ],
+  "kit/pace/pace_windows.py": [
+   "sha256:16e8762bf43bef050278dcdfeeef3cfb3d3fe714e78402def801e7ee961bca4b"
   ],
   "kit/tier/GUIDANCE.md": [
    "sha256:4f14efa2a04218cc54695db7b249abb328eaa9168016bc00c4a2581eddaf5023",
@@ -2088,6 +2138,7 @@
    "sha256:690f9bb77c9ebcd6a950ae9f9a5d097f5e0073591531fd0e4347aca89493c7bc",
    "sha256:695b777ba2b24ad63b14219d5a045645acff07a87e444964e27c43b0a69e3a2c",
    "sha256:6dc33bff10f3c58230955406ad6ad7b9252cc47d3c8e3e0fd1b48c9fc7a47ccb",
+   "sha256:6dee105d4394e3c229082dc93b22b114baefc921da730e8364c08c78ce9d87cb",
    "sha256:6e064f13ce00bfb1449d36fbaf9a8ee1e97f8ae83df5a1e90c53e20ab5b77ea9",
    "sha256:70f2c9303412bdba32763a3f88473ef8c88c680fef66eedeae8ec8719dff206e",
    "sha256:73c2664e90ff1184f39b7386799267c8712ebf01c2e890b6f6091eb153151415",
@@ -3446,11 +3497,13 @@
   "skills/release-process/references/refusals.md": [
    "sha256:0ddabac99fe830eba82339408aea0322ac0351629f60979815e222382bb98330",
    "sha256:3273835191ca33432f9667d22f8fc8c3a8cce0510c7b02104baf2bd70433ed04",
+   "sha256:79e86449ba82dedeb9f847b88f41344c1565af6e29914ac0e62f8ca811302a5f",
    "sha256:afc78efc17b7329357bdd465e670e11cfc10aa31d6a7b8dca222936300641a59",
    "sha256:c364950c4e7d105ca94868c9ebfa229622a85ef07857929e1ca7256deb57abd4",
    "sha256:d0e58d90bf21ddbcd55d6a915da73fd0fa06045e3318b2a4f23fdc762a9310ac"
   ],
   "skills/release-process/skill.yaml": [
+   "sha256:004113a655510756db9aaab2586578364165a37f65b22d815d2a0465a5ca3deb",
    "sha256:0f185acbeec5d0e9f3e1511943987de472978f9458807a3e0441bd9e9145c88f",
    "sha256:14894ead555cd9b5d49b27fee5e0a96165cbb6417eb44db72e9b0a9669a421ad",
    "sha256:2a8cbbd29363f9d421c8faceff9a69c99d233999cec2b15b37c52fadfbf6364a",
@@ -4494,6 +4547,7 @@
   "v0.74.8",
   "v0.74.9",
   "v0.74.10",
-  "v0.74.11"
+  "v0.74.11",
+  "v0.75.0"
  ]
 }
