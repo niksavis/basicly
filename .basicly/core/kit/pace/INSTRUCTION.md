@@ -4,6 +4,7 @@ title: Usage Pace
 
 ## Usage Pace
 
-Before you start a large task or another agent, run `python3 .basicly/kit/pace/cli.py`.
-`start`: more work fits. `hold`: start nothing new. `finish`: save the work now.
-`unknown`: use the fix in the line and do not guess. See the `usage-pace` skill.
+Before each new task or agent, run `python3 .basicly/kit/pace/cli.py` and follow the advice of
+your own host. `start`: take the next task. `hold`: complete the running work, start nothing new.
+`finish`: save the work now (commit it or write down its state) and stop. `unknown`: use the fix
+in the line, never guess. Details: the `usage-pace` skill.
