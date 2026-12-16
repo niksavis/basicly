@@ -1,1 +1,0 @@
-- **A first call of a shipped agent is no longer refused in Claude Code.** Each generated file in `.claude/agents` now names the model alias of its tier, such as `model: opus`, so the call needs no model. A call that names a model keeps it. `orchestrator` and `overseer` name no model, because a person starts them. Run `basicly install` to update the agents.

@@ -6,7 +6,29 @@ to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## v0.74.11 - 2026-12-16
+
+Delta: v0.74.10..v0.74.11
+
 This patch release keeps AI tools out of your commit authorship, as a default that you can change. The commit-message hook and CI refuse a co-author line or a `Generated with` line that names an AI tool, and the instruction files carry the same rule (basicly-kjnftjz). To turn off both, set `enabled = false` under `[hooks.ai-credit]` in `basicly.toml` and run `basicly install`. The install also writes an empty `attribution` into `.claude/settings.json`; to turn the attribution of Claude Code on, set your own `attribution` there (basicly-05c7nir). A session now starts a shipped agent at the first try, because each agent file for Claude Code names the model alias of its tier (basicly-p2eti4a.94436). The generated tracker bootstrap passes `ruff format` again (basicly-au6kc6m), and the consumer proof runs the pre-commit hook of the consumer (basicly-a3y5xk4). Run `basicly install` to get the changes.
+
+### Added
+
+- **`basicly install` turns off the AI attribution of Claude Code by default.** It writes `attribution` with empty texts and no session link to `.claude/settings.json`. An `attribution` that you set stays, and `includeCoAuthoredBy: true` stays in force. To turn the attribution on, set one of them in that file. (basicly-05c7nir)
+
+- **basicly refuses a line that credits an AI tool as author.** The commit-message hook names each co-author or `Generated with` line for Claude, Anthropic, Codex, OpenAI or Copilot to remove. CI checks new commits and the pull request text too. A human co-author passes. The instruction files carry the rule. To turn off both, set `enabled = false` under `[hooks.ai-credit]` in `basicly.toml`. (basicly-kjnftjz)
+
+### Fixed
+
+- **`basicly consumer-proof --throwaway-vault` runs the consumer's own pre-commit hook** on the staged install before the CI commands, as a real install commit does. A tracker hook sees an empty local vault, never the real one. A hook that fails also fails the proof. (basicly-a3y5xk4)
+
+- **The generated `.basicly/tracker-bootstrap.py` passes `ruff format` again.** With v0.74.10 the longer version made the install write a layout that `ruff format --check` refuses, so an install commit could fail in a repository that checks that file. Run `basicly install`. (basicly-au6kc6m)
+
+- **A first call of a shipped agent is no longer refused in Claude Code.** Each generated file in `.claude/agents` now names the model alias of its tier, such as `model: opus`, so the call needs no model. A call that names a model keeps it. `orchestrator` and `overseer` name no model, because a person starts them. Run `basicly install` to update the agents. (basicly-p2eti4a.94436)
+
+### Platform checks
+
+- macOS not declared in .github/workflows/compatibility.yml
 
 ## v0.74.10 - 2026-12-16
 
