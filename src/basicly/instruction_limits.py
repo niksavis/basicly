@@ -5,6 +5,7 @@ from dataclasses import replace
 from typing import TYPE_CHECKING
 
 from .renderers.common import generated_header
+from .schema import DEFAULT_FEATURES
 
 if TYPE_CHECKING:
     from .schema import Fragment, PlannedOutput
@@ -24,10 +25,14 @@ def _body_bytes(text: str, version: str) -> int:
     return _bytes(text.removeprefix(header))
 
 
+def _optional(fragment: Fragment) -> bool:
+    return not set(fragment.requires) <= DEFAULT_FEATURES
+
+
 def without_features(item: PlannedOutput, render: Callable[[PlannedOutput], str]) -> str | None:
-    if not any(f.requires for f in item.fragments):
+    if not any(_optional(f) for f in item.fragments):
         return None
-    return render(replace(item, fragments=[f for f in item.fragments if not f.requires]))
+    return render(replace(item, fragments=[f for f in item.fragments if not _optional(f)]))
 
 
 def breaches(
@@ -41,8 +46,8 @@ def breaches(
         if not item.fragments or any(fragment.is_scoped for fragment in item.fragments):
             continue
         name = where(item)
-        general = [f for f in item.fragments if not f.requires]
-        feature = [f for f in item.fragments if f.requires]
+        general = [f for f in item.fragments if not _optional(f)]
+        feature = [f for f in item.fragments if _optional(f)]
         parts: tuple[tuple[str, list[Fragment], int], ...] = (
             (
                 "the shared core",

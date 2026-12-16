@@ -257,7 +257,8 @@ strict enforcement can apply to the whole repository.
 
 The commit-message hook and the CI job that runs it refuse a co-author line or a `Generated with`
 line that names an AI tool or its vendor, in a commit and in the text of a pull request. A human
-co-author passes. The check reads only new commits. To turn it off, add this to `basicly.toml`:
+co-author passes. The check reads only new commits. The instruction files carry the same rule under
+"Authorship". To turn off both, add this to `basicly.toml` and run `basicly install`:
 
 ```toml
 [hooks.ai-credit]

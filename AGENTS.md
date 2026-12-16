@@ -3,6 +3,10 @@
 
 These rules hold in every repository that installs basicly. Hooks and CI enforce most of what matters. This file holds only what a check cannot hold, and describes the checks so that you know where the boundaries are.
 
+## Authorship
+
+- Never name Claude, Anthropic or another AI tool as author, co-author or contributor in a commit, pull request or release.
+
 ## Never
 
 - Never put a secret, token, machine path, user name or host name in the repository, a log or a commit. Use environment variables or a secret manager.

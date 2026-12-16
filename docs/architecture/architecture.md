@@ -674,7 +674,8 @@ enables that feature, and it counts in its own budget of 10240 bytes, apart from
 4096-byte shared core and the 2048-byte project block. The rendered-file limit grows by the
 feature bytes in use and by nothing else. A consumer without the feature sees no change. A
 council of 3 voters chose this on 2026-12-08 (basicly-tj5xzir: feature-budget 2, keep-limit 1,
-side-file 0), so that the orchestration rules stay always-on and word for word. The feature
+side-file 0), so that the orchestration rules stay always-on and word for word. The
+`ai-credit` feature is on by default, so its fragment counts in the shared core. The feature
 cap is a hard failure, and the exception covers no other text. Route specialist procedures through existing skills
 with explicit triggers shared by all targets; scoped rules alone do not reduce Codex input.
 Account for every prior instruction and test decisions as well as size.
@@ -698,7 +699,7 @@ Measured from the projected files, and regenerated and gated on every commit:
 | Surface | size | cap | headroom | lines | line cap |
 | --- | --- | --- | --- | --- | --- |
 | `.claude/CLAUDE.md` (claude) | 89 bytes | 6144 | 6055 | 4 | 200 |
-| `AGENTS.md` (codex) | 4430 bytes | 6144 | 1714 | 66 | 320 |
+| `AGENTS.md` (codex) | 4570 bytes | 6144 | 1574 | 70 | 320 |
 
 <!-- docs-claims:end always-on-sizes -->
 
@@ -1480,7 +1481,7 @@ styles. The always-on size of each profile, measured from this repository's proj
 
 | Profile | families | `.claude/CLAUDE.md` | `AGENTS.md` |
 | --- | --- | --- | --- |
-| `full` | instructions, skills, output-styles, agents, hooks, tier, tracker, permissions | 89 bytes | 4430 bytes |
+| `full` | instructions, skills, output-styles, agents, hooks, tier, tracker, permissions | 89 bytes | 4570 bytes |
 | `gates-only` | hooks, tier, tracker, permissions | 0 bytes | 0 bytes |
 
 <!-- docs-claims:end profile-sizes -->
