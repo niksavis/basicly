@@ -17,7 +17,7 @@ concurrency:
 jobs:
   prove:
     name: Prove main in the public consumers
-    if: github.ref == 'refs/heads/main'
+    if: github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/heads/release-v')
     runs-on: ubuntu-latest
     timeout-minutes: 45
     env:
@@ -69,7 +69,7 @@ jobs:
           retention-days: 3
           if-no-files-found: ignore
       - name: Open or update the failure issue
-        if: failure()
+        if: failure() && github.ref == 'refs/heads/main'
         shell: bash
         run: |
           gh label create consumer-proof --color B60205 --force \
@@ -85,7 +85,7 @@ jobs:
               --body "The consumer proof of main failed: $url. basicly release refuses while this issue is open. Fix the cause on main and run gh workflow run consumer-proof.yml; a green run closes this issue."
           fi
       - name: Close the failure issue after a green run
-        if: success()
+        if: success() && github.ref == 'refs/heads/main'
         shell: bash
         run: |
           url="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
