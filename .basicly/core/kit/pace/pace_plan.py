@@ -11,6 +11,7 @@ if TYPE_CHECKING:
 HOUR_S = 3600
 RECENT_S = HOUR_S
 MIN_SPAN_S = 900
+LEAST_S = HOUR_S
 YOUNG_SHORT = 10
 YOUNG_LONG = 7
 START, HOLD, FINISH = "start", "hold", "finish"
@@ -110,15 +111,16 @@ def pace(window: Window, now: int, max_age_s: int, settings: Settings) -> Pace:
     return Pace(window, window.used, burn, basis, projected, advice, reason)
 
 
-def at_least(p: Pace, settings: Settings) -> str | None:
-    if p.reason != OLD_READING or p.window.resets_at is None:
+def at_least(p: Pace, now: int, settings: Settings) -> str | None:
+    recent = now - p.window.read_at <= LEAST_S
+    if p.reason != OLD_READING or p.window.resets_at is None or not recent:
         return None
     if p.window.used >= stop_at(p.long, settings):
         return FINISH
     return HOLD if p.long and p.window.used >= settings.weekly_guard else None
 
 
-def decide(paces: list[Pace], settings: Settings) -> Decision:
+def decide(paces: list[Pace], now: int, settings: Settings) -> Decision:
     known = [p for p in paces if p.used is not None]
     short = [p for p in known if not p.long]
     guarded = [p for p in known if p.long and (p.used or 0.0) >= settings.weekly_guard]
@@ -126,6 +128,6 @@ def decide(paces: list[Pace], settings: Settings) -> Decision:
     if not binding:
         return Decision()
     found = [(p.advice or START, p) for p in binding]
-    found += [(least, p) for p in paces if (least := at_least(p, settings)) is not None]
+    found += [(least, p) for p in paces if (least := at_least(p, now, settings)) is not None]
     advice, by = max(found, key=lambda pair: ADVICE.index(pair[0]))
     return Decision(advice, by, tuple(p for _, p in found))

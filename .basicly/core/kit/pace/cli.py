@@ -52,7 +52,7 @@ def gather(name: str, environ: Mapping[str, str], now: int, settings: Settings) 
     limit = settings.age_limit(name)
     windows = pace_state.drop_left(by_length(found, now))
     paces = [pace_plan.pace(w, now, limit, settings) for w in windows]
-    decision = pace_plan.decide(paces, settings)
+    decision = pace_plan.decide(paces, now, settings)
     if paces:
         missing = fix = ""
     return pace_text.Host(name, tuple(paces), decision, limit, missing, fix)

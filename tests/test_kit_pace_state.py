@@ -58,6 +58,28 @@ def test_a_lower_or_earlier_window_counts_after_ten_minutes(
     assert machine.host("claude", now=NOW + 660)["windows"][0]["used_percent"] == used
 
 
+def test_one_idle_reading_between_two_higher_ones_makes_no_burn(machine: Machine) -> None:
+    steps = [(40, 60.0), (25, 40.0), (20, 60.5), (10, 60.5), (0, 61.0)]
+    for ago, used in steps:
+        limits = {"five_hour": {"used_percentage": used, "resets_at": NOW + 2 * HOUR}}
+        machine.record(limits, now=NOW - ago * 60)
+
+    (five,) = machine.host("claude")["windows"]
+
+    assert five["used_percent"] == 61.0
+    assert five["burn_percent_per_hour"] == pytest.approx(1.5)
+
+
+def test_a_future_reading_of_another_writer_hides_no_fresh_one(machine: Machine) -> None:
+    ahead = window(30.0, NOW + 2 * DAY, read=NOW + HOUR)
+    machine.document("statusline", windows={"seven_day": ahead})
+    machine.record({"seven_day": {"used_percentage": 97.0, "resets_at": NOW + 2 * DAY}})
+
+    found = machine.host("claude")
+
+    assert (found["advice"], found["windows"][0]["used_percent"]) == ("finish", 97.0)
+
+
 def test_a_reading_from_a_clock_that_ran_ahead_is_replaced(machine: Machine) -> None:
     limits = {"seven_day": {"used_percentage": 20.0, "resets_at": NOW + 6 * DAY}}
     machine.record(limits, now=NOW + DAY)

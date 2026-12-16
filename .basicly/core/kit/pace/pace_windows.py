@@ -66,16 +66,22 @@ def same_cycle(one: Window, other: Window) -> bool:
 
 def rising(marks: list[Reading], drop_restarts: bool) -> list[Reading]:
     kept: list[Reading] = []
+    before: list[Reading] = []
     for at, used in marks:
+        if before and used > before[-1][1] - ROUNDING:
+            kept, before = before, []
         top = kept[-1][1] if kept else 0.0
         if used > top - ROUNDING:
             kept.append((at, max(used, top)))
-        elif drop_restarts or at - kept[-1][0] > LOWER_AFTER_S:
+        elif drop_restarts:
             kept = [(at, used)]
+        elif at - kept[-1][0] > LOWER_AFTER_S:
+            kept, before = [(at, used)], before or kept
     return kept
 
 
 def combine(found: list[Window], now: int) -> Window:
+    found = [w for w in found if w.read_at <= now + CLOCK_S] or found
     live = [w for w in found if w.resets_at is None or w.resets_at > now]
     newest = max(live or found, key=lambda w: w.read_at)
     cycle = [w for w in found if same_cycle(w, newest)]

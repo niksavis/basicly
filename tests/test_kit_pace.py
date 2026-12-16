@@ -79,6 +79,12 @@ def test_an_old_weekly_reading_can_only_make_the_advice_more_careful(
     assert found["windows"][1]["used_percent"] is None
 
 
+def test_an_old_reading_stops_limiting_the_advice_after_one_hour(machine: Machine) -> None:
+    for age, advice in ((59 * 60, "finish"), (61 * 60, "start")):
+        machine.claude(window(10.0, NOW + 2 * HOUR), window(97.0, NOW + 6 * DAY, read=NOW - age))
+        assert machine.host("claude")["advice"] == advice
+
+
 def test_the_burn_counts_the_rise_that_began_just_before_the_hour(machine: Machine) -> None:
     marks = [(NOW - 61 * 60, 10.0), (NOW - 20 * 60, 50.0), (NOW, 51.0)]
     machine.claude(window(51.0, NOW + 2 * HOUR, *marks))

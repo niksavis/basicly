@@ -164,9 +164,10 @@ def merge_window(old: Stored | None, used: float, resets: int, now: int) -> Stor
         return {**fresh, PREVIOUS: _carried(old["readings"], now)}
     readings = [list(r) for r in _readings(old["readings"])]
     lower = moved < -CYCLE_APART_S or used < old["used_percentage"]
-    if old["read_at"] > now + CLOCK_S or (lower and now - old["read_at"] > LOWER_AFTER_S):
+    waited = now - old["read_at"] > LOWER_AFTER_S
+    if old["read_at"] > now + CLOCK_S or (moved < -CYCLE_APART_S and waited):
         return fresh
-    if lower or now < readings[-1][0]:
+    if (lower and not waited) or now < readings[-1][0]:
         return None
     if len(readings) >= 2 and now - readings[-2][0] < STEP_S:
         readings = readings[:-1]

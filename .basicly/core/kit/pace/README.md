@@ -69,7 +69,7 @@ carries no numbers, the kit uses the newest event that does.
 
 **The kit never merges two hosts.** Each host has its own account. The kit cannot see a change
 of account on the same host. After such a change the numbers can be those of the old account
-for 10 minutes after its last reading. A percent that falls before the reset counts from the same
+for 10 minutes after its last reading, and that reading can hold the advice back for one hour. A percent that falls before the reset counts from the same
 moment on, because an idle session can still show an older, lower number.
 
 ## Record from Claude Code
@@ -140,8 +140,9 @@ The host gets one advice, the most careful one of the windows that count:
 - **The weekly guard:** a longer window counts from `weekly_guard` percent used on. Below that it
   is shown and does not change the advice.
 - When no shorter window has a usable reading, the longer window always counts.
-- **An old reading can make the advice more careful and never less.** The percent of a window does
-  not fall before its reset. When another window has a fresh reading, an old one still means
+- **An old reading can make the advice more careful and never less, for one hour.** The percent of
+  a window does not fall before its reset. When another window has a fresh reading, one that is
+  past the age limit and at most one hour old still means
   `finish` at `wrap_up` or `weekly_stop`, and `hold` for a longer window at `weekly_guard`.
 
 ## Settings
