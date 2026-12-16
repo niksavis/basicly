@@ -3,10 +3,6 @@
 
 These rules hold in every repository that installs basicly. Hooks and CI enforce most of what matters. This file holds only what a check cannot hold, and describes the checks so that you know where the boundaries are.
 
-## Authorship
-
-- Never name Claude, Anthropic or another AI tool as author, co-author or contributor in a commit, pull request or release.
-
 ## Never
 
 - Never put a secret, token, machine path, user name or host name in the repository, a log or a commit. Use environment variables or a secret manager.
@@ -14,6 +10,10 @@ These rules hold in every repository that installs basicly. Hooks and CI enforce
 - Never pass input into shell syntax or a query as text. Pass it as an argument or a parameter, and validate external input where it crosses a trust boundary.
 - Never show internal details (a stack trace, a path, a secret) in an error that crosses a trust boundary. Log the detail and return a generic message. A usage error names the wrong input and the correct command.
 - Never skip, weaken or bypass a test, lint, type check or hook to make it pass (`--no-verify`, `core.hooksPath`, deleting the check). Fix the cause. If you think a gate is wrong, say so and stop.
+
+## Authorship
+
+- Never name Claude, Anthropic or another AI tool as author, co-author or contributor in a commit, pull request or release.
 
 ## Ask first
 

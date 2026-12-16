@@ -5,8 +5,8 @@
       "hash": "sha256:ce356a8401f15d01b99808e894a060551644c7ab93a40ae707972ed83c23b344",
       "source_fragments": [
         "working-rules",
-        "authorship",
         "never",
+        "no-ai-author",
         "ask-first",
         "done",
         "work",
@@ -15,11 +15,11 @@
       ]
     },
     "AGENTS.md": {
-      "hash": "sha256:dd0a1b6252e58d86ee4dde48c0e80c86dfeb013d1170ed9b530f8c42cd07d7f3",
+      "hash": "sha256:7324c1424e3bb164d2bc2658b25f6bbc1acd88d91c3405e70087fcbcbc028ab3",
       "source_fragments": [
         "working-rules",
-        "authorship",
         "never",
+        "no-ai-author",
         "ask-first",
         "done",
         "work",

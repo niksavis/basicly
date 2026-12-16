@@ -4,7 +4,7 @@ token_cost:
   claude: 0
   codex: 35
   copilot: 0
-id: authorship
+id: no-ai-author
 description: No AI tool is an author; projected unless hooks.ai-credit turns the check off.
 category: security
 priority: critical
