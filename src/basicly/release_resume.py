@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from . import checkout, consumer_proof_tree, release_history
+from . import checkout, release_history
 from .config import load_worktree_config
 
 UNREADABLE = "cannot read the tags of origin"
@@ -71,8 +71,6 @@ def refusals(repo_root: Path, tag: str) -> list[str]:
             f"does not hold it, so it was never published: run `git tag -d {tag}`, "
             "then run this command again"
         )
-    if (proof := consumer_proof_tree.refusal(repo_root)) is not None:
-        reasons.append(proof)
     return reasons
 
 

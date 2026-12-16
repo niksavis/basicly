@@ -3,11 +3,9 @@ from __future__ import annotations
 import json
 from pathlib import Path
 
-from . import checkout, consumer_proof, gh_cli
+from . import checkout, gh_cli
 
-WORKFLOW = consumer_proof.NIGHTLY.name
 RUNS = "50"
-START = f"gh workflow run {WORKFLOW} --ref main"
 
 
 def _tree(repo_root: Path, commit: str) -> str | None:
@@ -28,16 +26,15 @@ def _proved(listed: str) -> list[str] | None:
     return [sha for sha in found if isinstance(sha, str) and sha]
 
 
-def refusal(repo_root: Path, query: consumer_proof.Query | None = None) -> str | None:
-    if not (repo_root / consumer_proof.NIGHTLY).is_file():
+def refusal(repo_root: Path, workflow: Path) -> str | None:
+    if not (repo_root / workflow).is_file():
         return None
-    query = query or gh_cli.run
-    argv = ["run", "list", "--workflow", WORKFLOW, "--status", "success"]
-    listed = query([*argv, "--json", "headSha", "--limit", RUNS])
+    argv = ["run", "list", "--workflow", workflow.name, "--status", "success"]
+    listed = gh_cli.run([*argv, "--json", "headSha", "--limit", RUNS])
     proved = None if listed is None else _proved(listed)
     if proved is None:
         return (
-            f"cannot read the runs of {WORKFLOW} with gh, so no consumer proof of HEAD is "
+            f"cannot read the runs of {workflow.name} with gh, so no consumer proof of HEAD is "
             "known; check `gh auth status`, then run this command again"
         )
     head = _tree(repo_root, "HEAD")
@@ -45,6 +42,6 @@ def refusal(repo_root: Path, query: consumer_proof.Query | None = None) -> str |
         return None
     latest = f"the newest green run tested {proved[0][:12]}" if proved else "no run is green"
     return (
-        f"no green consumer proof has the files of HEAD ({latest}); run `{START}`, wait for a "
-        "green run, then run this command again"
+        f"no green consumer proof has the files of HEAD ({latest}); run `gh workflow run "
+        f"{workflow.name} --ref main`, wait for a green run, then run this command again"
     )
