@@ -18,9 +18,9 @@ python3 .basicly/kit/pace/cli.py --json          # the schema basicly.pace.v1
 
 | Advice | Do this |
 | --- | --- |
-| `start` | More work fits. Start the next task. |
-| `hold` | Complete the work that runs. Do not start another task or agent. |
-| `finish` | Complete the current step now. Commit the work or write down its state. Start nothing. |
+| `start` | More work fits. Take the next task. |
+| `hold` | Complete the work that runs. Do not start another task or agent before the reset that the line shows. |
+| `finish` | Save the work now: commit it, or write down its state and the next step. Then stop. Do not start the next task, also when it is small. |
 | `unknown` | No window has a usable reading. Use the fix that the line names. Do not guess a number. |
 
 ## Rules
