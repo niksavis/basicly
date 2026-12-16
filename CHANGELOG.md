@@ -6,6 +6,8 @@ to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+Two changes save time and usage. First, work that stops for a usage window now goes on by itself: the pacing kit tells the agent to save its state and to plan one resume at the reset. `basicly-pace resume --host claude` prints the time, and `--wait` waits until the reset passed. Claude Code uses a job in the open session, Codex runs the command that waits. A closed session is not covered (basicly-ag9h1uo). Second, the rules `Done` and `Work` ask for a record, a branch, a commit and a pull request only when the task asks to deliver. In a trial a small change then cost 33 to 48 percent less; fewer of these runs left a test file, 2 of 8 against 6 of 8 (basicly-4gtwwsw.79597). The session start hook prints nothing in a repository without a tracker record (basicly-t685rkh). After an update, run `basicly-pace init --host claude` (or `codex`) again to get the new hook text.
+
 ## v0.75.0 - 2026-12-16
 
 Delta: v0.74.11..v0.75.0

@@ -71,8 +71,13 @@ def test_the_age_note_names_the_last_fetch_once_it_is_over_thirty_seconds(
     _push(tmp_path, bare, "m1", _carry(_record("acme-a1")))
     reader, _folder = _view(tmp_path, bare)
 
-    assert vault_view.age_note(reader, time.time) == ""
-    note = vault_view.age_note(reader, _later(95))
+    now = time.time()
+    age = vault_view.fetched_age(reader, lambda: now)
+    assert age is not None
+    fetched = now - age
+
+    assert vault_view.age_note(reader, lambda: fetched + 29) == ""
+    note = vault_view.age_note(reader, lambda: fetched + 95)
 
     assert "is 95 s old" in note
     assert vault_view.SYNC_COMMAND in note
