@@ -88,6 +88,23 @@ def test_an_old_weekly_reading_past_the_guard_never_lets_the_advice_be_start(
     assert "advice: unknown: the weekly window has no fresh reading" in machine.show()
 
 
+@pytest.mark.parametrize("age", [65 * 60, 15 * 60, -DAY], ids=["old", "recent", "future"])
+def test_a_hidden_5_hour_window_never_lets_the_advice_be_start(machine: Machine, age: int) -> None:
+    machine.claude(window(94.0, NOW + 2 * HOUR, read=NOW - age), window(20.0, NOW + 3 * DAY))
+
+    assert machine.host("claude")["advice"] is None
+    assert "advice: unknown: the 5-hour window has no fresh reading" in machine.show()
+
+
+def test_a_weekly_reading_from_the_future_never_lets_the_advice_be_start(
+    machine: Machine,
+) -> None:
+    ahead = window(97.0, NOW + 3 * DAY, read=NOW + DAY)
+    machine.claude(window(10.0, NOW + 2 * HOUR), ahead)
+
+    assert machine.host("claude")["advice"] is None
+
+
 def test_an_old_weekly_reading_below_the_guard_does_not_stop_the_advice(machine: Machine) -> None:
     machine.claude(window(10.0, NOW + 2 * HOUR), window(49.0, NOW + 6 * DAY, read=NOW - 2 * HOUR))
 

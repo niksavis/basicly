@@ -122,8 +122,8 @@ def at_least(p: Pace, now: int, settings: Settings) -> str | None:
 
 
 def hidden(p: Pace, settings: Settings) -> bool:
-    running = p.reason == OLD_READING and p.window.resets_at is not None
-    return running and p.long and p.window.used >= settings.weekly_guard
+    running = p.reason in {OLD_READING, CLOCK} and p.window.resets_at is not None
+    return running and (not p.long or p.window.used >= settings.weekly_guard)
 
 
 def decide(paces: list[Pace], now: int, settings: Settings) -> Decision:

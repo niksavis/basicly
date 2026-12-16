@@ -146,8 +146,9 @@ The host gets one advice, the most careful one of the windows that count:
 - When no shorter window has a usable reading, the longer window always counts.
 - **An old reading can make the advice more careful and never less.** When another window has a
   fresh reading, one that is past the age limit and at most one hour old still means `finish` at
-  `wrap_up` or `weekly_stop`, and `hold` for a longer window at `weekly_guard`. After one hour,
-  a longer window that was at `weekly_guard` turns `start` into `unknown` until its reset.
+  `wrap_up` or `weekly_stop`, and `hold` for a longer window at `weekly_guard`.
+- **`start` needs a fresh reading of each window that counts.** Without one, `start` becomes
+  `unknown` until the next reading or the reset of that window.
 
 ## Settings
 
