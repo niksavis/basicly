@@ -178,6 +178,24 @@ def test_a_folder_without_a_tracker_names_the_bootstrap(tmp_path: Path, capsys) 
     assert _start(tmp_path, capsys) == [GS.NO_TRACKER]
 
 
+def test_a_ledger_without_a_record_prints_nothing_after_a_read(tmp_path: Path, capsys) -> None:
+    ledger = tmp_path / ".basicly" / "ledger"
+    ledger.mkdir(parents=True)
+    (ledger / "events-0001.jsonl").touch()
+    listed = subprocess.run(
+        [sys.executable, str(GS.KIT_DIR / "cli.py"), "list", str(ledger)],
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    assert listed.returncode == 0, listed.stderr
+    assert (ledger / "snapshot.jsonl").is_file()
+
+    assert GS.start({"cwd": str(tmp_path)}, Spawned(), lambda: 1000.0) == 0
+
+    assert capsys.readouterr().out == ""
+
+
 def test_the_view_key_name_is_the_kit_one() -> None:
     assert GS.VIEW_KEY == GS.kit("vault_pending").KEY_NAME
 
@@ -266,6 +284,19 @@ def test_with_no_engine_the_printed_claim_command_claims_the_task(tmp_path: Path
     assert words[:2] == ["python3", ".basicly/core/kit/tracker/cli.py"]
     assert json.loads(run(sys.executable, *words[1:]))["record"] == record
     assert f"commit subject: type(scope): subject ({record})" in shown
+
+    run(
+        sys.executable,
+        ".basicly/core/kit/tracker/cli.py",
+        "update",
+        ".basicly/ledger",
+        record,
+        "--status",
+        "deferred",
+    )
+    assert run(sys.executable, ".basicly/core/hooks/guard.py", "claude", "start").startswith(
+        "ready: 0 records; "
+    )
 
 
 def test_a_config_without_a_vault_names_the_missing_setting(
