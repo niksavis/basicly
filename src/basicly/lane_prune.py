@@ -17,6 +17,9 @@ CLEANUP_COMMAND = "basicly worktree cleanup"
 FAILURES = (SystemExit, OSError, ValueError, RuntimeError, subprocess.SubprocessError)
 SUBJECT_IDS = re.compile(r"\(([^()]*)\)\s*$")
 OWN_COMMITS = 200
+FAULT = re.compile(
+    r": (?:tracker not read|cleanup refused|could not remove it|the registry is not)"
+)
 
 type Cleanup = Callable[..., None]
 type Records = Callable[[Path], tuple[dict[str, str], tuple[tuple[str, str], ...]]]
@@ -242,7 +245,16 @@ def pull_main(main: Path) -> str:
 
 def session_start(main: Path, environ: Mapping[str, str]) -> list[str]:
     pulled = pull_main(main)
-    return [line for line in (pulled, *prune(main, environ)) if line]
+    return [line for line in (pulled, *counted(prune(main, environ))) if line]
+
+
+def counted(lines: list[str]) -> list[str]:
+    kept = [line for line in lines if ": kept " in line and not FAULT.search(line)]
+    shown = [line for line in lines if line not in kept]
+    if kept:
+        items = "item" if len(kept) == 1 else "items"
+        shown.append(f"{PREFIX}: kept {len(kept)} {items}; `{COMMAND}` names each with its reason")
+    return shown
 
 
 def add_parser(worktree_sub: argparse._SubParsersAction) -> None:

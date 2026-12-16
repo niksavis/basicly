@@ -1,0 +1,1 @@
+- `basicly session start` prints one count for the items that its cleanup keeps and no longer one line for each. It still prints each failed step and each removal. It also loads the tracker kit once, not once for each record, so it starts several times faster in a large ledger. (basicly-p2eti4a.23527)

@@ -51,6 +51,33 @@ def test_a_landed_lane_with_one_more_unpushed_commit_is_kept(tmp_path: Path) -> 
     assert lines == ["lane cleanup: kept y3-more: not merged into origin/main"]
 
 
+def test_session_start_prints_one_count_for_everything_it_keeps(tmp_path: Path) -> None:
+    repo = make_repo(tmp_path)
+    for name in ("y5-one", "y5-two", "y5-three"):
+        repo.lane(name, commits=0)
+
+    lines = lane_prune.session_start(repo.main, ENV)
+
+    assert lines == [
+        "lane cleanup: kept 3 items; `basicly worktree prune-merged` names each with its reason"
+    ]
+
+
+def test_session_start_still_prints_each_failed_step_and_each_removal() -> None:
+    told = [
+        "lane cleanup: kept a: cleanup refused: in use",
+        "lane cleanup: kept b: tracker not read: no vault",
+        "registry cleanup: kept c: could not remove it: in use",
+        "registry cleanup: kept every entry: the registry is not readable: denied",
+        "lane cleanup: removed d (merged, clean, no record found)",
+    ]
+
+    assert lane_prune.counted([*told, "lane cleanup: kept e: no commits of its own yet"]) == [
+        *told,
+        "lane cleanup: kept 1 item; `basicly worktree prune-merged` names each with its reason",
+    ]
+
+
 def test_a_run_inside_a_lane_changes_nothing(tmp_path: Path) -> None:
     repo = make_repo(tmp_path)
     path = repo.lane("y4-here")
