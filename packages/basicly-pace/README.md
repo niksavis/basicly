@@ -13,11 +13,21 @@ codex
 
 The numbers in this example are invented. `--json` prints the schema `basicly.pace.v1`.
 
-Codex needs no setup. For Claude Code, the status line must call
-`basicly-pace record --host claude`. The kit README shows how to keep your own status line.
+**Set up your agent once:**
+
+```sh
+uv tool install 'git+https://github.com/niksavis/basicly#subdirectory=packages/basicly-pace'
+basicly-pace init --host claude    # or --host codex
+```
+
+`init --host` shows each change before it writes. It adds a hook that tells the agent about a new
+advice, keeps your own status line, and adds the `usage-pace` skill.
+`basicly-pace uninstall --host claude` takes exactly that away. Codex asks you to trust the hook
+first: run `/hooks` there.
+
 A window without a usable reading is `unknown`, with the reason and the fix.
 
-`init` copies the kit into `.basicly/kit/pace` and writes the `usage-pace` skill, so an agent
+`init` without `--host` copies the kit into `.basicly/kit/pace` and writes the `usage-pace` skill, so an agent
 asks before it starts more work.
 
 Full reference, including the rule for the advice and the sources of each host:

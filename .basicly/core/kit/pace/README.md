@@ -26,18 +26,60 @@ The numbers in this example are invented.
 | `pace_plan.py` | the burn, the projection and the advice |
 | `pace_text.py` | the text and the JSON output |
 | `pace_hook.py` | one line for the agent when the advice changes |
+| `pace_setup.py` | `init`, `uninstall` and `status` for a host |
+| `pace_hosts.py` | the entries in the settings file of each host |
+| `pace_json.py` | reads and writes a JSON file in its own style |
 | `pace_settings.py` | the thresholds and the age limits |
 | `pace_config.py` | finds and reads the settings file |
 | `GUIDANCE.md` | the kit skill `usage-pace`, which `init` writes into each agent skill root |
 | `INSTRUCTION.md` | the always-on block that `--with-instructions` writes |
 
-## Install
+## Install for a host
+
+**One command sets up Claude Code or Codex for this user, in every repository:**
+
+```sh
+uv tool install 'git+https://github.com/niksavis/basicly#subdirectory=packages/basicly-pace'
+basicly-pace init --host claude
+basicly-pace init --host codex
+```
+
+`init --host` first shows each change and then asks. Without a terminal it writes nothing, until
+you add `--yes`. It writes these things:
+
+| What | Claude Code | Codex |
+| --- | --- | --- |
+| The hook at `UserPromptSubmit` and `PostToolUse` | `~/.claude/settings.json` | `~/.codex/hooks.json` |
+| The status line that records the usage | `~/.claude/settings.json` | not necessary |
+| The skill `usage-pace` | `~/.claude/skills` | `~/.agents/skills` |
+| The kit and a note of what it wrote | `~/.local/share/basicly/pace` | the same folder |
+
+`CLAUDE_CONFIG_DIR`, `CODEX_HOME` and `XDG_DATA_HOME` move these places.
+
+- **Your status line stays.** The new command gives your command the same input and prints only its
+  output. Without a status line, you get a short one: `pace: start | 5-hour 40% | weekly 23%`.
+- **Each other key of the settings file stays.** A file that is not valid JSON, has a key twice, or
+  is not writable is refused and not changed. A linked file stays a link.
+- **Codex skips a new hook until you trust it.** Start `codex`, run `/hooks` and trust both.
+- **A status line in the settings of a project replaces yours there.** Claude Code then records
+  nothing in that project.
+
+`uninstall --host claude` removes exactly that. The settings file is then byte for byte the same as
+before. When somebody changed the file after `init`, that change stays, and only the layout of the
+file can differ. When a command that you changed or added still calls the kit, `uninstall` changes
+nothing and says so. The usage readings stay, and the output names their folder. Run `init --host` again after an update of the command.
+`status --host claude` tells if it is current.
+
+On Windows the status line needs Git Bash, as Claude Code does for a shell command. The Windows
+commands are not tested on a real Windows host.
+
+## Install into a repository
 
 ```sh
 uvx --from git+https://github.com/niksavis/basicly#subdirectory=packages/basicly-pace basicly-pace init
 ```
 
-`init` copies the kit into `.basicly/kit/pace` and writes the skill into
+`init` without `--host` copies the kit into `.basicly/kit/pace` and writes the skill into
 `.claude/skills/pace/` and `.agents/skills/pace/`. `update`, `status` and `uninstall` work as
 in the other kits. Without `init`, `basicly-pace` runs from `uvx` with the same commands.
 
@@ -49,8 +91,11 @@ in the other kits. Without `init`, `basicly-pace` runs from `uvx` with the same 
 | `show --host claude` | Prints only this host. `codex` is the other value |
 | `show --json` | Prints the schema `basicly.pace.v1` |
 | `hook --host claude` | Reads the hook JSON of the host on stdin and prints one line for the agent when the advice changes. `codex` is the other value |
+| `init --host claude` | Shows what it writes for this user, then writes it. `--yes` writes without a question. Exit 3 when nothing was written. `codex` is the other value |
+| `uninstall --host claude` | Removes exactly what `init --host` wrote |
+| `status --host claude` | Exit 0 when the host is installed and current, else 1 |
 | `settings` | Prints each setting in use and the path of the settings file, as TOML |
-| `record --host claude` | Reads the status line JSON of Claude Code on stdin, saves the numbers and prints nothing. Exit 1 and one line on stderr when stdin is not JSON or the folder is not writable |
+| `record --host claude` | Reads the status line JSON of Claude Code on stdin, saves the numbers and prints nothing. `--line` then prints one short status line. Exit 1 and one line on stderr when stdin is not JSON or the folder is not writable |
 
 `show` writes nothing.
 
@@ -106,9 +151,11 @@ after an answer, so a lower Codex percent counts 10 minutes after the last highe
 
 ## Record from Claude Code
 
-When `orch-statusline-tap` or another writer of the same format already records the numbers,
-there is nothing to do. Else call `record` from your status line. This script keeps an existing
-status line: it gives the same input to both commands and prints only the output of yours.
+`init --host claude` does this step, see "Install for a host". When `orch-statusline-tap` or
+another writer of the same format already records the numbers, the second writer does no harm.
+
+To do it by hand, call `record` from your status line. This script keeps an existing status line:
+it gives the same input to both commands and prints only the output of yours.
 
 ```sh
 #!/bin/sh
@@ -116,18 +163,6 @@ input=$(cat)
 printf '%s' "$input" | basicly-pace record --host claude 2>/dev/null
 printf '%s' "$input" | bash "$HOME/.claude/statusline.sh"
 ```
-
-1. Install the command, so that the status line does not wait for `uvx`:
-   `uv tool install 'git+https://github.com/niksavis/basicly#subdirectory=packages/basicly-pace'`.
-2. Save the script, for example as `~/.claude/statusline-pace.sh`. Put your own status line
-   command in the last line.
-3. Set it in `~/.claude/settings.json`:
-
-   ```json
-   "statusLine": { "type": "command", "command": "sh ~/.claude/statusline-pace.sh" }
-   ```
-
-4. Send one message in Claude Code and run `basicly-pace`.
 
 `record` took 37 to 54 ms in 20 runs of `cli.py` with a small input (measured 2026-12-16 on WSL).
 Claude Code sends `rate_limits` only after the first answer of

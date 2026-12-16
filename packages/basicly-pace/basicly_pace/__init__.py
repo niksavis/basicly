@@ -36,6 +36,11 @@ KIT = installer.Kit(
 )
 
 
+HOST_VERBS = ("init", "uninstall", "status")
+
+
 def main(argv=None) -> int:
     args = list(sys.argv[1:] if argv is None else argv)
+    if args[:1] and args[0] in HOST_VERBS and any(a.split("=")[0] == "--host" for a in args):
+        return installer.load_kit_module(KIT.directory, KIT.cli_file, KIT.module).main(args)
     return installer.run(KIT, args or ["show"])

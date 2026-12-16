@@ -250,3 +250,35 @@ def test_the_bare_pace_command_shows_the_pace_and_not_the_installer_help(
         ["claude", " unknown"],
         ["codex", " unknown"],
     ]
+
+
+@pytest.mark.skipif(sys.platform == "win32", reason="the commands need a POSIX shell")
+def test_the_pace_package_sets_up_a_host_that_works_without_the_package(
+    consumer: Path, tmp_path: Path
+) -> None:
+    wheel = _wheel("pace", tmp_path / "dist")
+    home = tmp_path / "home"
+    (home / ".claude").mkdir(parents=True)
+    cache = subprocess.run(  # nosec B603 B607
+        ["uv", "cache", "dir"], capture_output=True, text=True, check=True
+    ).stdout.strip()
+    env = {"PATH": os.environ["PATH"], "HOME": str(home), "UV_CACHE_DIR": cache}
+
+    def run(*args: str) -> subprocess.CompletedProcess[str]:
+        return subprocess.run(  # nosec B603 B607
+            ["uvx", "--python", sys.executable, "--from", str(wheel), "basicly-pace", *args],
+            cwd=consumer,
+            capture_output=True,
+            text=True,
+            check=False,
+            env=env,
+        )
+
+    assert run("init", "--host", "claude").returncode == 3
+    done = run("init", "--host", "claude", "--yes")
+    assert done.returncode == 0, done.stderr
+    written = (home / ".claude" / "settings.json").read_text(encoding="utf-8")
+    assert str(home) in written and cache not in written
+    assert run("status", "--host=claude").returncode == 0
+    assert run("uninstall", "--host", "claude", "--yes").returncode == 0
+    assert list((home / ".claude").iterdir()) == []
