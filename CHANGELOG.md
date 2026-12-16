@@ -6,6 +6,8 @@ to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+This release adds the pacing kit `basicly-pace`, which works with and without basicly. It shows how fast each usage window of Claude Code and Codex fills, and gives one advice: `start`, `hold` or `finish` (basicly-wcn7duo). `basicly-pace init --host claude` (or `codex`) sets it up for one user: it shows each change first, keeps your own status line, and adds a hook that tells the agent about a new advice (basicly-txzjet8, basicly-abbxjdr). `uninstall --host` leaves the settings file byte for byte as it was. Your own limits go into one file (basicly-20gxdmo). To get it without basicly, run `uv tool install 'git+https://github.com/niksavis/basicly@v0.75.0#subdirectory=packages/basicly-pace'`. `basicly install` puts the kit into `.basicly/core/kit/pace`; there the command is `python3 .basicly/core/kit/pace/cli.py init --host claude`. The Windows commands are not tested on a real Windows host. For maintainers, `basicly release` now makes the tag only when a consumer proof passed on the same files (basicly-ezukks5).
+
 ## v0.74.11 - 2026-12-16
 
 Delta: v0.74.10..v0.74.11
