@@ -1,6 +1,6 @@
 ---
 name: usage-pace
-description: Read the pace of each usage window and one advice - start, hold or finish - before the limit stops the work. Use when you decide whether to start another task or agent, before a long task, when the user asks how much usage is left, or when a limit may stop the work before it is saved.
+description: Read the pace of each usage window and one advice - start, hold or finish - before the limit stops the work. Use before another task or agent starts, before a long task, when the user asks how much usage is left, or when a limit may stop the work before it is saved.
 ---
 
 # Usage pace
