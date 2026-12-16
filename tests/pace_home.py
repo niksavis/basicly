@@ -57,9 +57,11 @@ class Home:
                 found[name] = path.read_bytes() if path.is_file() else "folder"
         return found
 
-    def shell(self, command: str, stdin: bytes) -> subprocess.CompletedProcess[bytes]:
+    def shell(
+        self, command: str, stdin: bytes, shell: str = "sh"
+    ) -> subprocess.CompletedProcess[bytes]:
         return subprocess.run(  # nosec B603 B607
-            ["sh", "-c", command],
+            [shell, "-c", command],
             input=stdin,
             capture_output=True,
             env=self.env,

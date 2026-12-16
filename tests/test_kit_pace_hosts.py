@@ -73,7 +73,13 @@ def test_the_hook_command_runs_and_never_blocks_when_the_kit_is_gone(home: Home)
 
 @pytest.mark.parametrize("own", [None, "bash ~/line.sh"])
 @pytest.mark.parametrize("edit", ["~/bar.sh; {}", "{} | tr a-z A-Z"])
-def test_an_edited_status_line_is_never_lost(claude: Home, own: str | None, edit: str) -> None:
+@pytest.mark.parametrize("both", [False, True])
+def test_an_edited_status_line_is_never_lost(
+    claude: Home, own: str | None, edit: str, both: bool
+) -> None:
+    if both:
+        (claude.root / ".codex").mkdir()
+        claude.run("init", "--host", "codex", "--yes")
     claude.put({} if own is None else {"statusLine": {"type": "command", "command": own}})
     claude.verb("init", "--yes")
     value = claude.value()
@@ -132,17 +138,19 @@ def test_a_home_with_a_quote_works_and_comes_back(tmp_path: Path, host: str, nam
         "cat; exit 4",
         "echo '| ('",
         "echo $((1+1)",
+        "[[ 1 == 1 ]] && echo yes",
     ],
 )
 @pytest.mark.parametrize("stdin", [b'{"a": 1}', b'{"a": 1}\n'])
+@pytest.mark.parametrize("shell", ["sh", "bash"])
 def test_any_status_line_command_gives_the_same_result(
-    claude: Home, command: str, stdin: bytes
+    claude: Home, command: str, stdin: bytes, shell: str
 ) -> None:
     claude.put({"statusLine": {"type": "command", "command": command}})
-    before = claude.shell(command, stdin)
+    before = claude.shell(command, stdin, shell)
 
     claude.verb("init", "--yes")
-    after = claude.shell(claude.value()["statusLine"]["command"], stdin)
+    after = claude.shell(claude.value()["statusLine"]["command"], stdin, shell)
 
     assert (after.returncode, after.stdout) == (before.returncode, before.stdout)
 

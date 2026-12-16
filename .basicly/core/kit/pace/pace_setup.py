@@ -107,17 +107,30 @@ def _missing(*targets: Path) -> list[str]:
     return found
 
 
-def _note(where: Place) -> Value:
-    data = _bytes(where.note)
+def _known(note: object) -> bool:
+    if not isinstance(note, dict):
+        return False
+    line = note.get("line")
+    lists = [note.get(k) for k in ("hooks", "empty", "written", "folders")]
+    lists.append(line.get("commands", []) if isinstance(line, dict) else None)
+    return all(isinstance(x, list) for x in lists)
+
+
+def _read(target: Path) -> Value:
+    data = _bytes(target)
     if data is None:
         return {}
     try:
         found = json.loads(data)
-    except ValueError:
+    except ValueError, RecursionError:
         found = None
-    if not isinstance(found, dict):
-        raise SetupError(f"{where.note} is damaged; move it aside and run this command again")
+    if not isinstance(found, dict) or not _known(found):
+        raise SetupError(f"{target} is damaged; move it aside and run this command again")
     return found
+
+
+def _note(where: Place) -> Value:
+    return _read(where.note)
 
 
 def _digest(data: bytes) -> str:
@@ -228,14 +241,15 @@ def init(job: Job, environ: Mapping[str, str]) -> int:
     folders = [str(x) for x in old.get("folders", [])]
     folders += [x for x in _missing(where.data, where.kit, skill.parent) if x not in folders]
     first = "created" not in note
-    untouched = first or note.get("written") == _digest(before or b"")
+    was = _digest(before or b"")
+    untouched = first or was in note.get("written", [])
     saved = base64.b64encode(before or b"").decode() if first and not exact else None
     note = {
         "created": before is None,
         "empty": hosts.empties(value),
         **note,
         "original": (saved if first else note.get("original")) if untouched else None,
-        "written": _digest(after),
+        "written": [_digest(after), *([was] if untouched else [])],
         "folders": folders,
         "skill": str(skill),
     }
@@ -253,7 +267,7 @@ def init(job: Job, environ: Mapping[str, str]) -> int:
 
 
 def _restored(note: Value, before: bytes, value: Value, fresh: Value) -> bytes | None:
-    if note.get("written") == _digest(before) and isinstance(note.get("original"), str):
+    if _digest(before) in note["written"] and isinstance(note.get("original"), str):
         return base64.b64decode(note["original"])
     if note.get("created") and not fresh:
         return None
@@ -278,7 +292,7 @@ def _prune(folders: list[str]) -> list[str]:
 
 
 def _hand_over(other: Path, folders: list[str]) -> None:
-    note = json.loads(other.read_bytes())
+    note = _read(other)
     note["folders"] = [*folders, *(x for x in note.get("folders", []) if x not in folders)]
     _put(other, json.dumps(note, indent=2).encode(), 0o600)
 
@@ -307,8 +321,13 @@ def uninstall(job: Job, state: Path) -> int:
     note, before = _note(where), _bytes(where.settings)
     value = _value(where.settings, before)
     skill, others = _skill(where), _others(where)
-    shared = any(json.loads(p.read_bytes()).get("skill") == str(skill) for p in others)
+    shared = any(_read(p).get("skill") == str(skill) for p in others)
     has_skill = bool(note) and _bytes(skill) is not None and _free(skill) and not shared
+    if not note and hosts.mentions(value, where):
+        raise SetupError(
+            f"{where.settings} still calls {where.cli}, and the note of init is gone; "
+            f"run 'basicly-pace init --host {where.host}' and then this command again"
+        )
     if not note:
         out.write(f"{where.host}: not installed; nothing to remove\n")
         return 0
@@ -316,7 +335,7 @@ def uninstall(job: Job, state: Path) -> int:
         fresh, shown = hosts.strip(value, note)
     except ValueError as error:
         raise SetupError(f"{where.settings}: {error}; nothing was changed") from None
-    if not others and hosts.mentions(fresh, where):
+    if hosts.mentions(fresh, where):
         raise SetupError(
             f"a command that you changed or added in {where.settings} still calls {where.cli}; "
             "take that call out and run this again; nothing was changed"

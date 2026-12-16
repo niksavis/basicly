@@ -93,15 +93,14 @@ def handler(where: Place, python: str, platform: str = sys.platform) -> Value:
     return {**run, "command": f'{start} -c "{GUARDED}" {cli} hook --host {where.host}'}
 
 
-def wrap(original: str | None, where: Place, python: str, platform: str = sys.platform) -> str:
+def wrap(original: str | None, where: Place, python: str) -> str:
     save = f"{shlex.quote(python)} {shlex.quote(where.cli)} {RECORD}"
     if original is None:
         return f"{save} --line"
-    shell = "bash" if platform == "win32" else "sh"
     given = "printf '%s' \"$pace_in\""
     return (
         "pace_in=$(cat; printf x); pace_in=${pace_in%x}; "
-        f"{given} | {save} >/dev/null 2>&1; {given} | {shell} -c {shlex.quote(original)}"
+        f"{given} | {save} >/dev/null 2>&1; {given} | eval {shlex.quote(original)}"
     )
 
 
@@ -163,11 +162,11 @@ def command_of(value: object) -> str | None:
 def add_line(value: Value, where: Place, python: str, line: Value) -> tuple[Value, list[str]]:
     found = value.get(STATUS_LINE)
     before = command_of(found)
-    ours = bool(line) and before == line["command"]
+    ours = bool(line) and before in line["commands"]
     if not ours and before is not None and calls(before, where):
         return line, []
     if not ours:
-        line = {"had": STATUS_LINE in value, "before": copy.deepcopy(found)}
+        line = {"had": STATUS_LINE in value, "before": copy.deepcopy(found), "commands": []}
     command = wrap(command_of(line["before"]), where, python)
     if command == before:
         return line, []
@@ -177,7 +176,7 @@ def add_line(value: Value, where: Place, python: str, line: Value) -> tuple[Valu
         f"  from: {before if before is not None else '(no status line)'}",
         f"  to:   {command}",
     ]
-    return {**line, "command": command}, shown
+    return {**line, "commands": [command, *(c for c in line["commands"] if c != command)]}, shown
 
 
 def add_hooks(value: Value, where: Place, python: str, old: list[Value]) -> list[str]:
@@ -204,14 +203,14 @@ def empties(value: Value) -> list[str]:
 
 def installed(value: Value, note: Value) -> bool:
     line, found = note.get("line") or {}, value.get(STATUS_LINE)
-    mine = isinstance(found, dict) and bool(line) and found.get("command") == line["command"]
+    mine = isinstance(found, dict) and bool(line) and found.get("command") in line["commands"]
     return mine or any(has_hook(value, event, note.get("hooks", [])) for event in EVENTS)
 
 
 def strip(value: Value, note: Value) -> tuple[Value, list[str]]:
     fresh, shown = copy.deepcopy(value), []
     line, found = note.get("line") or {}, fresh.get(STATUS_LINE)
-    if line and isinstance(found, dict) and found.get("command") == line["command"]:
+    if line and isinstance(found, dict) and found.get("command") in line["commands"]:
         original = command_of(line["before"])
         shown.append(f"{STATUS_LINE}.command")
         shown.append(f"  from: {found['command']}")
