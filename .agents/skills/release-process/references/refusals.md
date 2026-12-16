@@ -45,6 +45,10 @@ When `.github/workflows/consumer-proof.yml` exists, a nightly job proves main in
 
 A failed run opens one issue with the label `consumer-proof`, and the next green run closes it. `basicly release` refuses while that issue is open, and when gh cannot read the issues. To prove main now, run `gh workflow run consumer-proof.yml` and wait for it to pass.
 
+The tag step also refuses while no green run of that workflow tested the files of HEAD, or while gh cannot read the runs. It compares the git tree of the tested commit with the tree of HEAD. A proof of the commit before the release commit does not count, because the version changed after it. The refusal names the command that starts the run, also for the case that main moved after the merge. Wait for the green run, then run the release command again.
+
+The proof does not need the published release. A consumer command that fetches the pinned wheel from the release page gets the wheel under proof, because the proof sets `UV_OVERRIDE`.
+
 ## Record checks
 
 When `basicly.toml` declares a `local_only` check, the cut refuses until `uv run basicly release-checks` passed on the exact HEAD. The run records its result for HEAD only on a clean tree. A new commit needs a new run. The refusal names the command.
