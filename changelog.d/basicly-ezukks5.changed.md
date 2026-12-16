@@ -1,0 +1,1 @@
+- `basicly release` refuses to tag a merged release while no green `consumer-proof.yml` run tested the same files as HEAD, or while gh cannot read the runs. A repository without that workflow sees no change. (basicly-ezukks5)

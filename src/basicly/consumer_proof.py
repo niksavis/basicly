@@ -285,6 +285,12 @@ def build_wheel(repo_root: Path, out: Path, run: Run, env: dict[str, str]) -> Pa
     return wheels[0]
 
 
+def own_wheel(wheel: Path, target: Path) -> Path:
+    package = wheel.name.split("-")[0]
+    target.write_text(f"{package} @ {wheel.resolve().as_uri()}\n", encoding="utf-8")
+    return target
+
+
 def cpu_sets(environ: dict[str, str]) -> list[str]:
     value = environ.get(CPUS_ENV, "")
     sets = [part.strip() for part in value.split(",") if part.strip()]
@@ -332,6 +338,7 @@ def run_proof(
     folder = scope.work or Path(tempfile.mkdtemp(prefix="basicly-consumer-proof-"))
     env = {**environ, **CI_ENV}
     wheel = build_wheel(repo_root, folder / "dist", run, env)
+    env["UV_OVERRIDE"] = str(own_wheel(wheel, folder / "override.txt"))
     sets = cpu_sets(environ)
     jobs = [
         (
