@@ -111,6 +111,38 @@ def test_an_old_weekly_reading_below_the_guard_does_not_stop_the_advice(machine:
     assert machine.host("claude")["advice"] == "start"
 
 
+def _burning(used: float, per_hour: float, left_s: int) -> dict[str, object]:
+    marks = [(NOW - 3000, used - per_hour * 3000 / HOUR), (NOW, used)]
+    return window(used, NOW + left_s, *marks)
+
+
+@pytest.mark.parametrize(
+    ("used", "per_hour", "left_s", "advice"),
+    [
+        (84.0, 16.0, 62 * 60, "hold"),
+        (40.0, 21.0, 3 * HOUR, "hold"),
+        (90.0, 60.0, 40 * 60, "finish"),
+        (90.0, 60.0, 9 * 60, "hold"),
+        (84.0, 60.0, 40 * 60, "hold"),
+        (95.0, 1.0, 40 * 60, "finish"),
+        (40.0, 5.0, 3 * HOUR, "start"),
+    ],
+)
+def test_finish_needs_the_used_percent_or_a_limit_that_is_minutes_away(
+    machine: Machine, used: float, per_hour: float, left_s: int, advice: str
+) -> None:
+    machine.claude(_burning(used, per_hour, left_s))
+
+    assert machine.host("claude")["advice"] == advice
+
+
+def test_the_time_to_save_the_work_is_a_setting(machine: Machine) -> None:
+    machine.claude(_burning(80.0, 60.0, 40 * 60))
+
+    assert machine.host("claude", settings=Settings(save_s=1300))["advice"] == "finish"
+    assert machine.host("claude", settings=Settings(save_s=1100))["advice"] == "hold"
+
+
 def test_the_burn_counts_the_rise_that_began_just_before_the_hour(machine: Machine) -> None:
     marks = [(NOW - 61 * 60, 10.0), (NOW - 20 * 60, 50.0), (NOW, 51.0)]
     machine.claude(window(51.0, NOW + 2 * HOUR, *marks))
@@ -118,7 +150,7 @@ def test_the_burn_counts_the_rise_that_began_just_before_the_hour(machine: Machi
     (found,) = machine.host("claude")["windows"]
 
     assert found["burn_percent_per_hour"] == pytest.approx(40.0, abs=0.1)
-    assert found["advice"] == "finish"
+    assert found["advice"] == "hold"
 
 
 @pytest.mark.parametrize("resets", [NOW * 1000, NOW + 30 * DAY])
@@ -151,7 +183,8 @@ def test_the_weekly_window_says_finish_only_from_its_own_stop(machine: Machine) 
     [
         (30.0, 35.0, "start"),
         (40.0, 50.0, "hold"),
-        (40.0, 70.0, "finish"),
+        (40.0, 70.0, "hold"),
+        (60.0, 90.0, "finish"),
         (95.0, 95.0, "finish"),
     ],
 )

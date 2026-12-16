@@ -125,15 +125,17 @@ unknown while the window is younger than a tenth of its length, or a seventh for
 used percent plus the burn times the hours to the reset.
 
 **The average of a weekly window counts nights and breaks.** Early in the week it can be too high
-or too low. For this reason a weekly projection can say `hold` but never `finish`.
+or too low. For this reason a longer window says `finish` only from its used percent.
 
 ## The rule for the advice
 
 For each window:
 
 1. `finish` when the used percent is at or above `wrap_up`, or `weekly_stop` for a long window.
-   A window of at most one day also says `finish` when the projection reaches `target`.
-2. Else `hold` when the projection is at or above `hold`.
+   A window of at most one day also says `finish` when it reaches `target` before its reset and
+   within `save_s` at the current burn.
+2. Else `hold` when the projection is at or above `hold`, also when it is over `target`. The work
+   that runs can use the rest of the window.
 3. Else `start`.
 
 When the projection is unknown, the used percent alone takes its place and the line says so.
@@ -161,6 +163,7 @@ The host gets one advice, the most careful one of the windows that count:
 | `wrap_up` | 95 | the used percent of a window of at most one day that means `finish` |
 | `weekly_guard` | 50 | the used percent from which a longer window counts |
 | `weekly_stop` | 95 | the used percent of a longer window that means `finish` |
+| `save_s` | 900 | the seconds that an agent needs to save its work before the limit. 15 minutes are an assumption, not a measurement |
 | `max_age_s` | 600 | the age in seconds after which a reading of Claude Code is unknown |
 | `codex_max_age_s` | 21600 | the same for Codex |
 

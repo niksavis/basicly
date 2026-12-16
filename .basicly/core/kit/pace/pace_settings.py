@@ -4,7 +4,7 @@ import math
 from dataclasses import dataclass
 
 PERCENTS = ("target", "hold", "wrap_up", "weekly_guard", "weekly_stop")
-AGES = ("max_age_s", "codex_max_age_s")
+AGES = ("save_s", "max_age_s", "codex_max_age_s")
 AGE_LIMIT_S = 7 * 24 * 3600
 
 
@@ -15,6 +15,7 @@ class Settings:
     wrap_up: float = 95.0
     weekly_guard: float = 50.0
     weekly_stop: float = 95.0
+    save_s: int = 900
     max_age_s: int = 600
     codex_max_age_s: int = 6 * 3600
 
