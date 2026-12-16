@@ -64,7 +64,7 @@ flag `init` says the block is available and where to read it.
 | `comments` | 12 | `.claude/skills/comments`, `.agents/skills/comments` | none |
 | `tracker` | 24 | `.claude/skills/tracker`, `.agents/skills/tracker` | `.gitattributes` gains `events-*.jsonl` and `pending-*.jsonl`, each `-text merge=union`; `.gitignore` gains the snapshot, checkpoint and vendored-cache paths; an optional read-only `post-merge` reminder reports pending shards |
 | `tier` | 7 | `.claude/skills/tier`, `.agents/skills/tier` | a `PreToolUse`/`Agent` hook in `.claude/settings.json`, pointing at the vendored hook |
-| `pace` | 12 | `.claude/skills/pace`, `.agents/skills/pace` | none |
+| `pace` | 15 | `.claude/skills/pace`, `.agents/skills/pace` | none; `init --host` sets up one user, see below |
 
 [measured 2026-09-16, `pace` 2026-12-16, by installing each kit from its own built wheel into a
 fresh `git init` directory]
@@ -233,6 +233,9 @@ network and reads no credential file.
 | `basicly-pace show --host {claude,codex}` | Print only this host |
 | `basicly-pace show --json` | Print the schema `basicly.pace.v1` |
 | `basicly-pace hook --host claude` | Read the hook JSON of the host on stdin and print one line for the agent when the advice changes. `codex` is the other value |
+| `basicly-pace init --host claude` | Show what this user needs for the host, then write it: the hook, the status line around the own one, the skill and the kit. `--yes` writes without a question. Exit 3 when nothing was written. `codex` is the other value |
+| `basicly-pace uninstall --host claude` | Remove exactly that. The settings file is then the same byte for byte |
+| `basicly-pace status --host claude` | Exit 0 when the host is installed and current |
 | `basicly-pace settings` | Print each setting in use and the path of the settings file. A wrong file ends with exit 2 and names the key |
 | `basicly-pace record --host claude` | Read the status line JSON of Claude Code on stdin, save the numbers and print nothing |
 

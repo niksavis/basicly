@@ -1,0 +1,1 @@
+- `basicly-pace init --host claude` (or `codex`) sets up the pacing kit for one user: the hook, the recording status line around your own, and the skill. It shows each change first. `uninstall --host` leaves the settings file byte for byte as it was. (basicly-abbxjdr)

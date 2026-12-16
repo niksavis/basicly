@@ -124,6 +124,11 @@ def text(hosts: list[Host], now: int) -> str:
     return "\n".join(lines) + "\n"
 
 
+def short(host: Host) -> str:
+    known = [f"{label(p.window.minutes)} {p.used:.0f}%" for p in host.paces if p.used is not None]
+    return " | ".join([f"pace: {host.decision.advice or UNKNOWN}", *known[:WINDOW_LINES]])
+
+
 def _rounded(value: float | None) -> float | None:
     return None if value is None else round(value, 2)
 

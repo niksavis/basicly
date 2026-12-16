@@ -14,7 +14,9 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import pace_codex
 import pace_config
 import pace_hook
+import pace_hosts
 import pace_plan
+import pace_setup
 import pace_state
 import pace_text
 from pace_windows import by_length
@@ -26,8 +28,15 @@ HOSTS = ("claude", "codex")
 NO_CLAUDE = "no usage reading of Claude Code on this machine"
 NO_CODEX = "no Codex session file of the last days on this machine"
 NO_LIMITS = "the newest Codex session files hold no usage numbers"
-FIX_CLAUDE = "add 'record --host claude' to the status line (kit README, 'Record from Claude Code')"
+FIX_CLAUDE = "run 'basicly-pace init --host claude', then send one message in Claude Code"
 FIX_CODEX = "run one Codex turn, or set CODEX_HOME"
+
+
+SETUP = {
+    "init": "show what this user needs for the host, then write it",
+    "uninstall": "remove exactly what init wrote for the host",
+    "status": "say if the host is installed and current",
+}
 
 
 def parse(argv: list[str]) -> argparse.Namespace:
@@ -44,6 +53,12 @@ def parse(argv: list[str]) -> argparse.Namespace:
     hooked.add_argument("--host", choices=HOSTS, required=True)
     saved = verbs.add_parser("record", help="save the status line JSON on stdin; print nothing")
     saved.add_argument("--host", choices=("claude",), required=True)
+    saved.add_argument("--line", action="store_true", help="then print one short status line")
+    for name, text in SETUP.items():
+        verb = verbs.add_parser(name, help=text)
+        verb.add_argument("--host", choices=HOSTS, required=True)
+        if name != "status":
+            verb.add_argument("--yes", action="store_true", help="write without a question")
     bare = not argv or (argv[0].startswith("-") and argv[0] not in {"-h", "--help"})
     return parser.parse_args(["show", *argv] if bare else argv)
 
@@ -108,11 +123,41 @@ def hook(name: str, environ: Mapping[str, str], out: TextIO, err: TextIO) -> int
     return 0
 
 
+def short(environ: Mapping[str, str], now: int, out: TextIO) -> int:
+    try:
+        settings = pace_config.read(environ)
+    except pace_config.ConfigError:
+        out.write("pace: wrong settings file, run basicly-pace settings\n")
+        return 0
+    out.write(pace_text.short(gather("claude", environ, now, settings)) + "\n")
+    return 0
+
+
+def setup(args: argparse.Namespace, environ: Mapping[str, str], out: TextIO, err: TextIO) -> int:
+    where = pace_hosts.place(args.host, environ)
+    agree = pace_setup.agree(out, yes=getattr(args, "yes", False))
+    job = pace_setup.Job(where, out, agree)
+    try:
+        if args.verb == "init":
+            return pace_setup.init(job, environ)
+        if args.verb == "uninstall":
+            return pace_setup.uninstall(job, pace_state.folder(environ))
+        return pace_setup.status(job, environ)
+    except pace_setup.SetupError as error:
+        err.write(f"basicly-pace: {error}\n")
+    except OSError as error:
+        err.write(f"basicly-pace: {error.filename}: {error.strerror}\n")
+    return 1
+
+
 def main(argv: list[str] | None = None) -> int:
     args = parse(list(sys.argv[1:] if argv is None else argv))
     environ, now = dict(os.environ), int(time.time())
     if args.verb == "record":
-        return record(sys.stdin.buffer.read(), environ, now, sys.stderr)
+        code = record(sys.stdin.buffer.read(), environ, now, sys.stderr)
+        return code or (short(environ, now, sys.stdout) if args.line else 0)
+    if args.verb in SETUP:
+        return setup(args, environ, sys.stdout, sys.stderr)
     if args.verb == "hook":
         return hook(args.host, environ, sys.stdout, sys.stderr)
     try:
