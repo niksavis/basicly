@@ -6,6 +6,8 @@ to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+This patch release lets a session start a shipped agent at the first try: each agent file for Claude Code now names the model alias of its tier (basicly-p2eti4a.94436). The generated tracker bootstrap passes `ruff format` again, which the longer version v0.74.10 broke (basicly-au6kc6m). The consumer proof runs the pre-commit hook of the consumer, as a real install commit does (basicly-a3y5xk4). Run `basicly install` to update the agents and the bootstrap.
+
 ## v0.74.10 - 2026-12-16
 
 Delta: v0.74.9..v0.74.10
