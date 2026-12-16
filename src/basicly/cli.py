@@ -27,6 +27,7 @@ from . import (
     catalog_profile,
     catalog_verify,
     checkout,
+    claude_attribution,
     claude_settings,
     claude_user_settings,
     cleanup_registry,
@@ -2428,6 +2429,11 @@ def cmd_permissions_build(_args: argparse.Namespace) -> int:
             f"Set {claude_settings.PROMPT_CACHE_TTL_KEY} to "
             f"{claude_settings.PROMPT_CACHE_TTL!r} in {claude_settings.CLAUDE_SETTINGS_PATH}: "
             "the main conversation keeps its prompt cache through a pause longer than five minutes"
+        )
+    if claude_attribution.default_attribution(repo_root):
+        print(
+            f"Set {claude_attribution.KEY} in {claude_settings.CLAUDE_SETTINGS_PATH}: "
+            "Claude Code adds no co-author or generated-with line; a value you set is kept"
         )
     if claude_settings.default_skill_listing_budget(repo_root):
         print(
