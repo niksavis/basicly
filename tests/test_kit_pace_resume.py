@@ -157,6 +157,7 @@ def test_the_wait_ends_ten_seconds_after_the_reset(machine: Machine) -> None:
 
     assert (code, clock.at) == (0, RESET + 10)
     assert "is over; go on with the saved work" in line
+    assert "unknown until the next reading" in line
 
 
 def test_a_wait_for_a_window_that_is_long_over_returns_at_once(machine: Machine) -> None:

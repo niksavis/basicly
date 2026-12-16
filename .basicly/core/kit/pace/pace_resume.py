@@ -179,4 +179,5 @@ def wait(
         )
     careful = " and start no other task" if host.decision.advice == plan.HOLD else ""
     over = f"{host.name}: the window that ended at {when(until, now)} is over"
-    return GO_ON, f"{over}; go on with the saved work{careful}\n"
+    fresh = "" if host.decision.advice else ". The advice is unknown until the next reading, go on"
+    return GO_ON, f"{over}; go on with the saved work{careful}{fresh}\n"
