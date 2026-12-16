@@ -141,6 +141,16 @@ def test_a_weekly_stop_gets_no_resume(machine: Machine) -> None:
     assert "finish" in shown and "resume" not in shown
 
 
+def test_a_hold_of_the_weekly_window_alone_gives_no_time(machine: Machine) -> None:
+    machine.claude(five=window(5.0, RESET), seven=window(92.0, NOW + DAY))
+
+    assert "hold" in _hook(machine)
+    assert _document(machine)["reason"] == "weekly-window"
+
+    machine.claude(five=window(96.0, RESET), seven=window(92.0, NOW + DAY))
+    assert _document(machine)["resets_at"] == RESET
+
+
 def test_codex_gets_the_command_that_waits(machine: Machine) -> None:
     machine.rollout(event(NOW, limit(96.0, 300, RESET)))
 
