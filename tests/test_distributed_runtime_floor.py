@@ -8,7 +8,7 @@ from pathlib import Path
 import pytest
 
 ROOT = Path(__file__).resolve().parents[1]
-TOOLS = ("basicly-tracker", "basicly-board", "basicly-comments", "basicly-tier")
+TOOLS = ("basicly-tracker", "basicly-board", "basicly-comments", "basicly-tier", "basicly-pace")
 
 
 @pytest.mark.parametrize("tool", ["basicly", *TOOLS])
@@ -44,6 +44,6 @@ def test_every_distribution_declares_the_same_supported_runtime_floor() -> None:
         *(ROOT / "packages" / tool / "pyproject.toml" for tool in TOOLS),
     ]
 
-    assert len(projects) == 5
+    assert len(projects) == 6
     for project in projects:
         assert tomllib.loads(project.read_text())["project"]["requires-python"] == ">=3.14"

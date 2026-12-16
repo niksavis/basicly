@@ -139,7 +139,7 @@ also deletes your rules, and the files that you remove by hand.
 
 ## Install one kit alone
 
-A kit is a part of basicly that installs without the rest. There are four kits. Each has
+A kit is a part of basicly that installs without the rest. There are five kits. Each has
 no dependencies and needs Python 3.9 or later.
 
 | Kit | What it adds to a repository |
@@ -148,6 +148,7 @@ no dependencies and needs Python 3.9 or later.
 | [`basicly-board`](packages/basicly-board) | a web page and an HTTP API for the tracker, on your own computer. It needs the tracker kit |
 | [`basicly-comments`](packages/basicly-comments) | a gate that refuses a prose comment in a code file, and a tool that removes such comments safely |
 | [`basicly-tier`](packages/basicly-tier) | a model tier (`low`, `medium`, `high`, `maximum`) that a subagent names instead of a model. The kit maps each tier to a model |
+| [`basicly-pace`](packages/basicly-pace) | the pace of each usage window of Claude Code and Codex, and one advice: start more work, hold, or finish and save |
 
 For example, to add the tracker:
 
@@ -158,7 +159,7 @@ basicly-tracker init
 
 `init` sets the record id prefix from the folder name and prints the command that changes it.
 The [board README](packages/basicly-board/README.md) gives the board's commands. The kits
-reference below gives the commands of the other three kits.
+reference below gives the commands of the other four kits.
 
 ## Next release
 

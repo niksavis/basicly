@@ -17,12 +17,13 @@ pytestmark = pytest.mark.fresh_runtime
 REPO_ROOT = Path(__file__).resolve().parent.parent
 PACKAGES = REPO_ROOT / "packages"
 CATALOG = REPO_ROOT / ".basicly" / "core" / "kit"
-KITS = ("comments", "tracker", "tier", "board")
+KITS = ("comments", "tracker", "tier", "board", "pace")
 CLI_FILE = {
     "comments": "cli.py",
     "tracker": "cli.py",
     "tier": "tier_resolver.py",
     "board": "server.py",
+    "pace": "cli.py",
 }
 
 

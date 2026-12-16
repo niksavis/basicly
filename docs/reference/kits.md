@@ -1,11 +1,11 @@
 # The kit commands
 
-Three parts of basicly are packaged to stand alone: `basicly-tracker`, `basicly-comments`
-and `basicly-tier`. This page is the reference for their terminal surface — the installer
+Four parts of basicly are packaged to stand alone: `basicly-tracker`, `basicly-comments`,
+`basicly-tier` and `basicly-pace`. This page is the reference for their terminal surface — the installer
 verbs they share, and the commands each one adds. The `basicly` engine's own surface is
 [`cli.md`](cli.md).
 
-**A kit is the same source either way.** `basicly install` materializes all three under
+**A kit is the same source either way.** `basicly install` materializes all four under
 `.basicly/core/kit/<name>` as part of the catalog, and the engine's own hooks call them there.
 A kit's own installer vendors that same source to `.basicly/kit/<name>` for a repository that
 has no basicly. There is no second copy to drift. The tracker and the board are the
@@ -14,7 +14,7 @@ exception: they run from a user install, or from one `.basicly/<name>.pyz` file 
 
 ## Getting a kit
 
-**With basicly.** `basicly install` brings all three and wires the tier hook. It wires the
+**With basicly.** `basicly install` brings all four and wires the tier hook. It wires the
 tracker's read-only `post-merge` reminder when `basicly.toml` sets `[tracker] fold_on_merge = true`.
 The reminder reports the explicit compaction command without changing the ledger or creating
 a commit. The engine folds
@@ -27,11 +27,12 @@ uv tool install 'git+https://github.com/niksavis/basicly#subdirectory=packages/b
 basicly-tracker init
 uvx --from git+https://github.com/niksavis/basicly#subdirectory=packages/basicly-comments basicly-comments init
 uvx --from git+https://github.com/niksavis/basicly#subdirectory=packages/basicly-tier basicly-tier init
+uvx --from git+https://github.com/niksavis/basicly#subdirectory=packages/basicly-pace basicly-pace init
 ```
 
 `basicly-tracker init` sets the record id prefix from the repository folder name (lowercase letters and digits, at most 12) and prints the command that changes it.
 
-After `init`, plain `python3 .basicly/kit/<name>/cli.py` runs the comments or tier kit with
+After `init`, plain `python3 .basicly/kit/<name>/cli.py` runs the comments or pace kit with
 no `uvx`, no network and nothing on `PATH`. The tracker runs as `basicly-tracker`, or as
 `python3 .basicly/tracker.pyz` after `init --sandbox`.
 
@@ -63,9 +64,10 @@ flag `init` says the block is available and where to read it.
 | `comments` | 12 | `.claude/skills/comments`, `.agents/skills/comments` | none |
 | `tracker` | 24 | `.claude/skills/tracker`, `.agents/skills/tracker` | `.gitattributes` gains `events-*.jsonl` and `pending-*.jsonl`, each `-text merge=union`; `.gitignore` gains the snapshot, checkpoint and vendored-cache paths; an optional read-only `post-merge` reminder reports pending shards |
 | `tier` | 7 | `.claude/skills/tier`, `.agents/skills/tier` | a `PreToolUse`/`Agent` hook in `.claude/settings.json`, pointing at the vendored hook |
+| `pace` | 10 | `.claude/skills/pace`, `.agents/skills/pace` | none |
 
-[measured 2026-09-16 by installing each kit from its own built wheel into a fresh `git init`
-directory]
+[measured 2026-09-16, `pace` 2026-12-16, by installing each kit from its own built wheel into a
+fresh `git init` directory]
 
 **The tracker writes its git attribute before the first kit file, and refuses to install at
 all if it cannot**, because the parallel-append promise rests on `merge=union`.
@@ -218,6 +220,23 @@ with `--user`, or vendor the kit into that repository first.
 | Claude | wired and measured. A declared tier reaches a `claude -p` dispatch, an in-session background subagent, and a spawn in a repository with no basicly at all |
 | Copilot | **not wired.** That host selects a subagent's model in configuration rather than through a hook, so a declared tier is projected into `.github/agents` and nothing there reads it |
 | Codex | resolvable by the resolver; no spawn surface is projected to |
+
+## `basicly-pace`
+
+Shows how fast each usage window of the host fills, and gives one advice per host: `start`,
+`hold` or `finish`. It reads only numbers that the host wrote on this machine. It uses no
+network and reads no credential file.
+
+| Command | Behaviour |
+| --- | --- |
+| `basicly-pace` or `basicly-pace show` | Print the used percent, the burn, the percent at the reset and one advice for each host that has a source. Exit 0, also when all is `unknown` |
+| `basicly-pace show --host {claude,codex}` | Print only this host |
+| `basicly-pace show --json` | Print the schema `basicly.pace.v1` |
+| `basicly-pace record --host claude` | Read the status line JSON of Claude Code on stdin, save the numbers and print nothing |
+
+Codex needs no setup. Claude Code gives the numbers only to the status line, so the status line
+must call `record`. The [kit README](../../.basicly/core/kit/pace/README.md) shows how, and gives
+the rule for the advice, the settings and the reasons for `unknown`.
 
 ## Where a tier is declared
 

@@ -1,0 +1,101 @@
+from __future__ import annotations
+
+import argparse
+import json
+import os
+import sys
+import time
+from collections.abc import Mapping
+from pathlib import Path
+from typing import TextIO
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+
+import pace_codex
+import pace_plan
+import pace_settings
+import pace_state
+import pace_text
+from pace_settings import Settings
+from pace_windows import by_length
+
+HOSTS = ("claude", "codex")
+NO_CLAUDE = "no usage reading of Claude Code on this machine"
+NO_CODEX = "no Codex session file of the last days on this machine"
+NO_LIMITS = "the newest Codex session files hold no usage numbers"
+FIX_CLAUDE = "add 'record --host claude' to the status line (kit README, 'Record from Claude Code')"
+FIX_CODEX = "run one Codex turn, or set CODEX_HOME"
+
+
+def parse(argv: list[str]) -> argparse.Namespace:
+    parser = argparse.ArgumentParser(
+        prog="basicly-pace",
+        description="Print each usage window, its burn, its percent at the reset and one advice.",
+    )
+    verbs = parser.add_subparsers(dest="verb", required=True)
+    shown = verbs.add_parser("show", help="print the pace of each host (the default)")
+    shown.add_argument("--host", choices=HOSTS, help="only this host")
+    shown.add_argument("--json", action="store_true", help=f"print {pace_text.SCHEMA}")
+    saved = verbs.add_parser("record", help="save the status line JSON on stdin; print nothing")
+    saved.add_argument("--host", choices=("claude",), required=True)
+    bare = not argv or (argv[0].startswith("-") and argv[0] not in {"-h", "--help"})
+    return parser.parse_args(["show", *argv] if bare else argv)
+
+
+def gather(name: str, environ: Mapping[str, str], now: int, settings: Settings) -> pace_text.Host:
+    found = pace_state.read(pace_state.folder(environ)).get(name, [])
+    missing, fix = NO_CLAUDE, FIX_CLAUDE
+    if name == "codex":
+        files, windows = pace_codex.read(pace_codex.sessions(environ), now)
+        found = [*found, *windows]
+        missing, fix = NO_LIMITS if files else NO_CODEX, FIX_CODEX
+    limit = settings.age_limit(name)
+    windows = pace_state.drop_left(by_length(found, now))
+    paces = [pace_plan.pace(w, now, limit, settings) for w in windows]
+    decision = pace_plan.decide(paces, settings)
+    if paces:
+        missing = fix = ""
+    return pace_text.Host(name, tuple(paces), decision, limit, missing, fix)
+
+
+def show(
+    args: argparse.Namespace,
+    environ: Mapping[str, str],
+    now: int,
+    out: TextIO,
+    settings: Settings,
+) -> int:
+    hosts = [gather(n, environ, now, settings) for n in HOSTS if args.host in {None, n}]
+    hosts = [h for h in hosts if h.paces] or hosts
+    if args.json:
+        out.write(json.dumps(pace_text.document(hosts, now), indent=2) + "\n")
+    else:
+        out.write(pace_text.text(hosts, now))
+    return 0
+
+
+def record(data: bytes, environ: Mapping[str, str], now: int, err: TextIO) -> int:
+    try:
+        pace_state.record(data, pace_state.folder(environ), now)
+    except ValueError, RecursionError:
+        err.write("basicly-pace: stdin is not the status line JSON of Claude Code\n")
+        return 1
+    except OSError as error:
+        err.write(
+            f"basicly-pace: cannot write the usage reading: {error.strerror}; "
+            f"set {pace_state.DIR_ENV} to a folder that you can write\n"
+        )
+        return 1
+    return 0
+
+
+def main(argv: list[str] | None = None) -> int:
+    args = parse(list(sys.argv[1:] if argv is None else argv))
+    environ, now = dict(os.environ), int(time.time())
+    if args.verb == "record":
+        return record(sys.stdin.buffer.read(), environ, now, sys.stderr)
+    return show(args, environ, now, sys.stdout, pace_settings.Settings())
+
+
+if __name__ == "__main__":
+    sys.exit(main())

@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import json
+import os
 import subprocess  # nosec B404
 import sys
 from pathlib import Path
@@ -14,7 +15,7 @@ pytestmark = pytest.mark.fresh_runtime
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 PACKAGES = REPO_ROOT / "packages"
-KITS = ("comments", "tracker", "tier")
+KITS = ("comments", "tracker", "tier", "pace")
 INIT = {"tracker": ("init", "--sandbox")}
 INSTALLED = {"tracker": Path(".basicly") / "tracker.pyz"}
 
@@ -226,3 +227,26 @@ def test_uninstalling_leaves_no_residue(kit: str, consumer: Path, tmp_path: Path
         marker = consumer / name
         if marker.is_file():
             assert "basicly" not in marker.read_text(encoding="utf-8"), f"{name} kept a line"
+
+
+def test_the_bare_pace_command_shows_the_pace_and_not_the_installer_help(
+    consumer: Path, tmp_path: Path
+) -> None:
+    wheel = _wheel("pace", tmp_path / "dist")
+    empty = tmp_path / "empty"
+    sources = {"BASICLY_USAGE_SNAPSHOT_DIR": str(empty), "CODEX_HOME": str(empty)}
+
+    shown = subprocess.run(  # nosec B603 B607
+        ["uvx", "--from", str(wheel), "basicly-pace"],
+        cwd=consumer,
+        capture_output=True,
+        text=True,
+        check=False,
+        env={**os.environ, **sources},
+    )
+
+    assert shown.returncode == 0, shown.stderr
+    assert [line.split(";")[0].split(":")[:2] for line in shown.stdout.splitlines()] == [
+        ["claude", " unknown"],
+        ["codex", " unknown"],
+    ]
