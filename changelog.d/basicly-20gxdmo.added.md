@@ -1,1 +1,0 @@
-- `basicly-pace` reads its limits from one TOML file per user, `~/.config/basicly/pace.toml`, or the file that `BASICLY_PACE_CONFIG` names. `basicly-pace settings` prints the values in use. A wrong value is refused by name and gives no advice. (basicly-20gxdmo)

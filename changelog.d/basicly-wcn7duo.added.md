@@ -1,1 +1,0 @@
-- **The new `basicly-pace` kit shows how fast each usage window fills.** It prints the used percent, the burn, the percent at the reset and one advice per host: `start`, `hold` or `finish`. It reads Claude Code and Codex numbers on this machine and prints `unknown` when a reading is missing. Run it with `uvx`; it needs no basicly (basicly-wcn7duo).

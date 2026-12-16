@@ -1,1 +1,0 @@
-- `basicly consumer-proof` can prove a version that is not published yet: a consumer command that fetches its pinned basicly wheel gets the wheel under proof. Before, it got a 404 or the old published wheel. (basicly-ezukks5)
