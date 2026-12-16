@@ -113,7 +113,7 @@ def write_launch(root: Path, *, version: str, tool: str = "basicly-tracker") -> 
         raise ValueError("The tracker bootstrap template is invalid; reinstall the tracker.")
     literal = json.dumps(source)
     source_line = f"SOURCE = {literal}"
-    if len(source_line) > 100:
+    if len(source_line) > 100 >= len(f"    {literal}"):
         source_line = f"SOURCE = (\n    {literal}\n)"
     text = text.replace('SOURCE = ""', source_line)
     text = text.replace('TOOL = "basicly-tracker"', f"TOOL = {json.dumps(tool)}")
