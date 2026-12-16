@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+import json
+import os
 import re
 import sys
 from pathlib import Path
@@ -28,6 +30,20 @@ HEADER_PATTERN = re.compile(
 )
 DESCRIPTION_PATTERN = re.compile(r"^[a-z][a-z0-9 -]*[a-z0-9]$")
 _ALLOWED_DESCRIPTION_CHAR = re.compile(r"[a-z0-9 -]")
+
+AI_NAME = (
+    r"(?:anthropic|openai|(?:anthropic )?claude(?: code)?(?: (?:opus|sonnet|haiku|fable))?"
+    r"|(?:openai )?(?:codex(?: cli)?|chatgpt|gpt)|(?:github )?copilot(?: cli)?)"
+    r"(?:[ -]v?\d[\w.]*)?(?:-swe-agent|-codex)?(?:\[bot\])?(?: *\([^)]*\))?"
+)
+AI_MAIL = r"(?:noreply|codex|claude)@(?:anthropic|openai)\.com"
+AI_CO_AUTHOR = re.compile(
+    rf"^\s*co-authored-by:\s*(?:@?{AI_NAME}\s*(?:<[^>]*>)?|.*<{AI_MAIL}>)\s*$", re.IGNORECASE
+)
+AI_GENERATED = re.compile(
+    rf"^[^\w#`'\">]*generated (?:with|by|using) (?:\[{AI_NAME}\]\([^)]*\)|{AI_NAME})[\s.!]*$",
+    re.IGNORECASE,
+)
 
 ERROR_MESSAGE = """ERROR: Commit message does not follow conventional commit format.
 
@@ -90,6 +106,43 @@ def disallowed_description_chars(description: str) -> list[str]:
     return bad
 
 
+def ai_credit_lines(text: str) -> list[str]:
+    return [
+        line.strip()
+        for line in text.splitlines()
+        if AI_CO_AUTHOR.match(line) or AI_GENERATED.match(line)
+    ]
+
+
+def pull_request_text(event_path: str) -> str:
+    if not event_path or not Path(event_path).is_file():
+        return ""
+    event = json.loads(Path(event_path).read_text(encoding="utf-8"))
+    pull = event.get("pull_request") or {}
+    return f"{pull.get('title') or ''}\n{pull.get('body') or ''}"
+
+
+def _refuse_ai_credit(message: str) -> bool:
+    commit = ai_credit_lines(message)
+    pull = ai_credit_lines(pull_request_text(os.environ.get("GITHUB_EVENT_PATH", "")))
+    for line in commit:
+        print(f"ERROR: remove this line from the commit message: {line}", file=sys.stderr)
+    for line in pull:
+        print(f"ERROR: remove this line from the pull request text: {line}", file=sys.stderr)
+    if commit or pull:
+        print(
+            "An AI tool or its vendor is not an author here. A human co-author is allowed.",
+            file=sys.stderr,
+        )
+    if pull:
+        print(
+            "Edit the pull request, then push a commit or close and reopen the pull request. "
+            "A rerun of the job reads the old text.",
+            file=sys.stderr,
+        )
+    return bool(commit or pull)
+
+
 def main() -> int:
     if len(sys.argv) < 2:
         print("Usage: commit-msg.py <commit-msg-file>", file=sys.stderr)
@@ -97,6 +150,9 @@ def main() -> int:
 
     commit_msg_file = Path(sys.argv[1])
     message = commit_msg_file.read_text(encoding="utf-8").strip()
+
+    if _refuse_ai_credit(message):
+        return 1
 
     if validate(message):
         print("Commit message format is valid.")

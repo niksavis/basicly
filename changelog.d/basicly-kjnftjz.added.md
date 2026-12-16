@@ -1,0 +1,1 @@
+- **The commit-message hook refuses a line that credits an AI tool as author.** It names each co-author or `Generated with` line for Claude, Anthropic, Codex, OpenAI or Copilot to remove. A human co-author passes. The CI job checks each commit and the pull request text with the same script. Run `basicly install`.
