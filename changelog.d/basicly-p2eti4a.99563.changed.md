@@ -1,0 +1,1 @@
+- The pipe-status guard lets a pipeline that only lists or reads files end in `head` or another filter before `&&` when each command after it also only lists. Every other use stays refused, and the refusal names the ways out. (basicly-p2eti4a.99563)
