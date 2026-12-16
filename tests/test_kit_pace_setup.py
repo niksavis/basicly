@@ -11,7 +11,7 @@ from typing import Any
 
 import pytest
 
-from tests.pace_machine import KIT
+from tests.pace_machine import KIT, cli
 
 pytestmark = pytest.mark.skipif(sys.platform == "win32", reason="the commands need a POSIX shell")
 
@@ -313,6 +313,168 @@ def test_both_hosts_share_the_kit_until_the_last_one_goes(claude: Home) -> None:
     claude.run("uninstall", "--host", "codex", "--yes")
 
     assert claude.files() == before
+
+
+@pytest.mark.parametrize("own", [None, "bash ~/line.sh"])
+@pytest.mark.parametrize("edit", ["~/bar.sh; {}", "{} | tr a-z A-Z"])
+def test_an_edited_status_line_is_never_lost(claude: Home, own: str | None, edit: str) -> None:
+    claude.put({} if own is None else {"statusLine": {"type": "command", "command": own}})
+    claude.verb("init", "--yes")
+    value = claude.value()
+    value["statusLine"]["command"] = edit.format(value["statusLine"]["command"])
+    claude.put(value)
+    before = claude.files()
+
+    assert claude.verb("init", "--yes").returncode == 0
+    done = claude.verb("uninstall", "--yes")
+
+    assert done.returncode == 1 and b"take that call out" in done.stderr
+    assert claude.files() == before
+
+
+@pytest.mark.parametrize("stop", ["init", "uninstall"])
+def test_a_note_of_a_stopped_run_does_not_hide_the_original(home: Home, stop: str) -> None:
+    home.put(SETTINGS, separators=(" , ", " : "))
+    odd, before = home.settings.read_bytes(), home.files()
+    home.verb("init", "--yes")
+    home.settings.write_bytes(b'{ "other": [ 1,2 ] }' if stop == "init" else odd)
+    if stop == "init":
+        home.verb("init", "--yes")
+        home.verb("uninstall", "--yes")
+        assert home.settings.read_bytes() == b'{ "other": [ 1,2 ] }'
+        home.settings.write_bytes(odd)
+    home.verb("init", "--yes")
+
+    assert home.verb("uninstall", "--yes").returncode == 0
+
+    assert home.files() == before
+
+
+def test_two_settings_folders_do_not_mix(claude: Home) -> None:
+    other = claude.root / "work"
+    other.mkdir()
+    (other / "settings.json").write_bytes(b"{ }")
+    before = claude.files()
+    first, second = dict(claude.env), {**claude.env, "CLAUDE_CONFIG_DIR": str(other)}
+    for env in (first, second):
+        claude.env = env
+        assert claude.verb("init", "--yes").returncode == 0
+
+    claude.env = first
+    claude.verb("uninstall", "--yes")
+    claude.env = second
+    assert claude.verb("status").returncode == 0
+    claude.verb("uninstall", "--yes")
+
+    assert claude.files() == before
+
+
+def test_an_own_hook_that_calls_the_kit_stops_the_uninstall(home: Home) -> None:
+    home.verb("init", "--yes")
+    kit = home.root / ".local" / "share" / "basicly" / "pace" / "kit" / "cli.py"
+    own = {"type": "command", "command": f"python3 '{kit}' show"}
+    value = home.value()
+    value["hooks"]["PostToolUse"][-1]["hooks"].append(own)
+    home.put(value)
+
+    assert home.verb("uninstall", "--yes").returncode == 1
+    assert own in home.value()["hooks"]["PostToolUse"][-1]["hooks"]
+
+    value["hooks"]["PostToolUse"][-1]["hooks"][-1] = {"type": "command", "command": "echo x"}
+    home.put(value)
+    assert home.verb("uninstall", "--yes").returncode == 0
+    left = {"PostToolUse": [{"hooks": [{"type": "command", "command": "echo x"}]}]}
+    assert home.value()["hooks"] == left
+
+
+@pytest.mark.parametrize("name", ["o'brien", 'x"y', "a$b"])
+@pytest.mark.parametrize("host", ["claude", "codex"])
+def test_a_home_with_a_quote_works_and_comes_back(tmp_path: Path, host: str, name: str) -> None:
+    home = Home(tmp_path / name, host)
+    home.put(SETTINGS)
+    before = home.files()
+
+    home.verb("init", "--yes")
+    (hook,) = home.value()["hooks"]["PostToolUse"][-1]["hooks"]
+    assert home.shell(hook["command"], b"{}").stderr == b""
+    assert b"nothing to change" in home.verb("init").stdout
+    home.verb("uninstall", "--yes")
+
+    assert home.files() == before
+
+
+@pytest.mark.parametrize(
+    "command",
+    [
+        "",
+        "# off",
+        "cat <<X\nhi\n",
+        "read -r l; echo $l",
+        "cat; exit 4",
+        "echo '| ('",
+        "echo $((1+1)",
+    ],
+)
+@pytest.mark.parametrize("stdin", [b'{"a": 1}', b'{"a": 1}\n'])
+def test_any_status_line_command_gives_the_same_result(
+    claude: Home, command: str, stdin: bytes
+) -> None:
+    claude.put({"statusLine": {"type": "command", "command": command}})
+    before = claude.shell(command, stdin)
+
+    claude.verb("init", "--yes")
+    after = claude.shell(claude.value()["statusLine"]["command"], stdin)
+
+    assert (after.returncode, after.stdout) == (before.returncode, before.stdout)
+
+
+def test_a_status_line_without_a_value_comes_back(claude: Home) -> None:
+    claude.put({"statusLine": None, "b": 1})
+    before = claude.files()
+
+    claude.verb("init", "--yes")
+    claude.verb("uninstall", "--yes")
+
+    assert claude.files() == before
+
+
+def test_a_failed_init_can_be_taken_back(claude: Home) -> None:
+    claude.put(SETTINGS)
+    before = claude.files()
+    skills = claude.folder / "skills"
+    skills.mkdir(mode=0o500)
+    if os.access(skills, os.W_OK):
+        pytest.skip("this user can write each folder")
+
+    assert claude.verb("init", "--yes").returncode == 1
+    assert claude.verb("uninstall", "--yes").returncode == 0
+
+    skills.rmdir()
+    assert claude.files() == before
+
+
+LONE = b'{ "a":"' + bytes([0x5C]) + b'ud800" , "b": "' + "é".encode() + b'"}'
+
+
+@pytest.mark.parametrize("data", [b'{"a": 1e400}', b'{"a": NaN}', LONE])
+def test_a_value_that_cannot_be_written_back_is_refused(home: Home, data: bytes) -> None:
+    home.settings.write_bytes(data)
+    before = home.files()
+
+    done = home.verb("init", "--yes")
+
+    assert done.returncode == 1 and done.stderr.count(b"\n") == 1
+    assert home.files() == before
+
+
+def test_the_windows_commands_check_that_the_kit_is_there(tmp_path: Path) -> None:
+    for host in ("claude", "codex"):
+        where = cli.pace_hosts.place(host, {}, "win32", Path("C:/Users/x"))
+        found = cli.pace_hosts.handler(where, "C:/py/python.exe", "win32")
+
+        assert "os.path.isfile" in " ".join([found["command"], *found.get("args", [])])
+    gone = [sys.executable, "-c", cli.pace_hosts.GUARDED, str(tmp_path / "gone.py"), "hook"]
+    assert subprocess.run(gone, check=False).returncode == 0  # nosec B603
 
 
 def test_a_foreign_skill_of_the_same_name_is_kept(claude: Home) -> None:

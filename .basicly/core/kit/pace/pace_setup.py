@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import base64
+import copy
 import hashlib
 import json
 import os
@@ -12,11 +13,12 @@ import tempfile
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Any, TextIO
+from typing import TextIO
 
 import pace_hosts as hosts
 import pace_json
 from pace_hosts import Place
+from pace_json import Value
 
 HERE = Path(__file__).resolve().parent
 SKILL = "usage-pace"
@@ -55,7 +57,7 @@ def _bytes(target: Path) -> bytes | None:
         return None
 
 
-def _value(target: Path, data: bytes | None) -> dict[str, Any]:
+def _value(target: Path, data: bytes | None) -> Value:
     try:
         return pace_json.parse(data or b"")
     except ValueError as error:
@@ -81,26 +83,31 @@ def write(target: Path, data: bytes, mode: int = 0o644) -> None:
     _put(real, data, mode)
 
 
-def _swap(target: Path, before: bytes | None, after: bytes | None) -> None:
+def _unchanged(target: Path, before: bytes | None) -> None:
     if _bytes(target) != before:
         raise SetupError(f"{target} changed while this command ran; run it again")
+
+
+def _swap(target: Path, before: bytes | None, after: bytes | None) -> None:
+    _unchanged(target, before)
     if after is None:
         target.resolve().unlink()
     elif after != before:
         write(target, after, 0o600)
 
 
-def _folders(target: Path, made: list[str]) -> None:
-    missing = []
-    while not target.is_dir():
-        missing.append(target)
-        target = target.parent
-    for folder in reversed(missing):
-        folder.mkdir()
-        made.append(str(folder))
+def _missing(*targets: Path) -> list[str]:
+    found: list[str] = []
+    for start in targets:
+        chain, target = [], start
+        while not target.is_dir():
+            chain.append(str(target))
+            target = target.parent
+        found += [x for x in reversed(chain) if x not in found]
+    return found
 
 
-def _note(where: Place) -> dict[str, Any]:
+def _note(where: Place) -> Value:
     data = _bytes(where.note)
     if data is None:
         return {}
@@ -151,10 +158,40 @@ def _has_shell(environ: Mapping[str, str], platform: str = sys.platform) -> bool
     return any((p / "bin" / "bash.exe").is_file() for p in places)
 
 
-def _copy_kit(where: Place, stale: list[Path], made: list[str]) -> None:
-    _folders(where.kit, made)
-    for source in stale:
-        write(where.kit / source.name, source.read_bytes())
+def _others(where: Place) -> list[Path]:
+    return [p for p in sorted(where.data.glob("*.json")) if p != where.note]
+
+
+def _wanted(
+    where: Place, value: Value, note: Value, *, line: bool
+) -> tuple[Value, Value, list[str]]:
+    python = hosts.interpreter()
+    fresh, shown = copy.deepcopy(value), []
+    kept = note if hosts.installed(value, note) else {}
+    status = kept.get("line") or {}
+    if where.host == "claude" and line:
+        status, shown = hosts.add_line(fresh, where, python, status)
+    old = kept.get("hooks", [])
+    shown += hosts.add_hooks(fresh, where, python, old)
+    ours = hosts.handler(where, python)
+    return fresh, {**kept, "line": status, "hooks": [ours, *(h for h in old if h != ours)]}, shown
+
+
+def _rendered(where: Place, before: bytes | None, value: Value, fresh: Value) -> tuple[bytes, bool]:
+    style = pace_json.Style() if before is None else pace_json.exact(before, value)
+    try:
+        return pace_json.render(fresh, style or pace_json.near(before or b"")), style is not None
+    except ValueError:
+        raise SetupError(
+            f"{where.settings} holds text that is not valid; nothing was changed"
+        ) from None
+
+
+def _say(where: Place, out: TextIO, before: bytes | None, shown: list[str]) -> None:
+    if shown:
+        state = "change" if before is not None else "create"
+        out.write(f"{where.host}: {state} {where.settings}; each other key stays\n")
+        out.writelines(f"  {x}\n" for x in shown)
 
 
 def init(job: Job, environ: Mapping[str, str]) -> int:
@@ -162,63 +199,60 @@ def init(job: Job, environ: Mapping[str, str]) -> int:
     if not where.folder.is_dir():
         raise SetupError(f"no folder {where.folder}; start {where.host} once, then run this again")
     _writable(where.settings)
-    before = _bytes(where.settings)
+    before, old = _bytes(where.settings), _note(where)
     value = _value(where.settings, before)
-    line = where.host != "claude" or _has_shell(environ)
+    line = _has_shell(environ)
     try:
-        fresh, shown = hosts.add(value, where, hosts.interpreter(), line=line)
+        fresh, note, shown = _wanted(where, value, old, line=line)
     except ValueError as error:
         raise SetupError(f"{where.settings}: {error}; nothing was changed") from None
-    if not line:
+    if where.host == "claude" and not line:
         out.write("claude: no Git Bash here, so the status line stays and the usage is unknown\n")
     stale, skill, text = _stale(where), _skill(where), skill_text(where)
     if not _free(skill):
         raise SetupError(f"{skill} is not from this kit; move it aside and run this again")
     new_skill = _bytes(skill) != text
-    if not shown and not stale and not new_skill:
+    if not shown and not stale and not new_skill and old:
         out.write(f"{where.host}: installed and current; nothing to change\n")
         return 0
-    if shown:
-        state = "change" if before is not None else "create"
-        out.write(f"{where.host}: {state} {where.settings}; each other key stays\n")
-        out.writelines(f"  {x}\n" for x in shown)
+    _say(where, out, before, shown)
     if stale:
         out.write(f"{where.host}: write {len(stale)} file(s) of the kit to {where.kit}\n")
     if new_skill:
         out.write(f"{where.host}: write the skill {skill}\n")
+    after, exact = _rendered(where, before, value, fresh)
+    after = before if before is not None and not shown else after
     if not job.agree():
         return NOT_WRITTEN
-    note = _note(where)
-    made = [str(x) for x in note.get("folders", [])]
-    _copy_kit(where, stale, made)
-    _folders(skill.parent, made)
+    _unchanged(where.settings, before)
+    folders = [str(x) for x in old.get("folders", [])]
+    folders += [x for x in _missing(where.data, where.kit, skill.parent) if x not in folders]
+    first = "created" not in note
+    untouched = first or note.get("written") == _digest(before or b"")
+    saved = base64.b64encode(before or b"").decode() if first and not exact else None
+    note = {
+        "created": before is None,
+        "empty": hosts.empties(value),
+        **note,
+        "original": (saved if first else note.get("original")) if untouched else None,
+        "written": _digest(after),
+        "folders": folders,
+        "skill": str(skill),
+    }
+    where.data.mkdir(parents=True, exist_ok=True)
+    _put(where.note, json.dumps(note, indent=2).encode(), 0o600)
+    where.kit.mkdir(exist_ok=True)
+    for source in stale:
+        write(where.kit / source.name, source.read_bytes())
+    skill.parent.mkdir(parents=True, exist_ok=True)
     if new_skill:
         write(skill, text)
-    style = pace_json.exact(before, value) if before is not None else pace_json.Style()
-    after = before
-    if shown or after is None:
-        after = pace_json.render(fresh, style or pace_json.near(before or b""))
-    same = before is not None and note.get("written") == _digest(before)
-    if not same:
-        keep = before is not None and style is None and not note
-        note = {
-            "created": note.get("created", before is None),
-            "empty": note.get("empty", hosts.empties(value)),
-            "original": base64.b64encode(before or b"").decode() if keep else None,
-        }
-    _put(
-        where.note,
-        json.dumps({**note, "folders": made, "written": _digest(after)}, indent=2).encode(),
-        0o600,
-    )
     _swap(where.settings, before, after)
     out.write(f"{where.host}: done; {TRUST[where.host]}\n")
     return 0
 
 
-def _restored(
-    note: Mapping[str, Any], before: bytes, value: dict[str, Any], fresh: dict[str, Any]
-) -> bytes | None:
+def _restored(note: Value, before: bytes, value: Value, fresh: Value) -> bytes | None:
     if note.get("written") == _digest(before) and isinstance(note.get("original"), str):
         return base64.b64decode(note["original"])
     if note.get("created") and not fresh:
@@ -243,25 +277,51 @@ def _prune(folders: list[str]) -> list[str]:
     return left[::-1]
 
 
+def _hand_over(other: Path, folders: list[str]) -> None:
+    note = json.loads(other.read_bytes())
+    note["folders"] = [*folders, *(x for x in note.get("folders", []) if x not in folders)]
+    _put(other, json.dumps(note, indent=2).encode(), 0o600)
+
+
+def _remove_files(where: Place, state: Path, note: Value, *, skill: bool) -> None:
+    others = _others(where)
+    if skill:
+        _skill(where).unlink()
+    if not any(p.name.startswith(f"{where.host}-") for p in others):
+        _drop(sorted((state / "sessions").glob(f"{where.host}-*")))
+        _prune([str(state / "sessions")])
+    if not others:
+        cache = where.kit / "__pycache__"
+        _drop([*(sources(where.kit) if where.kit.is_dir() else []), *cache.glob("*.pyc")])
+        _prune([str(where.kit), str(cache)])
+    _drop([where.note])
+    left = _prune([str(x) for x in note.get("folders", [])])
+    if others and left:
+        _hand_over(others[0], left)
+
+
 def uninstall(job: Job, state: Path) -> int:
     where, out = job.where, job.out
     if where.folder.is_dir():
         _writable(where.settings)
     note, before = _note(where), _bytes(where.settings)
     value = _value(where.settings, before)
-    try:
-        fresh, shown = hosts.strip(value, where, note.get("empty", []))
-    except ValueError as error:
-        raise SetupError(f"{where.settings}: {error}; nothing was changed") from None
-    skill = _skill(where)
-    has_skill = _bytes(skill) is not None and _free(skill)
-    if not shown and not note and not has_skill:
+    skill, others = _skill(where), _others(where)
+    shared = any(json.loads(p.read_bytes()).get("skill") == str(skill) for p in others)
+    has_skill = bool(note) and _bytes(skill) is not None and _free(skill) and not shared
+    if not note:
         out.write(f"{where.host}: not installed; nothing to remove\n")
         return 0
-    others = [p for p in where.data.glob("*.json") if p != where.note]
-    if shown:
-        out.write(f"{where.host}: change {where.settings}; each other key stays\n")
-        out.writelines(f"  {x}\n" for x in shown)
+    try:
+        fresh, shown = hosts.strip(value, note)
+    except ValueError as error:
+        raise SetupError(f"{where.settings}: {error}; nothing was changed") from None
+    if not others and hosts.mentions(fresh, where):
+        raise SetupError(
+            f"a command that you changed or added in {where.settings} still calls {where.cli}; "
+            "take that call out and run this again; nothing was changed"
+        )
+    _say(where, out, before, shown)
     if has_skill:
         out.write(f"{where.host}: remove the skill {skill}\n")
     if not others:
@@ -270,37 +330,23 @@ def uninstall(job: Job, state: Path) -> int:
         return NOT_WRITTEN
     if shown and before is not None:
         _swap(where.settings, before, _restored(note, before, value, fresh))
-    if has_skill:
-        skill.unlink()
-    _drop(sorted((state / "sessions").glob(f"{where.host}-*")))
-    _prune([str(state / "sessions")])
-    folders = [str(x) for x in note.get("folders", [])]
-    if not others:
-        cache = where.kit / "__pycache__"
-        _drop([*(sources(where.kit) if where.kit.is_dir() else []), *cache.glob("*.pyc")])
-        _prune([str(where.kit), str(cache)])
-    _drop([where.note])
-    left = _prune(folders)
-    if others and left:
-        other = json.loads(others[0].read_bytes())
-        other["folders"] = [*left, *(x for x in other.get("folders", []) if x not in left)]
-        _put(others[0], json.dumps(other, indent=2).encode(), 0o600)
+    _remove_files(where, state, note, skill=has_skill)
     out.write(f"{where.host}: removed; the usage readings stay in {state}\n")
     return 0
 
 
 def status(job: Job, environ: Mapping[str, str]) -> int:
-    where = job.where
+    where, note = job.where, _note(job.where)
     value = _value(where.settings, _bytes(where.settings))
     try:
-        _, shown = hosts.add(value, where, hosts.interpreter(), line=_has_shell(environ))
+        _, _, shown = _wanted(where, value, note, line=_has_shell(environ))
     except ValueError as error:
         raise SetupError(f"{where.settings}: {error}") from None
     current = not shown and not _stale(where) and _bytes(_skill(where)) == skill_text(where)
-    if current:
+    if note and current:
         job.out.write(f"{where.host}: installed and current\n")
         return 0
-    state = "not current" if where.note.is_file() else "not installed"
+    state = "not current" if note else "not installed"
     job.out.write(f"{where.host}: {state}; run 'basicly-pace init --host {where.host}'\n")
     return 1
 

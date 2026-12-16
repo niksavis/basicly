@@ -23,12 +23,25 @@ def _once(pairs: list[tuple[str, Any]]) -> Value:
     return found
 
 
+def _real(text: str) -> float:
+    found = float(text)
+    if found in {float("inf"), float("-inf")}:
+        raise ValueError(f"the number {text[:20]} is too large")
+    return found
+
+
+def _no_constant(text: str) -> float:
+    raise ValueError(f"{text} is not JSON")
+
+
 def parse(data: bytes) -> Value:
     text = data.decode("utf-8-sig")
     if not text.strip():
         return {}
     try:
-        found = json.loads(text, object_pairs_hook=_once)
+        found = json.loads(
+            text, object_pairs_hook=_once, parse_float=_real, parse_constant=_no_constant
+        )
     except RecursionError:
         raise ValueError("it is nested too deeply") from None
     if not isinstance(found, dict):

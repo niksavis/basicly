@@ -65,8 +65,9 @@ you add `--yes`. It writes these things:
   nothing in that project.
 
 `uninstall --host claude` removes exactly that. The settings file is then byte for byte the same as
-before. When somebody changed it after `init`, that change stays. The usage readings stay too, and
-the output names their folder. Run `init --host` again after an update of the command.
+before. When somebody changed the file after `init`, that change stays, and only the layout of the
+file can differ. When a command that you changed or added still calls the kit, `uninstall` changes
+nothing and says so. The usage readings stay, and the output names their folder. Run `init --host` again after an update of the command.
 `status --host claude` tells if it is current.
 
 On Windows the status line needs Git Bash, as Claude Code does for a shell command. The Windows
