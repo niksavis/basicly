@@ -196,10 +196,10 @@ def _clone_of(args: Any, vault_cli: Any) -> Any:
 
 
 def attach(args: Any, report: dict[str, Any], vault_cli: Any) -> dict[str, Any]:
-    if args.command.removesuffix("-vault") not in REPORTS:
+    clock = getattr(args, "clock", None)
+    if clock is None or args.command.removesuffix("-vault") not in REPORTS:
         return report
     block = None
-    clock = vault_cli.vault_write.events.wall_clock(getattr(args, "clock", None))
     with contextlib.suppress(OSError, ValueError, vault_cli.vault_write.events.LedgerError):
         clone = _clone_of(args, vault_cli)
         if clone is not None and clone.folder.is_dir():

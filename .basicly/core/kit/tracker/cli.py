@@ -274,7 +274,7 @@ def _migration(
 
 
 def _run(args: argparse.Namespace, redact: Callable[[str], str] | None) -> tuple[int, Any]:
-    clock = events.wall_clock(getattr(args, "clock", None))
+    clock = args.clock = events.wall_clock(getattr(args, "clock", None))
     if args.command in first_task.VERBS:
         return first_task.run(args, lambda argv: invoke(_parsed(argv), redact))
     if args.command == "bootstrap":
