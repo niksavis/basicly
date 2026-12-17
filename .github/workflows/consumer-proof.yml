@@ -61,7 +61,7 @@ jobs:
           uv sync --frozen
           uv run basicly consumer-proof --only handily --only terminal --throwaway-vault
       - name: Upload the proof logs
-        if: failure()
+        if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
           name: consumer-proof-logs

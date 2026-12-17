@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import json
+import re
 import subprocess
 from pathlib import Path
 
@@ -76,6 +77,19 @@ def test_a_passing_proof_records_head(tmp_path: Path) -> None:
     assert git(tmp_path / "work" / "app", "log", "-1", "--format=%s").endswith("(app-1)")
     stored = json.loads(consumer_proof.result_path(repo, head).read_text(encoding="utf-8"))
     assert stored["v"] == consumer_proof.FORMAT
+
+
+def test_the_result_holds_the_time_of_each_consumer_and_each_command(tmp_path: Path) -> None:
+    repo = workspace(tmp_path, '[["sleep", "0.2"], ["true", "{wheel}"]]')
+
+    lines = consumer_proof.time_lines(prove(repo, tmp_path))
+
+    assert re.fullmatch(r"time: app: [\d.]+ s in total", lines[0])
+    shown = [re.sub(r"[\d.]+ s", "N s", line) for line in lines[1:]]
+    assert shown[0] == "time: app: N s: install: uvx --from {wheel} basicly install"
+    assert shown[-2:] == ["time: app: N s: ci: sleep 0.2", "time: app: N s: ci: true {wheel}"]
+    slept = re.search(r"([\d.]+) s: ci: sleep", lines[-2])
+    assert slept is not None and float(slept[1]) >= 0.2
 
 
 def test_a_failing_ci_command_fails_the_proof_and_names_the_consumer(tmp_path: Path) -> None:

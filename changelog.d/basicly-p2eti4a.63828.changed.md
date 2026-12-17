@@ -1,0 +1,1 @@
+- **`basicly consumer-proof` prints how long each step took.** At its end it prints one `time:` line for each consumer and for each command, so a slow release proof shows which command is slow (basicly-p2eti4a.63828).

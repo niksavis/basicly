@@ -3038,6 +3038,8 @@ def cmd_consumer_proof(args: argparse.Namespace) -> int:
     except consumer_proof.ProofError as refusal:
         print(f"consumer-proof: {refusal}", file=sys.stderr)
         return 1
+    for line in consumer_proof.time_lines(result):
+        print(line)
     for item in consumer_proof.consumer_results(result):
         why = "" if item.get("passed") else consumer_proof.failure(item)
         print(
