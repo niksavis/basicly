@@ -114,16 +114,16 @@ def rounds(held: dict) -> int:
 
 
 def is_task_file(edited: str, root: Path | None) -> bool:
-    if "/.basicly/ledger/" in "/" + edited.replace("\\", "/"):
-        return False
-    path = Path(edited)
     project = (root or HOOKS_DIR.parents[2]).resolve()
+    plain = Path(os.path.normpath(project / edited))
+    real = plain.resolve()
+    if "/.basicly/ledger/" in plain.as_posix():
+        return False
+    lanes = project.with_name(f"{project.name}.worktrees")
+    if any(path.is_relative_to(home) for path in (plain, real) for home in (project, lanes)):
+        return True
     scratch = Path(tempfile.gettempdir()).resolve()
-    return (
-        not path.is_absolute()
-        or path.resolve().is_relative_to(project)
-        or not path.resolve().is_relative_to(scratch)
-    )
+    return not real.is_relative_to(scratch) and "/.claude/projects/" not in real.as_posix()
 
 
 def due(held: dict, edited: str) -> str | None:
@@ -145,10 +145,13 @@ def before_write(payload: dict, root: Path | None = None) -> Outcome | None:
     edited = tool_input.get("file_path") or tool_input.get("notebook_path") or ""
     held = load(path)
     wanted = due(held, str(edited))
-    delta: dict = {"edited": True}
+    delta: dict = {"nudged": [wanted]} if wanted else {}
     if is_task_file(str(edited), root):
-        delta["edited_after"] = {str(rounds(held)): True}
-    save(path, {**delta, "nudged": [wanted]} if wanted else delta)
+        delta["edited"] = True
+        if held.get("reviewed"):
+            delta["edited_after"] = {str(rounds(held)): True}
+    if delta:
+        save(path, delta)
     return context("PreToolUse", [NUDGES[wanted]] if wanted else [])
 
 
@@ -162,8 +165,7 @@ def after_tool(payload: dict, root: Path | None = None) -> Outcome | None:
         save(path, {"skills": [tool_input["skill"]]})
     elif tool == "Agent":
         agent = str(tool_input.get("subagent_type") or "general-purpose")
-        is_review = agent.rsplit(":", 1)[-1] == "reviewer" and not payload.get("agent_id")
-        save(path, {"agents": [agent], "rounds": int(is_review)})
+        save(path, {"agents": [agent], "reviewed": agent.endswith("reviewer")})
     return None
 
 

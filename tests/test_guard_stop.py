@@ -3,6 +3,8 @@ from __future__ import annotations
 import tempfile
 from pathlib import Path
 
+import pytest
+
 from tests.test_guard_steps import _edit, _reason, _stop, nudge, stops
 
 
@@ -38,17 +40,6 @@ def test_a_review_with_no_later_change_asks_for_no_second_check(tmp_path: Path) 
     assert stops.on_stop(_stop(stop_hook_active=True), tmp_path) is None
 
 
-def test_a_second_review_round_asks_again_only_after_a_new_change(tmp_path: Path) -> None:
-    nudge.after_tool(_review(), tmp_path)
-    nudge.before_write(_edit("src/app.py"), tmp_path)
-    nudge.after_tool(_review(), tmp_path)
-    assert "criterion" not in _reason(stops.on_stop(_stop(), tmp_path))
-
-    nudge.before_write(_edit("src/app.py"), tmp_path)
-
-    assert "acceptance criterion" in _reason(stops.on_stop(_stop(), tmp_path))
-
-
 def test_another_agent_is_no_review(tmp_path: Path) -> None:
     nudge.after_tool({**_review(), "tool_input": {"subagent_type": "tester"}}, tmp_path)
     nudge.before_write(_edit("src/app.py"), tmp_path)
@@ -75,20 +66,56 @@ def test_a_background_review_still_checks_the_fix_of_its_report(tmp_path: Path) 
     assert "acceptance criterion" in _reason(stops.on_stop(_stop(), tmp_path))
 
 
-def test_a_review_started_inside_a_subagent_hides_no_change(tmp_path: Path) -> None:
+def test_a_second_review_does_not_hide_the_fix_before_it(tmp_path: Path) -> None:
     nudge.after_tool(_review(), tmp_path)
     nudge.before_write(_edit("src/app.py"), tmp_path)
     nudge.after_tool({**_review(), "agent_id": "a1"}, tmp_path)
+    nudge.after_tool(_review(), tmp_path)
+
+    assert "acceptance criterion" in _reason(stops.on_stop(_stop(), tmp_path))
+    assert stops.on_stop(_stop(), tmp_path) is None
+
+
+@pytest.mark.parametrize("agent", ["code-reviewer", "kit:code-reviewer", "plugin:reviewer"])
+def test_each_reviewer_agent_counts_as_a_review(tmp_path: Path, agent: str) -> None:
+    started = {**_review(), "agent_id": "a1", "tool_input": {"subagent_type": agent}}
+    nudge.after_tool(started, tmp_path)
+    nudge.before_write(_edit("src/app.py"), tmp_path)
 
     assert "acceptance criterion" in _reason(stops.on_stop(_stop(), tmp_path))
 
 
-def test_a_scratch_or_ledger_edit_asks_for_no_recheck(tmp_path: Path) -> None:
-    nudge.after_tool(_review(), tmp_path)
-    nudge.before_write(_edit(str(Path(tempfile.gettempdir()) / "note.md")), tmp_path)
-    nudge.before_write(_edit(".basicly/ledger/events.jsonl"), tmp_path)
-    assert stops.on_stop(_stop(stop_hook_active=True), tmp_path) is None
+@pytest.mark.parametrize(
+    "edited",
+    ["scratch/wait.sh", "home/.claude/projects/x/memory/MEMORY.md", "app/.basicly/ledger/e.jsonl"],
+)
+def test_a_file_outside_the_task_asks_for_no_review_and_no_recheck(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, edited: str
+) -> None:
+    monkeypatch.setattr(tempfile, "tempdir", str(tmp_path / "scratch"))
+    project = tmp_path / "app"
+    nudge.before_write(_edit(str(tmp_path / edited)), project)
+    assert stops.on_stop(_stop(), project) is None
 
-    nudge.before_write(_edit(str(tmp_path / "src" / "app.py")), tmp_path)
+    nudge.after_tool(_review(), project)
+    nudge.before_write(_edit(str(tmp_path / edited)), project)
+    assert stops.on_stop(_stop(), project) is None
 
-    assert stops.on_stop(_stop(stop_hook_active=True), tmp_path) is not None
+
+def test_task_files_count_in_the_project_and_its_lanes(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(tempfile, "tempdir", str(tmp_path / "elsewhere"))
+    project = tmp_path / "app"
+    outside = tmp_path / "elsewhere"
+    for folder in (project, outside):
+        folder.mkdir()
+    (project / "linked").symlink_to(outside, target_is_directory=True)
+    for edited in (
+        project / "src" / "app.py",
+        tmp_path / "app.worktrees" / "lane" / "src" / "app.py",
+        project / "linked" / "app.py",
+        project / ".basicly" / "ledger" / ".." / "core" / "hooks" / "guard.py",
+        tmp_path / "other" / "app.py",
+    ):
+        assert nudge.is_task_file(str(edited), project), edited

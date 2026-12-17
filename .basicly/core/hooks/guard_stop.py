@@ -95,8 +95,7 @@ def missing_steps(held: dict, root: Path | None = None) -> list[str]:
 
 def changed_after_review(held: dict) -> bool:
     edits = held.get("edited_after")
-    latest = rounds(held)
-    return latest > 0 and isinstance(edits, dict) and edits.get(str(latest)) is True
+    return isinstance(edits, dict) and edits.get(str(rounds(held))) is True
 
 
 def claim(marker: Path) -> bool:
