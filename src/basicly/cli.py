@@ -2418,18 +2418,6 @@ def cmd_permissions_build(_args: argparse.Namespace) -> int:
         print(f"Wrote {claude_settings.CLAUDE_SETTINGS_PATH} (managed permissions allow and deny)")
     else:
         print(f"Permissions in {claude_settings.CLAUDE_SETTINGS_PATH} are up to date.")
-    if claude_settings.default_subagent_cache_ttl(repo_root):
-        print(
-            f"Set {claude_settings.SUBAGENT_CACHE_TTL_KEY} to "
-            f"{claude_settings.SUBAGENT_CACHE_TTL!r} in {claude_settings.CLAUDE_SETTINGS_PATH}: "
-            "subagents keep their prompt cache through a pause longer than five minutes"
-        )
-    if claude_settings.default_prompt_cache_ttl(repo_root):
-        print(
-            f"Set {claude_settings.PROMPT_CACHE_TTL_KEY} to "
-            f"{claude_settings.PROMPT_CACHE_TTL!r} in {claude_settings.CLAUDE_SETTINGS_PATH}: "
-            "the main conversation keeps its prompt cache through a pause longer than five minutes"
-        )
     if claude_attribution.default_attribution(repo_root):
         print(
             f"Set {claude_attribution.KEY} in {claude_settings.CLAUDE_SETTINGS_PATH}: "
@@ -3033,7 +3021,9 @@ def cmd_consumer_proof(args: argparse.Namespace) -> int:
         result = consumer_proof.run_proof(
             _repo_root(),
             consumer_proof.environ(),
-            scope=consumer_proof.Scope(only=tuple(args.only), throwaway=args.throwaway_vault),
+            scope=consumer_proof.Scope(
+                only=tuple(args.only), throwaway=args.throwaway_vault, shard=args.shard
+            ),
         )
     except consumer_proof.ProofError as refusal:
         print(f"consumer-proof: {refusal}", file=sys.stderr)
@@ -3050,7 +3040,8 @@ def cmd_consumer_proof(args: argparse.Namespace) -> int:
         if not item.get("passed") and isinstance(log, str):
             for line in consumer_proof.tail(Path(log)).splitlines():
                 print(f"  {item.get('name')} | {line}")
-    print(f"consumer-proof: {'PASS' if result['passed'] else 'FAIL'} for {result['commit']}")
+    part = f" part {args.shard}" if args.shard else ""
+    print(f"consumer-proof: {'PASS' if result['passed'] else 'FAIL'} for {result['commit']}{part}")
     return 0 if result["passed"] else 1
 
 
@@ -3362,7 +3353,7 @@ def _cmd_policy_rework(args: argparse.Namespace) -> int:
 
 def cmd_verify(args: argparse.Namespace) -> int:
     repo_root = _repo_root()
-    if getattr(args, "ci", False) or getattr(args, "shard", None):
+    if args.ci or args.shard or args.shard_check:
         if refusal := _ci_refusal(args):
             ui.fail(refusal)
             return 1
@@ -3404,6 +3395,8 @@ def _ci_refusal(args: argparse.Namespace) -> str:
             "with --issue, repairs files with --fix or selects --affected checks. "
             "Run those locally, outside CI."
         )
+    if args.shard_check and not args.shard:
+        return "--shard-check needs --shard K/N"
     if shard := getattr(args, "shard", None):
         try:
             verify_shard.parse(shard)
@@ -3424,7 +3417,9 @@ def _verify_ci(repo_root: Path, args: argparse.Namespace) -> verify.VerifyReport
     if shard := getattr(args, "shard", None):
         weights = verify_shard.load_weights(repo_root / verify_shard.WEIGHTS)
         apart = verify_shard.load_apart(repo_root / verify_shard.APART)
-        kept = verify_shard.select(kept, verify_shard.parse(shard), weights, apart=apart)
+        part = verify_shard.parse(shard)
+        kept, given = verify_shard.pass_on(kept, part, frozenset(args.shard_check), args.mode)
+        kept = (*verify_shard.select(kept, part, weights, apart=apart), *given)
     return verify.run_verify(repo_root, args.mode, replace(config, checks=kept))
 
 
@@ -4758,6 +4753,14 @@ def _add_verify_parser(subparsers: argparse._SubParsersAction) -> None:
         help="CI only: run shard K/N of the checks and of the pytest suite",
     )
     verify_parser.add_argument(
+        "--shard-check",
+        action="append",
+        default=[],
+        metavar="NAME",
+        help="With --shard: pass --shard K/N on to this check in every shard, so the check "
+        "splits its own work; repeat for more",
+    )
+    verify_parser.add_argument(
         "--gate",
         default=verify.DEFAULT_GATE,
         help=f"Gate name to record (default: {verify.DEFAULT_GATE})",
@@ -4833,6 +4836,13 @@ def _add_release_parser(subparsers: argparse._SubParsersAction) -> None:
         default=[],
         metavar="NAME",
         help="Prove only this consumer; repeat for more",
+    )
+    proof_parser.add_argument(
+        "--shard",
+        default="",
+        metavar="K/N",
+        help="Run part K of N: each split command as its shard K/N, and each other command "
+        "in one part only",
     )
     proof_parser.add_argument(
         "--throwaway-vault",

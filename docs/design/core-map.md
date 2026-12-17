@@ -84,7 +84,7 @@ Today's root file has 27 headings (`awk '/^#/{print NR": "$0}' .claude/CLAUDE.md
 | --- | --- |
 | Output style `tired-engineer.md` (2,305 bytes, `wc -c .claude/output-styles/tired-engineer.md`, measured; also set as `outputStyle` in `~/.claude/settings.json`) | **deleted** from basicly. The user-level setting is the owner's choice (owner decision). |
 | 15 agent sources in `.basicly/core/agents`, projected as 12 Claude agents and 12 Copilot agents (`ls .claude/agents .github/agents \| wc -l`, measured) | **deleted** except where all three agents can use one (E5-S3). |
-| `subagentPromptCacheTtl`, `skillListingBudgetFraction` in project `.claude/settings.json` | kept only if `basicly install` needs them; they are harmless settings, not instructions. |
+| `skillListingBudgetFraction` in project `.claude/settings.json` | kept only if `basicly install` needs it; it is a harmless setting, not an instruction. |
 
 ## 4. What this does not cover
 
