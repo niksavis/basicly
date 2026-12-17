@@ -11,6 +11,7 @@ from guard_shell import Outcome
 HOOKS_DIR = Path(__file__).resolve().parent
 STATE_DIR = Path(".basicly/usage/steps")
 WRITE_TOOLS = ("Edit", "Write", "MultiEdit", "NotebookEdit")
+LANES = ".worktrees"
 AGENT_FOLDERS = ("/scratchpad/", "/.claude/projects/")
 SESSION = re.compile(r"[A-Za-z0-9_-]{1,128}")
 BUG_PROMPT = re.compile(
@@ -114,14 +115,20 @@ def rounds(held: dict) -> int:
     return found if type(found) is int else 0
 
 
+def homes(project: Path) -> tuple[Path, ...]:
+    main = project.parent.name.removesuffix(LANES)
+    if main and main != project.parent.name:
+        return project.parent, project.parent.with_name(main)
+    return project, project.parent / f"{project.name}{LANES}"
+
+
 def is_task_file(edited: str, root: Path | None) -> bool:
     project = (root or HOOKS_DIR.parents[2]).resolve()
     plain = Path(os.path.normpath(project / edited))
     real = plain.resolve()
     if "/.basicly/ledger/" in plain.as_posix():
         return False
-    lanes = project.parent / f"{project.name}.worktrees"
-    if any(path.is_relative_to(home) for path in (plain, real) for home in (project, lanes)):
+    if any(path.is_relative_to(home) for path in (plain, real) for home in homes(project)):
         return True
     if real.is_relative_to(Path(tempfile.gettempdir()).resolve()):
         return False

@@ -102,24 +102,33 @@ def test_a_file_outside_the_task_asks_for_no_review_and_no_recheck(
     assert stops.on_stop(_stop(), project) is None
 
 
+@pytest.mark.parametrize(
+    ("root", "edited"),
+    [
+        ("app", "app/src/app.py"),
+        ("app", "app.worktrees/lane/src/app.py"),
+        ("app", "app/linked/app.py"),
+        ("app", "app/.basicly/ledger/../core/hooks/guard.py"),
+        ("app", "app/scratchpad/app.py"),
+        ("app", "/srv/other/app.py"),
+        ("app.worktrees/lane", "app.worktrees/lane/scratchpad/app.py"),
+        ("app.worktrees/lane", "app/scratchpad/app.py"),
+        ("app.worktrees/lane", "app.worktrees/other/scratchpad/app.py"),
+        ("scratchpad/app.worktrees/lane", "scratchpad/app/src/app.py"),
+    ],
+)
 def test_task_files_count_in_the_project_and_its_lanes(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, root: str, edited: str
 ) -> None:
-    monkeypatch.setattr(tempfile, "tempdir", str(tmp_path / "elsewhere"))
-    project = tmp_path / "app"
     outside = tmp_path / "elsewhere"
-    for folder in (project, outside):
-        folder.mkdir()
-    (project / "linked").symlink_to(outside, target_is_directory=True)
-    for edited in (
-        project / "src" / "app.py",
-        tmp_path / "app.worktrees" / "lane" / "src" / "app.py",
-        project / "linked" / "app.py",
-        project / ".basicly" / "ledger" / ".." / "core" / "hooks" / "guard.py",
-        Path("/srv/other/app.py"),
-        project / "scratchpad" / "app.py",
-    ):
-        assert nudge.is_task_file(str(edited), project), edited
+    monkeypatch.setattr(tempfile, "tempdir", str(outside))
+    outside.mkdir()
+    (tmp_path / "app").mkdir()
+    (tmp_path / "app" / "linked").symlink_to(outside, target_is_directory=True)
+
+    nudge.before_write(_edit(str(tmp_path / edited)), tmp_path / root)
+
+    assert "reviewer" in _reason(stops.on_stop(_stop(), tmp_path / root))
 
 
 def test_the_scratch_folder_counts_as_scratch_when_tmpdir_names_another_folder(
