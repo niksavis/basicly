@@ -415,6 +415,7 @@ CONFIG_SCHEMA: dict[str, Table] = {
             "markdownlint": Table(keys=frozenset({"enabled"})),
             "comments": Table(keys=frozenset({"policy"})),
             "ai-credit": Table(keys=frozenset({"enabled"})),
+            "windows-programs": Table(keys=frozenset({"refuse_every_start"})),
         }
     ),
     "tracker": Table(keys=frozenset({"mode", "prefix", "fold_on_merge"})),

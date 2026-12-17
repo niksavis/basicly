@@ -1,0 +1,1 @@
+- The agent guard now refuses a start of `powershell.exe`, `pwsh.exe` or `cmd.exe` from WSL with a bypassed execution policy, an encoded command, a hidden window or a script file, because a virus scanner reads it as malware. Set `refuse_every_start = true` under `[hooks.windows-programs]` to refuse every start. Native Windows: not affected, not tested. (basicly-m35p16z)
