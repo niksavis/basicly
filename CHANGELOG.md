@@ -6,7 +6,29 @@ to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## v0.77.1 - 2026-12-17
+
+Delta: v0.77.0..v0.77.1
+
 The Stop hook now asks an agent to check the task again when it changed files after a review. Before, a fix for a review finding could break behavior that the task asks for, and nothing looked at it. Now the next Stop asks the agent to run each acceptance criterion on the changed code and to name each one that it could not check. The check does not see a change that a shell command makes (basicly-lczl8kq). The hook also asks for no review when the agent wrote only scratch files, agent memory or the ledger. `basicly install` no longer sets a prompt cache lifetime, so Claude Code chooses it for your billing. An upgrade keeps a value that is already there (basicly-p2eti4a.90541). For a person who keeps consumers of basicly: `basicly consumer-proof --shard K/N` runs one part of a proof, so the parts can run at the same time (basicly-p2eti4a.63828).
+
+### Added
+
+- **`basicly verify --ci --shard K/N --shard-check NAME` lets a check split its own work.** The named check runs in every shard and gets `--shard K/N` added to its command. `basicly consumer-proof --shard K/N` runs one part of a consumer, so a release proof can use parallel runners (basicly-p2eti4a.63828).
+
+### Changed
+
+- **`basicly consumer-proof` prints how long each step took.** At its end it prints one `time:` line for each consumer and for each command, so a slow release proof shows which command is slow (basicly-p2eti4a.63828).
+
+- **`basicly install` sets no prompt cache lifetime.** Claude Code now chooses it for your billing. An upgrade keeps `promptCacheTtl` and `subagentPromptCacheTtl` that are there; remove both lines to get the new behavior. For long sessions on an API key, add `"promptCacheTtl": "1h"` to `.claude/settings.json` (basicly-p2eti4a.90541).
+
+### Fixed
+
+- **A change after a review is checked against the task again.** When an agent edits files after a reviewer agent started, the next Stop asks it to run every acceptance criterion on the changed code, and asks again only after a new edit. Scratch files, the ledger and agent memory no longer count as an edit, also for the first request for a review (basicly-lczl8kq).
+
+### Platform checks
+
+- macOS not declared in .github/workflows/compatibility.yml
 
 ## v0.77.0 - 2026-12-16
 

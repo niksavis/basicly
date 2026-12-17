@@ -1,1 +1,0 @@
-- **`basicly verify --ci --shard K/N --shard-check NAME` lets a check split its own work.** The named check runs in every shard and gets `--shard K/N` added to its command. `basicly consumer-proof --shard K/N` runs one part of a consumer, so a release proof can use parallel runners (basicly-p2eti4a.63828).
