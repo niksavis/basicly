@@ -274,7 +274,7 @@ def _migration(
 
 
 def _run(args: argparse.Namespace, redact: Callable[[str], str] | None) -> tuple[int, Any]:
-    clock = events.wall_clock(getattr(args, "clock", None))
+    clock = args.clock = events.wall_clock(getattr(args, "clock", None))
     if args.command in first_task.VERBS:
         return first_task.run(args, lambda argv: invoke(_parsed(argv), redact))
     if args.command == "bootstrap":
@@ -299,9 +299,7 @@ def _run_command(
         code = report.pop("exit", EXIT_OK)
         code = code if isinstance(code, int) else EXIT_OK
         if code != EXIT_OK and not isinstance(report.get("refused"), str):
-            report["refused"] = commands.vault_write.redact.text(
-                vault_refusal.message(code, report)
-            )
+            report["refused"] = vault_refusal.message(code, report)
         return code, report
     vault_refusal.refuse_ledger_form(args, commands, vault_config)
     setting = args.command == "config" and getattr(args, "config_action", "") == "set"
@@ -357,7 +355,7 @@ def invoke(args: argparse.Namespace, redact: Callable[[str], str] | None = None)
         report = dict(exc.report)
         code = report.pop("exit", EXIT_REFUSED)
         code = code if isinstance(code, int) else EXIT_REFUSED
-        report["refused"] = commands.vault_write.redact.text(vault_refusal.message(code, report))
+        report["refused"] = vault_refusal.message(code, report)
     except (events.FrozenLedgerError, vault_cli.ledger_freeze.FreezeError) as exc:
         code, report = 2, {"refused": str(exc)}
     except events.LedgerError as exc:
@@ -366,6 +364,7 @@ def invoke(args: argparse.Namespace, redact: Callable[[str], str] | None = None)
         code, report = EXIT_REFUSED, {"refused": str(exc)}
     if isinstance(report, list):
         return code, report
+    report = vault_cli.vault_clone.vault_trouble.attach(args, report, vault_cli)
     version = 2 if args.command in _BLOCKING_REPORTS else 1
     return code, {"schema": f"{SCHEMA_PREFIX}.{args.command}.v{version}", **report}
 

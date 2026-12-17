@@ -1,0 +1,1 @@
+- When the tracker cannot sync with its vault, it now says why. `claim` and `sync` print the error of git, and the lock file that blocks the vault clone with its age. Each write warns when the last sync failed or when a write waits longer than 5 minutes. Before, `comment` reported success and said nothing. (basicly-m0f2pfp)
