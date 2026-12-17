@@ -42,7 +42,7 @@ jobs:
       fail-fast: false
       matrix:
         consumer: [handily]
-        part: ["1/6", "2/6", "3/6", "4/6", "5/6", "6/6"]
+        part: ["1/8", "2/8", "3/8", "4/8", "5/8", "6/8", "7/8", "8/8"]
         include:
           - consumer: terminal
             part: "1/1"
@@ -130,7 +130,7 @@ jobs:
           git clone -q https://github.com/niksavis/handily.git "$RUNNER_TEMP/consumers/handily"
           git -C "$RUNNER_TEMP/consumers/handily" checkout -q "$HANDILY"
           uv run --frozen python .scripts/check_consumer_proof_parts.py \
-            --logs "$RUNNER_TEMP/logs" --clones "$RUNNER_TEMP/consumers" handily=6 terminal=1
+            --logs "$RUNNER_TEMP/logs" --clones "$RUNNER_TEMP/consumers" handily=8 terminal=1
       - name: Open or update the failure issue
         if: failure() && github.ref == 'refs/heads/main'
         shell: bash

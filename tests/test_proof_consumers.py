@@ -73,14 +73,14 @@ def test_a_wrong_split_is_refused_by_name(tmp_path: Path, old: str, new: str, me
 def test_the_split_of_handily_keeps_every_declared_command() -> None:
     (handily,) = proof_consumers.select(proof_consumers.consumers(ROOT), ("handily",))
 
-    ran = Counter(argv for k in range(1, 7) for argv in proof_consumers.part(handily, f"{k}/6").ci)
+    ran = Counter(argv for k in range(1, 9) for argv in proof_consumers.part(handily, f"{k}/8").ci)
 
     by_command = {split.command: split for split in handily.splits}
     for argv in handily.ci:
         if argv in by_command:
             assert all(
-                ran[proof_consumers.shard_argv(by_command[argv], f"{k}/6")] == 1
-                for k in range(1, 7)
+                ran[proof_consumers.shard_argv(by_command[argv], f"{k}/8")] == 1
+                for k in range(1, 9)
             )
         else:
             assert ran[argv] == 1
