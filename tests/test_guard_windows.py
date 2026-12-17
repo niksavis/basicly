@@ -66,7 +66,7 @@ def test_a_dangerous_start_is_refused_with_its_reason(
     answer = _answer(command, tmp_path)
 
     assert reason in answer
-    assert "GitHub Actions" in answer
+    assert "Ask the person to run it on Windows" in answer
 
 
 @pytest.mark.parametrize(

@@ -58,8 +58,8 @@ UNSEEN = "a hidden window"
 SCRIPT = "a script file"
 ADVICE = (
     "a virus scanner reads such a start as malware and can stop the whole machine of the "
-    "person. Run Windows code in a GitHub Actions job with runs-on: windows-latest. "
-    "Do not start it another way from WSL."
+    "person. Do not start it from WSL. Ask the person to run it on Windows, or use a Windows "
+    "CI job if the project has one."
 )
 
 
