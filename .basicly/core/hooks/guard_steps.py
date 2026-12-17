@@ -3,6 +3,7 @@ from __future__ import annotations
 import json
 import os
 import re
+import tempfile
 from pathlib import Path
 
 from guard_shell import Outcome
@@ -10,6 +11,8 @@ from guard_shell import Outcome
 HOOKS_DIR = Path(__file__).resolve().parent
 STATE_DIR = Path(".basicly/usage/steps")
 WRITE_TOOLS = ("Edit", "Write", "MultiEdit", "NotebookEdit")
+LANES = ".worktrees"
+AGENT_FOLDERS = ("/scratchpad/", "/.claude/projects/")
 SESSION = re.compile(r"[A-Za-z0-9_-]{1,128}")
 BUG_PROMPT = re.compile(
     r"^[ \t]*(?:type|issue[ _]type)[ \t]*[:=][ \t]*bug\b|^#+[ \t]*steps to reproduce",
@@ -107,6 +110,31 @@ def on_prompt(payload: dict, root: Path | None = None) -> Outcome | None:
     return context("UserPromptSubmit", [] if told else [NUDGES["root-cause"]])
 
 
+def rounds(held: dict) -> int:
+    found = held.get("rounds")
+    return found if type(found) is int else 0
+
+
+def homes(project: Path) -> tuple[Path, ...]:
+    main = project.parent.name.removesuffix(LANES)
+    if main and main != project.parent.name:
+        return project.parent, project.parent.with_name(main)
+    return project, project.parent / f"{project.name}{LANES}"
+
+
+def is_task_file(edited: str, root: Path | None) -> bool:
+    project = (root or HOOKS_DIR.parents[2]).resolve()
+    plain = Path(os.path.normpath(project / edited))
+    real = plain.resolve()
+    if "/.basicly/ledger/" in plain.as_posix():
+        return False
+    if any(path.is_relative_to(home) for path in (plain, real) for home in homes(project)):
+        return True
+    if real.is_relative_to(Path(tempfile.gettempdir()).resolve()):
+        return False
+    return not any(folder in real.as_posix() for folder in AGENT_FOLDERS)
+
+
 def due(held: dict, edited: str) -> str | None:
     loaded = named(held, "skills")
     if TEST_PATH.search(edited.replace("\\", "/")):
@@ -124,8 +152,15 @@ def before_write(payload: dict, root: Path | None = None) -> Outcome | None:
     if path is None or not isinstance(tool_input, dict):
         return None
     edited = tool_input.get("file_path") or tool_input.get("notebook_path") or ""
-    wanted = due(load(path), str(edited))
-    save(path, {"edited": True, "nudged": [wanted]} if wanted else {"edited": True})
+    held = load(path)
+    wanted = due(held, str(edited))
+    delta: dict = {"nudged": [wanted]} if wanted else {}
+    if is_task_file(str(edited), root):
+        delta["edited"] = True
+        if held.get("reviewed"):
+            delta["edited_after"] = {str(rounds(held)): True}
+    if delta:
+        save(path, delta)
     return context("PreToolUse", [NUDGES[wanted]] if wanted else [])
 
 
@@ -138,7 +173,8 @@ def after_tool(payload: dict, root: Path | None = None) -> Outcome | None:
     if tool == "Skill" and isinstance(tool_input.get("skill"), str):
         save(path, {"skills": [tool_input["skill"]]})
     elif tool == "Agent":
-        save(path, {"agents": [str(tool_input.get("subagent_type") or "general-purpose")]})
+        agent = str(tool_input.get("subagent_type") or "general-purpose")
+        save(path, {"agents": [agent], "reviewed": agent.endswith("reviewer")})
     return None
 
 
