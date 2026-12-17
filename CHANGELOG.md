@@ -6,7 +6,23 @@ to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## v0.78.0 - 2026-12-17
+
+Delta: v0.77.2..v0.78.0
+
 The tracker now says why it cannot sync. `claim` and `sync` print the error of git and name the lock file that blocks the vault clone, with its age. A write warns when the last sync failed or when a write waits longer than 5 minutes. A stale lock still blocks the sync until a person removes it (basicly-m0f2pfp). The agent guard now refuses a start of `powershell.exe`, `pwsh.exe` or `cmd.exe` from WSL with a bypassed execution policy, an encoded command, a hidden window or a script file. A setting refuses every start; it is off by default. The guard has five known gaps. Arguments held in a shell variable pass. `cmd.exe /c` with a nested `powershell` that names a script without `-File` passes. A program that starts the `.exe` by itself passes. Text after a nested quote can be refused. `bash -n` on a file that holds such a start is refused (basicly-m35p16z). This release is tested on Linux, WSL included. Windows and macOS are not tested.
+
+### Added
+
+- The agent guard now refuses a start of `powershell.exe`, `pwsh.exe` or `cmd.exe` from WSL with a bypassed execution policy, an encoded command, a hidden window or a script file, because a virus scanner reads it as malware. Set `refuse_every_start = true` under `[hooks.windows-programs]` to refuse every start. Native Windows: not affected, not tested. (basicly-m35p16z)
+
+### Fixed
+
+- When the tracker cannot sync with its vault, it now says why. `claim` and `sync` print the error of git, and the lock file that blocks the vault clone with its age. Each write warns when the last sync failed or when a write waits longer than 5 minutes. Before, `comment` reported success and said nothing. (basicly-m0f2pfp)
+
+### Platform checks
+
+- macOS not declared in .github/workflows/compatibility.yml
 
 ## v0.77.2 - 2026-12-17
 
