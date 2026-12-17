@@ -1,0 +1,1 @@
+- **A change after a review is checked against the task again.** When an agent edits files after the reviewer agent ran, the Stop hook asks it one time for each review to run every acceptance criterion on the changed code. The hook also tells the agent to give the criteria to the reviewer, and to report a finding that conflicts with them (basicly-lczl8kq).

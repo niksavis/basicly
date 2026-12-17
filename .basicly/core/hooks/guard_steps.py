@@ -107,6 +107,11 @@ def on_prompt(payload: dict, root: Path | None = None) -> Outcome | None:
     return context("UserPromptSubmit", [] if told else [NUDGES["root-cause"]])
 
 
+def review_count(held: dict) -> int:
+    found = held.get("reviews")
+    return found if type(found) is int else 0
+
+
 def due(held: dict, edited: str) -> str | None:
     loaded = named(held, "skills")
     if TEST_PATH.search(edited.replace("\\", "/")):
@@ -124,8 +129,10 @@ def before_write(payload: dict, root: Path | None = None) -> Outcome | None:
     if path is None or not isinstance(tool_input, dict):
         return None
     edited = tool_input.get("file_path") or tool_input.get("notebook_path") or ""
-    wanted = due(load(path), str(edited))
-    save(path, {"edited": True, "nudged": [wanted]} if wanted else {"edited": True})
+    held = load(path)
+    wanted = due(held, str(edited))
+    delta: dict = {"edited": True, "edited_after": {str(review_count(held)): True}}
+    save(path, {**delta, "nudged": [wanted]} if wanted else delta)
     return context("PreToolUse", [NUDGES[wanted]] if wanted else [])
 
 
@@ -138,7 +145,8 @@ def after_tool(payload: dict, root: Path | None = None) -> Outcome | None:
     if tool == "Skill" and isinstance(tool_input.get("skill"), str):
         save(path, {"skills": [tool_input["skill"]]})
     elif tool == "Agent":
-        save(path, {"agents": [str(tool_input.get("subagent_type") or "general-purpose")]})
+        agent = str(tool_input.get("subagent_type") or "general-purpose")
+        save(path, {"agents": [agent], "reviews": int(agent.endswith("reviewer"))})
     return None
 
 

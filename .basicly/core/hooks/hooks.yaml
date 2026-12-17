@@ -363,7 +363,7 @@ hooks:
     matcher: "*"
     dispatch: guard
   - id: step-stop
-    description: "At the first Stop of a session that skipped a step, block once with one line naming the reviewer agent, validate-as-consumer, root-cause, or correct and session-finish (basicly-ptohg9o)."
+    description: "At the first Stop of a session that skipped a step, block once with one line naming the reviewer agent, validate-as-consumer, root-cause, or correct and session-finish (basicly-ptohg9o). After an edit that follows a review, block once more and ask for each acceptance criterion again (basicly-lczl8kq)."
     script: guard.py
     stage: stop
     manager: claude
