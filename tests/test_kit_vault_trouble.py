@@ -292,3 +292,33 @@ def test_a_lock_of_the_reftable_format_is_shown(tmp_path: Path, bare: Path, run:
 def test_every_command_that_writes_a_record_can_warn() -> None:
     assert set(cli._WRITES) - {"acknowledge-loss"} <= trouble.REPORTS
     assert {"create", "start", "finish", "apply-sheet", "sync", "status"} <= trouble.REPORTS
+
+
+def test_a_share_with_an_empty_queue_ends_an_old_push_failure(tmp_path: Path, bare: Path) -> None:
+    clone, state = _machine(tmp_path, bare, "idle")
+    trouble.failed(clone, "push", git_runner.GitCommandError("push", 1, "rejected"), 1000.0)
+
+    _share(clone, state)
+
+    assert not (clone.folder / "push.error").exists()
+
+
+def test_the_fetch_error_names_its_type_and_what_git_said(tmp_path: Path, bare: Path) -> None:
+    clone, _state = _machine(tmp_path, bare, "typed")
+    cli.vault_cli.vault_clone.fetch(clone, clock=time.time)
+
+    def refuses(args: list[str], cwd: Path, **options: Any) -> str:
+        if args[0] == "fetch":
+            raise git_runner.GitTimeoutError("the fetch did not finish within 3 s")
+        return git_runner.run(args, cwd, **options)
+
+    shown = cli.vault_cli.vault_clone.fetch(clone, clock=time.time, runner=refuses)
+
+    assert shown["fetch_error"] == "GitTimeoutError: the fetch did not finish within 3 s"
+
+
+def test_exit_five_names_the_connection_and_the_error_of_git() -> None:
+    refused = cli.vault_refusal.message(5, {"record": "demo-a1b2"})
+
+    assert "connection" in refused
+    assert "what git said" in refused

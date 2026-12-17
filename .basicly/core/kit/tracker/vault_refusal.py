@@ -48,7 +48,8 @@ def _message(code: int, report: Mapping[str, object]) -> str:
         return f"{record} is held by {name}; run {_plain(steps)}"
     messages = {
         4: f"{record} is unsettled; run sync, then claim {record} again",
-        5: f"the vault could not be synced for {record}; run sync and read what git said",
+        5: f"the vault could not be synced for {record}; run sync, "
+        "read what git said and check the connection",
         6: f"the vault could not finish the request for {record}; run sync and retry",
         7: f"{record} is already held by this session; continue work on {record}",
     }

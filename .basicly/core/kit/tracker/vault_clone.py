@@ -438,6 +438,10 @@ def fetch_with(clone: Clone, request: Fetch) -> dict[str, object]:
         "age_s": age,
         "fetch_lock_wait_s": waited,
         **({"coalesced": True} if joined else {}),
-        **({"fetch_error": vault_trouble.said(clone, failed)} if failed else {}),
+        **(
+            {"fetch_error": f"{type(failed).__name__}: {vault_trouble.said(clone, failed)}"}
+            if failed
+            else {}
+        ),
         **seen,
     }

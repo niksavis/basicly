@@ -285,6 +285,11 @@ def _share_head(clone: Any, plan: Plan, runner: Runner, budget: float, *, fresh:
     )
 
 
+def _idle_share(clone: Any, waited: float) -> dict[str, object]:
+    vault_clone.vault_trouble.passed(clone, "push")
+    return {"shared": 0, "pending": 0, "lock_wait_s": waited}
+
+
 def _pending_share(clone: Any, head: str, total: int, waited: float, fetch_waits: float) -> dict:
     vault_clone.vault_trouble.passed(clone, "push")
     return {
@@ -340,7 +345,7 @@ def _share(
     with contextlib.nullcontext() if plan.unlocked else lock:
         waited = round(time.monotonic() - asked, 3)
         if not prune(clone):
-            return {"shared": 0, "pending": 0, "lock_wait_s": waited}
+            return _idle_share(clone, waited)
         attempt = total = 0
         rejected_head = ""
         fetch_waits = 0.0
