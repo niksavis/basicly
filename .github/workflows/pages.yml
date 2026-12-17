@@ -55,7 +55,7 @@ jobs:
     runs-on: ubuntu-latest
     environment:
       name: github-pages
-      url: ${{ steps.deploy.outputs.page_url }}
+      url: ${{ steps.deploy.outputs.page_url || steps.again.outputs.page_url }}
     steps:
       - uses: actions/checkout@v7
       - name: Fetch installers from the latest published release
@@ -84,5 +84,14 @@ jobs:
           done
           echo "::error::GitHub did not list the github-pages artifact within 60 seconds"
           exit 1
+      # GitHub can list the artifact in one request and not in the next, so a
+      # failed deploy gets one more try. The second one decides the job.
       - id: deploy
+        continue-on-error: true
+        uses: actions/deploy-pages@v5
+      - name: Wait before the second try
+        if: steps.deploy.outcome == 'failure'
+        run: sleep 30
+      - id: again
+        if: steps.deploy.outcome == 'failure'
         uses: actions/deploy-pages@v5

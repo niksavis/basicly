@@ -139,6 +139,23 @@ def test_permanent_installers_are_published_assets_and_pages_uses_releases() -> 
     assert "bootstrap.sh" not in commands
 
 
+def test_a_failed_pages_deploy_gets_one_more_try_that_decides_the_job() -> None:
+    pages = yaml.safe_load((_RELEASE_WORKFLOW.parent / "pages.yml").read_text(encoding="utf-8"))
+    job = pages["jobs"]["deploy"]
+    steps = job["steps"]
+    first, second = (
+        next(step for step in steps if step.get("id") == name) for name in ("deploy", "again")
+    )
+    listed = next(step for step in steps if "artifacts?name=github-pages" in step.get("run", ""))
+
+    assert first["uses"] == second["uses"]
+    assert second["if"] == "steps.deploy.outcome == 'failure'"
+    assert [step.get("id") for step in steps if step.get("continue-on-error")] == ["deploy"]
+    assert "exit 1" in listed["run"]
+    assert steps.index(listed) < steps.index(first) < steps.index(second)
+    assert "steps.again.outputs.page_url" in job["environment"]["url"]
+
+
 def test_full_checks_run_unless_the_reuse_step_proves_a_green_main_run() -> None:
     workflow = yaml.safe_load(_RELEASE_WORKFLOW.read_text(encoding="utf-8"))
     steps = workflow["jobs"]["verify"]["steps"]
