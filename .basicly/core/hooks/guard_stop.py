@@ -8,13 +8,14 @@ import sys
 from pathlib import Path
 
 from guard_shell import Outcome
-from guard_steps import HOOKS_DIR, load, named, review_count, save, state_file
+from guard_steps import HOOKS_DIR, load, named, rounds, save, state_file
 
 REFUSALS_THAT_ASK = 3
 RECHECK = (
     "you changed files after the last review: run each acceptance criterion of the task again on "
-    "the changed code, with the exact inputs that its text names; undo a change that breaks one, "
-    "and name each criterion that you could not check"
+    "the changed code, with the exact inputs that its text names; undo a change that breaks one "
+    "or adds behavior that they exclude, report that conflict, and name each criterion that you "
+    "could not check"
 )
 TIER_HOOK = HOOKS_DIR.parent / "kit" / "tier" / "claude_tier_hook.py"
 
@@ -94,8 +95,8 @@ def missing_steps(held: dict, root: Path | None = None) -> list[str]:
 
 def changed_after_review(held: dict) -> bool:
     edits = held.get("edited_after")
-    count = review_count(held)
-    return count > 0 and isinstance(edits, dict) and edits.get(str(count)) is True
+    latest = rounds(held)
+    return latest > 0 and isinstance(edits, dict) and edits.get(str(latest)) is True
 
 
 def claim(marker: Path) -> bool:
@@ -114,7 +115,8 @@ def on_stop(payload: dict, root: Path | None = None) -> Outcome | None:
     missing = [] if payload.get("stop_hook_active") else missing_steps(held, root)
     if missing and not claim(path.with_suffix(".stopped")):
         missing = []
-    if changed_after_review(held) and claim(path.with_suffix(f".rechecked-{review_count(held)}")):
+    if changed_after_review(held):
+        save(path, {"rounds": 1})
         missing.insert(0, RECHECK)
     if not missing:
         return None

@@ -3,6 +3,7 @@ from __future__ import annotations
 import json
 import os
 import re
+import tempfile
 from pathlib import Path
 
 from guard_shell import Outcome
@@ -107,9 +108,22 @@ def on_prompt(payload: dict, root: Path | None = None) -> Outcome | None:
     return context("UserPromptSubmit", [] if told else [NUDGES["root-cause"]])
 
 
-def review_count(held: dict) -> int:
-    found = held.get("reviews")
+def rounds(held: dict) -> int:
+    found = held.get("rounds")
     return found if type(found) is int else 0
+
+
+def is_task_file(edited: str, root: Path | None) -> bool:
+    if "/.basicly/ledger/" in "/" + edited.replace("\\", "/"):
+        return False
+    path = Path(edited)
+    project = (root or HOOKS_DIR.parents[2]).resolve()
+    scratch = Path(tempfile.gettempdir()).resolve()
+    return (
+        not path.is_absolute()
+        or path.resolve().is_relative_to(project)
+        or not path.resolve().is_relative_to(scratch)
+    )
 
 
 def due(held: dict, edited: str) -> str | None:
@@ -131,7 +145,9 @@ def before_write(payload: dict, root: Path | None = None) -> Outcome | None:
     edited = tool_input.get("file_path") or tool_input.get("notebook_path") or ""
     held = load(path)
     wanted = due(held, str(edited))
-    delta: dict = {"edited": True, "edited_after": {str(review_count(held)): True}}
+    delta: dict = {"edited": True}
+    if is_task_file(str(edited), root):
+        delta["edited_after"] = {str(rounds(held)): True}
     save(path, {**delta, "nudged": [wanted]} if wanted else delta)
     return context("PreToolUse", [NUDGES[wanted]] if wanted else [])
 
@@ -146,7 +162,8 @@ def after_tool(payload: dict, root: Path | None = None) -> Outcome | None:
         save(path, {"skills": [tool_input["skill"]]})
     elif tool == "Agent":
         agent = str(tool_input.get("subagent_type") or "general-purpose")
-        save(path, {"agents": [agent], "reviews": int(agent.endswith("reviewer"))})
+        is_review = agent.rsplit(":", 1)[-1] == "reviewer" and not payload.get("agent_id")
+        save(path, {"agents": [agent], "rounds": int(is_review)})
     return None
 
 
