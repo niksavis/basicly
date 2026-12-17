@@ -211,3 +211,84 @@ def test_a_refused_push_is_kept_for_the_next_write(bare: Path, run: Run) -> None
 
     assert "the last git push of the vault failed" in shown["sync"]["warning"]
     assert "the vault is closed" in shown["sync"]["warning"]
+
+
+def _lands_but_fails(args: list[str], cwd: Path, **options: Any) -> str:
+    out = git_runner.run(args, cwd, **options)
+    if "push" in args:
+        raise git_runner.GitCommandError("push", 128, "fatal: the remote end hung up")
+    return out
+
+
+def test_a_push_that_landed_but_reported_a_failure_leaves_no_warning(
+    tmp_path: Path, bare: Path, run: Run
+) -> None:
+    record = _synced_record(run, bare)
+    clone, state = _machine(tmp_path, bare, "other-push")
+    _write(clone, state, 1, "lands")
+
+    shown = _share(clone, state, runner=_lands_but_fails)
+
+    assert shown["pending"] == 0
+    argv = ["--vault", str(bare), "--state", str(state)]
+    assert "sync" not in run("status", *argv)[1]
+    assert "sync" not in run("comment", record, *argv, "--text", "later")[1]
+
+
+def test_an_old_push_error_says_nothing_about_a_newer_write(
+    tmp_path: Path, bare: Path, run: Run
+) -> None:
+    record = _synced_record(run, bare)
+    clone = _clone(tmp_path, bare)
+    trouble.failed(
+        clone, "push", git_runner.GitCommandError("push", 1, "rejected"), time.time() - 7200
+    )
+
+    _code, shown = run("comment", LEDGER, record, "newer")
+
+    assert "sync" not in shown
+
+
+@pytest.mark.parametrize("at", ["-Infinity", "NaN", "1" + "0" * 400, '"soon"', "-5"])
+def test_an_impossible_time_in_the_error_file_never_breaks_a_write(
+    tmp_path: Path, bare: Path, run: Run, at: str
+) -> None:
+    record = _synced_record(run, bare)
+    (_clone(tmp_path, bare).folder / "fetch.error").write_text(
+        f'{{"first": {at}, "at": {at}, "said": "x"}}', encoding="utf-8"
+    )
+
+    code, shown = run("comment", LEDGER, record, "still written")
+
+    assert code == 0
+    assert "sync" not in shown
+
+
+def test_start_prints_the_warning_once(tmp_path: Path, bare: Path, run: Run) -> None:
+    _synced_record(run, bare)
+    _leave_a_lock(tmp_path, bare, 70)
+
+    code, shown = run(
+        "start", LEDGER, "--type", "task", "--title", "x", "--why", "y",
+        "--check", "When a, b shall c.",
+    )  # fmt: skip
+
+    assert code != 0
+    assert json.dumps(shown).count("the last git fetch of the vault failed") == 1
+
+
+def test_a_lock_of_the_reftable_format_is_shown(tmp_path: Path, bare: Path, run: Run) -> None:
+    _synced_record(run, bare)
+    clone = _clone(tmp_path, bare)
+    folder = clone.bare / "reftable"
+    folder.mkdir(exist_ok=True)
+    (folder / "tables.list.lock").touch()
+
+    assert [lock["path"] for lock in trouble.locks(clone, time.time)] == [
+        "reftable/tables.list.lock"
+    ]
+
+
+def test_every_command_that_writes_a_record_can_warn() -> None:
+    assert set(cli._WRITES) - {"acknowledge-loss"} <= trouble.REPORTS
+    assert {"create", "start", "finish", "apply-sheet", "sync", "status"} <= trouble.REPORTS

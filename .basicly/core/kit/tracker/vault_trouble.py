@@ -4,7 +4,6 @@ import contextlib
 import importlib.util
 import json
 import sys
-import time
 from collections.abc import Callable, Mapping
 from pathlib import Path
 from typing import Any
@@ -32,9 +31,12 @@ redact = _load("redact.py", "basicly_tracker_kit_redact")
 STEPS = ("fetch", "push")
 LATE_AFTER = 300.0
 SAID_MAX = 300
-LOCK_FOLDERS = ("refs", "logs")
+LOCK_FOLDERS = ("refs", "logs", "reftable")
+TIME_MAX = 1e12
+COMPOSED = frozenset({"start", "finish"})
 SHOWN = ("queued", "oldest_age_s", "failing_for_s")
 REPORTS = frozenset({
+    "apply-sheet",
     "assign",
     "child",
     "claim",
@@ -72,12 +74,18 @@ def _path(clone: Any, step: str) -> Path:
     return clone.folder / f"{step}.error"
 
 
+def _is_time(value: object) -> bool:
+    return isinstance(value, (int, float)) and 0 <= value < TIME_MAX
+
+
 def _read(clone: Any, step: str) -> dict[str, Any]:
     with contextlib.suppress(OSError, ValueError):
         held = json.loads(_path(clone, step).read_text(encoding="utf-8"))
-        if isinstance(held, dict) and all(
-            isinstance(held.get(key), kind)
-            for key, kind in (("first", (int, float)), ("at", (int, float)), ("said", str))
+        if (
+            isinstance(held, dict)
+            and isinstance(held.get("said"), str)
+            and _is_time(held.get("first"))
+            and _is_time(held.get("at"))
         ):
             return held
     return {}
@@ -158,7 +166,11 @@ def _warning(block: Mapping[str, Any]) -> str:
 
 def trouble(clone: Any, queued: list[dict], clock: Clock) -> dict[str, object] | None:
     errors = {step: held for step in STEPS if (held := _read(clone, step))}
-    times = [at for line in queued if isinstance(at := line.get("at"), (int, float))]
+    times = [
+        at for line in queued if isinstance(at := line.get("at"), (int, float)) and _is_time(at)
+    ]
+    if "push" in errors and not any(at <= errors["push"]["at"] for at in times):
+        del errors["push"]
     oldest = round(max(0.0, clock() - min(times)), 1) if times else None
     if not errors and (oldest is None or oldest < LATE_AFTER):
         return None
@@ -187,15 +199,20 @@ def attach(args: Any, report: dict[str, Any], vault_cli: Any) -> dict[str, Any]:
     if args.command.removesuffix("-vault") not in REPORTS:
         return report
     block = None
-    clock = getattr(args, "clock", None) or time.time
+    clock = vault_cli.vault_write.events.wall_clock(getattr(args, "clock", None))
     with contextlib.suppress(OSError, ValueError, vault_cli.vault_write.events.LedgerError):
         clone = _clone_of(args, vault_cli)
         if clone is not None and clone.folder.is_dir():
             queue = vault_cli.vault_queue
-            block = trouble(clone, queue.pending(clone.folder / queue.QUEUE_NAME), clock)
+            valid = vault_cli.vault_clone.valid_ids(clone)
+            lines = queue.pending(clone.folder / queue.QUEUE_NAME)
+            waiting = [line for line in lines if str(line.get("id")) not in valid]
+            block = trouble(clone, waiting, clock)
     if block is None:
         return report
     kept = {key: block[key] for key in SHOWN if key in block}
+    if isinstance(report.get("refused"), str) and args.command in COMPOSED:
+        return {**report, "sync": kept}
     if isinstance(report.get("refused"), str):
         return {**report, "refused": f"{report['refused']}; {block['warning']}", "sync": kept}
     return {**report, "sync": {"warning": block["warning"], **kept}}

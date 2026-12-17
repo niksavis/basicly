@@ -200,7 +200,7 @@ class _BatchBuilder:
                 return self.build(head, batch, git), batch
 
 
-def _push(clone: Any, commit: str, runner: Runner, timeout: float, wall: Clock = time.time) -> None:
+def _push(clone: Any, commit: str, runner: Runner, timeout: float, wall: Clock) -> None:
     vault_clone.protect(clone)
     hooks = clone.bare / "hooks"
     pushed = [
@@ -286,6 +286,7 @@ def _share_head(clone: Any, plan: Plan, runner: Runner, budget: float, *, fresh:
 
 
 def _pending_share(clone: Any, head: str, total: int, waited: float, fetch_waits: float) -> dict:
+    vault_clone.vault_trouble.passed(clone, "push")
     return {
         "shared": total,
         "head": head,
