@@ -4,13 +4,16 @@ import argparse
 import re
 import sys
 from collections import Counter
-from pathlib import Path
+from itertools import pairwise
+from pathlib import Path, PurePosixPath
 
-from basicly import consumer_proof, proof_consumers
+from basicly import consumer_proof, proof_consumers, verify_shard
+from basicly.config import load_verify_config
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 WHEEL_PATH = re.compile(r"\S+/dist/\S+\.whl")
 TEST_FILE = re.compile(r"^(\S+\.test\.\w+):$")
+PASSED_CHECK = re.compile(r"^  (\S+): PASS\b")
 
 
 def shown(argv: proof_consumers.Argv) -> str:
@@ -39,6 +42,22 @@ def difference(expected: Counter[str], ran: Counter[str], what: str) -> list[str
     ]
 
 
+def lost_checks(
+    split: proof_consumers.Split, total: int, lines: list[str], clone: Path
+) -> list[str]:
+    words = split.shard
+    if verify_shard.CHECK_OPTION not in words:
+        return []
+    named = {after for word, after in pairwise(words) if word == verify_shard.CHECK_OPTION}
+    expected = Counter({
+        check.name: total if check.name in named else 1
+        for check in load_verify_config(clone).for_mode("full")
+        if not check.local_only
+    })
+    ran = Counter(match[1] for line in lines if (match := PASSED_CHECK.match(line)))
+    return difference(expected, ran, f"{shown(split.command)}: check")
+
+
 def problems(
     consumer: proof_consumers.Consumer, total: int, logs: list[str], clone: Path
 ) -> list[str]:
@@ -52,17 +71,17 @@ def problems(
             shown(proof_consumers.shard_argv(split, f"{index}/{total}"))
             for index in range(1, total + 1)
         }
+        lines = [line for command, body in ran if command in mine for line in body]
+        found += lost_checks(split, total, lines, clone)
         listed = Counter(
             path.name for pattern in split.files for path in clone.glob(pattern) if path.is_file()
         )
         if split.files and not listed:
             found.append(f"{shown(split.command)}: no file in the clone matches {split.files}")
         tested = Counter(
-            match[1]
-            for command, body in ran
-            if command in mine and split.files
-            for line in body
-            if (match := TEST_FILE.match(line))
+            PurePosixPath(match[1]).name
+            for line in lines
+            if split.files and (match := TEST_FILE.match(line))
         )
         found += difference(listed, tested, f"{shown(split.command)}: test file")
     return [f"{consumer.name}: {problem}" for problem in found]

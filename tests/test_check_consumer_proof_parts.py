@@ -25,7 +25,7 @@ APP = proof_consumers.Consumer(
 )
 WHEEL = "/tmp/x/dist/tool-1.0.0-py3-none-any.whl"
 FIRST = f"$ test-scripts\nok\n$ uvx --from {WHEEL} test --shard 1/2\na.test.ts:\n(pass) a\n"
-SECOND = f"$ lint\nok\n$ uvx --from {WHEEL} test --shard 2/2\nb.test.ts:\nb.test.ts:\n"
+SECOND = f"$ lint\nok\n$ uvx --from {WHEEL} test --shard 2/2\nb.test.ts:\nnested/b.test.ts:\n"
 
 
 def script() -> ModuleType:
@@ -40,7 +40,7 @@ def script() -> ModuleType:
 
 @pytest.fixture
 def clone(tmp_path: Path) -> Path:
-    for name in ("one/a", "one/b", "two/b"):
+    for name in ("one/a", "one/b", "two/nested/b"):
         path = tmp_path / "mods" / f"{name}.test.ts"
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_text("", encoding="utf-8")
@@ -64,7 +64,7 @@ def test_a_proof_that_was_not_split_is_compared_the_same_way(clone: Path) -> Non
         ([FIRST], "app: command lint ran 0 time(s), expected 1"),
         ([FIRST, FIRST], "app: command test-scripts ran 2 time(s), expected 1"),
         (
-            [FIRST, SECOND.replace("b.test.ts:\nb", "b")],
+            [FIRST, SECOND.replace("nested/b.test.ts:\n", "")],
             "app: uvx --from {wheel} test: test file b.test.ts ran 1 time(s), expected 2",
         ),
         (
@@ -77,6 +77,43 @@ def test_a_lost_or_repeated_part_command_or_test_file_is_named(
     clone: Path, logs: list[str], problem: str
 ) -> None:
     assert problem in script().problems(APP, 2, logs, clone)
+
+
+VERIFIED = proof_consumers.Consumer(
+    "app",
+    (("verify",),),
+    splits=(
+        proof_consumers.Split(
+            ("verify",), ("verify", "--shard", "{shard}", "--shard-check", "unit")
+        ),
+    ),
+)
+
+
+@pytest.mark.parametrize(
+    ("first", "problem"),
+    [
+        ("  unit: PASS\n  lint: PASS\n", []),
+        ("  unit: PASS\n", ["app: verify: check lint ran 0 time(s), expected 1"]),
+        ("  lint: PASS\n", ["app: verify: check unit ran 1 time(s), expected 2"]),
+    ],
+)
+def test_a_check_that_no_shard_of_verify_ran_is_named(
+    tmp_path: Path, first: str, problem: list[str]
+) -> None:
+    (tmp_path / "basicly.toml").write_text(
+        "".join(
+            f'[[verify.checks]]\nname = "{name}"\ncommand = ["true"]\nmodes = ["{mode}"]\n'
+            for name, mode in (("unit", "full"), ("lint", "full"), ("quick", "fast"))
+        ),
+        encoding="utf-8",
+    )
+    logs = [
+        f"$ verify --shard 1/2 --shard-check unit\n{first}",
+        "$ verify --shard 2/2 --shard-check unit\n  unit: PASS\n",
+    ]
+
+    assert script().problems(VERIFIED, 2, logs, tmp_path) == problem
 
 
 def test_a_split_whose_globs_match_no_file_fails(tmp_path: Path) -> None:
