@@ -4,9 +4,11 @@ import hashlib
 import json
 import os
 import re
+import shlex
 import shutil
 import sys
 import tempfile
+import time
 import tomllib
 from collections.abc import Callable
 from concurrent.futures import ThreadPoolExecutor
@@ -221,8 +223,10 @@ def prove(clone: Path, consumer: Consumer, wheel: str, tools: Tools) -> dict[str
     steps: list[dict[str, object]] = []
 
     def step(name: str, argv: list[str], extra: dict[str, str] | None = None) -> bool:
+        started = time.monotonic()
         code = run(argv, clone, {**env, **(extra or {})})
-        steps.append({"step": name, "argv": argv, "exit": code})
+        seconds = round(time.monotonic() - started, 1)
+        steps.append({"step": name, "argv": argv, "exit": code, "seconds": seconds})
         return code == 0
 
     passed = step("install", ["uvx", "--from", wheel, "basicly", "install"])
@@ -262,6 +266,18 @@ def failure(item: dict[str, object]) -> str:
         return ""
     last = failed[-1]
     return str(last.get("error") or f"step {last.get('step')} exited {last.get('exit')}")
+
+
+def timings(item: dict[str, object], folder: Path, wheel: Path) -> list[str]:
+    name, steps = item.get("name"), item.get("steps")
+    lines = [f"time: {name}: {item.get('seconds', 0.0)} s in total"]
+    for step in steps if isinstance(steps, list) else []:
+        if not isinstance(step, dict) or "seconds" not in step:
+            continue
+        shown = shlex.join(str(part) for part in step["argv"])
+        shown = shown.replace(str(wheel), WHEEL).replace(str(folder), "{work}")
+        lines.append(f"time: {name}: {step['seconds']} s: {step['step']}: {shown}")
+    return lines
 
 
 def tail(path: Path, count: int = 20) -> str:
@@ -309,6 +325,7 @@ def one(
     if not (origin / ".git").exists():
         missing = {"step": "clone", "exit": 1, "error": f"no repository at {origin}"}
         return {"name": consumer.name, "passed": False, "steps": [missing]}
+    started = time.monotonic()
     git(clone.parent, "clone", "-q", str(origin), str(clone))
     for key in IDENTITY:
         value = git(origin, "config", "--default", "", key)
@@ -316,7 +333,9 @@ def one(
             git(clone, "config", key, value)
     if (origin / "node_modules").is_dir():
         shutil.copytree(origin / "node_modules", clone / "node_modules", symlinks=True)
-    return {**prove(clone, consumer, wheel, tools), "log": str(clone.parent / f"{clone.name}.log")}
+    proved = prove(clone, consumer, wheel, tools)
+    seconds = round(time.monotonic() - started, 1)
+    return {**proved, "log": str(clone.parent / f"{clone.name}.log"), "seconds": seconds}
 
 
 def run_proof(
@@ -366,6 +385,7 @@ def run_proof(
         "wheel_sha256": hashlib.sha256(wheel.read_bytes()).hexdigest(),
         "at": datetime.now(UTC).isoformat(timespec="seconds"),
         "consumers": results,
+        "timings": [line for r in results for line in timings(r, folder, wheel)],
         "passed": all(r["passed"] for r in results),
     }
     target = result_path(repo_root, commit)
@@ -377,6 +397,11 @@ def run_proof(
 def consumer_results(result: dict[str, object]) -> list[dict[str, object]]:
     items = result.get("consumers")
     return [i for i in items if isinstance(i, dict)] if isinstance(items, list) else []
+
+
+def time_lines(result: dict[str, object]) -> list[str]:
+    lines = result.get("timings")
+    return [str(line) for line in lines] if isinstance(lines, list) else []
 
 
 def open_issue_refusal(repo_root: Path, query: Query | None = None) -> str | None:
