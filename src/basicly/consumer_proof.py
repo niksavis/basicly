@@ -16,10 +16,10 @@ from dataclasses import dataclass
 from datetime import UTC, datetime
 from pathlib import Path
 
-from basicly import consumer_proof_hook, gh_cli, worktree
+from basicly import consumer_proof_hook, gh_cli, proof_consumers, worktree
+from basicly.proof_consumers import CONFIG_FILE, Consumer, ProofError, consumers
 
 FORMAT = 1
-CONFIG_FILE = "basicly.toml"
 ROOT_ENV = "BASICLY_CONSUMERS_ROOT"
 CPUS_ENV = "BASICLY_CONSUMER_CPUS"
 CPU_SET = re.compile(r"\d+(?:-\d+)?(?::\d+)?")
@@ -54,61 +54,11 @@ Held = Callable[[Path, dict[str, str], str], dict[str, object]]
 
 
 @dataclass(frozen=True)
-class Consumer:
-    name: str
-    ci: tuple[tuple[str, ...], ...]
-    path: str = ""
-
-
-class ProofError(Exception):
-    pass
-
-
-def consumers(repo_root: Path) -> list[Consumer]:
-    path = repo_root / CONFIG_FILE
-    if not path.is_file():
-        return []
-    table = tomllib.loads(path.read_text(encoding="utf-8")).get("release", {})
-    found = []
-    for entry in table.get("consumers", []):
-        name, ci = entry.get("name"), entry.get("ci", [])
-        if not isinstance(name, str) or not name or "/" in name or name.startswith("."):
-            raise ProofError(
-                f"{CONFIG_FILE} [[release.consumers]] needs a plain name, got {name!r}"
-            )
-        if not isinstance(ci, list) or not all(
-            isinstance(c, list) and c and all(isinstance(a, str) for a in c) for c in ci
-        ):
-            raise ProofError(
-                f"{CONFIG_FILE} [[release.consumers]] {name}: ci must be a list of argv lists"
-            )
-        path = entry.get("path", "")
-        if not isinstance(path, str) or Path(path).is_absolute() or ".." in Path(path).parts:
-            raise ProofError(
-                f"{CONFIG_FILE} [[release.consumers]] {name}: "
-                "path must be relative, inside the root"
-            )
-        found.append(Consumer(name, tuple(tuple(c) for c in ci), path))
-    return found
-
-
-@dataclass(frozen=True)
 class Scope:
     work: Path | None = None
     only: tuple[str, ...] = ()
     throwaway: bool = False
-
-
-def select(listed: list[Consumer], only: tuple[str, ...]) -> list[Consumer]:
-    if not only:
-        return listed
-    names = {c.name for c in listed}
-    if unknown := [name for name in only if name not in names]:
-        known = ", ".join(sorted(names))
-        raise ProofError(
-            f"--only names no consumer {', '.join(unknown)}; {CONFIG_FILE} names {known}"
-        )
-    return [c for c in listed if c.name in only]
+    shard: str = ""
 
 
 def git(repo: Path, *args: str) -> str:
@@ -119,8 +69,9 @@ def results_dir(repo_root: Path) -> Path:
     return Path(git(repo_root, "rev-parse", "--absolute-git-dir")) / RESULTS
 
 
-def result_path(repo_root: Path, commit: str) -> Path:
-    return results_dir(repo_root) / f"{commit}.json"
+def result_path(repo_root: Path, commit: str, shard: str = "") -> Path:
+    part = f".part-{shard.replace('/', '-of-')}" if shard else ""
+    return results_dir(repo_root) / f"{commit}{part}.json"
 
 
 def source(repo_root: Path, consumer: Consumer, environ: dict[str, str]) -> Path:
@@ -346,7 +297,7 @@ def run_proof(
     scope: Scope | None = None,
 ) -> dict[str, object]:
     scope = scope or Scope()
-    listed = select(consumers(repo_root), scope.only)
+    listed = proof_consumers.select(consumers(repo_root), scope.only, scope.shard)
     if not listed:
         raise ProofError(f"{CONFIG_FILE} names no [[release.consumers]]; add one before a release")
     if git(repo_root, "--no-optional-locks", "status", "--porcelain"):
@@ -382,13 +333,14 @@ def run_proof(
     result = {
         "v": FORMAT,
         "commit": commit,
+        "shard": scope.shard,
         "wheel_sha256": hashlib.sha256(wheel.read_bytes()).hexdigest(),
         "at": datetime.now(UTC).isoformat(timespec="seconds"),
         "consumers": results,
         "timings": [line for r in results for line in timings(r, folder, wheel)],
         "passed": all(r["passed"] for r in results),
     }
-    target = result_path(repo_root, commit)
+    target = result_path(repo_root, commit, scope.shard)
     target.parent.mkdir(exist_ok=True)
     target.write_text(json.dumps(result, indent=2) + "\n", encoding="utf-8")
     return result

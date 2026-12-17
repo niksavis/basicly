@@ -92,6 +92,29 @@ def test_the_result_holds_the_time_of_each_consumer_and_each_command(tmp_path: P
     assert slept is not None and float(slept[1]) >= 0.2
 
 
+def test_a_part_is_recorded_apart_from_the_whole_proof(tmp_path: Path) -> None:
+    repo = workspace(tmp_path, '[["true"], ["test", "-n", "x"]]')
+    with (repo / "basicly.toml").open("a", encoding="utf-8") as config:
+        config.write(
+            '[[release.consumers.split]]\ncommand = ["true"]\nshard = ["echo", "{shard}"]\n'
+        )
+    git(repo, "commit", "-q", "-am", "chore: split a command")
+
+    result = consumer_proof.run_proof(
+        repo,
+        {"PATH": "/usr/bin:/bin"},
+        fake_run,
+        held,
+        consumer_proof.Scope(tmp_path / "work", shard="1/2"),
+    )
+
+    head = git(repo, "rev-parse", "HEAD")
+    assert result["passed"] is True
+    assert "$ echo 1/2" in (tmp_path / "work" / "app.log").read_text(encoding="utf-8")
+    assert consumer_proof.result_path(repo, head, "1/2").is_file()
+    assert not consumer_proof.result_path(repo, head).exists()
+
+
 def test_a_failing_ci_command_fails_the_proof_and_names_the_consumer(tmp_path: Path) -> None:
     repo = workspace(tmp_path, '[["true"], ["false"]]')
 

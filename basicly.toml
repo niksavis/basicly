@@ -913,6 +913,13 @@ modes = ["full"]
 # $BASICLY_CONSUMERS_ROOT), commits
 # it through the consumer's own hooks and runs its own CI commands. "{wheel}" is the
 # built wheel. 0.46.4, 0.46.5 and 0.46.6 each shipped a defect one of these steps catches.
+#
+# `--shard K/N` runs one part of a consumer on one runner (basicly-p2eti4a.63828). A
+# [[release.consumers.split]] says how one command of `ci` splits: `shard` runs in every part with
+# "{shard}" as K/N, each command of `rest` and each command that does not split runs in exactly one
+# part. The `rest` here is needed, because `mods.mjs test --shard` leaves out the tests of scripts/
+# that `mods.mjs test` runs. `files` names the test files of the command;
+# .scripts/check_consumer_proof_parts.py refuses a run in which one was lost or ran two times.
 [[release.consumers]]
 name = "development"
 path = "."
@@ -926,6 +933,18 @@ ci = [
   ["node", "scripts/mods.mjs", "test"],
   ["uvx", "--from", "{wheel}", "basicly", "verify", "--mode", "full", "--ci"],
 ]
+
+[[release.consumers.split]]
+command = ["node", "scripts/mods.mjs", "test"]
+shard = ["node", "scripts/mods.mjs", "test", "--shard", "{shard}"]
+rest = [["node", "scripts/mods.mjs", "test-scripts"]]
+files = ["mods/**/*.test.ts", "probes/**/*.test.ts"]
+
+[[release.consumers.split]]
+command = ["uvx", "--from", "{wheel}", "basicly", "verify", "--mode", "full", "--ci"]
+shard = ["uvx", "--from", "{wheel}", "basicly", "verify", "--mode", "full", "--ci", "--shard", "{shard}", "--shard-check", "mods-test"]
+rest = [["node", "scripts/mods.mjs", "test-scripts"]]
+files = ["mods/**/*.test.ts", "probes/**/*.test.ts"]
 
 [[release.consumers]]
 name = "terminal"

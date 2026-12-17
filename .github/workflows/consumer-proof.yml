@@ -8,20 +8,49 @@ name: consumer-proof
 
 permissions:
   contents: read
-  issues: write
 
 concurrency:
   group: consumer-proof
   cancel-in-progress: false
 
 jobs:
-  prove:
-    name: Prove main in the public consumers
+  pick:
+    name: Pick one commit of each public consumer
     if: github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/heads/release-v')
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    timeout-minutes: 5
+    outputs:
+      handily: ${{ steps.heads.outputs.handily }}
+      terminal: ${{ steps.heads.outputs.terminal }}
+    steps:
+      - name: Read the head of main of each consumer
+        id: heads
+        shell: bash
+        run: |
+          for name in handily terminal; do
+            head="$(git ls-remote "https://github.com/niksavis/$name.git" refs/heads/main | cut -f1)"
+            test -n "$head"
+            echo "$name=$head" | tee -a "$GITHUB_OUTPUT"
+          done
+
+  prove:
+    name: Prove main in ${{ matrix.consumer }}, part ${{ matrix.part }}
+    needs: pick
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        consumer: [handily]
+        part: ["1/6", "2/6", "3/6", "4/6", "5/6", "6/6"]
+        include:
+          - consumer: terminal
+            part: "1/1"
     env:
       GH_TOKEN: ${{ github.token }}
+      CONSUMER: ${{ matrix.consumer }}
+      PART: ${{ matrix.part }}
+      HEAD: ${{ needs.pick.outputs[matrix.consumer] }}
     steps:
       - uses: actions/checkout@v7
         with:
@@ -33,41 +62,75 @@ jobs:
       - name: Install the Claude Code CLI that handily validates with
         shell: bash
         run: npm install -g @anthropic-ai/claude-code@2.1.332
-      - name: Clone the public consumers
+      - name: Clone the public consumer
         shell: bash
         run: |
           echo "BASICLY_CONSUMERS_ROOT=$RUNNER_TEMP/consumers" >> "$GITHUB_ENV"
-          BASICLY_CONSUMERS_ROOT="$RUNNER_TEMP/consumers"
-          mkdir -p "$BASICLY_CONSUMERS_ROOT"
-          for name in handily terminal; do
-            target="$BASICLY_CONSUMERS_ROOT/$name"
-            git clone -q "https://github.com/niksavis/$name.git" "$target"
-            git -C "$target" config user.name "basicly consumer proof"
-            git -C "$target" config user.email "consumer-proof@users.noreply.github.com"
-            git -C "$target" config basicly.holder "consumer-proof"
-            if [ -f "$target/package-lock.json" ]; then
-              (cd "$target" && npm ci)
-            fi
-          done
+          target="$RUNNER_TEMP/consumers/$CONSUMER"
+          mkdir -p "$RUNNER_TEMP/consumers"
+          git clone -q "https://github.com/niksavis/$CONSUMER.git" "$target"
+          git -C "$target" checkout -q -B main "$HEAD"
+          git -C "$target" config user.name "basicly consumer proof"
+          git -C "$target" config user.email "consumer-proof@users.noreply.github.com"
+          git -C "$target" config basicly.holder "consumer-proof"
+          if [ -f "$target/package-lock.json" ]; then
+            (cd "$target" && npm ci)
+          fi
       - name: Prepare pinned Lefthook runtime
         shell: bash
         run: python3 src/basicly/lefthook_artifacts.py --download
-      - name: Prove main by install and consumer CI
+      - name: Prove this part by install and consumer CI
         shell: bash
         env:
           TMPDIR: ${{ runner.temp }}/proof
         run: |
           mkdir -p "$TMPDIR"
           uv sync --frozen
-          uv run basicly consumer-proof --only handily --only terminal --throwaway-vault
-      - name: Upload the proof logs
+          uv run basicly consumer-proof --only "$CONSUMER" --shard "$PART" --throwaway-vault
+      - name: Upload the proof log
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
-          name: consumer-proof-logs
-          path: ${{ runner.temp }}/proof/**/*.log
+          name: consumer-proof-logs-${{ matrix.consumer }}-${{ strategy.job-index }}
+          path: ${{ runner.temp }}/proof/basicly-consumer-proof-*/${{ matrix.consumer }}.log
           retention-days: 3
           if-no-files-found: ignore
+
+  proved:
+    name: Every part ran and no test file was lost
+    needs: [pick, prove]
+    if: always() && (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/heads/release-v'))
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      actions: read
+      contents: read
+      issues: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      PARTS: ${{ needs.prove.result }}
+      HANDILY: ${{ needs.pick.outputs.handily }}
+    steps:
+      - name: Name each failed part
+        shell: bash
+        run: |
+          gh api --paginate "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/jobs" \
+            --jq '.jobs[] | select(.conclusion != null and .conclusion != "success") | .name' |
+            tee "$RUNNER_TEMP/failed-parts.txt"
+          echo "parts: $PARTS"
+          test "$PARTS" = success
+      - uses: actions/checkout@v7
+      - uses: astral-sh/setup-uv@v7
+      - name: Compare the parts with the whole proof
+        shell: bash
+        run: |
+          echo "the comparison of the parts" > "$RUNNER_TEMP/failed-parts.txt"
+          gh run download "$GITHUB_RUN_ID" --pattern 'consumer-proof-logs-*' --dir "$RUNNER_TEMP/logs"
+          git clone -q https://github.com/niksavis/handily.git "$RUNNER_TEMP/consumers/handily"
+          git -C "$RUNNER_TEMP/consumers/handily" checkout -q "$HANDILY"
+          uv run --frozen python .scripts/check_consumer_proof_parts.py \
+            --logs "$RUNNER_TEMP/logs" --clones "$RUNNER_TEMP/consumers" handily=6 terminal=1
       - name: Open or update the failure issue
         if: failure() && github.ref == 'refs/heads/main'
         shell: bash
@@ -75,14 +138,15 @@ jobs:
           gh label create consumer-proof --color B60205 --force \
             --description "The nightly consumer proof of main failed"
           url="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
+          failed="$(paste -sd ';' "$RUNNER_TEMP/failed-parts.txt")"
           open="$(gh issue list --state open --label consumer-proof \
             --search "author:app/github-actions" --json number --jq '.[0].number')"
           if [ -n "$open" ]; then
-            gh issue comment "$open" --body "The consumer proof of main failed again: $url"
+            gh issue comment "$open" --body "The consumer proof of main failed again: $url. Failed: $failed"
           else
             gh issue create --label consumer-proof \
               --title "Nightly consumer proof of main failed" \
-              --body "The consumer proof of main failed: $url. basicly release refuses while this issue is open. Fix the cause on main and run gh workflow run consumer-proof.yml; a green run closes this issue."
+              --body "The consumer proof of main failed: $url. Failed: $failed. basicly release refuses while this issue is open. Fix the cause on main and run gh workflow run consumer-proof.yml; a green run closes this issue."
           fi
       - name: Close the failure issue after a green run
         if: success() && github.ref == 'refs/heads/main'
