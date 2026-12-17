@@ -2418,18 +2418,6 @@ def cmd_permissions_build(_args: argparse.Namespace) -> int:
         print(f"Wrote {claude_settings.CLAUDE_SETTINGS_PATH} (managed permissions allow and deny)")
     else:
         print(f"Permissions in {claude_settings.CLAUDE_SETTINGS_PATH} are up to date.")
-    if claude_settings.default_subagent_cache_ttl(repo_root):
-        print(
-            f"Set {claude_settings.SUBAGENT_CACHE_TTL_KEY} to "
-            f"{claude_settings.SUBAGENT_CACHE_TTL!r} in {claude_settings.CLAUDE_SETTINGS_PATH}: "
-            "subagents keep their prompt cache through a pause longer than five minutes"
-        )
-    if claude_settings.default_prompt_cache_ttl(repo_root):
-        print(
-            f"Set {claude_settings.PROMPT_CACHE_TTL_KEY} to "
-            f"{claude_settings.PROMPT_CACHE_TTL!r} in {claude_settings.CLAUDE_SETTINGS_PATH}: "
-            "the main conversation keeps its prompt cache through a pause longer than five minutes"
-        )
     if claude_attribution.default_attribution(repo_root):
         print(
             f"Set {claude_attribution.KEY} in {claude_settings.CLAUDE_SETTINGS_PATH}: "
