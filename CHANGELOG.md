@@ -6,7 +6,7 @@ to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
-In a repository with a tracker, the agent now sees the command that claims its record at the first edit of a session. Before, it learned of a missing claim only when the commit hook refused the commit. The notice comes once, and it does not come when the session already ran a claim. The refusal of an unclaimed record is also shorter. The commit hook refuses the same cases as before (basicly-693m1du).
+In a repository with a tracker, the agent now sees the command that claims its record at the first edit of a session. Before, it learned of a missing claim only when the commit hook refused the commit. The notice comes once in a session. The refusal of an unclaimed record is also shorter. The commit hook refuses the same cases as before (basicly-693m1du).
 
 ## v0.77.1 - 2026-12-17
 
