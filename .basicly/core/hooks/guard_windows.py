@@ -99,8 +99,8 @@ class Place(NamedTuple):
     seen: set[str]
 
 
-def _program(token: str) -> str:
-    name = PureWindowsPath(token).name.lower()
+def _program(part: str) -> str:
+    name = PureWindowsPath(part).name.lower()
     stem = name.removesuffix(".exe")
     return stem if name.endswith(".exe") and stem in PROGRAMS else ""
 
@@ -136,10 +136,10 @@ def _run_text(words: list[str]) -> str:
 def _powershell(arguments: list[str]) -> str:
     rest = arguments
     while rest:
-        token, rest = rest[0], rest[1:]
-        if token[:1] not in ("-", "/") or token == "-" or "/" in token[1:]:
-            return _run_text([token, *rest])
-        name, _mark, value = token.lstrip("-/").lower().partition(":")
+        part, rest = rest[0], rest[1:]
+        if part[:1] not in ("-", "/") or part == "-" or "/" in part[1:]:
+            return _run_text([part, *rest])
+        name, _mark, value = part.lstrip("-/").lower().partition(":")
         if name and "command".startswith(name):
             return _run_text(rest)
         if found := _flag(name, value or (rest[0] if rest else "")):
@@ -153,18 +153,18 @@ def _powershell(arguments: list[str]) -> str:
 def _reason(program: str, arguments: list[str]) -> str:
     plain: list[str] = []
     skip = False
-    for index, token in enumerate(arguments):
+    for index, part in enumerate(arguments):
         if skip:
             skip = False
-        elif token.startswith("<") and not token.startswith("<<"):
-            source = token[1:] or next(iter(arguments[index + 1 :]), "")
+        elif part.startswith("<") and not part.startswith("<<"):
+            source = part[1:] or next(iter(arguments[index + 1 :]), "")
             if source != "/dev/null":
                 return SCRIPT
-            skip = token == "<"
-        elif moved := REDIRECT.match(token):
+            skip = part == "<"
+        elif moved := REDIRECT.match(part):
             skip = moved["to"] == ""
         else:
-            plain.append(token.replace(EN_DASH, "-"))
+            plain.append(part.replace(EN_DASH, "-"))
     if program in POWERSHELLS:
         return _powershell(plain)
     while plain and re.fullmatch(r"//?[a-zA-Z](?::\w+)?", plain[0]):
@@ -240,12 +240,12 @@ def _plain_lines(command: str) -> str:
 
 def _commands(segment: str) -> Iterator[list[str]]:
     words: list[str] = []
-    for token in segment_tokens(segment):
-        if token == "&":
+    for part in segment_tokens(segment):
+        if part == "&":
             yield words
             words = []
         else:
-            words.append(token)
+            words.append(part)
     yield words
 
 
