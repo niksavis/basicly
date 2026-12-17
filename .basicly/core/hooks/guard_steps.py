@@ -119,11 +119,13 @@ def is_task_file(edited: str, root: Path | None) -> bool:
     real = plain.resolve()
     if "/.basicly/ledger/" in plain.as_posix():
         return False
-    lanes = project.with_name(f"{project.name}.worktrees")
+    lanes = project.parent / f"{project.name}.worktrees"
     if any(path.is_relative_to(home) for path in (plain, real) for home in (project, lanes)):
         return True
-    scratch = Path(tempfile.gettempdir()).resolve()
-    return not real.is_relative_to(scratch) and "/.claude/projects/" not in real.as_posix()
+    scratch = [Path(folder).resolve() for folder in (tempfile.gettempdir(), "/tmp")]
+    if any(real.is_relative_to(folder) for folder in scratch):
+        return False
+    return "/.claude/projects/" not in real.as_posix()
 
 
 def due(held: dict, edited: str) -> str | None:

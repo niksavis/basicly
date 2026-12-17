@@ -116,6 +116,29 @@ def test_task_files_count_in_the_project_and_its_lanes(
         tmp_path / "app.worktrees" / "lane" / "src" / "app.py",
         project / "linked" / "app.py",
         project / ".basicly" / "ledger" / ".." / "core" / "hooks" / "guard.py",
-        tmp_path / "other" / "app.py",
+        Path("/srv/other/app.py"),
     ):
         assert nudge.is_task_file(str(edited), project), edited
+
+
+def test_the_scratch_folder_counts_as_scratch_when_tmpdir_names_another_folder(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(tempfile, "tempdir", str(tmp_path / "other-temp"))
+    nudge.before_write(_edit("/tmp/agent-501/p/s/scratchpad/wait.py"), tmp_path / "app")
+
+    assert stops.on_stop(_stop(), tmp_path / "app") is None
+
+
+def test_a_project_at_the_root_of_the_disk_counts_its_files() -> None:
+    assert nudge.is_task_file("/app/src/app.py", Path("/"))
+
+
+@pytest.mark.parametrize("edited", ["app/src/app.py", "app.worktrees/lane/src/app.py"])
+def test_an_edit_in_the_repository_or_a_lane_still_asks_for_a_review(
+    tmp_path: Path, edited: str
+) -> None:
+    project = tmp_path / "app"
+    nudge.before_write(_edit(str(tmp_path / edited)), project)
+
+    assert "reviewer" in _reason(stops.on_stop(_stop(), project))
