@@ -1,0 +1,1 @@
+- **`basicly install` sets no prompt cache lifetime.** Claude Code now chooses it for your billing. An upgrade keeps `promptCacheTtl` and `subagentPromptCacheTtl` that are there; remove both lines to get the new behavior. For long sessions on an API key, add `"promptCacheTtl": "1h"` to `.claude/settings.json` (basicly-p2eti4a.90541).

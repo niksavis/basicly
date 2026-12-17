@@ -1,25 +1,39 @@
 from __future__ import annotations
 
+import argparse
 import json
 from pathlib import Path
 
-from basicly import claude_settings
+import pytest
+
+from basicly import cli
+
+KEYS = ("promptCacheTtl", "subagentPromptCacheTtl")
 
 
-def test_an_install_writes_both_cache_ttls_when_absent(tmp_path: Path) -> None:
-    assert claude_settings.default_prompt_cache_ttl(tmp_path) is True
-    assert claude_settings.default_subagent_cache_ttl(tmp_path) is True
-
-    written = json.loads((tmp_path / ".claude" / "settings.json").read_text(encoding="utf-8"))
-    assert written["promptCacheTtl"] == "1h"
-    assert written["subagentPromptCacheTtl"] == "1h"
-    assert claude_settings.default_prompt_cache_ttl(tmp_path) is False
+def build(root: Path, monkeypatch: pytest.MonkeyPatch) -> dict[str, object]:
+    monkeypatch.setattr(cli, "_repo_root", lambda: root)
+    assert cli.cmd_permissions_build(argparse.Namespace(codex_user=False)) == 0
+    return json.loads((root / ".claude" / "settings.json").read_text(encoding="utf-8"))
 
 
-def test_a_chosen_main_cache_ttl_is_kept(tmp_path: Path) -> None:
+def test_an_install_writes_no_cache_lifetime(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    written = build(tmp_path, monkeypatch)
+
+    assert "skillListingBudgetFraction" in written
+    assert not [key for key in KEYS if key in written]
+
+
+@pytest.mark.parametrize("value", ["1h", "5m"])
+def test_an_upgrade_keeps_a_cache_lifetime_that_is_there(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, value: str
+) -> None:
     path = tmp_path / ".claude" / "settings.json"
     path.parent.mkdir(parents=True)
-    path.write_text(json.dumps({"promptCacheTtl": "5m", "other": 1}), encoding="utf-8")
+    path.write_text(json.dumps(dict.fromkeys(KEYS, value)), encoding="utf-8")
 
-    assert claude_settings.default_prompt_cache_ttl(tmp_path) is False
-    assert json.loads(path.read_text(encoding="utf-8")) == {"promptCacheTtl": "5m", "other": 1}
+    written = build(tmp_path, monkeypatch)
+
+    assert {key: written[key] for key in KEYS} == dict.fromkeys(KEYS, value)
