@@ -6,6 +6,8 @@ from pathlib import Path
 
 import pytest
 
+from basicly.config import unknown_config_keys
+
 HOOKS = Path(__file__).resolve().parent.parent / ".basicly" / "core" / "hooks"
 PS = "/mnt/c/Windows/System32/WindowsPowerShell/v1.0/powershell.exe"
 TRAP = f"{PS} -ExecutionPolicy Bypass -Command Get-Date"
@@ -26,7 +28,7 @@ windows = sys.modules["guard_windows"]
 
 @pytest.fixture(autouse=True)
 def _from_wsl(monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setattr(windows, "ON_WINDOWS", False)
+    monkeypatch.setattr(windows, "ON_LINUX", True)
 
 
 def _answer(command: str, cwd: Path) -> str:
@@ -132,7 +134,7 @@ def test_normal_work_and_plain_text_pass(tmp_path: Path, command: str) -> None:
 
 
 def test_native_windows_is_not_affected(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setattr(windows, "ON_WINDOWS", True)
+    monkeypatch.setattr(windows, "ON_LINUX", False)
 
     assert not _answer(TRAP, tmp_path)
 
@@ -160,3 +162,79 @@ def test_the_docs_name_the_limit() -> None:
     text = (HOOKS / "README.md").read_text(encoding="utf-8")
 
     assert "a program that starts the `.exe` by itself" in text
+
+
+@pytest.mark.parametrize(
+    "command",
+    [
+        "powershell.exe -NoProfile ./run.ps1",
+        "powershell.exe -NoProfile 'C:/My Dir/run.ps1'",
+        "powershell.exe -NoProfile 'Start-Process notepad -WindowStyle Hidden'",
+        "cat run.ps1 | powershell.exe -NoProfile -Command - 2>&1",
+        "powershell.exe -Command - < run.ps1",
+        "powershell.exe -Command - <<'EOF'\nGet-Date\nEOF",
+        "cmd.exe //c run.bat",
+        "cmd.exe /c start /min run.bat",
+        'cmd.exe /c "C:/My Dir/run.bat"',
+        'cmd.exe /c "$(wslpath -w run.bat)"',
+        f"cd /mnt/c && \\\n  {TRAP}",
+        f"# don't stop here\n{TRAP}",
+        'PS=$(command -v powershell.exe); "$PS" -ep bypass -c dir',
+        "run() { " + TRAP + "; }; run",
+        f"sudo -E {TRAP}",
+        f"sudo -u me {TRAP}",
+        f"cat <<EOF | bash\n{TRAP}\nEOF",
+        "bash -o pipefail x.sh",
+    ],
+)
+def test_the_gaps_of_the_review_are_closed(tmp_path: Path, command: str) -> None:
+    (tmp_path / "x.sh").write_text(f"# don't stop here\n{TRAP}\n", encoding="utf-8")
+
+    assert _answer(command, tmp_path)
+
+
+@pytest.mark.parametrize(
+    "command",
+    [
+        f"# don't push\ngit commit -m 'x; {TRAP} refused'",
+        "powershell.exe -NoProfile -Command 'Get-Content a.txt -Encoding BigEndianUnicode'",
+        "cmd.exe /c ping -n 1 -w 1 host",
+        "powershell.exe -Command 'Get-ChildItem -File *.ps1'",
+        "powershell.exe -NoProfile -Command Get-Date 2>/dev/null",
+        "cmd.exe /c ver > out.txt",
+    ],
+)
+def test_the_false_refusals_of_the_review_are_gone(tmp_path: Path, command: str) -> None:
+    assert not _answer(command, tmp_path)
+
+
+def test_a_lookup_of_the_program_passes_the_strict_setting(tmp_path: Path) -> None:
+    (tmp_path / "basicly.toml").write_text(
+        "[hooks.windows-programs]\nrefuse_every_start = true\n", encoding="utf-8"
+    )
+
+    assert not _answer("command -v powershell.exe", tmp_path)
+    assert _answer("cd /tmp && \\\n powershell.exe -Command Get-Date", tmp_path)
+
+
+def test_a_script_is_read_once_in_a_call(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    (tmp_path / "loop.sh").write_text("bash loop.sh\n" * 40, encoding="utf-8")
+    read: list[Path] = []
+    real = Path.read_text
+
+    def counting(self: Path, *args, **options) -> str:
+        read.append(self)
+        return real(self, *args, **options)
+
+    monkeypatch.setattr(Path, "read_text", counting)
+
+    assert not _answer("bash loop.sh", tmp_path)
+    assert [path.name for path in read].count("loop.sh") == 1
+
+
+def test_the_setting_is_known_to_the_project_config(tmp_path: Path) -> None:
+    (tmp_path / "basicly.toml").write_text(
+        "[hooks.windows-programs]\nrefuse_every_start = true\n", encoding="utf-8"
+    )
+
+    assert not unknown_config_keys(tmp_path)

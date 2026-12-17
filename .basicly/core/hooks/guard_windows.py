@@ -9,6 +9,7 @@ from typing import NamedTuple
 
 from guard_shell import (
     SHELL_RUNNERS,
+    SHELL_VALUE_FLAGS,
     Outcome,
     flat,
     raw_pipeline_segments,
@@ -19,7 +20,7 @@ from guard_shell import (
     strip_heredocs,
 )
 
-ON_WINDOWS = sys.platform == "win32"
+ON_LINUX = sys.platform == "linux"
 EN_DASH = chr(8211)
 POWERSHELLS = frozenset({"powershell", "pwsh"})
 PROGRAMS = POWERSHELLS | {"cmd"}
@@ -32,6 +33,25 @@ BEFORE = frozenset(
 )
 ASSIGNED = re.compile(r"^([A-Za-z_][A-Za-z0-9_]*)=(.*)$", re.DOTALL)
 VARIABLE = re.compile(r"^\$\{?([A-Za-z_][A-Za-z0-9_]*)\}?$")
+FUNCTION = re.compile(r"^(?:function|[\w-]+\(\))$")
+SUDO_VALUES = frozenset({"-u", "-g", "-h", "-p", "-C", "-T", "-D", "-R"})
+LOOKUP = re.compile(r"\$\(\s*(?:command\s+-v|which|type\s+-P)\s+([^)\s]+)\s*\)")
+WINDOWS_PATH = re.compile(r"\$\(\s*wslpath\s+(?:-\w+\s+)*([^)]*)\)")
+REDIRECT = re.compile(r"^(?:\d*|&)>>?(?P<to>.*)$|^<<.*$", re.DOTALL)
+VALUED = (
+    "configurationfile",
+    "configurationname",
+    "custompipename",
+    "executionpolicy",
+    "inputformat",
+    "outputformat",
+    "psconsolefile",
+    "settingsfile",
+    "version",
+    "windowstyle",
+    "workingdirectory",
+)
+VALUED_SHORT = frozenset({"ep", "if", "of", "wd"})
 COULD_FIRE = re.compile(
     r"(?:powershell|pwsh|cmd)\.exe|\.sh\b|(?:^|[\s;&|(])(?:bash|sh|zsh|dash|source|\.)\s|/",
     re.IGNORECASE,
@@ -41,7 +61,8 @@ HEREDOC_TARGET = re.compile(r"(?:>\|?|\btee\s+(?:-a\s+)?)\s*['\"]?([^\s'\"<>|;&]
 SHEBANG = re.compile(r"^#!.*\b(?:bash|sh|zsh|dash)\b")
 SCRIPT_END = r"\.(?:ps1|bat|cmd|vbs|wsf|hta)\b"
 RUNS_SCRIPT = re.compile(
-    r"(?:^|[;|&{]|\bcall\s|\bstart\s|\s-f(?:ile)?\s|\s-filepath\s)\s*(?:\.\s+)?"
+    r"(?:^|[;|&{]|\bcall\s|\bstart\s(?:\s*\"[^\"]*\"\s)?(?:\s*/\w+\s)*|\s-filepath\s"
+    r"|(?:powershell|pwsh)(?:\.exe)?['\"]?\s(?:[^;|&]*\s)?-f(?:ile)?\s)\s*(?:\.\s+)?"
     r"(?:'[^']+|\"[^\"]+|[^\s'\";|&(){}]+)" + SCRIPT_END,
     re.IGNORECASE,
 )
@@ -50,8 +71,13 @@ LOOSE_POLICY = re.compile(
     r"['\"]?(?:bypass|unrestricted)\b",
     re.IGNORECASE,
 )
-ENCODED = re.compile(r"\s[-/](?:ec|en[a-z]*|e)[\s:=]+['\"]?[A-Za-z0-9+/=]{16,}", re.IGNORECASE)
-HIDDEN = re.compile(r"\s[-/]w[a-z]*[\s:=]+['\"]?(?:hidden|1)\b", re.IGNORECASE)
+ENCODED = re.compile(
+    r"\s[-/](?:ec?|enc?|enco|encode?|encoded[a-z]*)[\s:=]+['\"]?[A-Za-z0-9+/=]{16,}", re.IGNORECASE
+)
+HIDDEN = re.compile(r"\s[-/]w(?:i[a-z]*)?[\s:=]+['\"]?hidden\b", re.IGNORECASE)
+ENDS_AS_SCRIPT = re.compile(
+    r"^(?:(?:[A-Za-z]:|[\\/.$%~])[^;|&<>\"']*|\S+)" + SCRIPT_END + r"$", re.IGNORECASE
+)
 POLICY = "an execution policy of Bypass or Unrestricted"
 CODED = "an encoded command"
 UNSEEN = "a hidden window"
@@ -67,6 +93,7 @@ class Place(NamedTuple):
     cwd: Path
     heredocs: dict[str, str]
     names: dict[str, str]
+    seen: set[str]
 
 
 def _program(token: str) -> str:
@@ -97,29 +124,46 @@ def _flag(name: str, value: str) -> str:
     return SCRIPT if "file".startswith(name) else ""
 
 
+def _run_text(words: list[str]) -> str:
+    if words and (words[0] == "-" or ENDS_AS_SCRIPT.match(words[0])):
+        return SCRIPT
+    return _command_text(" ".join(words))
+
+
 def _powershell(arguments: list[str]) -> str:
-    for index, token in enumerate(arguments):
-        rest = arguments[index + 1 :]
-        if token in ("-", "<"):
-            return SCRIPT
-        if token[0:1] not in ("-", "/") or "/" in token[1:]:
-            if index and arguments[index - 1][:1] in ("-", "/"):
-                continue
-            return _command_text(" ".join(arguments[index:]))
+    rest = arguments
+    while rest:
+        token, rest = rest[0], rest[1:]
+        if token[:1] not in ("-", "/") or token == "-" or "/" in token[1:]:
+            return _run_text([token, *rest])
         name, _mark, value = token.lstrip("-/").lower().partition(":")
         if name and "command".startswith(name):
-            return SCRIPT if rest == ["-"] else _command_text(" ".join(rest))
+            return _run_text(rest)
         if found := _flag(name, value or (rest[0] if rest else "")):
             return found
+        valued = name in VALUED_SHORT or any(long.startswith(name) for long in VALUED)
+        if name and valued and not value:
+            rest = rest[1:]
     return ""
 
 
 def _reason(program: str, arguments: list[str]) -> str:
-    plain = [token.replace(EN_DASH, "-") for token in arguments]
+    plain: list[str] = []
+    skip = False
+    for token in arguments:
+        if skip:
+            skip = False
+        elif token.startswith("<") and not token.startswith("<<"):
+            return SCRIPT
+        elif moved := REDIRECT.match(token):
+            skip = moved["to"] == ""
+        else:
+            plain.append(token.replace(EN_DASH, "-"))
     if program in POWERSHELLS:
         return _powershell(plain)
-    rest = [token for token in plain if not re.fullmatch(r"/[a-zA-Z](?::\w+)?", token)]
-    return SCRIPT if "<" in rest else _command_text(" ".join(rest))
+    while plain and re.fullmatch(r"//?[a-zA-Z](?::\w+)?", plain[0]):
+        plain = plain[1:]
+    return _run_text(plain)
 
 
 def _path(text: str, cwd: Path) -> Path:
@@ -133,6 +177,9 @@ def _script_text(name: str, place: Place, *, named_shell: bool) -> str:
     if name in place.heredocs:
         return place.heredocs[name]
     path = _path(name, place.cwd)
+    if str(path) in place.seen:
+        return ""
+    place.seen.add(str(path))
     try:
         if not path.is_file() or path.stat().st_size > SCRIPT_MAX:
             return ""
@@ -156,10 +203,33 @@ def _heredocs(command: str) -> dict[str, str]:
             body.append(inner)
         for target in HEREDOC_TARGET.findall(HEREDOC.sub("", line)):
             found[target] = "\n".join(body)
-        words = segment_tokens(raw_pipeline_segments(line[: mark.start()])[-1])
-        if words and Path(words[0]).name in SHELL_RUNNERS:
-            found["<<"] = "\n".join([found.get("<<", ""), *body])
+        for segment in raw_pipeline_segments(HEREDOC.sub("", line)):
+            words = segment_tokens(segment)
+            if words and Path(words[0]).name in SHELL_RUNNERS and not _script_of(words)[0]:
+                found["<<"] = "\n".join([found.get("<<", ""), *body])
     return found
+
+
+def _plain_lines(command: str) -> str:
+    text = strip_heredocs(command).replace("\\\n", " ")
+    out: list[str] = []
+    quote = ""
+    index = 0
+    while index < len(text):
+        char = text[index]
+        if char == "\\" and quote != "'":
+            out.append(text[index : index + 2])
+            index += 2
+            continue
+        if char == "#" and not quote and (not out or out[-1][-1] in " \t\n;|&("):
+            end = text.find("\n", index)
+            index = len(text) if end < 0 else end
+            continue
+        if char in "'\"" and quote in ("", char):
+            quote = "" if quote else char
+        out.append(char)
+        index += 1
+    return WINDOWS_PATH.sub(r"\1", LOOKUP.sub(r"\1", "".join(out)))
 
 
 def _commands(segment: str) -> Iterator[list[str]]:
@@ -178,7 +248,10 @@ def _head(words: list[str], names: dict[str, str]) -> list[str]:
         assigned = ASSIGNED.match(words[0])
         if assigned:
             names[assigned[1]] = assigned[2]
-        elif words[0] not in BEFORE:
+        elif words[0] == "sudo":
+            while len(words) > 1 and words[1].startswith("-"):
+                words = words[2 if words[1] in SUDO_VALUES else 1 :]
+        elif words[0] not in BEFORE and not FUNCTION.match(words[0]):
             break
         words = words[1:]
     if not words:
@@ -192,7 +265,12 @@ def _head(words: list[str], names: dict[str, str]) -> list[str]:
 
 def _script_of(words: list[str]) -> tuple[str, bool]:
     if Path(words[0]).name in SHELL_RUNNERS or words[0] in ("source", "."):
-        files = [word for word in words[1:] if word[:1] not in ("-", "+", "<")]
+        values = {i + 1 for i, word in enumerate(words) if word in SHELL_VALUE_FLAGS}
+        files = [
+            word
+            for i, word in enumerate(words)
+            if i and i not in values and word[:1] not in ("-", "+", "<", ">")
+        ]
         return (files[0], True) if files else ("", False)
     return (words[0], False) if "/" in words[0] else ("", False)
 
@@ -203,10 +281,12 @@ def starts(command: str, place: Place, depth: int = DEPTH) -> Iterator[tuple[str
     place = place._replace(heredocs={**place.heredocs, **_heredocs(command)})
     if body := place.heredocs.pop("<<", ""):
         yield from starts(body, place, depth - 1)
-    for segment in raw_pipeline_segments(strip_heredocs(command)):
+    for segment in raw_pipeline_segments(_plain_lines(command)):
         for raw in _commands(segment):
             words = _head(raw, place.names)
             if not words:
+                continue
+            if words[0] == "command" and words[1:2] in (["-v"], ["-V"]):
                 continue
             if words[0] == "cd" and len(words) > 1:
                 place = place._replace(cwd=_path(words[1], place.cwd))
@@ -247,12 +327,12 @@ def refuses_every_start(cwd: Path) -> bool:
 
 
 def windows_could_fire(payload: dict) -> bool:
-    return not ON_WINDOWS and bool(COULD_FIRE.search(flat(shell_command(payload))))
+    return ON_LINUX and bool(COULD_FIRE.search(flat(shell_command(payload))))
 
 
 def windows_guard(payload: dict) -> Outcome | None:
     cwd = Path(str(payload.get("cwd") or "."))
-    found = list(starts(shell_command(payload), Place(cwd, {}, {})))
+    found = list(starts(shell_command(payload), Place(cwd, {}, {}, set())))
     for program, reason in found:
         if reason:
             return refuse(f"windows-program-guard: refusing {program}.exe with {reason}: {ADVICE}")
