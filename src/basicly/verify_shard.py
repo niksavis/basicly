@@ -11,6 +11,7 @@ if TYPE_CHECKING:
 
 SUITE = "pytest"
 OPTION = "--shard"
+CHECK_OPTION = "--shard-check"
 FORM = "K/N, with 1 <= K <= N"
 WEIGHTS = Path("tests") / "shard_weights.json"
 APART = Path("tests") / "shard_apart.json"
@@ -119,4 +120,21 @@ def select(
         else check
         for check in checks
         if split(check) or placed[check.name] == index - 1
+    )
+
+
+def pass_on(
+    checks: tuple[VerifyCheck, ...], shard: tuple[int, int], names: frozenset[str], mode: str
+) -> tuple[tuple[VerifyCheck, ...], tuple[VerifyCheck, ...]]:
+    known = sorted(check.name for check in checks if mode in check.modes)
+    if unknown := sorted(names.difference(known)):
+        raise ValueError(
+            f"{CHECK_OPTION} names no {mode} check {', '.join(unknown)}; "
+            f"the {mode} checks are {', '.join(known)}"
+        )
+    given = [check for check in checks if check.name in names and not split(check)]
+    part = (OPTION, f"{shard[0]}/{shard[1]}")
+    return (
+        tuple(check for check in checks if check not in given),
+        tuple(replace(check, command=(*check.command, *part)) for check in given),
     )
