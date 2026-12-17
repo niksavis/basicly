@@ -47,6 +47,7 @@ SIGNED_ONLY = (
 )
 
 Runner = Callable[..., str]
+Clock = Callable[[], float]
 
 
 class ShareError(ValueError):
@@ -199,7 +200,7 @@ class _BatchBuilder:
                 return self.build(head, batch, git), batch
 
 
-def _push(clone: Any, commit: str, runner: Runner, timeout: float) -> None:
+def _push(clone: Any, commit: str, runner: Runner, timeout: float, wall: Clock = time.time) -> None:
     vault_clone.protect(clone)
     hooks = clone.bare / "hooks"
     pushed = [
@@ -210,7 +211,13 @@ def _push(clone: Any, commit: str, runner: Runner, timeout: float) -> None:
         "origin",
         f"{commit}:refs/heads/main",
     ]
-    runner(pushed, clone.bare, timeout=timeout, allow_file=clone.allow_file)
+    trouble = vault_clone.vault_trouble
+    try:
+        runner(pushed, clone.bare, timeout=timeout, allow_file=clone.allow_file)
+    except git_runner.GitRunnerError as exc:
+        trouble.failed(clone, "push", exc, wall())
+        raise
+    trouble.passed(clone, "push")
 
 
 def _budget(plan: Plan, started: float, clock: Callable[[], float]) -> float:
@@ -378,7 +385,7 @@ def _share(
             if not batch or (plan.stop_when is not None and plan.stop_when()):
                 return _pending_share(clone, head, total, waited, fetch_waits)
             try:
-                _push(clone, commit, runner, _budget(plan, started, clock))
+                _push(clone, commit, runner, _budget(plan, started, clock), plan.wall)
             except git_runner.GitRunnerError as exc:
                 if "signature" in str(getattr(exc, "stderr", "")).lower():
                     raise ShareError(SIGNED_ONLY) from None
