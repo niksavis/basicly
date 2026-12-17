@@ -22,8 +22,11 @@ def _project(tmp_path: Path, tracker: str) -> Path:
 
 def _transcript(tmp_path: Path, kind: str, text: str) -> str:
     path = tmp_path / "session.jsonl"
-    part = {"type": kind, "input": {"command": text}}
-    path.write_text(json.dumps({"message": {"content": [part]}}) + "\n", encoding="utf-8")
+    part = {"type": "tool_use", "name": kind, "input": {"command": text}}
+    if kind == "text":
+        part = {"type": "text", "text": text}
+    message = {"content": [part], "stop_reason": "tool_use"}
+    path.write_text(json.dumps({"message": message}) + "\n", encoding="utf-8")
     return str(path)
 
 
@@ -41,6 +44,16 @@ def test_the_first_edit_names_the_claim_command_once(
     assert nudge.before_write(_edit("src/other.py"), project) is None
 
 
+def test_a_redirected_ledger_names_the_commit_in_the_other_checkout(tmp_path: Path) -> None:
+    project = _project(tmp_path, "ledger")
+    (project / ".basicly/ledger/redirect").write_text("../base\n", encoding="utf-8")
+
+    text = _context(nudge.before_write(_edit("src/app.py"), project))
+
+    assert "redirect file names" in text
+    assert "git add" not in text
+
+
 def test_a_project_without_a_tracker_gets_no_claim_line(tmp_path: Path) -> None:
     assert nudge.before_write(_edit("src/app.py"), _project(tmp_path, "none")) is None
 
@@ -55,7 +68,7 @@ def test_a_project_without_a_tracker_gets_no_claim_line(tmp_path: Path) -> None:
     ],
 )
 def test_a_session_that_ran_the_claim_gets_no_claim_line(tmp_path: Path, command: str) -> None:
-    payload = _edit("src/app.py") | {"transcript_path": _transcript(tmp_path, "tool_use", command)}
+    payload = _edit("src/app.py") | {"transcript_path": _transcript(tmp_path, "Bash", command)}
 
     assert nudge.before_write(payload, _project(tmp_path, "ledger")) is None
 
@@ -64,8 +77,10 @@ def test_a_session_that_ran_the_claim_gets_no_claim_line(tmp_path: Path, command
     ("kind", "command"),
     [
         ("text", CLAIM),
-        ("tool_use", "python3 .basicly/core/kit/tracker/cli.py show .basicly/ledger acme-1a2b"),
-        ("tool_use", "basicly tracker ready; echo claim"),
+        ("Write", CLAIM),
+        ("Bash", "basicly tracker claim --help"),
+        ("Bash", "python3 .basicly/core/kit/tracker/cli.py show .basicly/ledger acme-1a2b"),
+        ("Bash", "basicly tracker ready; echo claim"),
     ],
 )
 def test_a_claim_command_that_did_not_run_keeps_the_line(

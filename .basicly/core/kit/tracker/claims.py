@@ -179,6 +179,6 @@ def refuse_commit(
         )
     named = "; ".join(_describe(states, one) for one in ids) or "it names no record id"
     raise UnclaimedError(
-        f"{committer} holds no record that this commit names in the staged ledger ({named}). "
+        f"{committer} holds in progress none of the records this commit names ({named}). "
         f"{_remedy(states, message, context)}"
     )

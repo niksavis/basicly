@@ -23,8 +23,9 @@ TEST_PATH = re.compile(
     r"(?:^|/)(?:tests?|__tests__)/|(?:^|/)test_[^/]*\.py$|_test\.(?:py|go)$|\.(?:test|spec)\.[jt]sx?$"
 )
 CLAIM_RUN = re.compile(
-    r"\btracker(?:/cli\.py)?\W*\s(?:claim|start)\b|\bclaim\s+\S*\.basicly/ledger"
+    r"(?:\btracker(?:/cli\.py)?\W*\s(?:claim|start)\b|\bclaim\s+\S*\.basicly/ledger)(?!\s+(?:--help|-h)\b)"
 )
+SHELL_TOOLS = ("Bash", "PowerShell", "REPL")
 CLAIM_NOTE = (
     "basicly: the commit hook refuses a code commit without a claimed record. If this task ends in "
     "a commit and its record is not claimed yet, claim it now: {command}. Use the record that the "
@@ -155,12 +156,29 @@ def due(held: dict, edited: str) -> str | None:
     return None if wanted in loaded | named(held, "nudged") else wanted
 
 
+def shell_inputs(line: str) -> list[str]:
+    try:
+        content = json.loads(line)["message"]["content"]
+        return [
+            json.dumps(block["input"], ensure_ascii=False)
+            for block in content
+            if block["type"] == "tool_use" and block["name"] in SHELL_TOOLS
+        ]
+    except ValueError, LookupError, TypeError:
+        return []
+
+
 def ran_claim(transcript: object) -> bool:
     if not isinstance(transcript, str):
         return False
     try:
         with Path(transcript).open(encoding="utf-8", errors="replace") as lines:
-            return any('"tool_use"' in line and CLAIM_RUN.search(line) for line in lines)
+            return any(
+                CLAIM_RUN.search(text)
+                for line in lines
+                if '"tool_use"' in line and CLAIM_RUN.search(line)
+                for text in shell_inputs(line)
+            )
     except OSError:
         return False
 
@@ -176,8 +194,12 @@ def claim_note(payload: dict, root: Path | None) -> str | None:
         typed = kit("locate").typed_in(KIT_DIR / "cli.py", project)
     except FAILURES:
         return None
-    stage = "" if vault else " && git add .basicly/ledger"
-    return CLAIM_NOTE.format(command=f"`{typed} claim .basicly/ledger RECORD{stage}`")
+    command = f"{typed} claim .basicly/ledger RECORD"
+    if (project / ".basicly/ledger/redirect").is_file():
+        shown = f"`{command}`, then commit the ledger in the checkout that its redirect file names"
+    else:
+        shown = f"`{command}`" if vault else f"`{command} && git add .basicly/ledger`"
+    return CLAIM_NOTE.format(command=shown)
 
 
 def before_write(payload: dict, root: Path | None = None) -> Outcome | None:
