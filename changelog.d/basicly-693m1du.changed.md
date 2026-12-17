@@ -1,0 +1,1 @@
+- In a repository with a tracker, the first edit of a session now shows the claim command once, so the agent claims its record before the commit hook refuses the commit. The refusal of an unclaimed record is shorter. The commit hook refuses the same cases as before. (basicly-693m1du)

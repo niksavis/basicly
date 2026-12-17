@@ -179,7 +179,6 @@ def refuse_commit(
         )
     named = "; ".join(_describe(states, one) for one in ids) or "it names no record id"
     raise UnclaimedError(
-        f"this commit changes {len(code)} file(s) outside the ledger, but {committer} holds "
-        f"none of the records it names in progress in the staged ledger ({named}). "
+        f"{committer} holds in progress none of the records this commit names ({named}). "
         f"{_remedy(states, message, context)}"
     )
