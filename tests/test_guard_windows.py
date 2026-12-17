@@ -180,6 +180,10 @@ def test_the_docs_name_the_limit() -> None:
         f"cd /mnt/c && \\\n  {TRAP}",
         f"# don't stop here\n{TRAP}",
         'PS=$(command -v powershell.exe); "$PS" -ep bypass -c dir',
+        "PS=$(command -v powershell.exe 2>/dev/null); $PS -ep bypass -c dir",
+        "function run { " + TRAP + "; }; run",
+        "powershell.exe -NoProfile <run.ps1",
+        '"$HOME/x.sh" </dev/null; cmd.exe /c "$DIR/My Dir/run.bat"',
         "run() { " + TRAP + "; }; run",
         f"sudo -E {TRAP}",
         f"sudo -u me {TRAP}",
@@ -202,6 +206,9 @@ def test_the_gaps_of_the_review_are_closed(tmp_path: Path, command: str) -> None
         "powershell.exe -Command 'Get-ChildItem -File *.ps1'",
         "powershell.exe -NoProfile -Command Get-Date 2>/dev/null",
         "cmd.exe /c ver > out.txt",
+        "cmd.exe /c ver </dev/null",
+        "powershell.exe -NoProfile -Command Get-Date < /dev/null",
+        "powershell.exe -Command '$f = Get-Item C:/x/a.ps1'",
     ],
 )
 def test_the_false_refusals_of_the_review_are_gone(tmp_path: Path, command: str) -> None:

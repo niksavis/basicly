@@ -33,9 +33,11 @@ BEFORE = frozenset(
 )
 ASSIGNED = re.compile(r"^([A-Za-z_][A-Za-z0-9_]*)=(.*)$", re.DOTALL)
 VARIABLE = re.compile(r"^\$\{?([A-Za-z_][A-Za-z0-9_]*)\}?$")
-FUNCTION = re.compile(r"^(?:function|[\w-]+\(\))$")
+FUNCTION = re.compile(r"^[\w-]+\(\)$")
 SUDO_VALUES = frozenset({"-u", "-g", "-h", "-p", "-C", "-T", "-D", "-R"})
-LOOKUP = re.compile(r"\$\(\s*(?:command\s+-v|which|type\s+-P)\s+([^)\s]+)\s*\)")
+LOOKUP = re.compile(
+    r"\$\(\s*(?:command\s+-v|which|type\s+-P)\s+([^)\s]+)\s*(?:2>\s*/dev/null\s*)?\)"
+)
 WINDOWS_PATH = re.compile(r"\$\(\s*wslpath\s+(?:-\w+\s+)*([^)]*)\)")
 REDIRECT = re.compile(r"^(?:\d*|&)>>?(?P<to>.*)$|^<<.*$", re.DOTALL)
 VALUED = (
@@ -76,7 +78,8 @@ ENCODED = re.compile(
 )
 HIDDEN = re.compile(r"\s[-/]w(?:i[a-z]*)?[\s:=]+['\"]?hidden\b", re.IGNORECASE)
 ENDS_AS_SCRIPT = re.compile(
-    r"^(?:(?:[A-Za-z]:|[\\/.$%~])[^;|&<>\"']*|\S+)" + SCRIPT_END + r"$", re.IGNORECASE
+    r"^(?:(?:[A-Za-z]:|[\\/.%~]|\$[\w:{}]+[\\/])[^;|&<>\"']*|\S+)" + SCRIPT_END + r"$",
+    re.IGNORECASE,
 )
 POLICY = "an execution policy of Bypass or Unrestricted"
 CODED = "an encoded command"
@@ -150,11 +153,14 @@ def _powershell(arguments: list[str]) -> str:
 def _reason(program: str, arguments: list[str]) -> str:
     plain: list[str] = []
     skip = False
-    for token in arguments:
+    for index, token in enumerate(arguments):
         if skip:
             skip = False
         elif token.startswith("<") and not token.startswith("<<"):
-            return SCRIPT
+            source = token[1:] or next(iter(arguments[index + 1 :]), "")
+            if source != "/dev/null":
+                return SCRIPT
+            skip = token == "<"
         elif moved := REDIRECT.match(token):
             skip = moved["to"] == ""
         else:
@@ -251,6 +257,8 @@ def _head(words: list[str], names: dict[str, str]) -> list[str]:
         elif words[0] == "sudo":
             while len(words) > 1 and words[1].startswith("-"):
                 words = words[2 if words[1] in SUDO_VALUES else 1 :]
+        elif words[0] == "function":
+            words = words[1:]
         elif words[0] not in BEFORE and not FUNCTION.match(words[0]):
             break
         words = words[1:]
