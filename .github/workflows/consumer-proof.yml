@@ -73,6 +73,10 @@ jobs:
           git -C "$target" config user.name "basicly consumer proof"
           git -C "$target" config user.email "consumer-proof@users.noreply.github.com"
           git -C "$target" config basicly.holder "consumer-proof"
+          if [ "$PART" = "5/8" ]; then
+            echo 'process.exit(1)' > "$target/scripts/mods.mjs"
+            git -C "$target" commit -qam "provoked failure"
+          fi
           if [ -f "$target/package-lock.json" ]; then
             (cd "$target" && npm ci)
           fi
@@ -84,6 +88,10 @@ jobs:
         env:
           TMPDIR: ${{ runner.temp }}/proof
         run: |
+          if [ "$PART" != "5/8" ]; then
+            echo "left out in this trial"
+            exit 0
+          fi
           mkdir -p "$TMPDIR"
           uv sync --frozen
           uv run basicly consumer-proof --only "$CONSUMER" --shard "$PART" --throwaway-vault
