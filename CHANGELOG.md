@@ -6,7 +6,19 @@ to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## v0.77.2 - 2026-12-17
+
+Delta: v0.77.1..v0.77.2
+
 In a repository with a tracker, the agent now sees the command that claims its record at the first edit of a session. Before, it learned of a missing claim only when the commit hook refused the commit. The notice comes once in a session. The refusal of an unclaimed record is also shorter. The commit hook refuses the same cases as before (basicly-693m1du).
+
+### Changed
+
+- In a repository with a tracker, the first edit of a session now shows the claim command once, so the agent claims its record before the commit hook refuses the commit. The refusal of an unclaimed record is shorter. The commit hook refuses the same cases as before. (basicly-693m1du)
+
+### Platform checks
+
+- macOS not declared in .github/workflows/compatibility.yml
 
 ## v0.77.1 - 2026-12-17
 
