@@ -117,6 +117,7 @@ def test_task_files_count_in_the_project_and_its_lanes(
         project / "linked" / "app.py",
         project / ".basicly" / "ledger" / ".." / "core" / "hooks" / "guard.py",
         Path("/srv/other/app.py"),
+        project / "scratchpad" / "app.py",
     ):
         assert nudge.is_task_file(str(edited), project), edited
 
@@ -125,7 +126,7 @@ def test_the_scratch_folder_counts_as_scratch_when_tmpdir_names_another_folder(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     monkeypatch.setattr(tempfile, "tempdir", str(tmp_path / "other-temp"))
-    nudge.before_write(_edit("/tmp/agent-501/p/s/scratchpad/wait.py"), tmp_path / "app")
+    nudge.before_write(_edit("/srv/agent-501/p/s/scratchpad/wait.py"), tmp_path / "app")
 
     assert stops.on_stop(_stop(), tmp_path / "app") is None
 

@@ -11,6 +11,7 @@ from guard_shell import Outcome
 HOOKS_DIR = Path(__file__).resolve().parent
 STATE_DIR = Path(".basicly/usage/steps")
 WRITE_TOOLS = ("Edit", "Write", "MultiEdit", "NotebookEdit")
+AGENT_FOLDERS = ("/scratchpad/", "/.claude/projects/")
 SESSION = re.compile(r"[A-Za-z0-9_-]{1,128}")
 BUG_PROMPT = re.compile(
     r"^[ \t]*(?:type|issue[ _]type)[ \t]*[:=][ \t]*bug\b|^#+[ \t]*steps to reproduce",
@@ -122,10 +123,9 @@ def is_task_file(edited: str, root: Path | None) -> bool:
     lanes = project.parent / f"{project.name}.worktrees"
     if any(path.is_relative_to(home) for path in (plain, real) for home in (project, lanes)):
         return True
-    scratch = [Path(folder).resolve() for folder in (tempfile.gettempdir(), "/tmp")]
-    if any(real.is_relative_to(folder) for folder in scratch):
+    if real.is_relative_to(Path(tempfile.gettempdir()).resolve()):
         return False
-    return "/.claude/projects/" not in real.as_posix()
+    return not any(folder in real.as_posix() for folder in AGENT_FOLDERS)
 
 
 def due(held: dict, edited: str) -> str | None:
