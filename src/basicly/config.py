@@ -420,7 +420,14 @@ CONFIG_SCHEMA: dict[str, Table] = {
     "tracker": Table(keys=frozenset({"mode", "prefix", "fold_on_merge"})),
     "orchestration": Table(keys=frozenset({"enabled"})),
     "privacy": Table(arrays={"denied": Table(keys=frozenset({"name", "token"}))}),
-    "release": Table(arrays={"consumers": Table(keys=frozenset({"name", "ci", "path"}))}),
+    "release": Table(
+        arrays={
+            "consumers": Table(
+                keys=frozenset({"name", "ci", "path"}),
+                arrays={"split": Table(keys=frozenset({"command", "shard", "rest", "files"}))},
+            )
+        }
+    ),
 }
 
 _ROOT_TABLE = Table(tables=CONFIG_SCHEMA)

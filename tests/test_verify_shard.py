@@ -58,6 +58,23 @@ def test_a_shard_of_the_suite_is_never_reused_as_the_full_suite_proof() -> None:
     assert not pytest_inputs.supported_command(sharded.command, "full")
 
 
+def test_a_named_check_gets_the_shard_and_leaves_the_placement_of_the_others() -> None:
+    rest, given = verify_shard.pass_on(CHECKS, (2, 3), frozenset({"bandit", "pytest"}), "full")
+
+    assert [check.command for check in given] == [("bandit", "-r", "src", "--shard", "2/3")]
+    assert rest == tuple(check for check in CHECKS if check.name != "bandit")
+
+
+def test_no_named_check_leaves_every_check_as_it_was() -> None:
+    assert verify_shard.pass_on(CHECKS, (2, 3), frozenset(), "full") == (CHECKS, ())
+
+
+@pytest.mark.parametrize(("name", "mode"), [("lint", "full"), ("ruff", "fast")])
+def test_a_named_check_outside_the_mode_is_refused_by_name(name: str, mode: str) -> None:
+    with pytest.raises(ValueError, match=f"--shard-check names no {mode} check {name}; "):
+        verify_shard.pass_on(CHECKS, (1, 3), frozenset({name}), mode)
+
+
 WORKFLOWS = Path(__file__).resolve().parent.parent / ".github" / "workflows"
 
 

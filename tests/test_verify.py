@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import importlib.util
+import json
 import os
 import re
 import shutil
@@ -468,6 +469,37 @@ def test_cli_verify_refuses_a_shard_outside_ci_or_out_of_range(
 
     assert cli.main(["verify", *argv]) == 1
     assert "basicly verify --mode full --ci" in capsys.readouterr().err
+
+
+TAKES_SHARD = "import sys; sys.exit(sys.argv[1:] != ['--shard', '2/3'])"
+TAKES_NO_OPTION = "import argparse; argparse.ArgumentParser().parse_args()"
+
+
+@pytest.mark.parametrize(
+    ("body", "option", "expected"),
+    [
+        (TAKES_SHARD, "--shard 2/3 --shard-check x", (0, "x: PASS")),
+        (TAKES_NO_OPTION, "--shard 2/3 --shard-check x", (1, "x: FAIL")),
+        (TAKES_SHARD, "--shard 2/3 --shard-check y", (1, "--shard-check names no full check y")),
+        (TAKES_SHARD, "--shard-check x", (1, "--shard-check needs --shard K/N")),
+        (TAKES_SHARD, "--shard 4/3 --shard-check x", (1, "is not K/N")),
+    ],
+)
+def test_cli_verify_passes_the_shard_on_to_a_named_check(
+    tmp_path: Path, body: str, option: str, expected: tuple[int, str]
+) -> None:
+    command = json.dumps([sys.executable, "-c", body])
+    (tmp_path / "basicly.toml").write_text(
+        f'[[verify.checks]]\nname = "x"\ncommand = {command}\nmodes = ["full"]\n', encoding="utf-8"
+    )
+    argv = [sys.executable, "-m", "basicly.cli", "verify", "--mode", "full", "--ci"]
+
+    done = subprocess.run(
+        [*argv, *option.split()], cwd=tmp_path, capture_output=True, text=True, check=False
+    )
+
+    assert done.returncode == expected[0]
+    assert expected[1] in done.stdout + done.stderr
 
 
 def test_cli_verify_returns_nonzero_on_failure(
