@@ -25,10 +25,10 @@ PK_ADVICE = (
 )
 PG_ADVICE = (
     "the pattern is also in the command line of the shell that runs this command, so "
-    "pgrep lists that shell too. It then ends with exit 0 when nothing else matches, and "
+    "pgrep can list that shell too. It then ends with exit 0 when nothing else matches, and "
     "a loop that waits for no match never ends. Use one of:\n"
     "  pgrep -af '[m]argin'     # a bracket class does not match its own text\n"
-    "  kill -0 <pid>            # exit 0 while the process with this PID runs"
+    "  kill -0 <pid>            # exit 0 while your process with this PID runs"
 )
 
 

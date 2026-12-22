@@ -28,5 +28,5 @@ def test_the_self_match_refusal_says_that_only_pkill_kills(command: str, kills: 
     assert outcome is not None
     assert outcome.code == 2
     assert ("kills it" in outcome.err) is kills
-    assert ("lists that shell" in outcome.err) is not kills
+    assert ("can list that shell" in outcome.err) is not kills
     assert "'[m]argin'" in outcome.err
