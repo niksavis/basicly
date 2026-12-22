@@ -6,6 +6,8 @@ to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+The tool guard now refuses more commands, in Claude Code, Codex and Copilot. It refuses a delete of a repository, a release, a tag or a branch through `gh api`; the owner runs such a delete outside an agent session (basicly-t7gbmh7). It refuses a whole local suite of `unittest`, `cargo`, `go`, `node` or `vitest`, a test in a loop, a third run of the same tests in one call, more than 4 workers, and artificial load. A whole `pytest` suite behind a Python option no longer passes. A call that only asks `pytest` for its help now passes, as does a changed test file that you name by its absolute path (basicly-wqju0f6). The guard reads the text of one call. It does not read a `curl` or GraphQL delete, and the same tests in many separate calls pass. A tracker write now pushes before it fetches, so it no longer warns about a failed push when the vault is reachable (basicly-p2eti4a.62939). A git command of the tracker that passes its deadline now gets 1 second to remove its own lock file (basicly-m0f2pfp). `basicly-tracker init` now changes nothing when the tool on PATH has a version that does not fit (basicly-p2eti4a.12189), and `--scope project` leaves your home folder alone (basicly-p2eti4a.41854). This release is tested on Linux, WSL included. Windows and macOS are not tested.
+
 ## v0.79.0 - 2026-12-22
 
 Delta: v0.78.0..v0.79.0
