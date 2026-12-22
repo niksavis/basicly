@@ -6,6 +6,8 @@ to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+The orchestration texts now name the program STEER-IT and call its command `steer-it`. Before you upgrade a workspace with orchestration on, check that `steer-it overseer --help` works. Without that command, the seat hook of the Overseer lets a tool call run unchecked, and its tool guard refuses every tool call (basicly-p2eti4a.15162). A workspace with orchestration off needs nothing. The output style Tired Engineer and the skill `plain-english` ask for the style of ASD-STE100 and claim no conformance. The skill `release-process` now lets an "Ask first" list of the repository win over its own release rule (basicly-p2eti4a.32043). The README of `basicly-tracker` has a prompt again that a coding agent follows to install the tracker (basicly-9pyaygb.77740). The prompt was tried with one agent on Linux. This release is tested on Linux, WSL included. Windows and macOS are not tested.
+
 ## v0.78.0 - 2026-12-17
 
 Delta: v0.77.2..v0.78.0
