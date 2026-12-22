@@ -1,0 +1,1 @@
+- The output style Tired Engineer and the skill `plain-english` now ask for the style of ASD-STE100 and claim no conformance. The style asks for an update at each new part of long work. The skill `release-process` now says that an "Ask first" list of the repository wins over its rule that an agent may release. (basicly-p2eti4a.32043)
