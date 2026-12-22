@@ -11,7 +11,7 @@ description: Cuts a release with basicly release, pushes it and confirms it publ
 ## Rules
 
 - **Never do by hand a step that `basicly release` does, and never clear a refusal by a manual run of the named tool or by deleting a changelog fragment.** Fix the cause that the refusal names.
-- **An agent may cut, tag and publish a release without a person's approval.** It does so only when every required workflow is green on the exact commit it tags. It never reruns a workflow until it passes. It never deletes, moves or retags an existing tag, because that is a delete. A local tag that origin does not hold is not published: the command names `git tag -d` for it and never runs it. It reports each release.
+- **An agent may cut, tag and publish a release without a person's approval.** It does so only when every required workflow is green on the exact commit it tags. It never reruns a workflow until it passes. It never deletes, moves or retags an existing tag, because that is a delete. A local tag that origin does not hold is not published: the command names `git tag -d` for it and never runs it. It reports each release. Where the repository's own instructions list a release under "Ask first", that list wins: get the approval first.
 - **Write the notes before the cut.** The release commit and the tag are one step.
 
 ## Procedure

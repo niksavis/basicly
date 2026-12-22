@@ -12,7 +12,7 @@ The pass changes three things:
 - The output style schema says what `keep_coding_instructions` does (basicly-8dxo1j9).
 - The shipped orchestration texts name the program STEER-IT and the command `steer-it`. This is an order of the Orchestrator and not a finding of the pass.
 
-Three follow-up records and three proposals are listed below.
+The pass also made three proposals. The principal approved them, and basicly-p2eti4a.32043 applied them on the same day. They and three follow-up records are listed below.
 
 ## Sources
 
@@ -40,7 +40,7 @@ Scope of the searches: `agents`, `skills`, `fragments` and `output-styles` under
 | Keep a working prompt (introduction) | none, it sets the method | - | No rewrite. A change needs its own evidence |
 | Test the effort levels again (Calibrate effort) | `effort:` in the agent sources | 12 agents | See "Effort pins" |
 | Keep research focused | `keep (each )?(tool )?output (small\|short)\|narrow search\|at most [0-9]+ (items\|characters)\|under [0-9,]+ characters` | 5 | None. The guide does not recommend its text for coding |
-| Give the plan and updates at events (Ask for progress updates) | `before (the\|your) first tool call\|one-line update\|progress update` | 2 | P2: the style asks for an update every few tool calls |
+| Give the plan and updates at events (Ask for progress updates) | `before (the\|your) first tool call\|one-line update\|progress update` | 2 | P2: the style asked for an update every few tool calls |
 | A warning of another agent is not a rule (Reduce unnecessary check-ins) | `other agents\|peer\|dissent` | 8 | None after a test. See "Objection of a peer" |
 | Do not check in without need (same section) | `ask (the )?(person\|user\|principal) before\|wait for (a\|the) (yes\|go\|approval)` | 6 | None. Each hit guards a cost, a download or a session of another person |
 | Make slow commands finish sooner (Speed up slow commands) | `wait\|sleep\|poll` | 68 | No change. `harness-loop/references/waiting.md` tells a session to wait in the call and does not say to go on with other work. That skill had no use in 28 days. 0 of 626 `Bash` calls on Opus 5.6 took over 60 s. Scripts of the `REPL` tool were not timed |
@@ -152,53 +152,67 @@ Run with `claude plugin eval` on Opus 5.6, 3 runs per case, no baseline arm. The
 
 The skill fired in every run of the existing cases and in no run of the new `interface-facts` case. The scores are low before and after, and a difference of 1 in 36 is within the noise of 3 runs. The cause of the low scores was not examined. The cases allow no shell command, so a check that needs one can fail for that reason. The two rounds were 48 runs and cost 7.93 USD as the CLI reports it.
 
+The texts P1 and P3 were run in the same way, old text against new text, on 2026-12-22.
+
+| Skill | Old text | New text | Fired, old and new |
+| --- | --- | --- | --- |
+| `plain-english` (5 cases, P1) | 18 of 27 | 17 of 27 | 10 of 15 and 9 of 15 |
+| `release-process` (3 cases, P3) | 6 of 12 | 6 of 12 | 9 of 9 and 9 of 9 |
+
+The difference of 1 in 27 is within the noise of 3 runs. In `plain-english`, task 2 rose from 1 to 3 of 6, task 4 fell from 6 to 5 of 6, and task 5 fell from 2 to 0 of 6, where the skill fired in 1 run before and in none after. The description that decides on firing did not change. No case of `release-process` holds an "Ask first" list, so these runs do not test the new sentence of P3. P2 changes only the output style, which has no eval. The two rounds were 48 runs and cost 3.84 USD as the CLI reports it.
+
 ## Comparison with /doctor prompt-audit
 
 A session can run it: `claude -p "/doctor prompt-audit" --model claude-opus-5-6 --permission-mode plan`. It gave 28 findings, 19 with a proposed edit, in 8.8 minutes for 7.12 USD. Nothing was applied. This pass had found none of the contradictions between two files, because its searches look for one phrase at a time.
 
 | Finding of the audit | Checked against the source |
 | --- | --- |
-| `AGENTS.md` asks before a merge or release, `release-process` lets an agent publish | Confirmed. The ask-first list stays word for word, so this needs a decision (P3) |
+| `AGENTS.md` asks before a merge or release, `release-process` lets an agent publish | Confirmed. The ask-first list stays word for word, so this needed a decision (P3, applied) |
 | `harness-loop` says that the verify step lands the branch | Confirmed. The code always refuses. Follow-up basicly-p2eti4a.99140 |
-| The style and `plain-english` name ASD-STE100, the conventions forbid that claim | Confirmed (P1) |
+| The style and `plain-english` name ASD-STE100, the conventions forbid that claim | Confirmed (P1, applied) |
 | `researcher` and `interface-facts` disagree | Confirmed. The test gave no evidence for a change, so it is open |
-| The style asks for an update every few tool calls | Agrees with the guide (P2) |
+| The style asks for an update every few tool calls | Agrees with the guide (P2, applied) |
 | The style wants one fact per sentence, no joined facts and at most three nouns in a row | Not changed. These rules shape sentences but drop no grammar. The principal set them, and no run compared the text without them |
-| The style names no scope, so it can spread into documents for other readers | Not changed. No case was found, and the style is at its cap of 375 words |
+| The style names no scope, so it can spread into documents for other readers | Not changed. No case was found, and the style holds 374 of at most 375 words |
 | The style sets fixed counts, such as 1 to 3 sentences | Not changed. No run shows lost content |
 | The description of `reviewer` names a retired agent | Not changed. A test requires it |
 | Caps in `reviewer` and `swarm` | Kept. The reviewer cap has its own measurement (basicly-q3bbvu1) |
 | `node` names the `wsl` skill, `tier-injection` tells its history | Not changed. The audit says that a consumer may need them |
 | Personal memory files, workspace files and plugin files | Outside this repository. Reported, not changed |
 
-## Proposals, not applied
+## Proposals, approved and applied
 
-These texts carry decisions of the principal, so each change needs a new decision.
+These texts carry decisions of the principal. The principal approved all three as written on 2026-12-22, and basicly-p2eti4a.32043 applied them.
 
-**P1. Drop the claim to a controlled language.** `docs/architecture/conventions.md` allows no claim of conformance to such a standard. The rules themselves stay. This can fail when the name alone steers the model, which was not measured.
+**P1. Name the style, not the standard.** `docs/architecture/conventions.md` allows no claim of conformance to ASD-STE100. The first version of this document proposed to drop the name. That advice was wrong: the guide for Fable 5.2 (`prompting-claude-fable-5-2.md`, read on 2026-12-22) recommends to write mostly in the style of ASD-STE100. To name the style is no claim of conformance.
 
 ```diff
 --- a/.basicly/core/output-styles/tired-engineer/style.yaml
 -  For a tired engineer. Answer first, corrections above it, every number marked. Tables compare, lists hold separate items. Plain words in every language, ASD-STE100 in English.
-+  For a tired engineer. Answer first, corrections above it, every number marked. Tables compare, lists hold separate items. Plain words in every language.
++  For a tired engineer. Answer first, corrections above it, every number marked. Tables compare, lists hold separate items. Plain words in every language, the style of ASD-STE100 in English.
 -  Answer in the language of the question. ASD-STE100 is the English form of these rules.
-+  Answer in the language of the question.
++  Answer in the language of the question. In English, follow the style of ASD-STE100.
 --- a/.basicly/core/skills/plain-english/skill.yaml
 -  Write ASD-STE100 Simplified Technical English:
-+  Follow these rules:
++  Write mostly in the style of ASD-STE100 Simplified Technical English:
 ```
 
-**P2. Tie the updates to events.** This needs P1, because the style is at its cap of 375 words. This can fail on a long part with no event, where the reader then sees nothing.
+**P2. Tie the updates to events.** This can fail on a long part, where the reader then sees nothing.
 
 ```diff
 --- a/.basicly/core/output-styles/tired-engineer/style.yaml
 -  - In long work, say in one line what you will do before the first tool call. Every few tool
 -    calls, give a one-line update.
 +  - In long work, say in one line what you will do before the first tool call. Give a one-line
-+    update at a new part, a changed plan or a slow command.
++    update at each new part.
 ```
 
-**P3. Say which text decides on a release.** `AGENTS.md` lists merge, tag and release under "Ask first". `release-process` says that an agent may cut, tag and publish without the approval of a person (basicly-1p8da4b). Recommended: `release-process` names the ask-first list as the rule that wins. This can fail in a repository whose owner wants releases without a question.
+**P3. Say which text decides on a release.** `AGENTS.md` lists merge, tag and release under "Ask first". `release-process` says that an agent may cut, tag and publish without the approval of a person (basicly-1p8da4b). One new sentence at the end of that rule now says which text wins. This can fail in a repository whose list names a release but whose owner wants releases without a question.
+
+```diff
+--- a/.basicly/core/skills/release-process/skill.yaml
++ Where the repository's own instructions list a release under "Ask first", that list wins: get the approval first.
+```
 
 ## Follow-up records
 
@@ -210,5 +224,5 @@ These texts carry decisions of the principal, so each change needs a new decisio
 
 - The effect of Opus 5.6 on long sessions. The model was one day old, and the work sample is small.
 - Behavior on Codex and Copilot. Only the text that they share was read.
-- The effect of the proposals and of a lower effort level.
+- The effect of P2 and P3 on behavior, and of a lower effort level. The evals of P1 show no clear change.
 - Calculations, indented blocks and word limits. No run tested them.
