@@ -127,6 +127,38 @@ def test_the_local_life_cycle_runs_and_prints_what_the_readme_shows(
     _life_cycle(tmp_path / "clock", environment)
 
 
+def test_the_agent_prompt_installs_configures_and_uses_the_tracker(
+    tmp_path: Path, environment: dict[str, str]
+) -> None:
+    prompt = FENCE.findall(_section("Install with a coding agent"))[0][1]
+    install = _commands(FENCE.findall(_section("Install"))[0][1])[0]
+    lines = [line.strip() for line in prompt.splitlines()]
+    commands = [shlex.split(line) for line in lines if line.startswith(("uv ", "basicly-tracker "))]
+
+    assert (
+        "https://github.com/niksavis/basicly/blob/main/packages/basicly-tracker/README.md" in lines
+    )
+    assert [line.split(".")[1].strip() for line in lines if re.match(r"\d\. ", line)] == [
+        "Install",
+        "Configure",
+        "Use",
+        "See",
+    ]
+    assert commands[0] == install
+    assert commands[-1] == ["basicly-tracker", "serve", ".basicly/ledger"]
+
+    repository = _repository(tmp_path / "clock", environment)
+    for argv in commands[1:-1]:
+        code, output = _run(
+            [part.replace("PREFIX", "demo") for part in argv], cwd=repository, env=environment
+        )
+        assert code == 0, (argv, output)
+    code, output = _run(
+        ["basicly-tracker", "config", ".basicly/ledger"], cwd=repository, env=environment
+    )
+    assert code == 0 and '"demo"' in output, output
+
+
 def test_each_local_state_prints_its_message(tmp_path: Path, environment: dict[str, str]) -> None:
     states = _states()
     bounded = {**environment, "GIT_CEILING_DIRECTORIES": str(tmp_path)}
