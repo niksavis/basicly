@@ -78,6 +78,9 @@ basicly-claude-pretooluse:
           "dispatch": "guard"}, {"id": "local-test-guard", "script": ".basicly/core/hooks/guard.py",
           "stage": "pretooluse", "pass_filenames": false, "always_run": false, "files":
           "", "manager": "claude", "technologies": [], "matcher": "Bash|PowerShell",
+          "dispatch": "guard"}, {"id": "github-delete-guard", "script": ".basicly/core/hooks/guard.py",
+          "stage": "pretooluse", "pass_filenames": false, "always_run": false, "files":
+          "", "manager": "claude", "technologies": [], "matcher": "Bash|PowerShell",
           "dispatch": "guard"}, {"id": "windows-program-guard", "script": ".basicly/core/hooks/guard.py",
           "stage": "pretooluse", "pass_filenames": false, "always_run": false, "files":
           "", "manager": "claude", "technologies": [], "matcher": "Bash", "dispatch":
@@ -107,6 +110,9 @@ basicly-codex-pretooluse:
           "stage": "pretooluse", "pass_filenames": false, "always_run": false, "files":
           "", "manager": "codex", "technologies": [], "matcher": "Bash", "dispatch":
           "guard"}, {"id": "local-test-guard-codex", "script": ".basicly/core/hooks/guard.py",
+          "stage": "pretooluse", "pass_filenames": false, "always_run": false, "files":
+          "", "manager": "codex", "technologies": [], "matcher": "Bash", "dispatch":
+          "guard"}, {"id": "github-delete-guard-codex", "script": ".basicly/core/hooks/guard.py",
           "stage": "pretooluse", "pass_filenames": false, "always_run": false, "files":
           "", "manager": "codex", "technologies": [], "matcher": "Bash", "dispatch":
           "guard"}, {"id": "windows-program-guard-codex", "script": ".basicly/core/hooks/guard.py",
@@ -234,6 +240,9 @@ basicly-copilot-pretooluse:
           "stage": "pretooluse", "pass_filenames": false, "always_run": false, "files":
           "", "manager": "copilot", "technologies": [], "matcher": "", "dispatch":
           "guard"}, {"id": "local-test-guard-copilot", "script": ".basicly/core/hooks/guard.py",
+          "stage": "pretooluse", "pass_filenames": false, "always_run": false, "files":
+          "", "manager": "copilot", "technologies": [], "matcher": "", "dispatch":
+          "guard"}, {"id": "github-delete-guard-copilot", "script": ".basicly/core/hooks/guard.py",
           "stage": "pretooluse", "pass_filenames": false, "always_run": false, "files":
           "", "manager": "copilot", "technologies": [], "matcher": "", "dispatch":
           "guard"}, {"id": "windows-program-guard-copilot", "script": ".basicly/core/hooks/guard.py",
