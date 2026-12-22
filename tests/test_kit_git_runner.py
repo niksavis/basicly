@@ -297,10 +297,11 @@ def test_a_git_child_that_ignores_the_soft_stop_is_killed(tmp_path: Path) -> Non
     assert not _alive(pid)
 
 
-@pytest.mark.skipif(sys.platform == "win32", reason="Windows has no SIGTERM for a group")
 def test_a_kill_that_macos_refuses_for_an_ended_group_still_raises_the_timeout(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
+    if sys.platform == "win32":
+        pytest.skip("Windows has no SIGTERM for a group")
     real = os.killpg
 
     def killpg(group: int, sent: int) -> None:
