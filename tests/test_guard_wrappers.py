@@ -50,6 +50,7 @@ WRAPPERS: dict[str, Callable[[str], str]] = {
 }
 
 WRAPPER_TEXT_REFUSED = frozenset({"credential-read"})
+WRAPPER_REPEATS = frozenset({("local-test", "xargs")})
 
 CASES = [
     pytest.param(family, wrapper, id=f"{family} in {wrapper}")
@@ -78,7 +79,8 @@ def test_a_wrapped_command_keeps_the_answer_of_the_wrapper_text(family: str, wra
     check_id, _, allowed = FAMILIES[family]
 
     assert not _refuses(check_id, allowed)
-    assert _refuses(check_id, WRAPPERS[wrapper](allowed)) is (family in WRAPPER_TEXT_REFUSED)
+    refused = family in WRAPPER_TEXT_REFUSED or (family, wrapper) in WRAPPER_REPEATS
+    assert _refuses(check_id, WRAPPERS[wrapper](allowed)) is refused
 
 
 @pytest.mark.parametrize("family", list(FAMILIES))
