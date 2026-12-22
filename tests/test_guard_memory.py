@@ -37,6 +37,8 @@ def _case(command: str) -> str:
         "for ((;;)); do :; done",
         "for i in 1 2; do (while :; do :; done) & done",
         "yes > /dev/null &",
+        "timeout 60 bash -c 'yes > /dev/null' &",
+        "for i in 1 2 3 4; do bash -c 'yes > /dev/null' & done",
         "python -c 'while True: pass'",
     ],
 )

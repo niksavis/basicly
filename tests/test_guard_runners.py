@@ -46,6 +46,21 @@ def test_a_whole_suite_of_a_runner_is_refused(command: str) -> None:
 
 
 @pytest.mark.parametrize(
+    "options",
+    [
+        ("--junitxml=r1.xml", "--junitxml=r2.xml", "--junitxml=r3.xml"),
+        ("--basetemp /tmp/t1", "--basetemp /tmp/t2", "--basetemp /tmp/t3"),
+        ("-n 1", "-n 2", "-n 4"),
+        ("--tb=short", "", "-xq"),
+    ],
+)
+def test_a_third_run_with_another_report_option_is_refused(options: tuple[str, ...]) -> None:
+    runs = "; ".join(f"pytest tests/test_one.py {option}" for option in options)
+
+    assert "more than 2 times" in _case(f"printf x > tests/test_one.py; {runs}")
+
+
+@pytest.mark.parametrize(
     "command",
     [
         "cargo test --no-run",

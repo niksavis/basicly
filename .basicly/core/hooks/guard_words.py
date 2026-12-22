@@ -90,7 +90,7 @@ class Reader:
         heads = self.memory.heads[before:]
         targets += words[1:] if words[:1] == ["tee"] else []
         for command in self.memory.commands[recorded:]:
-            command.targets = targets
+            command.targets = [*command.targets, *targets]
         self.piped += fresh
         for document in self.piped:
             document.runs = document.runs or not SHELL_RUNNERS.isdisjoint(heads)

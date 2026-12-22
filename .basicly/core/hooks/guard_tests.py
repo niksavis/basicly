@@ -41,7 +41,8 @@ LT_SHELL_TOOLS = frozenset({"bash", "powershell"})
 LT_WORKERS = 4
 LT_FILES = 5
 LT_RUNS = 2
-LT_QUIET = frozenset({"-q", "-qq", "-v", "-vv", "-s", "-x", "-B", "--"})
+LT_QUIET = re.compile(r"-[qvsxB]+|--|-n\d*|--(?:tb|basetemp|junitxml|durations|color)(?:=.*)?")
+LT_QUIET_VALUES = frozenset({"-n", "--tb", "--basetemp", "--junitxml", "--durations", "--color"})
 LT_EDITORS = frozenset({"sed", "perl"})
 LT_COPIERS = frozenset({"cp", "mv", "touch"})
 LT_SCRIPT_BYTES = 512_000
@@ -171,7 +172,7 @@ class Place:
         return os.path.normpath(self.cwd.absolute() / path)
 
     def shown(self, path: str) -> str:
-        return self.full(path).removeprefix(f"{self.cwd.absolute()}/")
+        return self.full(path).removeprefix(f"{self.full('.')}/")
 
     def present(self, path: str) -> bool:
         return (self.cwd / path).is_file()
@@ -265,7 +266,10 @@ def lt_count_case(runner: str, files: list[str], place: Place) -> str:
 
 
 def lt_again_case(run: Run, words: list[str], seen: Counter[tuple[str, ...]]) -> str:
-    key = tuple(word for word in words if word not in LT_QUIET)
+    pairs = zip(["", *words], words, strict=False)
+    key = tuple(
+        word for last, word in pairs if not LT_QUIET.fullmatch(word) and last not in LT_QUIET_VALUES
+    )
     seen[key] += 1
     again = run.files and seen[key] > LT_RUNS and not any("$" in part for part in key)
     return f"{run.runner} runs the same tests more than {LT_RUNS} times" if again else ""
@@ -327,7 +331,9 @@ def lt_written(words: list[str]) -> list[str]:
     name = name_of(words[0])
     if name in LT_EDITORS and any(word.startswith("-i") for word in words):
         return words[1:]
-    return words[-1:] if name in LT_COPIERS else []
+    if name not in LT_COPIERS:
+        return []
+    return [words[-1], *(f"{words[-1]}/{Path(word).name}" for word in words[1:-1])]
 
 
 def lt_refusal(
@@ -337,7 +343,7 @@ def lt_refusal(
     seen: Counter[tuple[str, ...]] | None = None,
 ) -> tuple[str, str]:
     seen = Counter() if seen is None else seen
-    place.written.update(place.full(path) for path in memory.written)
+    place.written.update(place.full(path) for path in memory.written if memory.computed)
     if load := lt_load(memory):
         return load, LT_LOAD_ADVICE
     places: list[tuple[tuple[int, ...], Place]] = [((), place)]

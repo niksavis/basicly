@@ -88,6 +88,8 @@ def test_a_program_that_repeats_or_widens_a_run_is_refused(lines: list[str], cas
         "cat > {root}/{new} <<'EOF'\nx = 1\nEOF\ncd {root} && pytest {new}",
         "printf 'x = 1' > {new}; pytest {root}/{new}",
         "cd tests && printf 'x = 1' > test_brand.py; cd .. && pytest {new}",
+        "cp /tmp/test_brand.py tests/ && pytest {new}",
+        "bash -c 'printf x > {new}'; pytest {new}",
     ],
 )
 def test_a_file_that_the_same_call_writes_counts_as_changed(tmp_path: Path, command: str) -> None:
