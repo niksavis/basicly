@@ -28,6 +28,7 @@ skills = [
   "maintain-verification-skill",
   "release-process",
   "repair-in-place",
+  "skill-creator",
   "tier-injection",
 ]
 agents = ["curator", "decider", "decomposer", "implementer", "retrospector", "validator"]
