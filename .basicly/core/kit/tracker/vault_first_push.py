@@ -31,6 +31,13 @@ vault_queue = _load("vault_queue.py", "basicly_tracker_kit_vault_queue")
 vault_share = _load("vault_share.py", "basicly_tracker_kit_vault_share")
 vault_push_guard = _load("vault_push_guard.py", "basicly_tracker_kit_vault_push_guard")
 
+HEAD_MOVED = (
+    "fetch first",
+    "non-fast-forward",
+    "cannot lock ref",
+    "failed to update ref",
+    vault_push_guard.MOVED,
+)
 OUTRUN = "another clone wrote first; these events are saved and go with the next write"
 SETTLE_LEAST = 1.0
 
@@ -40,20 +47,41 @@ Clock = Callable[[], float]
 
 def _onto(head: str, runner: Runner) -> Runner:
     def run(args: list[str], cwd: Path, **options: Any) -> str:
-        return runner(args, cwd, env={vault_push_guard.ONTO_VARIABLE: head}, **options)
+        env = {git_runner.ONTO_VARIABLE: head, "LC_ALL": "C"}
+        return runner(args, cwd, env=env, **options)
 
     return run
 
 
-def _outrun(clone: Any, plan: Any, runner: Runner, budget: float, known: str) -> dict | None:
-    fetched = vault_share._share_head(clone, plan, runner, budget, fresh=False)
+def _fetch_within(runner: Runner, left: Clock) -> Runner:
+    def run(args: list[str], cwd: Path, **options: Any) -> str:
+        if args[0] == "fetch":
+            options["timeout"] = min(float(options["timeout"]), left())
+        return runner(args, cwd, **options)
+
+    return run
+
+
+def _after_refusal(
+    clone: Any, plan: Any, runner: Runner, left: Clock, tried: tuple[Exception, list]
+) -> dict | None:
+    exc, batch = tried
+    trouble = vault_clone.vault_trouble
+    fetched = vault_share._share_head(clone, plan, _fetch_within(runner, left), left(), fresh=False)
     if fetched.get("retracted"):
-        raise vault_share.dropped(clone)
-    if not fetched.get("fetched", True) or fetched["head"] == known:
+        dropped = vault_share.dropped(clone)
+        trouble.failed(clone, "push", dropped, plan.wall())
+        raise dropped
+    kept = {line.get("id") for line in vault_share.prune(clone)}
+    landed = [line for line in batch if line.get("id") not in kept]
+    said = str(getattr(exc, "stderr", ""))
+    if len(landed) < len(batch) and not any(text in said for text in HEAD_MOVED):
         return None
-    vault_clone.vault_trouble.passed(clone, "push")
-    left = len(vault_share.prune(clone))
-    return {"shared": 0, "head": fetched["head"], "pending": left, "outrun": OUTRUN}
+    if not fetched.get("fetched", True):
+        return None
+    trouble.passed(clone, "push")
+    report = {"shared": len(landed), "head": fetched["head"], "pending": len(kept)}
+    return report if len(landed) == len(batch) else {**report, "outrun": OUTRUN}
 
 
 def share(
@@ -103,9 +131,9 @@ def _push_known(clone: Any, state: Path, plan: Any, runner: Runner, known: tuple
     except git_runner.GitRunnerError as exc:
         if "signature" in str(getattr(exc, "stderr", "")).lower():
             raise vault_share.ShareError(vault_share.SIGNED_ONLY) from None
-        outrun = _outrun(clone, plan, runner, left(), head)
-        if outrun is not None:
-            return outrun
+        report = _after_refusal(clone, plan, runner, left, (exc, batch))
+        if report is not None:
+            return report
         raise vault_share.DeadlineError(vault_share._push_failure(exc, 1, len(batch))) from None
     vault_clone.durable(clone.folder / vault_share.SHARED_AT, f"{plan.wall()}\n")
     vault_clone.settle(clone, runner=runner, timeout=SETTLE_LEAST, lock_wait=SETTLE_LEAST)

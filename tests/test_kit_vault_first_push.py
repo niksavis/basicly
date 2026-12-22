@@ -7,7 +7,7 @@ from typing import Any
 
 import pytest
 
-from tests.test_kit_vault_cli_wiring import LEDGER, _clone, _environment, vault_queue
+from tests.test_kit_vault_cli_wiring import LEDGER, _clone, _environment, cli, vault_queue
 from tests.test_kit_vault_share import _ids, bare
 from tests.test_kit_vault_trouble import Run, _synced_record, run
 
@@ -64,10 +64,7 @@ def test_a_write_that_another_clone_outran_keeps_its_event_for_the_next_write_wi
 ) -> None:
     record, clone = ready
     before = set(_ids(bare))
-    with monkeypatch.context() as other:
-        other.setenv("BASICLY_TRACKER_STATE", str(tmp_path / "other"))
-        assert run("sync", "--vault", str(bare))[0] == 0
-        assert run("comment", LEDGER, record, "faster")[0] == 0
+    _outrun_by_another_clone(tmp_path, bare, run, record, monkeypatch)
     theirs = set(_ids(bare)) - before
 
     first = run("comment", LEDGER, record, "one")
@@ -92,8 +89,82 @@ def test_a_write_never_puts_back_commits_that_were_taken_out_of_the_vault(
 
     assert code == 0
     assert _git(bare, "rev-parse", "refs/heads/main") == earlier
-    assert len(_queue(clone)) == 1
+    held = _queue(clone)
+    assert len(held) == 1
     assert "writes not confirmed as shared: 1" in shown["sync"]["warning"]
+    assert f"run fsck --repair --vault {clone.url}" in shown["sync"]["warning"]
+
+    repaired = run("fsck", "--repair", "--vault", clone.url)
+    synced = run("sync", "--vault", clone.url)
+
+    assert (repaired[0], synced[0]) == (0, 0)
+    assert _queue(clone) == []
+    assert _ids(bare)[held[0]] == 1
+
+
+def _outrun_by_another_clone(
+    tmp_path: Path, bare: Path, run: Run, record: str, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    with monkeypatch.context() as other:
+        other.setenv("BASICLY_TRACKER_STATE", str(tmp_path / "other"))
+        assert run("sync", "--vault", str(bare))[0] == 0
+        assert run("comment", LEDGER, record, "faster")[0] == 0
+
+
+def test_a_clone_with_no_right_to_push_warns_also_while_another_clone_writes(
+    tmp_path: Path,
+    bare: Path,
+    run: Run,
+    ready: tuple[str, Any],
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    record, clone = ready
+    _outrun_by_another_clone(tmp_path, bare, run, record, monkeypatch)
+    _git(clone.bare, "config", "remote.origin.receivepack", "echo no write access >&2; false")
+
+    code, shown = run("comment", LEDGER, record, "one")
+
+    assert code == 0
+    assert "no write access" in shown["sync"]["warning"]
+    assert len(_queue(clone)) == 1
+
+
+def test_an_outrun_write_starts_no_second_fetch_when_its_time_is_over(
+    tmp_path: Path,
+    bare: Path,
+    run: Run,
+    ready: tuple[str, Any],
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    record, clone = ready
+    _outrun_by_another_clone(tmp_path, bare, run, record, monkeypatch)
+    tried = tmp_path / "tried"
+    slow = f"echo x >>'{tried.as_posix()}'; sleep 60; git-upload-pack"
+    _git(clone.bare, "config", "remote.origin.uploadpack", slow)
+    monkeypatch.setattr(cli.vault_cli.vault_hooks, "HOOK_DEADLINE", 2.0)
+
+    code, shown = run("comment", LEDGER, record, "one")
+
+    assert code == 0
+    assert tried.read_text(encoding="utf-8").split() == ["x"]
+    assert "writes not confirmed as shared: 1" in shown["sync"]["warning"]
+    assert len(_queue(clone)) == 1
+
+
+def test_a_sync_does_not_take_the_known_head_from_the_shell_of_the_caller(
+    bare: Path, run: Run, ready: tuple[str, Any], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    record, clone = ready
+    (clone.folder / "shared.at").write_text("9999999999\n", encoding="utf-8")
+    run("comment", LEDGER, record, "one")
+    held = _queue(clone)
+    monkeypatch.setenv("BASICLY_VAULT_PUSH_ONTO", "0" * 40)
+
+    code, _shown = run("sync", "--vault", clone.url)
+
+    assert code == 0
+    assert len(held) == 1
+    assert _ids(bare)[held[0]] == 1
 
 
 def test_a_write_that_the_vault_refuses_warns_with_the_count_the_age_and_the_text_of_git(

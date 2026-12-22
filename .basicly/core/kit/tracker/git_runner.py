@@ -27,7 +27,9 @@ _SCP_URL = re.compile(rf"{_USER}@{_HOST}:(?!-){_PATH}")
 _FILE_URL = re.compile(r"file:///[^\x00-\x1f\x7f]+")
 _UNSAFE = re.compile(r"[\x00-\x20\x7f]")
 
+ONTO_VARIABLE = "BASICLY_VAULT_PUSH_ONTO"
 _REPOSITORY_VARIABLES = (
+    ONTO_VARIABLE,
     "GIT_DIR",
     "GIT_WORK_TREE",
     "GIT_INDEX_FILE",
