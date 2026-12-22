@@ -6,7 +6,37 @@ to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
-The tool guard now refuses more commands, in Claude Code, Codex and Copilot. It refuses a delete of a repository, a release, a tag or a branch through `gh api`; the owner runs such a delete outside an agent session (basicly-t7gbmh7). It refuses a whole local suite of `unittest`, `cargo`, `go`, `node` or `vitest`, a test in a loop, a third run of the same tests in one call, more than 4 workers, and artificial load. A whole `pytest` suite behind a Python option no longer passes. A call that only asks `pytest` for its help now passes, as does a changed test file that you name by its absolute path (basicly-wqju0f6). The guard reads the text of one call. It does not read a `curl` or GraphQL delete, and the same tests in many separate calls pass. A tracker write now pushes before it fetches, so it no longer warns about a failed push when the vault is reachable (basicly-p2eti4a.62939). A git command of the tracker that passes its deadline now gets 1 second to remove its own lock file (basicly-m0f2pfp). `basicly-tracker init` now changes nothing when the tool on PATH has a version that does not fit (basicly-p2eti4a.12189), and `--scope project` leaves your home folder alone (basicly-p2eti4a.41854). This release is tested on Linux, WSL included. Windows and macOS are not tested.
+## v0.80.0 - 2026-12-22
+
+Delta: v0.79.0..v0.80.0
+
+The tool guard now refuses more commands, in Claude Code, Codex and Copilot. It refuses a delete of a repository, a release, a tag or a branch through `gh api`; the owner runs such a delete outside an agent session (basicly-t7gbmh7). It refuses a whole local suite of `unittest`, `cargo`, `go`, `node` or `vitest`, a test in a loop, a third run of the same tests in one call, more than 4 workers, and artificial load. A whole `pytest` suite behind a Python option no longer passes. A call that only asks `pytest` for its help now passes, as does a changed test file that you name by its absolute path (basicly-wqju0f6). One `pytest` call may now name more than 5 test files, when each one is changed or is a test named exactly after a changed module. The guard reads the text of one call. It does not read a `curl` or GraphQL delete, and the same tests in many separate calls pass. A tracker write now pushes before it fetches, so it no longer warns about a failed push when the vault is reachable (basicly-p2eti4a.62939). A git command of the tracker that passes its deadline now gets 1 second to remove its own lock file (basicly-m0f2pfp). `basicly-tracker init` now changes nothing when the tool on PATH has a version that does not fit (basicly-p2eti4a.12189), and `--scope project` leaves your home folder alone (basicly-p2eti4a.41854). This release is tested on Linux, WSL included. Windows and macOS are not tested.
+
+### Changed
+
+- The `orchestration` skill now says that the person approves a diff, a file text or a change list only after an agent that did not write it finds no fault in it, and that a rename starts with a search of all files for the old name. (basicly-p2eti4a.99479)
+
+### Fixed
+
+- When a git command of the tracker passes its deadline, the tracker now asks git to stop and waits up to 1 second before it kills it. Git then removes its own lock file. Before, the kill could leave a lock in the vault clone that blocked every later sync. Native Windows still kills at once. A lock that is already there still waits for a person. (basicly-m0f2pfp)
+
+- `basicly-tracker init` now checks the version of the `basicly-tracker` on PATH before it writes. When that version does not fit, it changes nothing in the repository. Before, it left a ledger and a commit hook that the older tool refuses. (basicly-p2eti4a.12189)
+
+- `basicly-tracker init --scope project` no longer writes the tracker skill into the home folder. Before, it replaced an older personal `basicly-tracker` skill without a question, and stopped halfway when that skill was your own. A personal skill now stays as it is; `basicly-tracker init --user` still updates it. (basicly-p2eti4a.41854)
+
+- A tracker write no longer warns about a failed push when the vault is reachable. It now pushes at once and fetches only when another clone wrote first; its events then stay saved and go with the next write. The fetch before each push used up the 3 seconds that a write waits. A push that fails for another reason still warns. (basicly-p2eti4a.62939)
+
+- The guard that refuses `pgrep -f` with a plain pattern now says what `pgrep` does: it can list its own shell as a match. Before, the text said that `pgrep` kills that shell. The same commands are refused as before. (basicly-p2eti4a.66281)
+
+- The local test guard now refuses what it let through: a whole suite behind a Python option such as `-X utf8`, a whole suite of `unittest`, `cargo`, `go`, `node` or `vitest`, more than 5 of their files when one is unchanged, a test in a loop, a third run of the same tests in one call, more than 4 workers, and artificial load. Any number of changed test files may run. (basicly-wqju0f6)
+
+### Security
+
+- The tool guard now refuses a delete of a repository, a release, a tag or a branch through `gh api`, in each spelling of the method, in Claude Code, Codex and Copilot. Before, it passed. A delete whose full target the command does not show is refused too. Reads and other deletes, for example of a label or a workflow run, pass. (basicly-t7gbmh7)
+
+### Platform checks
+
+- macOS not declared in .github/workflows/compatibility.yml
 
 ## v0.79.0 - 2026-12-22
 

@@ -1,1 +1,0 @@
-- When a git command of the tracker passes its deadline, the tracker now asks git to stop and waits up to 1 second before it kills it. Git then removes its own lock file. Before, the kill could leave a lock in the vault clone that blocked every later sync. Native Windows still kills at once. A lock that is already there still waits for a person. (basicly-m0f2pfp)
