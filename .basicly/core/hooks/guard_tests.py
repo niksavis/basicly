@@ -22,7 +22,7 @@ from guard_shell import (
     tool_arguments,
 )
 from guard_words import Reader, read_commands
-from guard_wrappers import PYTHON, name_of, script_of
+from guard_wrappers import PYTHON, UNKNOWN, name_of, script_of
 
 LT_ADVICE = (
     "Local runs stay small: run each test file that you changed once, with at most 4 workers, "
@@ -43,7 +43,9 @@ LT_SCRIPT_BYTES = 512_000
 LT_DEPTH = 3
 LT_STRESS = frozenset({"stress", "stress-ng"})
 LT_NULL = frozenset({"/dev/null", "$null", "NUL"})
-LT_IDLE = frozenset({":", "true", "[", "[[", "test", "kill", "continue", "$true"})
+LT_MOVES = frozenset({"cd", "pushd", "popd"})
+LT_PARAMETER = re.compile(r"\$(?:\d+|[@*])")
+LT_IDLE = frozenset({":", "true", "false", "[", "[[", "test", "kill", "continue", "$true"})
 LT_WORTH = re.compile(
     r"pytest|py\.test|unittest|vitest|stress|basicly|python|\b(?:yes|test|while|until|for|foreach"
     r"|repeat|source|bash|zsh|dash|sh)\b|\.(?:sh|py)\b|(?:^|[;&|\s])\.\s"
@@ -144,8 +146,12 @@ def lt_command(payload: dict) -> str | None:
 
 
 class Place:
-    def __init__(self, cwd: Path) -> None:
+    def __init__(
+        self, cwd: Path, before: Place | None = None, stack: tuple[Place, ...] = ()
+    ) -> None:
         self.cwd = cwd
+        self.before = before or self
+        self.stack = stack
 
     @cached_property
     def changed(self) -> frozenset[str] | None:
@@ -162,8 +168,15 @@ class Place:
         return module_test(self.cwd, path, self.changed or frozenset())
 
     def moved(self, words: list[str]) -> Place:
-        named = [word for word in words[1:] if not word.startswith("-")]
-        return Place(self.cwd / Path(named[0]).expanduser()) if named else self
+        named = [word for word in words[1:] if not word.startswith("-") or word == "-"]
+        if words[0] == "popd":
+            return self.stack[-1] if self.stack else self
+        stack = (*self.stack, self) if words[0] == "pushd" else self.stack
+        try:
+            folder = Path(named[0]).expanduser() if named else Path.home()
+        except RuntimeError:
+            return self
+        return Place(self.before.cwd if named == ["-"] else self.cwd / folder, self, stack)
 
     def script(self, name: str) -> str:
         path = self.cwd / name
@@ -193,7 +206,7 @@ def lt_module_file(name: str, place: Place) -> str:
 def lt_loop_case(run: Run, loops: tuple[Loop, ...]) -> str:
     for loop in loops:
         mark = re.compile(rf"\$\{{?{re.escape(loop.name)}\b\}}?") if loop.name else None
-        if mark is None or not any(mark.search(path) for path in run.files):
+        if mark is None or not any(mark.search(name) for name in [*run.files, *run.names]):
             return f"{run.runner} in a loop repeats the same tests"
         if loop.items is None:
             return f"{run.runner} in a loop over test files that the command does not show"
@@ -205,8 +218,13 @@ def lt_loop_case(run: Run, loops: tuple[Loop, ...]) -> str:
     return ""
 
 
-def lt_file_case(run: Run, place: Place) -> str:
-    files = [lt_module_file(path, place) if run.dotted else path for path in run.files]
+def lt_file_case(run: Run, place: Place, computed: bool = False) -> str:
+    shown = [
+        path for path in run.files if not (LT_PARAMETER.search(path) or computed & ("$" in path))
+    ]
+    if run.files and not shown:
+        return ""
+    files = [lt_module_file(path, place) if run.dotted else path for path in shown]
     files = list(dict.fromkeys(path.split("::", 1)[0].removeprefix("./") for path in files))
     hidden = [path for path in files if "$" in path]
     folders = [path for path in files if not path.endswith(".py")]
@@ -236,7 +254,7 @@ def lt_case(command: Command, place: Place) -> str:
         return found
     if run.workers and not (run.workers.isdecimal() and int(run.workers) <= LT_WORKERS):
         return f"{run.runner} with {run.workers} workers, more than {LT_WORKERS}"
-    return lt_file_case(run, place) if run.judged else ""
+    return lt_file_case(run, place, command.computed) if run.judged else ""
 
 
 def lt_load(memory: Memory) -> str:
@@ -266,7 +284,8 @@ def lt_started(command: Command, memory: Memory, place: Place) -> Memory | None:
         script = words[0]
     known = script.removeprefix("./")
     held = memory.files.get(known, "")
-    if not script or "$" in script or (known in memory.written and not held):
+    hidden = "$" in script and (not held or UNKNOWN in script)
+    if not script or hidden or (known in memory.written and not held):
         return None
     text = held or place.script(script)
     if kind == "script" or re.match(r"#!.*python", text):
@@ -281,9 +300,15 @@ def lt_started(command: Command, memory: Memory, place: Place) -> Memory | None:
 def lt_refusal(memory: Memory, place: Place, depth: int = LT_DEPTH) -> tuple[str, str]:
     if load := lt_load(memory):
         return load, LT_LOAD_ADVICE
+    places: list[tuple[tuple[int, ...], Place]] = [((), place)]
     for command in memory.commands:
-        if command.words[0] in {"cd", "pushd"}:
-            place = place.moved(command.words)
+        while len(places) > 1 and command.scope[: len(places[-1][0])] != places[-1][0]:
+            places.pop()
+        place = places[-1][1]
+        if command.words[0] in LT_MOVES:
+            if len(places) > 1 and places[-1][0] == command.scope:
+                places.pop()
+            places.append((command.scope, place.moved(command.words)))
             continue
         shown = " ".join(command.words)[:200]
         if found := lt_case(command, place):

@@ -1,6 +1,7 @@
 from __future__ import annotations
 
-from collections.abc import Sequence
+from collections.abc import Iterator, Sequence
+from contextlib import contextmanager
 from dataclasses import dataclass, field
 
 
@@ -20,6 +21,7 @@ class Loop:
     name: str = ""
     items: list[str] | None = None
     spins: bool = False
+    tests_last: bool = False
     inner: list[list[str]] = field(default_factory=list)
 
 
@@ -28,9 +30,19 @@ class Command:
     words: list[str]
     loops: tuple[Loop, ...] = ()
     targets: list[str] = field(default_factory=list)
+    scope: tuple[int, ...] = ()
+    computed: bool = False
 
 
+KEYWORDS = frozenset({
+    *("do", "then", "else", "elif", "if", "while", "until", "!"),
+    *("export", "local", "readonly", "declare", "typeset"),
+})
 BLOCK_LOOPS = frozenset({"for", "foreach", "foreach-object", "%"})
+BLOCK_WORDS = frozenset({
+    *("%", "?", "foreach-object", "where-object", "else", "try", "catch", "finally", "do"),
+    *("begin", "process", "end"),
+})
 
 
 def visible(items: Sequence[str]) -> list[str] | None:
@@ -51,12 +63,25 @@ class Memory:
     every_loop: list[Loop] = field(default_factory=list)
     pending: Loop | None = None
     blocks: list[bool] = field(default_factory=list)
+    scope: tuple[int, ...] = ()
+    scopes: int = 0
+    computed: bool = False
+    after_do: bool = False
+
+    @contextmanager
+    def apart(self, really: bool = True) -> Iterator[None]:
+        held = self.scope
+        self.scopes += 1
+        self.scope = (*held, self.scopes) if really else held
+        yield
+        self.scope = held
 
     def learn(self, name: str, value: str | None) -> None:
         self.known[name] = value if self.known.get(name, value) == value else None
 
     def record(self, words: list[str]) -> None:
-        self.commands.append(Command(words, tuple(self.loops)))
+        found = Command(words, tuple(self.loops), scope=self.scope, computed=self.computed)
+        self.commands.append(found)
         self.note(words)
 
     def note(self, words: list[str]) -> None:
@@ -79,7 +104,7 @@ class Memory:
                 self.open_loop(Loop("".join(words[1:2]), items, words[2:3] != ["in"]))
             elif name == "read" and self.loops and self.loops[-1].spins:
                 self.loops[-1].name = words[-1]
-        elif name in BLOCK_LOOPS:
+        elif name in BLOCK_LOOPS and (len(words) == 1 or words[-1].startswith("-")):
             self.pending = Loop("_" if name in {"%", "foreach-object"} else "")
         elif self.pending and words[1:2] == ["in"]:
             self.pending.name = words[0].lstrip("$")
@@ -94,4 +119,5 @@ class Memory:
 
     def close_block(self) -> None:
         if self.blocks and self.blocks.pop():
+            self.after_do = self.loops[-1].tests_last if self.loops else False
             self.close_loop()

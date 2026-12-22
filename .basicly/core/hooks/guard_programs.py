@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import ast
 import warnings
+from contextlib import suppress
 
 from guard_memory import Loop, Memory, visible
 from guard_words import Reader
@@ -14,6 +15,9 @@ POOLS = frozenset({
     *("ThreadPoolExecutor", "ProcessPoolExecutor", "Pool", "ThreadPool", "Thread", "Process"),
 })
 HIDDEN = "$()"
+GROWS = frozenset({"append", "extend"})
+PATHS = frozenset({"str", "fspath", "Path", "PurePath"})
+Repeats = ast.For | ast.AsyncFor | ast.ListComp | ast.GeneratorExp
 
 
 def called(node: ast.expr) -> str:
@@ -27,22 +31,42 @@ def is_idle(loop: ast.While) -> bool:
     return constant and all(isinstance(line, (ast.Pass, ast.Continue)) for line in loop.body)
 
 
+def header(node: Repeats) -> ast.expr:
+    return node.iter if isinstance(node, (ast.For, ast.AsyncFor)) else node.generators[0].iter
+
+
+def called_inside(node: ast.AST) -> set[str]:
+    once = set(ast.walk(header(node))) if isinstance(node, Repeats) else set()
+    calls = [part for part in ast.walk(node) if isinstance(part, ast.Call) and part not in once]
+    return {call.func.id for call in calls if isinstance(call.func, ast.Name)}
+
+
 class Program(ast.NodeVisitor):
     def __init__(self, tree: ast.Module, memory: Memory) -> None:
         self.memory = memory
         self.values: dict[str, ast.expr] = {}
         self.repeated: set[str] = set()
+        self.grown: dict[str, list[ast.expr]] = {}
+        self.seen: set[ast.AST] = set()
         for node in ast.walk(tree):
             if isinstance(node, ast.Assign):
                 self.values |= {called(target): node.value for target in node.targets}
-            elif isinstance(
-                node, (ast.For, ast.AsyncFor, ast.While, ast.ListComp, ast.GeneratorExp)
-            ):
-                inner = [call for call in ast.walk(node) if isinstance(call, ast.Call)]
-                self.repeated |= {call.func.id for call in inner if isinstance(call.func, ast.Name)}
+            elif isinstance(node, (Repeats, ast.While)):
+                self.repeated |= called_inside(node)
+            elif isinstance(node, ast.AugAssign):
+                self.grown.setdefault(called(node.target), []).append(node.value)
+            elif isinstance(node, ast.Call) and called(node.func) in GROWS:
+                owner = node.func.value if isinstance(node.func, ast.Attribute) else node.func
+                self.grown.setdefault(called(owner), []).extend(node.args)
+
+    def visit(self, node: ast.AST) -> None:
+        if node not in self.seen:
+            super().visit(node)
 
     def known(self, node: ast.expr) -> ast.expr | None:
         value = self.values.get(node.id) if isinstance(node, ast.Name) else None
+        if isinstance(value, ast.Call) and called(value.func) in PATHS:
+            return value
         return value if isinstance(value, (ast.List, ast.Tuple, ast.Constant, ast.BinOp)) else None
 
     def text(self, node: ast.expr) -> str:
@@ -59,9 +83,10 @@ class Program(ast.NodeVisitor):
     def converted(self, node: ast.Call, depth: int) -> list[str]:
         if called(node.func) == "split" and isinstance(node.func, ast.Attribute):
             return " ".join(self.words(node.func.value, depth)).split()
-        if called(node.func) in {"str", "fspath", "split"} and node.args:
-            found = self.words(node.args[0], depth)
-            return " ".join(found).split() if called(node.func) == "split" else found
+        if called(node.func) == "split" and node.args:
+            return " ".join(self.words(node.args[0], depth)).split()
+        if called(node.func) in PATHS and node.args:
+            return ["/".join(word for part in node.args for word in self.words(part, depth))]
         return [HIDDEN]
 
     def words(self, node: ast.expr, depth: int = 5) -> list[str]:
@@ -69,14 +94,26 @@ class Program(ast.NodeVisitor):
             return self.words(node.value, depth)
         if isinstance(node, (ast.List, ast.Tuple)):
             return [word for item in node.elts for word in self.words(item, depth)]
-        if isinstance(node, ast.BinOp) and isinstance(node.op, ast.Add):
-            return [*self.words(node.left, depth), *self.words(node.right, depth)]
+        if isinstance(node, ast.BinOp) and isinstance(node.op, (ast.Add, ast.Div)):
+            both = [*self.words(node.left, depth), *self.words(node.right, depth)]
+            return both if isinstance(node.op, ast.Add) else ["/".join(both)]
         if isinstance(node, ast.Call):
             return self.converted(node, depth)
         value = self.known(node) if depth else None
-        return self.words(value, depth - 1) if value else [self.text(node)]
+        if value is None or not isinstance(node, ast.Name):
+            return [self.text(node)]
+        added = self.grown.get(node.id, [])
+        return [word for part in [value, *added] for word in self.words(part, depth - 1)]
 
     def visit_Call(self, node: ast.Call) -> None:
+        folders = [part.value for part in node.keywords if part.arg == "cwd"]
+        with self.memory.apart(bool(folders)):
+            if folders:
+                self.memory.record(["cd", "/".join(self.words(folders[0]))])
+            self.start(node)
+        self.generic_visit(node)
+
+    def start(self, node: ast.Call) -> None:
         name = called(node.func)
         owner = called(node.func.value) if isinstance(node.func, ast.Attribute) else ""
         reader = Reader("", self.memory)
@@ -90,9 +127,11 @@ class Program(ast.NodeVisitor):
                 reader.child(words[0]).read()
             elif words:
                 reader.command(words)
-        self.generic_visit(node)
 
     def inside(self, loops: list[Loop], node: ast.AST) -> None:
+        if isinstance(node, Repeats):
+            self.visit(header(node))
+            self.seen.add(header(node))
         for loop in loops:
             self.memory.open_loop(loop)
         self.generic_visit(node)
@@ -131,11 +170,15 @@ def read_program(text: str, memory: Memory) -> None:
     except SyntaxError, ValueError, RecursionError:
         return
     pooled = any(
-        isinstance(node, (ast.Name, ast.Attribute)) and called(node) in POOLS
+        isinstance(node, (ast.Name, ast.Attribute))
+        and called(node) in POOLS
+        and not (isinstance(node, ast.Attribute) and called(node.value) == "psutil")
         for node in ast.walk(tree)
     )
+    memory.computed = True
     if pooled:
         memory.open_loop(Loop(inner=[["="]]))
-    Program(tree, memory).visit(tree)
+    with suppress(RecursionError):
+        Program(tree, memory).visit(tree)
     if pooled:
         memory.close_loop()

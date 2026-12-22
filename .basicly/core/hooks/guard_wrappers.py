@@ -43,6 +43,9 @@ def after_flags(words: list[str], with_value: frozenset[str]) -> list[str]:
     return rest
 
 
+FOLDER_FLAGS = {"uv": ("--directory",), "env": ("-C", "--chdir")}
+
+
 def script_of(words: list[str]) -> str:
     for last, word in zip(["", *words[1:]], words[1:], strict=False):
         if not word.startswith(("-", "+")) and not re.fullmatch(r"[-+][a-z]*o", last):
@@ -93,6 +96,15 @@ def launched(words: list[str]) -> list[str]:
         rest = rest[2:] if rest[1] in RUN_VALUE_FLAGS else rest[1:]
     script = rest[1:2] and rest[1].endswith(".py")
     return ["python", *rest[1:]] if script else rest[1:]
+
+
+def folder_of(words: list[str]) -> str:
+    flags = FOLDER_FLAGS.get(name_of(words[0]), ())
+    for word, after in zip(words[1:], [*words[2:], ""], strict=False):
+        flag, equals, value = word.partition("=")
+        if flag in flags:
+            return value if equals else after
+    return ""
 
 
 def unwrapped(words: list[str]) -> list[list[str] | str]:

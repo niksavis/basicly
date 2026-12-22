@@ -39,7 +39,18 @@ for number in range(3):
     print(number)
 """
 
+
 REFUSED = [
+    (f"(cd /tmp && ls); uv run pytest {OLD[0]} -q", "unchanged test file"),
+    (f"cd /tmp && ls; cd - && uv run pytest {OLD[0]} -q", "unchanged test file"),
+    (
+        f'cat > "$SCRATCH/run.py" <<\'EOF\'\n{SWEEP}EOF\npython3 "$SCRATCH/run.py"',
+        "in a loop",
+    ),
+    ("until false; do :; done", "artificial load"),
+    ("for f in a b; do npm test; done", "npm test"),
+    ("for i in 1 2; do npm test -- web/one.test.ts; done", "in a loop"),
+    (f"for k in $(cat names); do uv run pytest {NEW[0]} -k $k; done", "does not show"),
     ("python -X utf8 -m pytest", "whole suite"),
     ("python -W ignore -m pytest -q", "whole suite"),
     ("python3 -B -I -m pytest", "whole suite"),
@@ -117,6 +128,27 @@ REFUSED = [
 ]
 
 ALLOWED = [
+    f"n=$(cd tests && ls | wc -l); {RUN}",
+    f"(cd tests && ls) && {RUN}",
+    f"bash -c 'cd tests && ls'; {RUN}",
+    f"pushd tests; ls; popd; {RUN}",
+    f"cd tests && ls; cd - && {RUN}",
+    f"cd tests && cd .. && {RUN}",
+    f"cat <(cd tests && ls); {RUN}",
+    f't() {{ uv run pytest "$1" -q; }}; t {NEW[0]}',
+    f't() {{ uv run pytest "$@" -q; }}; t {NEW[0]}',
+    f'while read -r l; do echo "$l"; done < <({RUN})',
+    f'while read -r l; do echo "$l"; done <<< "$({RUN})"',
+    "cargo test --no-run",
+    "cargo test -- --list",
+    "go test -c ./...",
+    "go test -list . ./...",
+    f"uv run pytest {NEW[0]} -k help",
+    "yes 2>/dev/null | head -3",
+    "for f in moved placed; do npm test -- --file web/$f.test.ts; done",
+    f"for k in one two; do uv run pytest {NEW[0]} -k $k; done",
+    "python -m unittest " + " ".join(f"tests.test_new1.Case.test_{n}" for n in range(9)),
+    "cd ~nosuchuser; ls",
     f"{RUN} -n 4",
     f"uv run pytest {' '.join(NEW)} -q -n 4",
     f"uv run pytest {NEW[0]}::test_one {NEW[1]}::test_two -q",
@@ -290,6 +322,7 @@ def test_a_session_on_a_github_runner_may_run_everything(
         f"foreach ($i in 1..5) {{ {RUN} }}",
         f"1..5 | % {{ {RUN} }}",
         f"while ($true) {{ {RUN} }}",
+        f"do {{ {RUN} }} while ($LASTEXITCODE -eq 0)",
         "while ($true) {}",
         "python -X utf8 -m pytest",
     ],
@@ -301,6 +334,32 @@ def test_a_powershell_loop_is_refused(checkout: Path, command: str) -> None:
 
     assert outcome.code == 2
     assert "local-test-guard: refusing" in outcome.err
+
+
+@pytest.mark.parametrize(
+    "command",
+    [
+        f"do {{ Start-Sleep 1 }} while (-not (Test-Path x)); if (Test-Path x) {{ {RUN} }}",
+        f"Get-ChildItem | % Name; if ($?) {{ {RUN} }}",
+    ],
+)
+def test_a_powershell_run_after_a_loop_is_allowed(checkout: Path, command: str) -> None:
+    payload = {"tool_name": "PowerShell", "tool_input": {"command": command}, "cwd": str(checkout)}
+
+    assert guard.evaluate(guard.PRE_CHECKS, payload).err == ""
+
+
+@pytest.mark.parametrize("start", ["uv run --directory", "uv --directory", "env -C"])
+def test_a_run_is_judged_in_the_folder_that_the_command_names(
+    checkout: Path, tmp_path: Path, start: str
+) -> None:
+    run = "uv run pytest" if start != "uv run --directory" else "pytest"
+    run = "run pytest" if start == "uv --directory" else run
+
+    assert _answer(f"{start} {checkout} {run} {NEW[0]} -q", tmp_path) == ""
+    assert "unchanged" in _answer(f"{start} {checkout} {run} {OLD[0]} -q", tmp_path)
+    code = f'import subprocess; subprocess.run(["pytest", "{OLD[0]}"], cwd="{checkout}")'
+    assert "unchanged" in _answer(f"python -c '{code}'", tmp_path)
 
 
 def test_a_powershell_loop_over_changed_files_is_allowed(checkout: Path) -> None:

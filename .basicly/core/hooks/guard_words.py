@@ -2,7 +2,7 @@ from __future__ import annotations
 
 import re
 
-from guard_memory import Document, Loop, Memory
+from guard_memory import BLOCK_WORDS, KEYWORDS, Document, Loop, Memory
 from guard_shell import SHELL_RUNNERS
 from guard_wrappers import (
     EVALUATORS,
@@ -11,15 +11,12 @@ from guard_wrappers import (
     PYTHON,
     REPEATERS,
     UNKNOWN,
+    folder_of,
     name_of,
     script_of,
     unwrapped,
 )
 
-KEYWORDS = frozenset({
-    *("do", "then", "else", "elif", "if", "while", "until", "!"),
-    *("export", "local", "readonly", "declare", "typeset"),
-})
 ASSIGNMENT = re.compile(r"([A-Za-z_]\w*)=(.*)", re.DOTALL)
 POWERSHELL_ASSIGNMENT = re.compile(r"\$([A-Za-z_]\w*)=(.*)", re.DOTALL)
 VARIABLE = re.compile(r"\$(?:\{(\w+)\}|(\w+))")
@@ -36,10 +33,6 @@ BLOCK_COMMENT = re.compile(r"<#.*?(?:#>|\Z)", re.DOTALL)
 REDIRECT = re.compile(r"&?[<>]{1,2}[&|]?")
 TICK = chr(96)
 REPEATING = frozenset({"xargs", *REPEATERS, *FINDERS})
-BLOCK_WORDS = frozenset({
-    *("%", "?", "foreach-object", "where-object", "else", "try", "catch", "finally", "do"),
-    *("begin", "process", "end"),
-})
 STATE = ("words", "word", "bare", "dropping", "targets", "fresh", "piped", "collected", "braces")
 
 
@@ -76,10 +69,13 @@ class Reader:
         if self.dropping == "<<<":
             self.fresh.append(Document("", True, word))
         elif self.dropping:
-            self.targets += [word.removeprefix("./")] if ">" in self.dropping else []
+            kept = ">" in self.dropping and self.dropping[0] != "2"
+            self.targets += [word.removeprefix("./")] if kept else []
         elif bare and word in {"{", "}"}:
             self.end_command()
         else:
+            if bare and word == "done" and not self.words and self.escape != TICK:
+                self.memory.close_loop()
             self.words.append(word)
         self.dropping = ""
 
@@ -126,22 +122,22 @@ class Reader:
         name = script.removeprefix("./")
         self.memory.started.add(name)
         if text := self.memory.files.pop(name, ""):
-            self.child(text).read()
+            with self.memory.apart():
+                self.child(text).read()
 
     def child(self, text: str, escape: str = "\\") -> Reader:
         return Reader(text, self.memory, escape)
 
     def after_keywords(self, words: list[str]) -> list[str]:
         memory = self.memory
-        while words and words[0] in KEYWORDS:
-            if words[0] in {"while", "until"}:
+        after_do, memory.after_do = memory.after_do, memory.after_do and not words
+        while words and words[0].lower() in KEYWORDS:
+            if words[0].lower() in {"while", "until"} and not after_do:
                 memory.pending = Loop(spins=True)
                 if self.escape != TICK:
                     memory.open_loop(memory.pending)
                     memory.pending = None
             words = words[1:]
-        if words[:1] == ["done"] and self.escape != TICK:
-            memory.close_loop()
         return words
 
     def command(self, words: list[str]) -> None:
@@ -169,11 +165,15 @@ class Reader:
         same = name in POWERSHELLS or (name in EVALUATORS and self.escape == TICK)
         if name in REPEATING:
             self.memory.open_loop(Loop())
-        for inner in unwrapped(words):
-            if isinstance(inner, str):
-                self.child(inner, TICK if same else "\\").read()
-            else:
-                self.command(inner)
+        folder = folder_of(words)
+        with self.memory.apart(bool(folder) or name in SHELL_RUNNERS | POWERSHELLS | REPEATING):
+            if folder:
+                self.memory.record(["cd", folder])
+            for inner in unwrapped(words):
+                if isinstance(inner, str):
+                    self.child(inner, TICK if same else "\\").read()
+                else:
+                    self.command(inner)
         if name in REPEATING:
             self.memory.close_loop()
 
@@ -181,7 +181,8 @@ class Reader:
         held = [getattr(self, name) for name in STATE]
         self.clear()
         self.printed = None
-        self.read_until(stop)
+        with self.memory.apart(self.escape != TICK):
+            self.read_until(stop)
         for name, value in zip(STATE, held, strict=True):
             setattr(self, name, value)
         self.add(UNKNOWN if self.printed is None else self.printed)
@@ -276,7 +277,8 @@ class Reader:
             if document.program:
                 self.memory.record(["python", "-c", text])
             elif document.runs or not self.memory.started.isdisjoint(document.targets):
-                self.child(text).read()
+                with self.memory.apart():
+                    self.child(text).read()
             elif not document.literal:
                 self.child(text).quoted("")
             self.memory.files.update(dict.fromkeys(document.targets, text))
@@ -288,6 +290,7 @@ class Reader:
         operator = REDIRECT.match(self.text, self.at)
         if operator is None:
             return False
+        errors = self.bare and self.word == "2"
         if self.bare and self.word and self.word.isdigit():
             self.word = None
         self.end_word()
@@ -298,6 +301,7 @@ class Reader:
             return True
         self.dropping = "<<<" if self.text.startswith("<<<", self.at) else operator[0]
         self.at += max(len(self.dropping), len(operator[0]))
+        self.dropping = "2" * errors + self.dropping
         return True
 
     def separates(self, letter: str) -> bool:
@@ -314,7 +318,8 @@ class Reader:
             self.nested(")") if self.escape == TICK else self.array()
         elif letter == "(":
             self.end_command()
-            self.read_until(")")
+            with self.memory.apart(self.escape != TICK):
+                self.read_until(")")
         return True
 
     def powershell(self, letter: str) -> bool:
@@ -335,8 +340,11 @@ class Reader:
         elif letter == "}" and self.braces:
             self.braces -= 1
         elif letter in "{}":
+            repeats = [*self.words, self.word or ""][:1] in (["do"], ["Do"])
             self.end_command()
             if letter == "{":
+                if repeats:
+                    self.memory.pending = Loop(spins=True, tests_last=True)
                 self.memory.open_block()
             else:
                 self.memory.close_block()
