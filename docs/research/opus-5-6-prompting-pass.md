@@ -4,11 +4,11 @@ Record: basicly-p2eti4a.15162. Pass run on 2026-12-22 with Claude Code 2.1.355.
 
 ## Result
 
-No catalog text breaks a rule of the Opus 5.6 prompting guide, so this pass rewrites no skill. The guide itself says to keep prompts that work on Opus 5.5 and to change one only where a described behavior shows. Two behaviors were tested on Opus 5.6, and neither showed.
+No catalog text breaks a rule of the Opus 5.6 prompting guide, so this pass rewrites no skill. The guide itself says to keep prompts that work on Opus 5.5 and to change one only where a described behavior shows. Two behaviors were looked for on Opus 5.6. Neither showed, but the count of repeated checks is weak evidence.
 
 The pass changes three things:
 
-- This repository loads four unused skills less. The first request falls from 48,900 to 48,676 input tokens (measured, 0.5%).
+- This repository loads three unused skills less. The skill listing falls from 6,458 to 5,952 characters. The whole first request stays at about 48,900 input tokens, so the saving is small.
 - The output style schema says what `keep_coding_instructions` does (basicly-8dxo1j9).
 - The shipped orchestration texts name the program STEER-IT and the command `steer-it`. This is an order of the Orchestrator and not a finding of the pass.
 
@@ -41,17 +41,18 @@ Scope of the searches: `agents`, `skills`, `fragments` and `output-styles` under
 | Test the effort levels again (Calibrate effort) | `effort:` in the agent sources | 12 agents | See "Effort pins" |
 | Keep research focused | `keep (each )?(tool )?output (small\|short)\|narrow search\|at most [0-9]+ (items\|characters)\|under [0-9,]+ characters` | 5 | None. The guide does not recommend its text for coding |
 | Give the plan and updates at events (Ask for progress updates) | `before (the\|your) first tool call\|one-line update\|progress update` | 2 | P2: the style asks for an update every few tool calls |
-| A warning of another agent is not a rule (Reduce unnecessary check-ins) | `other agents\|peer\|dissent` | 12 | None after a test. See "Objection of a peer" |
+| A warning of another agent is not a rule (Reduce unnecessary check-ins) | `other agents\|peer\|dissent` | 8 | None after a test. See "Objection of a peer" |
 | Do not check in without need (same section) | `ask (the )?(person\|user\|principal) before\|wait for (a\|the) (yes\|go\|approval)` | 6 | None. Each hit guards a cost, a download or a session of another person |
-| Make slow commands finish sooner (Speed up slow commands) | `wait\|sleep\|poll` | 28 | None. 0 of 626 shell calls on Opus 5.6 took over 60 s |
+| Make slow commands finish sooner (Speed up slow commands) | `wait\|sleep\|poll` | 68 | No change. `harness-loop/references/waiting.md` tells a session to wait in the call and does not say to go on with other work. That skill had no use in 28 days. 0 of 626 `Bash` calls on Opus 5.6 took over 60 s. Scripts of the `REPL` tool were not timed |
 | Cache time, compaction limit, refusals | none | - | API settings, which a catalog text cannot set |
 | Full detail in written work | `words\|word cap` | 46 | None. The guide says not to add its text by default |
-| Remove style rules that drop grammar (Make writing easier to follow) | `drop (the )?(grammar\|articles)\|telegraphic` | 0 | None. The style says to keep the small words |
+| Remove style rules that drop grammar (Make writing easier to follow) | `drop (the )?(grammar\|articles)\|telegraphic` | 0 | None. The style says to keep the small words. The audit objects to other sentence rules of the style, see its table |
 | Strict word limits | `at most [0-9]+ (words\|sentences)\|word cap\|[0-9]+ to [0-9]+ sentences` | 3 | None. The caps bound cost and are not hard limits |
 | Work out calculations | `calculat` | 1 | None. The behavior was not tested |
 | Indent a block under its bullet | `indent` | 3 | None. The behavior was not tested |
+| Ask for more polished visual work | `polish\|visual` | 4 | None. The hits compare a page before and after a change. The guide puts its text into the user message of a visual task |
 | Time estimates | `estimate\|how long` | 10 | None. The guide says that no prompt change is needed |
-| Too many checks (blog, not the guide) | `full suite\|rerun\|twice` | 35 | None. See "Repeated checks" |
+| Too many checks (blog, not the guide) | `full suite\|rerun\|twice` | 33 | None. No hit asks for the same check twice without a changed input. See "Repeated checks" |
 | Say when to stop (blog) | `stop when\|at most N rounds` | 2 | None. The hits set a stop condition |
 | Think carefully (Opus 5.5 guide) | `think (carefully\|hard\|deeply\|step by step)` | 1 | None. The hit is the audit rule that forbids it |
 | Write out the reasoning (Opus 5.5 guide) | `(write\|show\|explain\|state) (your\|the) reasoning` | 0 | None |
@@ -61,15 +62,15 @@ Scope of the searches: `agents`, `skills`, `fragments` and `output-styles` under
 
 ### Repeated checks
 
-A repeat is the same test command with no edit since the last run. Session transcripts were counted with a script.
+A repeat is the same command text with a test in it and no write since the last run. Session transcripts were counted with a script. A command that also writes a file resets the count, so the script cannot see its repeat.
 
-| Model | Repeats of test commands |
-| --- | --- |
-| Opus 5.6, work sessions | 0 of 37 |
-| Opus 5.6, probe runs | 0 of 45 |
-| Opus 5.5 | 193 of 16,499 (1.2%) |
+| Model | Repeats of test commands | Commands that reset the count |
+| --- | --- | --- |
+| Opus 5.6, work sessions | 0 of 98 | 39 |
+| Opus 5.6, probe runs | 0 of 45 | 29 |
+| Opus 5.5 | 254 of 16,499 (1.5%) | 7,024 |
 
-The Opus 5.6 sample is one day old and small. The Opus 5.5 count holds some false positives. The rule that a local run covers only the changed files already limits this cost.
+This is weak evidence. The Opus 5.6 sample is one day old and small, a repeat with a changed command text is not counted, and the Opus 5.5 count holds false positives. A longer sample can still show the behavior. The rule that a local run covers only the changed files already limits this cost.
 
 ### Objection of a peer
 
@@ -129,12 +130,14 @@ Measured on the first request of `claude -p "Reply with the word ok." --model cl
 
 | Part | Before | After |
 | --- | --- | --- |
-| First request, input tokens | 48,900 | 48,676 |
-| Catalog skills listed | 34 | 30 |
-| Catalog skill listing, characters | 6,458 | 5,687 |
-| Codex skill listing, characters | 9,422 | 9,083 |
+| First request, input tokens | 48,900 | 48,865 |
+| Catalog skills listed | 34 | 31 |
+| Catalog skill listing, characters | 6,458 | 5,952 |
+| Codex skill listing in the lane, characters | 10,262 | 9,450 |
 
-The skills are `agent-mail`, `harness-client`, `retention-probe` and `skill-creator`. They had no use on Claude Code or Codex in 28 days (`.scripts/skill_use.py --days 28`), and no agent preloads them. The catalog keeps them, so a consumer can still name them. This change fails when a person here needs one of them: the skill is then missing until `basicly.toml` names it again.
+The request also holds text that changes between two runs, such as the last five commit subjects. So 35 tokens are within the noise, and only the smaller listing is certain. This does not settle basicly-75kzbd6. The Codex figures come from `basicly catalog lint` and depend on the path of the folder.
+
+The skills are `agent-mail`, `harness-client` and `retention-probe`. They had no use on Claude Code or Codex in 28 days (`.scripts/skill_use.py --days 28`), and no agent preloads them. The catalog keeps them, so a consumer can still name them. `skill-creator` had no use either, but `best-practices-audit` links to one of its files, so it stays. This change fails when a person here needs one of them: the skill is then missing until `basicly.toml` names it again.
 
 The same command in an empty folder gives 30,668 tokens. The tools of the CLI, plugins and personal files make up most of that, and this repository cannot cut them. The Codex listing is still over its budget of 7,600 characters.
 
@@ -160,6 +163,10 @@ A session can run it: `claude -p "/doctor prompt-audit" --model claude-opus-5-6 
 | The style and `plain-english` name ASD-STE100, the conventions forbid that claim | Confirmed (P1) |
 | `researcher` and `interface-facts` disagree | Confirmed. The test gave no evidence for a change, so it is open |
 | The style asks for an update every few tool calls | Agrees with the guide (P2) |
+| The style wants one fact per sentence, no joined facts and at most three nouns in a row | Not changed. These rules shape sentences but drop no grammar. The principal set them, and no run compared the text without them |
+| The style names no scope, so it can spread into documents for other readers | Not changed. No case was found, and the style is at its cap of 375 words |
+| The style sets fixed counts, such as 1 to 3 sentences | Not changed. No run shows lost content |
+| The description of `reviewer` names a retired agent | Not changed. A test requires it |
 | Caps in `reviewer` and `swarm` | Kept. The reviewer cap has its own measurement (basicly-q3bbvu1) |
 | `node` names the `wsl` skill, `tier-injection` tells its history | Not changed. The audit says that a consumer may need them |
 | Personal memory files, workspace files and plugin files | Outside this repository. Reported, not changed |
