@@ -2,7 +2,16 @@ from __future__ import annotations
 
 import re
 
-from guard_memory import BLOCK_WORDS, KEYWORDS, Document, Loop, Memory
+from guard_memory import (
+    BLOCK_COMMENT,
+    BLOCK_WORDS,
+    HERE_STRING,
+    HEREDOC,
+    KEYWORDS,
+    Document,
+    Loop,
+    Memory,
+)
 from guard_shell import SHELL_RUNNERS
 from guard_wrappers import (
     EVALUATORS,
@@ -26,9 +35,6 @@ ARITHMETIC = re.compile(
     r"\$?\(\((?:(?![A-Za-z_]\w*[ \t]+-?[A-Za-z_./])[\w\s$+*/%<>=!&|^~?:;,()\[\]{}#.-])*?\)\)"
 )
 ESCAPED_QUOTE = re.compile(r"\$'((?:[^'\\]|\\.)*)'?", re.DOTALL)
-HEREDOC = re.compile(r"<<-?[ \t]*(?:'([^'\n]*)'|\"([^\"\n]*)\"|(\\?)([^\s'\"<>|;&()]+))")
-HERE_STRING = re.compile(r"@(['\"])[ \t]*\n(.*?)\n\1@", re.DOTALL)
-BLOCK_COMMENT = re.compile(r"<#.*?(?:#>|\Z)", re.DOTALL)
 REDIRECT = re.compile(r"&?[<>]{1,2}[&|]?")
 TICK = chr(96)
 STATE = ("words", "word", "bare", "dropping", "targets", "fresh", "piped", "collected", "braces")
@@ -71,6 +77,7 @@ class Reader:
             self.targets += [word.removeprefix("./")] if kept else []
         elif bare and word in {"{", "}"}:
             self.end_command()
+            self.memory.brace(word == "{")
         else:
             closes = word == "done" and not self.words and self.collected is None
             if bare and closes and self.escape != TICK:
@@ -117,11 +124,11 @@ class Reader:
                 self.memory.learn(pair[1], pair[2])
         return words[index:]
 
-    def start(self, script: str) -> None:
+    def start(self, script: str, words: list[str]) -> None:
         name = script.removeprefix("./")
         self.memory.started.add(name)
         if text := self.memory.files.pop(name, ""):
-            with self.memory.apart():
+            with self.memory.apart(given=words[-1] != script):
                 self.child(text).read()
 
     def child(self, text: str, escape: str = "\\") -> Reader:
@@ -160,9 +167,9 @@ class Reader:
         self.memory.enter(words, self.escape == TICK)
         name = name_of(words[0])
         self.memory.heads.append(name)
-        self.start(words[0])
+        self.start(words[0], words)
         if name in SHELL_RUNNERS or name in {".", "source"}:
-            self.start(script_of(words))
+            self.start(script_of(words), words)
         same = name in POWERSHELLS or (name in EVALUATORS and self.escape == TICK)
         if name in REPEATING:
             self.memory.open_loop(Loop())
@@ -215,8 +222,8 @@ class Reader:
             other = None if quoted else QUOTED_EXPANSION.match(self.text, self.at)
             other = other or EXPANSION.match(self.text, self.at)
             self.at = other.end() if other else self.at + 1
-            argument = other and re.match(r"\$\{[\d@*]", other[0])
-            self.add("$@" if argument else UNKNOWN if other else "$")
+            mark = other[0][2] if other else ""
+            self.add("$" + mark if re.match(r"[\d@*]", mark) else UNKNOWN if other else "$")
             return
         self.at = match.end()
         name = match[1] or match[2]
@@ -320,6 +327,7 @@ class Reader:
             self.nested(")") if self.escape == TICK else self.array()
         elif letter == "(":
             self.end_command()
+            self.memory.body_next = self.text.startswith(")", self.at)
             with self.memory.apart(self.escape != TICK):
                 self.read_until(")")
         return True

@@ -5,13 +5,12 @@ from collections.abc import Callable
 from dataclasses import dataclass, field
 from functools import partial
 
-from guard_wrappers import PYTHON, name_of
+from guard_wrappers import PYTHON, UNKNOWN, name_of, python_part
 
 HELP = frozenset({"-h", "--help", "--version", "-V"})
 PYTEST_VALUE_FLAGS = frozenset({
     *("-k", "-m", "-p", "-c", "-o", "-W", "-r", "--rootdir", "--deselect", "--ignore"),
-    *("--maxfail", "--tb", "--durations", "--basetemp", "--confcutdir", "--dist", "--timeout"),
-    *("--junitxml", "--override-ini", "--import-mode", "--log-level", "--log-cli-level"),
+    *("--maxfail", "--tb", "--durations", "--basetemp", "--confcutdir", "--dist"),
 })
 WORKER_FLAGS = frozenset({"-n", "--numprocesses", "-j", "--jobs"})
 REPEAT_FLAGS = frozenset({"--count", "--flake-finder", "--flake-runs"})
@@ -30,6 +29,7 @@ VITEST_VALUE_FLAGS = frozenset({"-c", "--config", "-t", "--root", "--project"})
 VITEST_VERBS = frozenset({"run", "watch", "dev", "related"})
 PACKAGE_MANAGERS = frozenset({"npm", "pnpm", "yarn"})
 FULL_MODE = re.compile(r"--mode[ =]full\b")
+ASKABLE = frozenset({"unittest", "cargo", "go", "node", "vitest"})
 NO_FILE = "with no test file runs the whole suite"
 
 
@@ -43,24 +43,6 @@ class Run:
     judged: bool = False
     dotted: bool = False
     names: list[str] = field(default_factory=list)
-
-
-def python_part(words: list[str]) -> tuple[str, str, list[str]]:
-    rest = words[1:]
-    while rest:
-        word = rest.pop(0)
-        if not word.startswith("-") or word == "-":
-            return "script", word, rest
-        if word.startswith("--"):
-            continue
-        for index, letter in enumerate(word[1:], start=2):
-            if letter not in "mcXW":
-                continue
-            value = word[index:] or (rest.pop(0) if rest else "")
-            if letter in "mc":
-                return ("module" if letter == "m" else "code"), value, rest
-            break
-    return "", "", []
 
 
 def split_flags(
@@ -89,9 +71,8 @@ def value_of(flags: list[tuple[str, str]], names: frozenset[str]) -> str:
     return next((value or flag for flag, value in reversed(flags) if flag in names), "")
 
 
-def pytest_run(arguments: list[str]) -> Run:
-    values = PYTEST_VALUE_FLAGS | WORKER_FLAGS | {"--count", "--flake-runs"}
-    plain, flags = split_flags(arguments, values - {"-j", "--jobs"})
+def pytest_run(arguments: list[str]) -> Run | None:
+    plain, flags = split_flags(arguments, PYTEST_VALUE_FLAGS | {"-n"})
     files = [word.split("::", 1)[0].removeprefix("./") for word in plain]
     files = [path for path in files if "=" not in path]
     folders = [path for path in files if not path.endswith(".py") and "$" not in path]
@@ -100,6 +81,8 @@ def pytest_run(arguments: list[str]) -> Run:
     repeats = next((flag for flag, value in flags if flag in REPEAT_FLAGS and value != "1"), "")
     workers = value_of(flags, WORKER_FLAGS)
     names = [word for word in plain if "::" in word] + [v for flag, v in flags if flag == "-k"]
+    if any(flag in HELP for flag, _ in flags):
+        return None
     return Run("pytest", files, whole, workers, repeats, judged=True, names=names)
 
 
@@ -163,7 +146,8 @@ def package_run(name: str, arguments: list[str]) -> Run | None:
     if words[:1] != ["test"]:
         return vitest_run(words[1:]) if name != "npm" and words[:1] == ["vitest"] else None
     files = [word for word in words[1:] if not word.startswith("-")]
-    return Run(f"{name} test", files, "" if files else f"{name} test {NO_FILE}")
+    seen = [word for word in files if UNKNOWN not in word]
+    return Run(f"{name} test", files, "" if seen else f"{name} test {NO_FILE}")
 
 
 def basicly_run(arguments: list[str]) -> Run | None:
@@ -195,5 +179,7 @@ def test_run(words: list[str]) -> Run | None:
     if PYTHON.fullmatch(name):
         kind, value, arguments = python_part(words)
         name = value.removesuffix(".__main__") if kind == "module" else ""
+        name = name_of(value) if kind == "script" else name
     known = RUNNERS.get(name)
-    return None if known is None or HELP.intersection(arguments) else known(arguments)
+    asks = name in ASKABLE and HELP.intersection(arguments)
+    return None if known is None or asks else known(arguments)

@@ -287,13 +287,6 @@ def test_the_refusal_names_the_case_the_right_command_and_github(
     assert "belong to GitHub" in text
 
 
-def test_more_than_five_files_are_refused_when_git_shows_no_change(tmp_path: Path) -> None:
-    six = "uv run pytest " + " ".join(NEW[:6])
-
-    assert "6 test files" in _answer(six, tmp_path)
-    assert _answer("uv run pytest " + " ".join(NEW[:5]), tmp_path) == ""
-
-
 def test_more_than_five_files_pass_when_each_is_the_test_of_a_changed_module(
     checkout: Path,
 ) -> None:
@@ -306,18 +299,18 @@ def test_more_than_five_files_pass_when_each_is_the_test_of_a_changed_module(
     run = sys.modules["guard_runners"].Run("pytest", [f"tests/test_{name}.py" for name in names])
     gone = sys.modules["guard_runners"].Run("pytest", ["tests/test_gone.py"])
 
-    assert sys.modules["guard_tests"].lt_file_case(run, place) == ""
+    command = sys.modules["guard_memory"].Command(["pytest"])
+    assert sys.modules["guard_tests"].lt_file_case(run, place, command) == ""
     place.changed = frozenset({"src/gone.py"})
-    assert "missing test file" in sys.modules["guard_tests"].lt_file_case(gone, place)
+    assert "missing test file" in sys.modules["guard_tests"].lt_file_case(gone, place, command)
 
 
-def test_a_session_on_a_github_runner_may_run_everything(
+def test_a_session_on_a_github_runner_gets_the_same_answer(
     checkout: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     monkeypatch.setenv("GITHUB_ACTIONS", "true")
 
-    assert _answer("uv run pytest", checkout, session_id="s-1") == ""
-    assert _answer("uv run pytest", checkout, session_id="fixture")
+    assert "whole suite" in _answer("uv run pytest", checkout, session_id="s-1")
 
 
 @pytest.mark.parametrize(

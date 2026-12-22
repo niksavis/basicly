@@ -36,6 +36,24 @@ def name_of(word: str) -> str:
     return re.split(r"[\\/]", word)[-1].lower().removesuffix(".exe")
 
 
+def python_part(words: list[str]) -> tuple[str, str, list[str]]:
+    rest = words[1:]
+    while rest:
+        word = rest.pop(0)
+        if not word.startswith("-") or word == "-":
+            return "script", word, rest
+        if word.startswith("--"):
+            continue
+        for index, letter in enumerate(word[1:], start=2):
+            if letter not in "mcXWk":
+                continue
+            value = word[index:] or (rest.pop(0) if rest else "")
+            if letter in "mc":
+                return ("module" if letter == "m" else "code"), value, rest
+            break
+    return "", "", []
+
+
 def after_flags(words: list[str], with_value: frozenset[str]) -> list[str]:
     rest = words[1:]
     while rest and rest[0].startswith("-"):
@@ -110,6 +128,10 @@ def folder_of(words: list[str]) -> str:
 
 def unwrapped(words: list[str]) -> list[list[str] | str]:
     name = name_of(words[0])
+    if PYTHON.fullmatch(name):
+        kind, value, rest = python_part(words)
+        known = name_of(value) in LAUNCHERS or PYTHON.fullmatch(name_of(value))
+        return [[value, *rest]] if kind != "code" and known else []
     if name in LAUNCHERS or name in PREFIXES:
         return [launched(words) if name in LAUNCHERS else after_flags(words, PREFIXES[name])]
     if name in EVALUATORS or name == "trap":
@@ -120,9 +142,9 @@ def unwrapped(words: list[str]) -> list[list[str] | str]:
         return [" ".join(rest[: ends[0]] if ends else rest).replace("{}", UNKNOWN)]
     if name in FINDERS:
         return list(executed(words))
-    if name in POWERSHELLS:
-        starts = [index for index, word in enumerate(words) if word.lower().startswith("-c")]
-        return [" ".join(words[starts[0] + 1 :])] if starts else []
     asks = name == "command" and words[1:2] in (["-v"], ["-V"])
     inner = None if asks else runner_inner(marked(words) if name == "xargs" else words)
+    if name in POWERSHELLS:
+        starts = [index for index, word in enumerate(words) if word.lower().startswith("-c")]
+        inner = " ".join(words[starts[0] + 1 :]) if starts else None
     return [inner] if inner else []

@@ -12,7 +12,7 @@ from pathlib import Path
 from guard_memory import Command, Loop, Memory
 from guard_programs import read_program
 from guard_related import judged, module_test, own_test
-from guard_runners import Run, python_part, test_run
+from guard_runners import NO_FILE, Run, test_run
 from guard_shell import (
     SHELL_RUNNERS,
     Outcome,
@@ -23,7 +23,7 @@ from guard_shell import (
     tool_arguments,
 )
 from guard_words import Reader, read_commands
-from guard_wrappers import PYTHON, UNKNOWN, name_of, script_of
+from guard_wrappers import PYTHON, UNKNOWN, name_of, python_part, script_of
 
 LT_ADVICE = (
     "Local runs stay small: run each test file that you changed once, with at most 4 workers, "
@@ -44,7 +44,7 @@ LT_RUNS = 2
 LT_QUIET = re.compile(r"-[qvsxB]+|--|-n\d*|--(?:tb|basetemp|junitxml|durations|color)(?:=.*)?")
 LT_QUIET_VALUES = frozenset({"-n", "--tb", "--basetemp", "--junitxml", "--durations", "--color"})
 LT_EDITORS = frozenset({"sed", "perl"})
-LT_COPIERS = frozenset({"cp", "mv", "touch"})
+LT_COPIERS = frozenset({"cp", "mv"})
 LT_SCRIPT_BYTES = 512_000
 LT_DEPTH = 3
 LT_STRESS = frozenset({"stress", "stress-ng"})
@@ -231,25 +231,32 @@ def lt_loop_case(run: Run, loops: tuple[Loop, ...]) -> str:
     return ""
 
 
-def lt_file_case(run: Run, place: Place, computed: bool = False) -> str:
-    shown = [
-        path for path in run.files if not (LT_PARAMETER.search(path) or computed & ("$" in path))
-    ]
+def lt_unknown(path: str, command: Command) -> bool:
+    given = command.given and LT_PARAMETER.search(path) is not None
+    return given or (command.computed and "$" in path)
+
+
+def lt_file_case(run: Run, place: Place, command: Command) -> str:
+    shown = [path for path in run.files if not lt_unknown(path, command)]
     if run.files and not shown:
         return ""
+    if {"$@", "$*"}.issuperset(shown):
+        return f"{run.runner} {NO_FILE}"
     files = [lt_module_file(path, place) if run.dotted else path for path in shown]
     files = list(dict.fromkeys(path.split("::", 1)[0].removeprefix("./") for path in files))
     files = [place.shown(path) if path.startswith("/") else path for path in files]
     hidden = [path for path in files if "$" in path]
     folders = [path for path in files if not path.endswith(".py")]
-    if hidden:
-        return f"{run.runner} over a test file that the command does not show"
-    if folders:
-        return f"{run.runner} over {folders[0]} runs a test set"
+    if hidden or folders:
+        case = "a test file that the command does not show" if hidden else folders[0]
+        return f"{run.runner} over {case}{'' if hidden else ' runs a test set'}"
     changed = None if run.runner != "pytest" and len(files) <= LT_FILES else place.changed
+    if changed is None and run.runner == "pytest":
+        return f"pytest over {len(files)} test files is a test set" if len(files) > 1 else ""
     if changed is None:
         return lt_count_case(run.runner, files, place)
-    changed |= {path for path in files if place.full(path) in place.written}
+    before = place.written - {place.full(path) for path in command.targets}
+    changed |= {path for path in files if place.full(path) in before}
     own = [path for path in files if place.present(path) and own_test(path, changed)]
     unchanged = [path for path in files if path not in changed and path not in own]
     found = judged(files, unchanged, lambda: place.planned, place.related, place.present)
@@ -283,7 +290,7 @@ def lt_case(run: Run, command: Command, place: Place) -> str:
     if run.workers and not (run.workers.isdecimal() and int(run.workers) <= LT_WORKERS):
         return f"{run.runner} with {run.workers} workers, more than {LT_WORKERS}"
     if run.judged:
-        return lt_file_case(run, place, command.computed)
+        return lt_file_case(run, place, command)
     return lt_count_case(run.runner, run.files, place)
 
 
@@ -318,6 +325,7 @@ def lt_started(command: Command, memory: Memory, place: Place) -> Memory | None:
     if not script or hidden or (known in memory.written and not held):
         return None
     text = held or place.script(script)
+    inner.given = words[-1] != script
     if kind == "script" or re.match(r"#!.*python", text):
         read_program(text, inner)
     elif text and (
@@ -351,8 +359,6 @@ def lt_refusal(
         while len(places) > 1 and command.scope[: len(places[-1][0])] != places[-1][0]:
             places.pop()
         place = places[-1][1]
-        made = [*command.targets, *lt_written(command.words)]
-        place.written.update(place.full(path) for path in made)
         if command.words[0] in LT_MOVES:
             if len(places) > 1 and places[-1][0] == command.scope:
                 places.pop()
@@ -364,16 +370,13 @@ def lt_refusal(
             found := lt_case(run, command, place) or lt_again_case(run, command.words, seen)
         ):
             return f"{found}: {shown!r}", LT_ADVICE
+        made = [*command.targets, *lt_written(command.words)]
+        place.written.update(place.full(path) for path in made)
         inner = lt_started(command, memory, place) if depth else None
         found, advice = lt_refusal(inner, place, depth - 1, seen) if inner else ("", "")
         if found:
             return f"{found}, started by {shown.splitlines()[0]!r}", advice
     return "", ""
-
-
-def on_github(payload: dict) -> bool:
-    session = payload.get("session_id") or payload.get("sessionId")
-    return os.environ.get("GITHUB_ACTIONS") == "true" and session not in {None, "", "fixture"}
 
 
 def local_test_guard_could_fire(payload: dict) -> bool:
@@ -382,7 +385,7 @@ def local_test_guard_could_fire(payload: dict) -> bool:
 
 def local_test_guard(payload: dict) -> Outcome | None:
     command = lt_command(payload)
-    if command is None or on_github(payload):
+    if command is None:
         return None
     if nested := nesting_refusal(command):
         return nested
