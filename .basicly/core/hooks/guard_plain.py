@@ -9,10 +9,12 @@ from guard_related import RELATED_CAP, own_test
 ONE_RUN = re.compile(
     r"(?!.*\.\.)(?:cd \.?/[\w./-]* && )?"
     r"(?:uv run )?(?:python3? -m )?pytest"
-    r"(?P<arguments>(?: -(?!-(?: |$))[\w./:=,+-]+| [\w./:,+][\w./:,+-]*)*)"
+    r"(?P<arguments>(?: -(?:-help|h|-version|V)|"
+    r"(?: -(?:[qvsxl]+|[kmn]|n\d+|r\w+|-maxfail=\d+|-tb=\w+)| [\w./:,+][\w./:,+-]*)*))"
     r"(?: 2>&1)?(?: \| (?:head|tail)(?: -\d+| -n \d+)?)?",
     re.ASCII,
 )
+LONGEST = 4000
 ASKS = (["--help"], ["-h"], ["--version"], ["-V"])
 
 Changed = Callable[[], frozenset[str] | None]
@@ -39,15 +41,17 @@ def lifted(
     asked: Asked,
 ) -> bool:
     run = ONE_RUN.fullmatch(command)
-    if run is None or not folder.is_dir():
+    if run is None or len(command) > LONGEST or folder.resolve() != folder.absolute():
         return False
     words = run["arguments"].split()
     if words in ASKS:
         return True
     changed, root = changed_of(), f"{folder.absolute().as_posix()}/"
     inside = [word.removeprefix(root) for word in words]
-    moved = {path for path in files_of(inside) if path not in files_of(words)}
-    if changed is None or not moved <= changed:
+    moved = {*files_of(inside)} - {*files_of(words)}
+    options = [word for word in words if word.startswith("-")]
+    same = options == [word for word in inside if word.startswith("-")]
+    if changed is None or not same or not moved <= changed:
         return False
     files = {path.removeprefix("./") for path in files_of(inside)}
     held = all(real(path, folder) for path in files)

@@ -47,6 +47,12 @@ DOUBTS = {
     "six files for one module": "pytest " + " ".join(f"tests/{n}/test_unita.py" for n in range(6)),
     "six files of another folder": "pytest " + " ".join(f"{{OTHER}}/{one}" for one in SIX.split()),
     "a link by its absolute path": "pytest {ROOT}/tests/test_link.py",
+    "a folder behind a link": f"cd {{ROOT}}/../linked && pytest {SIX}",
+    "a folder that is a link": f"cd {{LINKED}} && pytest {SIX}",
+    "an option that reads a configuration": f"pytest {{ROOT}}/{NEW} -c x.ini",
+    "an option that adds arguments": f"pytest {{ROOT}}/{NEW} -oaddopts=tests",
+    "a path that looks like an option": "pytest {ROOT}/-k tests",
+    "a very long call": f"pytest {{ROOT}}/{NEW}" + f" {NEW}" * 400,
     "the home folder": f"cd && uv run pytest {OLD}",
     "a changed absolute path and an unchanged file": f"uv run pytest {{ROOT}}/{NEW} {OLD}",
     "help with a folder": "uv run pytest --help tests",
@@ -125,13 +131,15 @@ def root(tmp_path_factory: pytest.TempPathFactory) -> Path:
         (folder / path).write_text("x = 2\n", encoding="utf-8")
     with contextlib.suppress(OSError):
         (folder / "link").symlink_to(top / "other/tests")
+        (top / "linked").symlink_to(folder)
         (folder / "tests/test_link.py").symlink_to(folder / OLD)
     return folder
 
 
 def _said(guard: ModuleType, root: Path, command: str, tool: str = "Bash") -> str:
     text = command.replace("{ROOT}", root.as_posix())
-    text = text.replace("{OTHER}", (root.parent / "other").as_posix())
+    for name in ("other", "linked"):
+        text = text.replace(f"{{{name.upper()}}}", (root.parent / name).as_posix())
     payload = {"tool_name": tool, "tool_input": {"command": text}, "cwd": str(root)}
     checks = tuple(one for one in guard.PRE_CHECKS if one.check_id == "local-test-guard")
     return guard.evaluate(checks, payload).err
