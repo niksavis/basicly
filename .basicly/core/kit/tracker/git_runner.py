@@ -12,6 +12,7 @@ from pathlib import Path
 from typing import Any
 
 DEFAULT_TIMEOUT = 30.0
+SOFT_STOP_WAIT = 1.0
 STOP_WAIT = 5.0
 END_OF_OPTIONS = "--end-of-options"
 
@@ -138,7 +139,11 @@ def _stop(process: subprocess.Popen[str]) -> None:
     if sys.platform == "win32":
         process.kill()
     else:
-        with contextlib.suppress(ProcessLookupError):
+        with contextlib.suppress(ProcessLookupError, PermissionError):
+            os.killpg(process.pid, signal.SIGTERM)
+        with contextlib.suppress(subprocess.TimeoutExpired):
+            process.communicate(timeout=SOFT_STOP_WAIT)
+        with contextlib.suppress(ProcessLookupError, PermissionError):
             os.killpg(process.pid, signal.SIGKILL)
     try:
         process.communicate(timeout=STOP_WAIT)
