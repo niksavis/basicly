@@ -213,12 +213,16 @@ def _refuse_no_user_install(package: Package) -> None:
     )
 
 
-def _refuse_other_version(package: Package, found: str) -> None:
+def _refuse_other_version(package: Package, target: Path, found: str) -> None:
     if not package.check:
         return
     pin = package.installer.load_kit_module(
         package.kit.directory, "pin.py", f"basicly_kit_pin_{package.kit.name}"
     )
+    held = target / package.check[-1]
+    if held.is_file() or (held / "redirect").is_file():
+        _check_version(package, target, found, "this repository, so nothing was written")
+        return
     with tempfile.TemporaryDirectory() as scratch:
         ledger = Path(scratch) / package.check[-1]
         ledger.mkdir(parents=True)
@@ -259,7 +263,7 @@ def install_mode(package: Package, request, sandbox: bool) -> int:
     if not sandbox and found is None:
         _refuse_no_user_install(package)
     if found is not None:
-        _refuse_other_version(package, found)
+        _refuse_other_version(package, target, found)
     declared = () if kit.rules is None else tuple(kit.rules(kit.directory))
     installer.write_rules(request, declared)
     typed = runner(package, sandbox)
