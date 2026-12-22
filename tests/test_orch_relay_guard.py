@@ -300,6 +300,36 @@ def test_a_new_session_start_asks_for_orch_brief_again(
         start_steps.gate("decide", workspace, ORCH_ENV)
 
 
+def test_only_a_compaction_of_the_main_session_voids_the_brief(
+    workspace: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    start_steps.mark(workspace, ORCH_ENV, _clock)
+    base = {"session_id": ORCH_ID, "cwd": str(workspace)}
+    compact = {**base, "hook_event_name": "SessionStart", "source": "compact"}
+    turn = json.dumps({**base, "hook_event_name": "UserPromptSubmit"})
+    starts = workspace / ".orchestrator" / start_steps.STARTS
+    logged = starts.read_text(encoding="utf-8") if starts.exists() else ""
+    path = store.session_path(workspace / ".orchestrator", ORCH_ID)
+    before = store.read(path)
+
+    def later() -> datetime:
+        return datetime(2026, 11, 19, 21, 0, tzinfo=UTC)
+
+    inside = {**compact, "agent_id": "a1", "agent_type": "general-purpose"}
+    reporter.run(json.dumps(inside), {}, later)
+    assert store.read(path) == before
+    assert (starts.read_text(encoding="utf-8") if starts.exists() else "") == logged
+    reporter.run(turn, {}, later)
+    assert capsys.readouterr().out == ""
+    start_steps.gate("decide", workspace, ORCH_ENV)
+
+    reporter.run(json.dumps(compact), {}, later)
+    reporter.run(turn, {}, later)
+    assert capsys.readouterr().out == start_steps.PROMPT_LINE + "\n"
+    with pytest.raises(log.RefusedError, match="a compact at 2026-11-19T21:00:00"):
+        start_steps.gate("decide", workspace, ORCH_ENV)
+
+
 def test_one_session_start_reads_the_clock_once(workspace: Path) -> None:
     base = workspace / ".orchestrator"
     store.save(base, "s0", {"name": "Orchestrator", "retro_required": True}, _clock)
