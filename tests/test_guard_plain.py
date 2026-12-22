@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import contextlib
 import importlib
 import json
 import os
@@ -40,6 +41,12 @@ DOUBTS = {
     "help into a program": "pytest --help | sh",
     "a file with the name of a module": "pytest tests/unita.py",
     "six files with the names of modules": "pytest " + SIX.replace("test_", ""),
+    "a folder above a link": f"cd ./link/.. && pytest {SIX}",
+    "a word with an equals sign": f"pytest {{ROOT}}/{NEW} x=y",
+    "words after two dashes": f"pytest {{ROOT}}/{NEW} -- -k tests",
+    "six files for one module": "pytest " + " ".join(f"tests/{n}/test_unita.py" for n in range(6)),
+    "six files of another folder": "pytest " + " ".join(f"{{OTHER}}/{one}" for one in SIX.split()),
+    "a link by its absolute path": "pytest {ROOT}/tests/test_link.py",
     "the home folder": f"cd && uv run pytest {OLD}",
     "a changed absolute path and an unchanged file": f"uv run pytest {{ROOT}}/{NEW} {OLD}",
     "help with a folder": "uv run pytest --help tests",
@@ -100,10 +107,15 @@ def guard() -> ModuleType:
 
 @pytest.fixture(scope="module")
 def root(tmp_path_factory: pytest.TempPathFactory) -> Path:
-    folder = tmp_path_factory.mktemp("lane")
-    held = [OLD, "tests/test_held.py", *SIX.split()]
-    for path in (*held, *(f"{top}/{name}.py" for name in UNITS for top in ("src", "tests"))):
-        (folder / path).parent.mkdir(exist_ok=True)
+    top = tmp_path_factory.mktemp("places")
+    folder = top / "lane"
+    copies = [f"tests/{number}/test_unita.py" for number in range(6)]
+    held = [OLD, "tests/test_held.py", *SIX.split(), *copies]
+    for path in SIX.split():
+        (top / "other" / path).parent.mkdir(parents=True, exist_ok=True)
+        (top / "other" / path).write_text("x = 1\n", encoding="utf-8")
+    for path in (*held, *(f"{part}/{name}.py" for name in UNITS for part in ("src", "tests"))):
+        (folder / path).parent.mkdir(parents=True, exist_ok=True)
         (folder / path).write_text("x = 1\n", encoding="utf-8")
     env = {name: value for name, value in os.environ.items() if not name.startswith("GIT_")}
     who = ["-c", "user.name=t", "-c", "user.email=t@example.invalid"]
@@ -111,11 +123,15 @@ def root(tmp_path_factory: pytest.TempPathFactory) -> Path:
         subprocess.run(["git", *who, *step], cwd=folder, check=True, capture_output=True, env=env)
     for path in (NEW, *(f"src/{name}.py" for name in UNITS)):
         (folder / path).write_text("x = 2\n", encoding="utf-8")
+    with contextlib.suppress(OSError):
+        (folder / "link").symlink_to(top / "other/tests")
+        (folder / "tests/test_link.py").symlink_to(folder / OLD)
     return folder
 
 
 def _said(guard: ModuleType, root: Path, command: str, tool: str = "Bash") -> str:
     text = command.replace("{ROOT}", root.as_posix())
+    text = text.replace("{OTHER}", (root.parent / "other").as_posix())
     payload = {"tool_name": tool, "tool_input": {"command": text}, "cwd": str(root)}
     checks = tuple(one for one in guard.PRE_CHECKS if one.check_id == "local-test-guard")
     return guard.evaluate(checks, payload).err

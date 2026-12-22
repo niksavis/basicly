@@ -7,8 +7,9 @@ from pathlib import Path
 from guard_related import RELATED_CAP, own_test
 
 ONE_RUN = re.compile(
-    r"(?:cd \.{0,2}/[\w./-]* && )?"
-    r"(?:uv run )?(?:python3? -m )?pytest(?P<arguments>(?: [\w./:=,+-]+)*)"
+    r"(?!.*\.\.)(?:cd \.?/[\w./-]* && )?"
+    r"(?:uv run )?(?:python3? -m )?pytest"
+    r"(?P<arguments>(?: -(?!-(?: |$))[\w./:=,+-]+| [\w./:,+][\w./:,+-]*)*)"
     r"(?: 2>&1)?(?: \| (?:head|tail)(?: -\d+| -n \d+)?)?",
     re.ASCII,
 )
@@ -18,10 +19,16 @@ Changed = Callable[[], frozenset[str] | None]
 Asked = Callable[[list[str], frozenset[str]], str | None]
 
 
-def grown(files: set[str], changed: frozenset[str], folder: Path) -> frozenset[str]:
-    own = {path for path in files if own_test(path, changed) and (folder / path).is_file()}
-    many = len(files) > RELATED_CAP and changed | own >= files
+def grown(files: set[str], changed: frozenset[str]) -> frozenset[str]:
+    own = {path for path in files if own_test(path, changed)}
+    single = len({Path(path).name for path in own}) == len(own)
+    many = single and len(files) > RELATED_CAP and changed | own >= files
     return changed | own if many else changed
+
+
+def real(path: str, folder: Path) -> bool:
+    place = folder.resolve() / path
+    return not path.startswith("/") and place.is_file() and place.resolve() == place
 
 
 def lifted(
@@ -43,4 +50,5 @@ def lifted(
     if changed is None or not moved <= changed:
         return False
     files = {path.removeprefix("./") for path in files_of(inside)}
-    return not asked(inside, grown(files, changed, folder))
+    held = all(real(path, folder) for path in files)
+    return held and not asked(inside, grown(files, changed))
