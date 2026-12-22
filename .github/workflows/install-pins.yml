@@ -52,11 +52,18 @@ jobs:
   install-pins:
     name: Install pins name published releases
     runs-on: ubuntu-latest
-    timeout-minutes: 5
+    timeout-minutes: 40
     steps:
       - uses: actions/checkout@v7
       - uses: astral-sh/setup-uv@v7
       - name: Check every install pin against the published releases
+        if: github.event_name != 'workflow_run'
+        timeout-minutes: 5
         env:
           GH_TOKEN: ${{ github.token }}
         run: uv run python .scripts/check_install_pins.py
+      - name: Wait for the install pins after a release
+        if: github.event_name == 'workflow_run'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: sh .scripts/wait_for_install_pins.sh
