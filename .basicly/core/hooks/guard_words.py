@@ -6,10 +6,9 @@ from guard_memory import BLOCK_WORDS, KEYWORDS, Document, Loop, Memory
 from guard_shell import SHELL_RUNNERS
 from guard_wrappers import (
     EVALUATORS,
-    FINDERS,
     POWERSHELLS,
     PYTHON,
-    REPEATERS,
+    REPEATING,
     UNKNOWN,
     folder_of,
     name_of,
@@ -32,7 +31,6 @@ HERE_STRING = re.compile(r"@(['\"])[ \t]*\n(.*?)\n\1@", re.DOTALL)
 BLOCK_COMMENT = re.compile(r"<#.*?(?:#>|\Z)", re.DOTALL)
 REDIRECT = re.compile(r"&?[<>]{1,2}[&|]?")
 TICK = chr(96)
-REPEATING = frozenset({"xargs", *REPEATERS, *FINDERS})
 STATE = ("words", "word", "bare", "dropping", "targets", "fresh", "piped", "collected", "braces")
 
 
@@ -74,7 +72,8 @@ class Reader:
         elif bare and word in {"{", "}"}:
             self.end_command()
         else:
-            if bare and word == "done" and not self.words and self.escape != TICK:
+            closes = word == "done" and not self.words and self.collected is None
+            if bare and closes and self.escape != TICK:
                 self.memory.close_loop()
             self.words.append(word)
         self.dropping = ""
@@ -131,6 +130,8 @@ class Reader:
     def after_keywords(self, words: list[str]) -> list[str]:
         memory = self.memory
         after_do, memory.after_do = memory.after_do, memory.after_do and not words
+        if self.escape == TICK and [word.lower() for word in words] == ["do"]:
+            memory.pending = Loop(spins=True, tests_last=True)
         while words and words[0].lower() in KEYWORDS:
             if words[0].lower() in {"while", "until"} and not after_do:
                 memory.pending = Loop(spins=True)
@@ -214,7 +215,8 @@ class Reader:
             other = None if quoted else QUOTED_EXPANSION.match(self.text, self.at)
             other = other or EXPANSION.match(self.text, self.at)
             self.at = other.end() if other else self.at + 1
-            self.add(UNKNOWN if other else "$")
+            argument = other and re.match(r"\$\{[\d@*]", other[0])
+            self.add("$@" if argument else UNKNOWN if other else "$")
             return
         self.at = match.end()
         name = match[1] or match[2]
@@ -340,11 +342,8 @@ class Reader:
         elif letter == "}" and self.braces:
             self.braces -= 1
         elif letter in "{}":
-            repeats = [*self.words, self.word or ""][:1] in (["do"], ["Do"])
             self.end_command()
             if letter == "{":
-                if repeats:
-                    self.memory.pending = Loop(spins=True, tests_last=True)
                 self.memory.open_block()
             else:
                 self.memory.close_block()

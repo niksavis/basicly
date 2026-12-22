@@ -29,6 +29,8 @@ def _case(command: str) -> str:
 @pytest.mark.parametrize(
     "command",
     [
+        "python -m unittest",
+        "python -X utf8 -m unittest -v",
         "cargo test",
         "cargo test -p core --release",
         "cargo +nightly test",

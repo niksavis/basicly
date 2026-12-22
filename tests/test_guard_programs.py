@@ -53,6 +53,9 @@ def _case(*lines: str) -> str:
         [CMD, f'cmd.append("{NEW}")', "subprocess.run(cmd)"],
         [CMD, f'cmd += ["{NEW}"]', "subprocess.run(cmd)"],
         ["import pytest, sys", "pytest.main(sys.argv[1:])"],
+        [CMD, f'cmd.insert(3, "{NEW}")', "subprocess.run(cmd)"],
+        [f'Path("{OLD}").write_text("x")', f'subprocess.run(["pytest", "{OLD}"])'],
+        [f'open("{OLD}", "w").write("x")', f'subprocess.run(["pytest", "{OLD}"])'],
         ["import psutil", f'psutil.Process(); subprocess.run(["pytest", "{NEW}"])'],
     ],
 )

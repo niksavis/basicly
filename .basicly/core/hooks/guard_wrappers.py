@@ -43,6 +43,7 @@ def after_flags(words: list[str], with_value: frozenset[str]) -> list[str]:
     return rest
 
 
+REPEATING = frozenset({"xargs", *REPEATERS, *FINDERS})
 FOLDER_FLAGS = {"uv": ("--directory",), "env": ("-C", "--chdir")}
 
 

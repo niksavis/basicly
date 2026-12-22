@@ -15,7 +15,8 @@ POOLS = frozenset({
     *("ThreadPoolExecutor", "ProcessPoolExecutor", "Pool", "ThreadPool", "Thread", "Process"),
 })
 HIDDEN = "$()"
-GROWS = frozenset({"append", "extend"})
+GROWS = frozenset({"append", "extend", "insert"})
+WRITES = frozenset({"write_text", "write_bytes"})
 PATHS = frozenset({"str", "fspath", "Path", "PurePath"})
 Repeats = ast.For | ast.AsyncFor | ast.ListComp | ast.GeneratorExp
 
@@ -57,7 +58,7 @@ class Program(ast.NodeVisitor):
                 self.grown.setdefault(called(node.target), []).append(node.value)
             elif isinstance(node, ast.Call) and called(node.func) in GROWS:
                 owner = node.func.value if isinstance(node.func, ast.Attribute) else node.func
-                self.grown.setdefault(called(owner), []).extend(node.args)
+                self.grown.setdefault(called(owner), []).extend(node.args[-1:])
 
     def visit(self, node: ast.AST) -> None:
         if node not in self.seen:
@@ -116,6 +117,10 @@ class Program(ast.NodeVisitor):
     def start(self, node: ast.Call) -> None:
         name = called(node.func)
         owner = called(node.func.value) if isinstance(node.func, ast.Attribute) else ""
+        if name in WRITES and isinstance(node.func, ast.Attribute):
+            self.memory.written.update(self.words(node.func.value))
+        elif name == "open" and any(self.text(mode)[:1] in {"w", "a"} for mode in node.args[1:2]):
+            self.memory.written.update(self.words(node.args[0]))
         reader = Reader("", self.memory)
         if name == "main" and owner == "pytest":
             reader.command(["pytest", *(self.words(node.args[0]) if node.args else [])])

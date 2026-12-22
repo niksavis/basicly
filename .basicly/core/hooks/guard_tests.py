@@ -41,6 +41,8 @@ LT_SHELL_TOOLS = frozenset({"bash", "powershell"})
 LT_WORKERS = 4
 LT_FILES = 5
 LT_RUNS = 2
+LT_EDITORS = frozenset({"sed", "perl"})
+LT_COPIERS = frozenset({"cp", "mv", "touch"})
 LT_SCRIPT_BYTES = 512_000
 LT_DEPTH = 3
 LT_STRESS = frozenset({"stress", "stress-ng"})
@@ -152,6 +154,7 @@ class Place:
         self, cwd: Path, before: Place | None = None, stack: tuple[Place, ...] = ()
     ) -> None:
         self.cwd = cwd
+        self.written: set[str] = before.written if before else set()
         self.before = before or self
         self.stack = stack
 
@@ -237,6 +240,7 @@ def lt_file_case(run: Run, place: Place, computed: bool = False) -> str:
     changed = None if run.runner != "pytest" and len(files) <= LT_FILES else place.changed
     if changed is None:
         return lt_count_case(run.runner, files, place)
+    changed |= place.written
     own = [path for path in files if place.present(path) and own_test(path, changed)]
     unchanged = [path for path in files if path not in changed and path not in own]
     found = judged(files, unchanged, lambda: place.planned, place.related, place.present)
@@ -245,7 +249,11 @@ def lt_file_case(run: Run, place: Place, computed: bool = False) -> str:
 
 def lt_count_case(runner: str, files: list[str], place: Place) -> str:
     named = {path.removeprefix("./") for path in files}
-    if len(named) <= LT_FILES or runner == "cargo test" or named <= (place.changed or frozenset()):
+    if (
+        len(named) <= LT_FILES
+        or runner == "cargo test"
+        or named <= {*(place.changed or ()), *place.written}
+    ):
         return ""
     return f"{runner} over {len(named)} test files is a test set"
 
@@ -309,6 +317,13 @@ def lt_started(command: Command, memory: Memory, place: Place) -> Memory | None:
     return inner
 
 
+def lt_written(words: list[str]) -> list[str]:
+    name = name_of(words[0])
+    if name in LT_EDITORS and any(word.startswith("-i") for word in words):
+        return words[1:]
+    return words[-1:] if name in LT_COPIERS else []
+
+
 def lt_refusal(
     memory: Memory,
     place: Place,
@@ -316,6 +331,8 @@ def lt_refusal(
     seen: Counter[tuple[str, ...]] | None = None,
 ) -> tuple[str, str]:
     seen = Counter() if seen is None else seen
+    place.written |= memory.written
+    place.written.update(path for each in memory.commands for path in lt_written(each.words))
     if load := lt_load(memory):
         return load, LT_LOAD_ADVICE
     places: list[tuple[tuple[int, ...], Place]] = [((), place)]

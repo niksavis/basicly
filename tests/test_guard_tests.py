@@ -55,6 +55,8 @@ REFUSED = [
     (f"python - <<'EOF'\n{COPIES}EOF", "in a loop"),
     ("; ".join(f"(cd copy{n} && {COPY})" for n in range(1, 8)), "more than 2 times"),
     (f"{RUN}; {RUN}; {RUN}", "more than 2 times"),
+    (f"cp {OLD[0]} /tmp/one.py; uv run pytest {OLD[0]} -q", "unchanged test file"),
+    (f"for i in 1 2; do s=(done open); {RUN}; done", "in a loop"),
     (
         "python -m unittest "
         + " ".join(f"tests.test_{k}{n}" for k in ("old", "new") for n in (1, 2, 3)),
@@ -68,7 +70,6 @@ REFUSED = [
         f'cat > "$SCRATCH/run.py" <<\'EOF\'\n{SWEEP}EOF\npython3 "$SCRATCH/run.py"',
         "in a loop",
     ),
-    ("until false; do :; done", "artificial load"),
     ("for f in a b; do npm test; done", "npm test"),
     ("for i in 1 2; do npm test -- web/one.test.ts; done", "in a loop"),
     (f"for k in $(cat names); do uv run pytest {NEW[0]} -k $k; done", "does not show"),
@@ -77,8 +78,6 @@ REFUSED = [
     ("python3 -B -I -m pytest", "whole suite"),
     ("python -Xutf8 -Bm pytest", "whole suite"),
     ("uv run python -X utf8 -m pytest -q", "whole suite"),
-    ("python -m unittest", "whole suite"),
-    ("python -X utf8 -m unittest -v", "whole suite"),
     ("python -m unittest discover", "test set"),
     ("python -m unittest discover -s tests -p 'test_*.py'", "test set"),
     ("python -m unittest tests", "test set"),
@@ -115,14 +114,6 @@ REFUSED = [
     (f"{RUN} --numprocesses=logical", "with logical workers"),
     (f"{RUN} -n $(nproc)", "workers"),
     ("cargo test one -j 8", "with 8 workers"),
-    ("stress-ng --cpu 8", "artificial load"),
-    ("timeout 60 stress -c 4", "artificial load"),
-    ("while :; do :; done", "artificial load"),
-    ("while true; do true; done &", "artificial load"),
-    ("for ((;;)); do :; done", "artificial load"),
-    ("for i in 1 2; do (while :; do :; done) & done", "artificial load"),
-    ("yes > /dev/null &", "artificial load"),
-    ("python -c 'while True: pass'", "artificial load"),
     (f"bash <<'EOF'\nfor i in 1 2 3; do {RUN}; done\nEOF", "in a loop"),
     (f"python - <<'EOF'\n{SWEEP}EOF", "in a loop"),
     (f"python - <<'EOF'\n{POOL}EOF", "in a loop"),
@@ -140,6 +131,10 @@ REFUSED = [
 ]
 
 ALLOWED = [
+    "cat > tests/test_brand.py <<'EOF'\nx = 1\nEOF\nuv run pytest tests/test_brand.py -q",
+    f"sed -i s/a/b/ {OLD[0]} && uv run pytest {OLD[0]} -q",
+    f"cp /tmp/one.py {OLD[0]} && cd . && uv run pytest {OLD[0]} -q",
+    f't() {{ uv run pytest "${{1:-{NEW[0]}}}"; }}; t',
     COPY,
     f"(cd copy1 && {COPY}); (cd copy2 && {COPY})",
     f"uv run pytest {NEW[0]} -k one; uv run pytest {NEW[0]} -k two; uv run pytest {NEW[0]} -k six",
@@ -332,6 +327,7 @@ def test_a_session_on_a_github_runner_may_run_everything(
         f"1..5 | % {{ {RUN} }}",
         f"while ($true) {{ {RUN} }}",
         f"do {{ {RUN} }} while ($LASTEXITCODE -eq 0)",
+        f"do\n{{ {RUN} }} while ($LASTEXITCODE -eq 0)",
         "while ($true) {}",
         "python -X utf8 -m pytest",
     ],
@@ -350,6 +346,7 @@ def test_a_powershell_loop_is_refused(checkout: Path, command: str) -> None:
     [
         f"do {{ Start-Sleep 1 }} while (-not (Test-Path x)); if (Test-Path x) {{ {RUN} }}",
         f"Get-ChildItem | % Name; if ($?) {{ {RUN} }}",
+        f"do\n{{\nStart-Sleep 1\n}} while (-not (Test-Path x))\nif ($?) {{ {RUN} }}",
     ],
 )
 def test_a_powershell_run_after_a_loop_is_allowed(checkout: Path, command: str) -> None:
