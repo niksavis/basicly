@@ -1,0 +1,59 @@
+from __future__ import annotations
+
+import importlib
+import sys
+from pathlib import Path
+
+import pytest
+
+HOOKS = Path(__file__).resolve().parent.parent / ".basicly" / "core" / "hooks"
+sys.path.insert(0, str(HOOKS))
+simple_commands = importlib.import_module("guard_words").simple_commands
+
+
+@pytest.mark.parametrize(
+    ("command", "expected"),
+    [
+        ("a b; c | d && e & f", [["a", "b"], ["c"], ["d"], ["e"], ["f"]]),
+        ("a \\\n  b", [["a", "b"]]),
+        ("a 'b c' \"d e\" f\\ g", [["a", "b c", "d e", "f g"]]),
+        ("x=$(a b)", [["a", "b"]]),
+        ("a c/$(b)/d", [["b"], ["a", "c/$()/d"]]),
+        ("a `b` c", [["b"], ["a", "$()", "c"]]),
+        ("(a; b)", [["a"], ["b"]]),
+        ("if a; then b; fi", [["a"], ["b"], ["fi"]]),
+        ("f() { a; }", [["f"], ["a"]]),
+        ("case $x in y) a ;; esac", [["case", "$x", "in", "y"], ["a"], ["esac"]]),
+        ("a 2>/dev/null b >&2 c", [["a", "b", "c"]]),
+        ("a # don't\nb", [["a"], ["b"]]),
+        ("a <<'E F'\nx\nE F\nc", [["a"], ["c"]]),
+        ("cat <<'EOF'\na $(b)\nEOF\nc", [["cat"], ["c"]]),
+        ("cat <<EOF\na $(b)\nEOF\nc", [["cat"], ["b"], ["c"]]),
+        ("bash <<'EOF'\na\nEOF", [["bash"], ["a"]]),
+        ("cat <<<'a b'\nc", [["cat"], ["c"]]),
+        ("bash <<<'a b'", [["bash"], ["a", "b"]]),
+        ("v=1; a $v ${v} '$v' $w", [["a", "1", "1", "$v", "$w"]]),
+        ("v=1; v=2; a $v", [["a", "$v"]]),
+        ("timeout 5 bash -c 'a b'", None),
+        ("sudo -u me a b", [["sudo", "-u", "me", "a", "b"], ["a", "b"]]),
+        ("eval 'a b'", [["eval", "a b"], ["a", "b"]]),
+    ],
+)
+def test_a_command_is_read_as_the_shell_reads_it(
+    command: str, expected: list[list[str]] | None
+) -> None:
+    found = simple_commands(command)
+
+    if expected is None:
+        assert found[-1] == ["a", "b"]
+    else:
+        assert found == expected
+
+
+def test_powershell_reads_a_backtick_as_its_escape_and_a_backslash_as_text() -> None:
+    assert simple_commands("a `\n b C:\\x\\y", powershell=True) == [["a", "b", "C:\\x\\y"]]
+
+
+@pytest.mark.parametrize("command", ["", "'", '"', "$(", "`", "\\", "<<", "<<E", "${", "((", ")"])
+def test_a_command_that_is_cut_off_does_not_crash(command: str) -> None:
+    assert isinstance(simple_commands(command), list)

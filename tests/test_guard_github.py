@@ -64,10 +64,36 @@ def test_each_agent_decides_each_case_the_same_way(case: dict) -> None:
     assert {bool(text) for text in found.values()} == {case["expect"] == "block"}
 
 
-def test_a_powershell_call_is_refused_too() -> None:
-    payload = {**_bash("gh api -X DELETE repos/OWNER/NAME"), "tool_name": "PowerShell"}
+@pytest.mark.parametrize(
+    "command",
+    [
+        "gh api -X DELETE repos/OWNER/NAME",
+        "gh api `\n  -X DELETE `\n  repos/OWNER/NAME",
+        "$r = gh api -X DELETE repos/OWNER/NAME",
+        "$r=gh api -X DELETE repos/OWNER/NAME",
+        '$m = "DELETE"; gh api -X $m repos/OWNER/NAME',
+        'foreach ($i in 1,2) { gh api -X DELETE "repos/OWNER/NAME/releases/$i" }',
+        "if ($ok) { gh api -X DELETE repos/OWNER/NAME }",
+        "& gh.exe api -X DELETE repos/OWNER/NAME",
+        '1,2 | ForEach-Object { gh api -X DELETE "repos/OWNER/NAME/releases/$_" }',
+    ],
+)
+def test_powershell_calls_are_refused_in_claude_and_copilot(command: str) -> None:
+    payload = {**_bash(command), "tool_name": "PowerShell"}
+    copilot = guard.copilot_pre({
+        "toolName": "powershell",
+        "toolArgs": json.dumps({"command": command}),
+        "cwd": ".",
+    })
 
     outcome = guard.evaluate(guard.PRE_CHECKS, payload)
 
     assert outcome.code == 2
     assert "github-delete-guard" in outcome.err
+    assert guard.guard_copilot.denied(copilot)
+
+
+def test_a_command_that_is_nested_too_deep_is_refused() -> None:
+    found = _refusals(_bash("(" * 5000 + "gh api -X DELETE repos/OWNER/NAME"))
+
+    assert all("nested too deep" in text for text in found.values())

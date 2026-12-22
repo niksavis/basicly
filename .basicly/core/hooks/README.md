@@ -103,6 +103,7 @@ The checks that `hooks.yaml` marks `dispatch: guard` run only in `guard.py`.
 Claude Code calls it on PreToolUse for Bash, Edit, Write, MultiEdit, NotebookEdit, Read and Grep, and `lefthook-runtime.py` skips those checks.
 Codex calls `guard.py codex pre` on PreToolUse for `Bash` and `apply_patch`, and `guard.py codex start` at session start; `python3 guard.py --fixtures codex` replays the fixtures in the Codex shape.
 Copilot reads one generated file, `.github/hooks/basicly.json`. Its preToolUse calls `guard.py copilot pre`, which turns the Copilot payload into the shape the checks read and denies with one `permissionDecision` object; PowerShell calls run only the credential, local-test and GitHub delete checks. Its postToolUse and sessionStart still call `lefthook-runtime.py`. `python3 guard.py --fixtures copilot` replays the fixtures as Copilot payloads.
+`github-delete-guard` reads `gh api` calls in the command text, with quotes, variables, substitutions, loops, wrappers and heredocs as the shell reads them. It refuses a delete of a repository, a release, a release asset, a tag or a branch, and a delete whose target the command does not show. It does not read a script file, `curl`, a GraphQL call or text that a pipe gives to a shell.
 `windows-program-guard` reads the command text, `bash -c`, a heredoc and a shell script file that the same call runs. Native Windows is not affected, because PowerShell is the normal shell there. To refuse every start of the three programs, set this in `basicly.toml`:
 
 ```toml

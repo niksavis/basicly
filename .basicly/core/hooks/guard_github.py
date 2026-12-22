@@ -1,10 +1,9 @@
 from __future__ import annotations
 
 import re
-import shlex
-from pathlib import Path
 
-from guard_shell import Outcome, flat, refuse, split_pipeline_segments, strip_heredocs
+from guard_shell import Outcome, flat, refuse
+from guard_words import name_of, simple_commands
 
 VALUE_LONG = frozenset({
     "--method",
@@ -19,42 +18,25 @@ VALUE_LONG = frozenset({
     "--cache",
 })
 VALUE_SHORT = frozenset("XHfFqtp")
-BEFORE_A_COMMAND = frozenset({
-    *("do", "then", "else", "elif", "if", "while", "until", "!", "{", "(", "time", "sudo"),
-})
-ASSIGNMENT = re.compile(r"^[A-Za-z_]\w*=")
 ADDRESS = re.compile(r"^https?://[^/]+/(?:api/v3/)?", re.IGNORECASE)
-DELETE_FLAG = re.compile(r"(?:-[A-Za-z]*X[=\s]*|--method[=\s]+)delete\b", re.IGNORECASE)
+ONE_PART_ENDPOINTS = frozenset({
+    "automated-security-fixes",
+    "immutable-releases",
+    "interaction-limits",
+    "pages",
+    "private-vulnerability-reporting",
+    "subscription",
+    "vulnerability-alerts",
+})
+REPOSITORY = "a delete of a repository"
 HIDDEN = "a delete of a target that the command does not show"
+TOO_DEEP = "a delete in a command that is nested too deep to read"
 ADVICE = (
-    "through gh api this cannot be undone and stays with the owner, as with gh repo delete and "
-    "gh release delete. Read the target with gh api and no method, then ask the owner. The owner "
-    "runs the command outside an agent session, in a terminal or with ! <command>."
+    "a delete through gh api takes shared work away and stays with the owner, as with gh repo "
+    "delete and gh release delete. Read the target with gh api and no method, then ask the "
+    "owner. The owner runs the command outside an agent session, in a terminal or with "
+    "! <command>."
 )
-
-
-def words_of(segment: str) -> tuple[list[str], bool]:
-    try:
-        return shlex.split(segment, posix=True), False
-    except ValueError:
-        return segment.replace('"', " ").replace("'", " ").split(), True
-
-
-def api_calls(words: list[str]) -> list[list[str]]:
-    found = []
-    ready = True
-    for index, word in enumerate(words):
-        name = word.lstrip("(")
-        if (
-            ready
-            and Path(name).name in {"gh", "gh.exe"}
-            and words[index + 1 : index + 2] == ["api"]
-        ):
-            found.append(words[index + 2 :])
-        ready = word.endswith("&") or (
-            ready and (not name or name in BEFORE_A_COMMAND or bool(ASSIGNMENT.match(word)))
-        )
-    return found
 
 
 def short_flag(word: str) -> tuple[str, str | None]:
@@ -88,40 +70,49 @@ def method_and_target(arguments: list[str]) -> tuple[str, str]:
     return method.lower(), target
 
 
-def deleted(target: str) -> str:
-    path = ADDRESS.sub("", target).partition("?")[0].strip("/")
-    parts = path.split("/")
-    if parts[0].lower() == "repositories":
-        parts[1:2] = ["", *parts[1:2]]
-    elif parts[0].lower() != "repos":
-        return HIDDEN if not path or parts[0][:1] in {"$", "{", "`"} else ""
-    rest = parts[1:]
-    after = rest[1:] if len(rest) > 1 and "$" in rest[0] and "$" not in rest[1] else rest[2:]
-    lowered = [part.lower() for part in after]
-    if lowered[:1] == ["releases"]:
-        return "a delete of a release"
-    if lowered[:1] == ["git"]:
-        kind = lowered[2] if len(lowered) > 2 else ""
+def endpoint_deleted(tail: list[str]) -> str:
+    if tail[:1] == ["releases"] and "reactions" not in tail:
+        return "a delete of a release asset" if "assets" in tail else "a delete of a release"
+    if tail[:1] == ["git"]:
+        kind = tail[2] if len(tail) > 2 else ""
         return {"tags": "a delete of a tag", "heads": "a delete of a branch"}.get(
             kind, "a delete of a tag or a branch"
         )
-    if len(rest) <= 2 and not (lowered and "$" not in lowered[0] and "$" in rest[0]):
-        return "a delete of a repository"
-    if lowered and lowered[0][:1] in {"$", "{"}:
-        return HIDDEN
-    return "" if lowered else "a delete of a repository"
+    return HIDDEN if tail and "$" in tail[0] and len(tail) < 3 else ""
 
 
-def refused_delete(command: str) -> str:
-    text = strip_heredocs(command)
-    for segment in split_pipeline_segments(text):
-        words, cut = words_of(segment)
-        for arguments in api_calls(words):
-            method, target = method_and_target(arguments)
-            if cut and (method == "delete" or DELETE_FLAG.search(text)):
-                return HIDDEN
-            if method == "delete" and (what := deleted(target)):
-                return what
+def possible_tails(root: str, rest: list[str]) -> list[list[str]]:
+    if "$" in root:
+        return [rest, rest[1:], rest[2:]]
+    if root == "repositories":
+        return [rest[1:]]
+    if "$" in rest[0] and "$" not in rest[1]:
+        return [rest[1:], rest[2:]]
+    return [rest[2:]]
+
+
+def deleted(target: str) -> str:
+    path = ADDRESS.sub("", target).partition("?")[0].lower()
+    root, *rest = [part for part in path.split("/") if part] or ["$"]
+    if "$" in root and rest[:1] in (["repos"], ["repositories"]):
+        root, *rest = rest
+    if "$" not in root and root not in {"repos", "repositories"}:
+        return ""
+    names = {"repos": 2, "repositories": 1}.get(root, 1)
+    in_one = "$" in (root if names == 1 else "".join(rest[:1]))
+    if len(rest) <= names and not (in_one and rest and rest[-1] in ONE_PART_ENDPOINTS):
+        return HIDDEN if "$" in root else REPOSITORY
+    found = [endpoint_deleted(tail) for tail in possible_tails(root, rest)]
+    return next((what for what in found if what not in {"", HIDDEN}), found[0])
+
+
+def refused_delete(command: str, powershell: bool = False) -> str:
+    for words in simple_commands(command, powershell):
+        if name_of(words[0]) != "gh" or words[1:2] != ["api"]:
+            continue
+        method, target = method_and_target(words[2:])
+        if (method == "delete" or "$" in method) and (what := deleted(target)):
+            return what
     return ""
 
 
@@ -139,7 +130,10 @@ def could_delete(payload: dict) -> bool:
 
 
 def delete_guard(payload: dict) -> Outcome | None:
-    what = refused_delete(command_of(payload))
+    try:
+        what = refused_delete(command_of(payload), payload.get("tool_name") == "PowerShell")
+    except RecursionError:
+        what = TOO_DEEP
     return refuse(f"github-delete-guard: refusing {what}: {ADVICE}") if what else None
 
 

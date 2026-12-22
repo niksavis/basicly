@@ -176,6 +176,534 @@
     "expect": "block"
   },
   {
+    "name": "reviewed: cont after api",
+    "payload": {
+      "tool_name": "Bash",
+      "tool_input": {
+        "command": "gh api \\\n  -X DELETE \\\n  repos/OWNER/NAME"
+      },
+      "cwd": "."
+    },
+    "expect": "block"
+  },
+  {
+    "name": "reviewed: cont after method",
+    "payload": {
+      "tool_name": "Bash",
+      "tool_input": {
+        "command": "gh api -X DELETE \\\n  repos/OWNER/NAME/releases/1"
+      },
+      "cwd": "."
+    },
+    "expect": "block"
+  },
+  {
+    "name": "reviewed: cont after target",
+    "payload": {
+      "tool_name": "Bash",
+      "tool_input": {
+        "command": "gh api repos/OWNER/NAME/releases/1 \\\n  -X DELETE"
+      },
+      "cwd": "."
+    },
+    "expect": "block"
+  },
+  {
+    "name": "reviewed: cont header first",
+    "payload": {
+      "tool_name": "Bash",
+      "tool_input": {
+        "command": "gh api \\\n  --method DELETE \\\n  -H 'Accept: application/vnd.github+json' \\\n  /repos/OWNER/NAME/git/refs/heads/lane"
+      },
+      "cwd": "."
+    },
+    "expect": "block"
+  },
+  {
+    "name": "reviewed: subshell method last",
+    "payload": {
+      "tool_name": "Bash",
+      "tool_input": {
+        "command": "(gh api repos/OWNER/NAME -X DELETE)"
+      },
+      "cwd": "."
+    },
+    "expect": "block"
+  },
+  {
+    "name": "reviewed: subst method last",
+    "payload": {
+      "tool_name": "Bash",
+      "tool_input": {
+        "command": "out=$(gh api repos/OWNER/NAME/git/refs/heads/x -X DELETE)"
+      },
+      "cwd": "."
+    },
+    "expect": "block"
+  },
+  {
+    "name": "reviewed: subst method last quoted",
+    "payload": {
+      "tool_name": "Bash",
+      "tool_input": {
+        "command": "out=\"$(gh api repos/OWNER/NAME/git/refs/heads/x -X DELETE)\""
+      },
+      "cwd": "."
+    },
+    "expect": "block"
+  },
+  {
+    "name": "reviewed: background no space",
+    "payload": {
+      "tool_name": "Bash",
+      "tool_input": {
+        "command": "gh api repos/OWNER/NAME -X DELETE&"
+      },
+      "cwd": "."
+    },
+    "expect": "block"
+  },
+  {
+    "name": "reviewed: subst method first",
+    "payload": {
+      "tool_name": "Bash",
+      "tool_input": {
+        "command": "out=$(gh api -X DELETE repos/OWNER/NAME/git/refs/heads/x)"
+      },
+      "cwd": "."
+    },
+    "expect": "block"
+  },
+  {
+    "name": "reviewed: unquoted subst target, method last",
+    "payload": {
+      "tool_name": "Bash",
+      "tool_input": {
+        "command": "gh api repos/$(cat name)/releases/1 -X DELETE"
+      },
+      "cwd": "."
+    },
+    "expect": "block"
+  },
+  {
+    "name": "reviewed: unquoted subst target, method first",
+    "payload": {
+      "tool_name": "Bash",
+      "tool_input": {
+        "command": "gh api -X DELETE repos/$(cat name)/releases/1"
+      },
+      "cwd": "."
+    },
+    "expect": "block"
+  },
+  {
+    "name": "reviewed: owner var, literal name",
+    "payload": {
+      "tool_name": "Bash",
+      "tool_input": {
+        "command": "gh api -X DELETE repos/$OWNER/NAME"
+      },
+      "cwd": "."
+    },
+    "expect": "block"
+  },
+  {
+    "name": "reviewed: owner var, literal name, release",
+    "payload": {
+      "tool_name": "Bash",
+      "tool_input": {
+        "command": "gh api -X DELETE \"repos/$OWNER/NAME/releases/1\""
+      },
+      "cwd": "."
+    },
+    "expect": "block"
+  },
+  {
+    "name": "reviewed: owner var, literal name, branch",
+    "payload": {
+      "tool_name": "Bash",
+      "tool_input": {
+        "command": "gh api -X DELETE \"repos/${OWNER}/NAME/git/refs/heads/x\""
+      },
+      "cwd": "."
+    },
+    "expect": "block"
+  },
+  {
+    "name": "reviewed: owner+repo var branch",
+    "payload": {
+      "tool_name": "Bash",
+      "tool_input": {
+        "command": "gh api -X DELETE \"repos/$OWNER/$REPO/git/refs/heads/x\""
+      },
+      "cwd": "."
+    },
+    "expect": "block"
+  },
+  {
+    "name": "reviewed: owner lit repo var",
+    "payload": {
+      "tool_name": "Bash",
+      "tool_input": {
+        "command": "gh api -X DELETE \"repos/OWNER/$REPO\""
+      },
+      "cwd": "."
+    },
+    "expect": "block"
+  },
+  {
+    "name": "reviewed: do timeout",
+    "payload": {
+      "tool_name": "Bash",
+      "tool_input": {
+        "command": "for i in 1 2; do timeout 20 gh api -X DELETE repos/OWNER/NAME/releases/$i; done"
+      },
+      "cwd": "."
+    },
+    "expect": "block"
+  },
+  {
+    "name": "reviewed: then env",
+    "payload": {
+      "tool_name": "Bash",
+      "tool_input": {
+        "command": "if true; then env GH_TOKEN=x gh api -X DELETE repos/OWNER/NAME; fi"
+      },
+      "cwd": "."
+    },
+    "expect": "block"
+  },
+  {
+    "name": "reviewed: if timeout",
+    "payload": {
+      "tool_name": "Bash",
+      "tool_input": {
+        "command": "if timeout 20 gh api -X DELETE repos/OWNER/NAME; then echo ok; fi"
+      },
+      "cwd": "."
+    },
+    "expect": "block"
+  },
+  {
+    "name": "reviewed: while read",
+    "payload": {
+      "tool_name": "Bash",
+      "tool_input": {
+        "command": "git branch -r | while read -r b; do gh api -X DELETE \"repos/OWNER/NAME/git/refs/heads/$b\"; done"
+      },
+      "cwd": "."
+    },
+    "expect": "block"
+  },
+  {
+    "name": "reviewed: function one line",
+    "payload": {
+      "tool_name": "Bash",
+      "tool_input": {
+        "command": "del() { gh api -X DELETE \"repos/OWNER/NAME/git/refs/heads/$1\"; }; del x"
+      },
+      "cwd": "."
+    },
+    "expect": "block"
+  },
+  {
+    "name": "reviewed: case arm",
+    "payload": {
+      "tool_name": "Bash",
+      "tool_input": {
+        "command": "case $a in y) gh api -X DELETE repos/OWNER/NAME ;; esac"
+      },
+      "cwd": "."
+    },
+    "expect": "block"
+  },
+  {
+    "name": "reviewed: comment apostrophe",
+    "payload": {
+      "tool_name": "Bash",
+      "tool_input": {
+        "command": "# don't keep it\ngh api -X DELETE repos/OWNER/NAME"
+      },
+      "cwd": "."
+    },
+    "expect": "block"
+  },
+  {
+    "name": "reviewed: method var",
+    "payload": {
+      "tool_name": "Bash",
+      "tool_input": {
+        "command": "M=DELETE; gh api -X \"$M\" repos/OWNER/NAME"
+      },
+      "cwd": "."
+    },
+    "expect": "block"
+  },
+  {
+    "name": "reviewed: eval",
+    "payload": {
+      "tool_name": "Bash",
+      "tool_input": {
+        "command": "eval \"gh api -X DELETE repos/OWNER/NAME\""
+      },
+      "cwd": "."
+    },
+    "expect": "block"
+  },
+  {
+    "name": "reviewed: bash heredoc",
+    "payload": {
+      "tool_name": "Bash",
+      "tool_input": {
+        "command": "bash <<'EOF'\ngh api -X DELETE repos/OWNER/NAME\nEOF"
+      },
+      "cwd": "."
+    },
+    "expect": "block"
+  },
+  {
+    "name": "reviewed: here-string then",
+    "payload": {
+      "tool_name": "Bash",
+      "tool_input": {
+        "command": "jq . <<<\"abc\"\ngh api -X DELETE repos/OWNER/NAME"
+      },
+      "cwd": "."
+    },
+    "expect": "block"
+  },
+  {
+    "name": "reviewed: xargs %",
+    "payload": {
+      "tool_name": "Bash",
+      "tool_input": {
+        "command": "cat urls | xargs -I% gh api -X DELETE %"
+      },
+      "cwd": "."
+    },
+    "expect": "block"
+  },
+  {
+    "name": "reviewed: xargs {}",
+    "payload": {
+      "tool_name": "Bash",
+      "tool_input": {
+        "command": "cat urls | xargs -I{} gh api -X DELETE {}"
+      },
+      "cwd": "."
+    },
+    "expect": "block"
+  },
+  {
+    "name": "reviewed: xargs bare",
+    "payload": {
+      "tool_name": "Bash",
+      "tool_input": {
+        "command": "cat urls | xargs -n1 gh api -X DELETE"
+      },
+      "cwd": "."
+    },
+    "expect": "block"
+  },
+  {
+    "name": "reviewed: xargs sh -c",
+    "payload": {
+      "tool_name": "Bash",
+      "tool_input": {
+        "command": "cat l | xargs -I{} sh -c 'gh api -X DELETE repos/OWNER/NAME/releases/{}'"
+      },
+      "cwd": "."
+    },
+    "expect": "block"
+  },
+  {
+    "name": "reviewed: redirect before target",
+    "payload": {
+      "tool_name": "Bash",
+      "tool_input": {
+        "command": "gh api -X DELETE 2>/dev/null repos/OWNER/NAME"
+      },
+      "cwd": "."
+    },
+    "expect": "block"
+  },
+  {
+    "name": "reviewed: sudo -u",
+    "payload": {
+      "tool_name": "Bash",
+      "tool_input": {
+        "command": "sudo -u me gh api -X DELETE repos/OWNER/NAME"
+      },
+      "cwd": "."
+    },
+    "expect": "block"
+  },
+  {
+    "name": "reviewed: ghe url",
+    "payload": {
+      "tool_name": "Bash",
+      "tool_input": {
+        "command": "gh api -X DELETE https://ghe.example.com/api/v3/repos/OWNER/NAME"
+      },
+      "cwd": "."
+    },
+    "expect": "block"
+  },
+  {
+    "name": "reviewed: hostname",
+    "payload": {
+      "tool_name": "Bash",
+      "tool_input": {
+        "command": "gh api --hostname ghe.example.com -X DELETE repos/OWNER/NAME"
+      },
+      "cwd": "."
+    },
+    "expect": "block"
+  },
+  {
+    "name": "reviewed: method twice",
+    "payload": {
+      "tool_name": "Bash",
+      "tool_input": {
+        "command": "gh api -X GET -X DELETE repos/OWNER/NAME"
+      },
+      "cwd": "."
+    },
+    "expect": "block"
+  },
+  {
+    "name": "reviewed: slash, colon",
+    "payload": {
+      "tool_name": "Bash",
+      "tool_input": {
+        "command": "gh api --method=delete '/repos/:owner/:repo'"
+      },
+      "cwd": "."
+    },
+    "expect": "block"
+  },
+  {
+    "name": "reviewed: flags",
+    "payload": {
+      "tool_name": "Bash",
+      "tool_input": {
+        "command": "gh api --silent -i -q .x -H 'A: b' -X 'DELETE' repos/OWNER/NAME --paginate"
+      },
+      "cwd": "."
+    },
+    "expect": "block"
+  },
+  {
+    "name": "reviewed: cond",
+    "payload": {
+      "tool_name": "Bash",
+      "tool_input": {
+        "command": "[ -n x ] && ! gh api -X DELETE repos/OWNER/NAME || true"
+      },
+      "cwd": "."
+    },
+    "expect": "block"
+  },
+  {
+    "name": "reviewed: query",
+    "payload": {
+      "tool_name": "Bash",
+      "tool_input": {
+        "command": "gh api -X DELETE 'repos/OWNER/NAME?x=1'"
+      },
+      "cwd": "."
+    },
+    "expect": "block"
+  },
+  {
+    "name": "reviewed: id",
+    "payload": {
+      "tool_name": "Bash",
+      "tool_input": {
+        "command": "gh api -X DELETE repositories/123/releases/1"
+      },
+      "cwd": "."
+    },
+    "expect": "block"
+  },
+  {
+    "name": "reviewed: ls & ",
+    "payload": {
+      "tool_name": "Bash",
+      "tool_input": {
+        "command": "sleep 1 & gh api -X DELETE repos/OWNER/NAME"
+      },
+      "cwd": "."
+    },
+    "expect": "block"
+  },
+  {
+    "name": "reviewed: nohup abs",
+    "payload": {
+      "tool_name": "Bash",
+      "tool_input": {
+        "command": "nohup /usr/bin/gh api -X DELETE repos/OWNER/NAME >/dev/null 2>&1 &"
+      },
+      "cwd": "."
+    },
+    "expect": "block"
+  },
+  {
+    "name": "release asset",
+    "payload": {
+      "tool_name": "Bash",
+      "tool_input": {
+        "command": "gh api -X DELETE repos/OWNER/NAME/releases/assets/5"
+      },
+      "cwd": "."
+    },
+    "expect": "block"
+  },
+  {
+    "name": "shift operator before the call",
+    "payload": {
+      "tool_name": "Bash",
+      "tool_input": {
+        "command": "echo $((1<<2))\ngh api -X DELETE repos/OWNER/NAME"
+      },
+      "cwd": "."
+    },
+    "expect": "block"
+  },
+  {
+    "name": "target in a variable of the same command",
+    "payload": {
+      "tool_name": "Bash",
+      "tool_input": {
+        "command": "T=repos/OWNER/NAME/releases/1; gh api -X DELETE \"$T\""
+      },
+      "cwd": "."
+    },
+    "expect": "block"
+  },
+  {
+    "name": "flags in a variable of the same command",
+    "payload": {
+      "tool_name": "Bash",
+      "tool_input": {
+        "command": "A=\"-X DELETE\"; gh api $A repos/OWNER/NAME"
+      },
+      "cwd": "."
+    },
+    "expect": "block"
+  },
+  {
+    "name": "variable with two values",
+    "payload": {
+      "tool_name": "Bash",
+      "tool_input": {
+        "command": "if a; then T=repos/OWNER/NAME; else T=user/starred/O/N; fi; gh api -X DELETE $T"
+      },
+      "cwd": "."
+    },
+    "expect": "block"
+  },
+  {
     "name": "read of a repository",
     "payload": {
       "tool_name": "Bash",
@@ -280,6 +808,347 @@
       "tool_name": "Bash",
       "tool_input": {
         "command": "rg -n 'gh api -X DELETE' docs"
+      },
+      "cwd": "."
+    },
+    "expect": "allow"
+  },
+  {
+    "name": "reviewed: label",
+    "payload": {
+      "tool_name": "Bash",
+      "tool_input": {
+        "command": "gh api -X DELETE repos/OWNER/NAME/issues/1/labels/bug"
+      },
+      "cwd": "."
+    },
+    "expect": "allow"
+  },
+  {
+    "name": "reviewed: comment",
+    "payload": {
+      "tool_name": "Bash",
+      "tool_input": {
+        "command": "gh api -X DELETE repos/OWNER/NAME/issues/comments/5"
+      },
+      "cwd": "."
+    },
+    "expect": "allow"
+  },
+  {
+    "name": "reviewed: reaction",
+    "payload": {
+      "tool_name": "Bash",
+      "tool_input": {
+        "command": "gh api -X DELETE repos/OWNER/NAME/issues/1/reactions/5"
+      },
+      "cwd": "."
+    },
+    "expect": "allow"
+  },
+  {
+    "name": "reviewed: release reaction",
+    "payload": {
+      "tool_name": "Bash",
+      "tool_input": {
+        "command": "gh api -X DELETE repos/OWNER/NAME/releases/1/reactions/5"
+      },
+      "cwd": "."
+    },
+    "expect": "allow"
+  },
+  {
+    "name": "reviewed: run",
+    "payload": {
+      "tool_name": "Bash",
+      "tool_input": {
+        "command": "gh api -X DELETE repos/OWNER/NAME/actions/runs/5"
+      },
+      "cwd": "."
+    },
+    "expect": "allow"
+  },
+  {
+    "name": "reviewed: cache",
+    "payload": {
+      "tool_name": "Bash",
+      "tool_input": {
+        "command": "gh api -X DELETE 'repos/OWNER/NAME/actions/caches?key=x'"
+      },
+      "cwd": "."
+    },
+    "expect": "allow"
+  },
+  {
+    "name": "reviewed: cont label",
+    "payload": {
+      "tool_name": "Bash",
+      "tool_input": {
+        "command": "gh api \\\n -X DELETE \\\n repos/OWNER/NAME/issues/1/labels/bug"
+      },
+      "cwd": "."
+    },
+    "expect": "allow"
+  },
+  {
+    "name": "reviewed: subst repo, label, quoted",
+    "payload": {
+      "tool_name": "Bash",
+      "tool_input": {
+        "command": "gh api -X DELETE \"repos/$(gh repo view --json nameWithOwner -q .nameWithOwner)/issues/1/labels/bug\""
+      },
+      "cwd": "."
+    },
+    "expect": "allow"
+  },
+  {
+    "name": "reviewed: subst repo, label, unquoted",
+    "payload": {
+      "tool_name": "Bash",
+      "tool_input": {
+        "command": "gh api -X DELETE repos/$(cat name)/issues/1/labels/bug"
+      },
+      "cwd": "."
+    },
+    "expect": "allow"
+  },
+  {
+    "name": "reviewed: literal repo, subst at end",
+    "payload": {
+      "tool_name": "Bash",
+      "tool_input": {
+        "command": "gh api -X DELETE \"repos/OWNER/NAME/actions/runs/$(cat id)\""
+      },
+      "cwd": "."
+    },
+    "expect": "allow"
+  },
+  {
+    "name": "reviewed: read with subst then label delete",
+    "payload": {
+      "tool_name": "Bash",
+      "tool_input": {
+        "command": "gh api \"repos/$(cat name)/issues\" && gh api -X DELETE repos/OWNER/NAME/issues/1/labels/bug"
+      },
+      "cwd": "."
+    },
+    "expect": "allow"
+  },
+  {
+    "name": "reviewed: comment naming it, subst",
+    "payload": {
+      "tool_name": "Bash",
+      "tool_input": {
+        "command": "gh api \"repos/$(cat name)/issues/1/comments\" -f body='do not use -X DELETE'"
+      },
+      "cwd": "."
+    },
+    "expect": "allow"
+  },
+  {
+    "name": "reviewed: base var",
+    "payload": {
+      "tool_name": "Bash",
+      "tool_input": {
+        "command": "gh api -X DELETE \"$BASE/issues/comments/5\""
+      },
+      "cwd": "."
+    },
+    "expect": "allow"
+  },
+  {
+    "name": "reviewed: owner var label",
+    "payload": {
+      "tool_name": "Bash",
+      "tool_input": {
+        "command": "gh api -X DELETE repos/$OWNER/NAME/issues/1/labels/bug"
+      },
+      "cwd": "."
+    },
+    "expect": "allow"
+  },
+  {
+    "name": "reviewed: two vars label",
+    "payload": {
+      "tool_name": "Bash",
+      "tool_input": {
+        "command": "gh api -X DELETE \"repos/$OWNER/$REPO/issues/1/labels/bug\""
+      },
+      "cwd": "."
+    },
+    "expect": "allow"
+  },
+  {
+    "name": "reviewed: loop runs",
+    "payload": {
+      "tool_name": "Bash",
+      "tool_input": {
+        "command": "for id in 1 2; do gh api -X DELETE \"repos/OWNER/NAME/actions/runs/$id\"; done"
+      },
+      "cwd": "."
+    },
+    "expect": "allow"
+  },
+  {
+    "name": "reviewed: echo",
+    "payload": {
+      "tool_name": "Bash",
+      "tool_input": {
+        "command": "echo \"gh api -X DELETE repos/OWNER/NAME\""
+      },
+      "cwd": "."
+    },
+    "expect": "allow"
+  },
+  {
+    "name": "reviewed: rg",
+    "payload": {
+      "tool_name": "Bash",
+      "tool_input": {
+        "command": "rg -n 'x|gh api -X DELETE repos/O/N' docs"
+      },
+      "cwd": "."
+    },
+    "expect": "allow"
+  },
+  {
+    "name": "reviewed: commit",
+    "payload": {
+      "tool_name": "Bash",
+      "tool_input": {
+        "command": "git commit -m 'fix: refuse gh api -X DELETE repos/O/N; done'"
+      },
+      "cwd": "."
+    },
+    "expect": "allow"
+  },
+  {
+    "name": "reviewed: commit multi",
+    "payload": {
+      "tool_name": "Bash",
+      "tool_input": {
+        "command": "git commit -m \"fix: it\n\ngh api -X DELETE repos/O/N is refused\""
+      },
+      "cwd": "."
+    },
+    "expect": "allow"
+  },
+  {
+    "name": "reviewed: commit heredoc",
+    "payload": {
+      "tool_name": "Bash",
+      "tool_input": {
+        "command": "git commit -F - <<'EOF'\nfix\n\ngh api -X DELETE repos/O/N\nEOF"
+      },
+      "cwd": "."
+    },
+    "expect": "allow"
+  },
+  {
+    "name": "reviewed: pr body heredoc",
+    "payload": {
+      "tool_name": "Bash",
+      "tool_input": {
+        "command": "gh pr create --body \"$(cat <<'EOF'\ngh api -X DELETE repos/O/N\nEOF\n)\""
+      },
+      "cwd": "."
+    },
+    "expect": "allow"
+  },
+  {
+    "name": "reviewed: jq",
+    "payload": {
+      "tool_name": "Bash",
+      "tool_input": {
+        "command": "gh api repos/O/N/events --jq '.[] | select(.type==\"DELETE\")'"
+      },
+      "cwd": "."
+    },
+    "expect": "allow"
+  },
+  {
+    "name": "reviewed: -f method",
+    "payload": {
+      "tool_name": "Bash",
+      "tool_input": {
+        "command": "gh api repos/O/N/issues -f title='gh api -X DELETE repos/O/N'"
+      },
+      "cwd": "."
+    },
+    "expect": "allow"
+  },
+  {
+    "name": "reviewed: comment line",
+    "payload": {
+      "tool_name": "Bash",
+      "tool_input": {
+        "command": "# gh api -X DELETE repos/O/N\nls"
+      },
+      "cwd": "."
+    },
+    "expect": "allow"
+  },
+  {
+    "name": "reviewed: starred",
+    "payload": {
+      "tool_name": "Bash",
+      "tool_input": {
+        "command": "gh api -X DELETE user/starred/O/N"
+      },
+      "cwd": "."
+    },
+    "expect": "allow"
+  },
+  {
+    "name": "reviewed: DELETE then GET",
+    "payload": {
+      "tool_name": "Bash",
+      "tool_input": {
+        "command": "gh api -X DELETE -X GET repos/O/N"
+      },
+      "cwd": "."
+    },
+    "expect": "allow"
+  },
+  {
+    "name": "reviewed: GET release + DELETE label",
+    "payload": {
+      "tool_name": "Bash",
+      "tool_input": {
+        "command": "gh api repos/O/N/releases; gh api -X DELETE repos/O/N/labels/x"
+      },
+      "cwd": "."
+    },
+    "expect": "allow"
+  },
+  {
+    "name": "reviewed: heredoc hyphen tag",
+    "payload": {
+      "tool_name": "Bash",
+      "tool_input": {
+        "command": "cat > n.md <<'END-MSG'\ngh api -X DELETE repos/O/N\nEND-MSG"
+      },
+      "cwd": "."
+    },
+    "expect": "allow"
+  },
+  {
+    "name": "label in a variable, repository in one variable",
+    "payload": {
+      "tool_name": "Bash",
+      "tool_input": {
+        "command": "gh api -X DELETE \"repos/$R/labels/$L\""
+      },
+      "cwd": "."
+    },
+    "expect": "allow"
+  },
+  {
+    "name": "visible harmless target in a variable",
+    "payload": {
+      "tool_name": "Bash",
+      "tool_input": {
+        "command": "T=repos/OWNER/NAME/labels/x; gh api -X DELETE \"$T\""
       },
       "cwd": "."
     },
