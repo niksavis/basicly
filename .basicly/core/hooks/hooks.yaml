@@ -274,7 +274,7 @@ hooks:
     manager: copilot
     dispatch: guard
   - id: local-test-guard
-    description: "Refuse a local test set, a repeated run and artificial load: a whole suite of pytest, unittest, cargo, go, node, vitest or npm, a test file that is not changed, planned or of a changed module, a test in a loop, a repeat flag, more than 4 workers, stress, a loop that does nothing, basicly verify --mode full and basicly consumer-proof (basicly-1513mc2, basicly-4gtwwsw.38909, basicly-wqju0f6)."
+    description: "Refuse a local test set, a repeated run and artificial load: a whole suite of pytest, unittest, cargo, go, node, vitest or npm, a test file of pytest that is not changed, planned or of a changed module, more than 5 test files of another runner when one is not changed, a test in a loop, a third run of the same tests, a repeat flag, more than 4 workers, stress, a loop that does nothing, basicly verify --mode full and basicly consumer-proof (basicly-1513mc2, basicly-4gtwwsw.38909, basicly-wqju0f6)."
     script: guard.py
     stage: pretooluse
     manager: claude

@@ -42,7 +42,6 @@ class Run:
     repeats: str = ""
     judged: bool = False
     dotted: bool = False
-    pattern: str = ""
     names: list[str] = field(default_factory=list)
 
 
@@ -120,7 +119,7 @@ def unittest_run(arguments: list[str]) -> Run:
         )
     start = named.get("start", ".").removeprefix("./").rstrip("/")
     path = pattern if start in {"", "."} else f"{start}/{pattern}"
-    return Run("unittest", [path], judged=True, pattern=pattern)
+    return Run("unittest", [path], judged=True)
 
 
 def cargo_run(arguments: list[str]) -> Run | None:

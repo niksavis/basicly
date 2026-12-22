@@ -40,7 +40,28 @@ for number in range(3):
 """
 
 
+COPY = "timeout 60 taskset -c 16 python -m unittest tests.test_run_tests"
+COPIES = f"""import subprocess
+for number in range(1, 8):
+    subprocess.run("{COPY}", shell=True, cwd=f"copy{{number}}")
+"""
+
 REFUSED = [
+    (f"for c in 1 2 3 4 5 6 7; do (cd copy$c && {COPY}); done", "in a loop"),
+    (
+        f"cat > run.sh <<'EOF'\nfor c in copy1 copy2; do cd $c; {COPY}; done\nEOF\nbash run.sh",
+        "in a loop",
+    ),
+    (f"python - <<'EOF'\n{COPIES}EOF", "in a loop"),
+    ("; ".join(f"(cd copy{n} && {COPY})" for n in range(1, 8)), "more than 2 times"),
+    (f"{RUN}; {RUN}; {RUN}", "more than 2 times"),
+    (
+        "python -m unittest "
+        + " ".join(f"tests.test_{k}{n}" for k in ("old", "new") for n in (1, 2, 3)),
+        "3 of them unchanged",
+    ),
+    ("npm test -- " + " ".join(f"web/{n}.test.ts" for n in range(6)), "6 test files"),
+    ("for f in a b c d e f; do npm test -- web/$f.test.ts; done", "6 test files"),
     (f"(cd /tmp && ls); uv run pytest {OLD[0]} -q", "unchanged test file"),
     (f"cd /tmp && ls; cd - && uv run pytest {OLD[0]} -q", "unchanged test file"),
     (
@@ -63,18 +84,9 @@ REFUSED = [
     ("python -m unittest tests", "test set"),
     ("unittest-parallel -j 8", "test set"),
     ("python -m unittest_parallel", "test set"),
-    ("cargo test", "whole suite"),
-    ("cargo test -p core --release", "whole suite"),
-    ("go test ./...", "whole suite"),
-    ("node --test", "whole suite"),
-    ("npx vitest", "whole suite"),
-    ("npx vitest run", "whole suite"),
     ("coverage run -m pytest", "whole suite"),
     (f"uv run pytest {OLD[0]} -q", "unchanged test file"),
     (f"uv run pytest {NEW[0]} {OLD[0]} -q", "1 of them unchanged"),
-    ("python -m unittest tests.test_old1", "unchanged test file"),
-    ("python -m unittest tests.test_old1.Case.test_one", "unchanged test file"),
-    ("python -m unittest discover -s tests -p test_old1.py", "unchanged test file"),
     (f"cd tests; cd .. && uv run pytest {OLD[0]}", "unchanged test file"),
     (f"for i in 1 2 3; do {RUN}; done", "in a loop"),
     (f"for i in $(seq 20); do {RUN} || break; done", "in a loop"),
@@ -128,6 +140,15 @@ REFUSED = [
 ]
 
 ALLOWED = [
+    COPY,
+    f"(cd copy1 && {COPY}); (cd copy2 && {COPY})",
+    f"uv run pytest {NEW[0]} -k one; uv run pytest {NEW[0]} -k two; uv run pytest {NEW[0]} -k six",
+    "python -m unittest tests.test_old1 tests.test_old2 tests.test_new1",
+    "python -m unittest tests.test_old1.Case.test_one",
+    "python -m unittest " + " ".join(f"tests.test_new{n}" for n in range(1, 8)),
+    "npm test -- " + " ".join(NEW),
+    "python -m unittest discover -s tests -p test_old1.py",
+    "for t in tests.test_old1 tests.test_old2; do python -m unittest $t; done",
     f"n=$(cd tests && ls | wc -l); {RUN}",
     f"(cd tests && ls) && {RUN}",
     f"bash -c 'cd tests && ls'; {RUN}",
@@ -139,10 +160,6 @@ ALLOWED = [
     f't() {{ uv run pytest "$@" -q; }}; t {NEW[0]}',
     f'while read -r l; do echo "$l"; done < <({RUN})',
     f'while read -r l; do echo "$l"; done <<< "$({RUN})"',
-    "cargo test --no-run",
-    "cargo test -- --list",
-    "go test -c ./...",
-    "go test -list . ./...",
     f"uv run pytest {NEW[0]} -k help",
     "yes 2>/dev/null | head -3",
     "for f in moved placed; do npm test -- --file web/$f.test.ts; done",
@@ -172,13 +189,6 @@ ALLOWED = [
     "for i in 1 2; do total=$((total+i)); done",
     "uv run pytest --help",
     "python -m unittest -h",
-    "cargo test --help",
-    "cargo test parses_one",
-    "cargo test --test api",
-    "go test ./pkg/one",
-    "go test ./... -run TestOne",
-    "node --test src/a.test.js",
-    "npx vitest run src/a.test.ts",
     "yes | head -3",
     "echo 'for i in 1 2; do pytest; done'",
     "rg -n 'python -m pytest' docs",

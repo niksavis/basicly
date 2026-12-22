@@ -5,6 +5,7 @@ import os
 import re
 import subprocess  # nosec B404
 import sys
+from collections import Counter
 from functools import cached_property
 from pathlib import Path
 
@@ -39,6 +40,7 @@ LT_HOLDER_VARIABLE = "BASICLY_HOLDER"
 LT_SHELL_TOOLS = frozenset({"bash", "powershell"})
 LT_WORKERS = 4
 LT_FILES = 5
+LT_RUNS = 2
 LT_SCRIPT_BYTES = 512_000
 LT_DEPTH = 3
 LT_STRESS = frozenset({"stress", "stress-ng"})
@@ -232,29 +234,39 @@ def lt_file_case(run: Run, place: Place, computed: bool = False) -> str:
         return f"{run.runner} over a test file that the command does not show"
     if folders:
         return f"{run.runner} over {folders[0]} runs a test set"
-    changed = place.changed
+    changed = None if run.runner != "pytest" and len(files) <= LT_FILES else place.changed
     if changed is None:
-        many = len(files) > LT_FILES
-        return f"{run.runner} over {len(files)} test files is a test set" if many else ""
-    if run.pattern and not place.present(files[0]):
-        return ""
+        return lt_count_case(run.runner, files, place)
     own = [path for path in files if place.present(path) and own_test(path, changed)]
     unchanged = [path for path in files if path not in changed and path not in own]
     found = judged(files, unchanged, lambda: place.planned, place.related, place.present)
     return (found or "").replace("pytest", run.runner, 1)
 
 
-def lt_case(command: Command, place: Place) -> str:
-    run = test_run(command.words)
-    if run is None:
+def lt_count_case(runner: str, files: list[str], place: Place) -> str:
+    named = {path.removeprefix("./") for path in files}
+    if len(named) <= LT_FILES or runner == "cargo test" or named <= (place.changed or frozenset()):
         return ""
+    return f"{runner} over {len(named)} test files is a test set"
+
+
+def lt_again_case(run: Run, seen: Counter[tuple[str, ...]]) -> str:
+    key = (run.runner, *run.files, "-k", *run.names)
+    seen[key] += 1
+    again = run.files and seen[key] > LT_RUNS and not any("$" in part for part in key)
+    return f"{run.runner} runs the same tests more than {LT_RUNS} times" if again else ""
+
+
+def lt_case(run: Run, command: Command, place: Place) -> str:
     if run.repeats:
         return f"{run.runner} with {run.repeats} repeats the same tests"
     if found := lt_loop_case(run, command.loops) or run.whole:
         return found
     if run.workers and not (run.workers.isdecimal() and int(run.workers) <= LT_WORKERS):
         return f"{run.runner} with {run.workers} workers, more than {LT_WORKERS}"
-    return lt_file_case(run, place, command.computed) if run.judged else ""
+    if run.judged:
+        return lt_file_case(run, place, command.computed)
+    return lt_count_case(run.runner, run.files, place)
 
 
 def lt_load(memory: Memory) -> str:
@@ -297,7 +309,13 @@ def lt_started(command: Command, memory: Memory, place: Place) -> Memory | None:
     return inner
 
 
-def lt_refusal(memory: Memory, place: Place, depth: int = LT_DEPTH) -> tuple[str, str]:
+def lt_refusal(
+    memory: Memory,
+    place: Place,
+    depth: int = LT_DEPTH,
+    seen: Counter[tuple[str, ...]] | None = None,
+) -> tuple[str, str]:
+    seen = Counter() if seen is None else seen
     if load := lt_load(memory):
         return load, LT_LOAD_ADVICE
     places: list[tuple[tuple[int, ...], Place]] = [((), place)]
@@ -311,10 +329,11 @@ def lt_refusal(memory: Memory, place: Place, depth: int = LT_DEPTH) -> tuple[str
             places.append((command.scope, place.moved(command.words)))
             continue
         shown = " ".join(command.words)[:200]
-        if found := lt_case(command, place):
+        run = test_run(command.words)
+        if run and (found := lt_case(run, command, place) or lt_again_case(run, seen)):
             return f"{found}: {shown!r}", LT_ADVICE
         inner = lt_started(command, memory, place) if depth else None
-        found, advice = lt_refusal(inner, place, depth - 1) if inner else ("", "")
+        found, advice = lt_refusal(inner, place, depth - 1, seen) if inner else ("", "")
         if found:
             return f"{found}, started by {shown.splitlines()[0]!r}", advice
     return "", ""
