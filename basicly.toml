@@ -18,20 +18,16 @@ manifest = ".basicly/generated-manifest.json"
 [catalog]
 technologies = ["python", "node"]
 skills = [
-  "agent-mail",
   "best-practices-audit",
   "catalog-authoring",
   "clean-room",
   "create-verification-skill",
   "decompose-plan",
-  "harness-client",
   "harness-loop",
   "hill-climb",
   "maintain-verification-skill",
   "release-process",
   "repair-in-place",
-  "retention-probe",
-  "skill-creator",
   "tier-injection",
 ]
 agents = ["curator", "decider", "decomposer", "implementer", "retrospector", "validator"]
