@@ -1,0 +1,1 @@
+- The guard that refuses `pgrep -f` with a plain pattern now says what `pgrep` does: it lists its own shell as a match. Before, the text said that `pgrep` kills that shell. The same commands are refused as before.
