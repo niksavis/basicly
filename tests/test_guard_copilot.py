@@ -67,7 +67,10 @@ def test_a_copilot_payload_becomes_the_shape_the_checks_read() -> None:
     assert "command" not in view["tool_input"]
 
 
-def test_copilot_pre_denies_with_one_decision_object_and_exit_0() -> None:
+def test_copilot_pre_denies_with_one_decision_object_and_exit_0(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.delenv("GITHUB_ACTIONS", raising=False)
     result = _run([str(GUARD), "copilot", "pre"], _copilot("bash", {"command": "uv run pytest"}))
 
     assert result.returncode == 0
