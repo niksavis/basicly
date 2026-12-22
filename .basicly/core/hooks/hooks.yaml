@@ -293,6 +293,26 @@ hooks:
     stage: pretooluse
     manager: copilot
     dispatch: guard
+  - id: github-delete-guard
+    description: "Refuse a delete of a repository, a release, a tag or a branch through gh api, in each spelling of the method (basicly-t7gbmh7)."
+    script: guard.py
+    stage: pretooluse
+    manager: claude
+    matcher: Bash|PowerShell
+    dispatch: guard
+  - id: github-delete-guard-codex
+    description: "Refuse the same delete through gh api in a Codex session (basicly-t7gbmh7)."
+    script: guard.py
+    stage: pretooluse
+    manager: codex
+    matcher: Bash
+    dispatch: guard
+  - id: github-delete-guard-copilot
+    description: "Refuse the same delete through gh api in a Copilot session (basicly-t7gbmh7)."
+    script: guard.py
+    stage: pretooluse
+    manager: copilot
+    dispatch: guard
   - id: windows-program-guard
     description: "Refuse a start of powershell.exe, pwsh.exe or cmd.exe from WSL with a bypassed execution policy, an encoded command, a hidden window or a script file (basicly-m35p16z)."
     script: guard.py

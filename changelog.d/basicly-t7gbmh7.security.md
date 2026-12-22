@@ -1,0 +1,1 @@
+- The tool guard now refuses a delete of a repository, a release, a tag or a branch through `gh api`, in each spelling of the method, in Claude Code, Codex and Copilot. Before, it passed. A delete whose full target the command does not show is refused too. Reads and other deletes, for example of a label or a workflow run, pass. (basicly-t7gbmh7)
