@@ -305,6 +305,7 @@ _VERIFY_CHECK_TABLE = Table(
         "exclusive",
         "local_only",
         "push",
+        "test_run",
     })
 )
 
@@ -945,6 +946,8 @@ def _parse_verify_check(entry: object) -> VerifyCheck:
     push = entry.get("push", False)
     if not isinstance(push, bool):
         raise ValueError(f"verify check {name!r} 'push' must be true or false")
+    if not isinstance(entry.get("test_run", False), bool):
+        raise ValueError(f"verify check {name!r} 'test_run' must be true or false")
 
     return VerifyCheck(
         name=name.strip(),

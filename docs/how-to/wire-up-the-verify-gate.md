@@ -74,6 +74,26 @@ A check that stays in `full` can also carry `push = true`. The pre-push hook run
 Use it only for a check that ends in about a second and runs no test suite; this repository sets it on noqa-debt and module-size (basicly-q4imz9d).
 A repository with no `push = true` check prints nothing extra at push.
 
+### Name a test run that only GitHub starts
+
+The local test guard refuses a whole test suite that an agent starts on a workstation.
+It knows pytest, unittest, cargo, go, node, vitest and npm.
+If your suite starts with a program of its own, set `test_run = true` on its check:
+
+```toml
+[[verify.checks]]
+name = "unit-suite"
+command = ["python3", "-B", "scripts/run_tests.py"]
+modes = ["full"]
+test_run = true
+```
+
+The guard then refuses this command, also with more arguments, and names the check.
+It lets the command pass when an argument after it names one test file that exists.
+The key works only on a check whose only mode is `full`, because your local gate runs the checks of the other modes.
+A check without the key passes, for example a type check.
+`basicly verify` and CI run the check as before.
+
 ## Scope a check to what it reads
 
 A check may declare the files it reads, as repo-relative globs:

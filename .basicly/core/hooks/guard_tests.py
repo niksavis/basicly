@@ -10,6 +10,7 @@ from collections.abc import Callable
 from functools import cache
 from pathlib import Path
 
+from guard_named import named_tests
 from guard_plain import lifted
 from guard_related import Present, Related, judged, module_test
 from guard_runs import ADVICE, WORTH, Facts, added_refusal
@@ -314,12 +315,15 @@ def lt_lifted(command: str, cwd: Path, facts: Facts) -> bool:
 
 
 def local_test_guard_could_fire(payload: dict) -> bool:
-    text = flat(lt_command(payload) or "")
-    return bool(WORTH.search(text)) or (
-        "pytest" in text
+    command = lt_command(payload) or ""
+    text = flat(command)
+    return (
+        bool(WORTH.search(text))
+        or "pytest" in text
         or "py.test" in text
         or (("npm" in text or "yarn" in text) and "test" in text)
         or ("basicly" in text and ("consumer-proof" in text or "full" in text))
+        or bool(named_tests(lt_directory(command, Path(str(payload.get("cwd") or "."))).absolute()))
     )
 
 

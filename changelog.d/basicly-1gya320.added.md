@@ -1,0 +1,1 @@
+- The local test guard now knows a test suite that starts with a program of your own. Set `test_run = true` on its full-mode check under `[[verify.checks]]`. The guard then refuses the command when an agent starts it on a workstation, and the refusal names the check. One test file after the command still passes. (basicly-1gya320)

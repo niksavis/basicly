@@ -9,6 +9,7 @@ from pathlib import Path
 from typing import NamedTuple
 
 from guard_memory import Command, Loop, Memory
+from guard_named import named_case, named_tests
 from guard_programs import read_program
 from guard_related import judged, module_test, own_test
 from guard_runners import Run, python_part, test_run
@@ -109,7 +110,7 @@ class Place:
             text = path.read_text(encoding="utf-8", errors="replace")
         except OSError, ValueError:
             return ""
-        if not IN_SCRIPT.search(text):
+        if not IN_SCRIPT.search(text) and not named_tests(self.cwd.absolute()):
             return ""
         return "" if self.facts.held(self.cwd, name) else text
 
@@ -267,6 +268,8 @@ def refusal(
             places.append((command.scope, place.moved(command.words)))
             continue
         shown = " ".join(command.words)[:200]
+        if found := named_case(command.words, place.cwd):
+            return f"{found}: {shown!r}", ADVICE
         run = test_run(command.words)
         if run and (found := case(run, command, place) or again_case(run, command.words, seen)):
             return f"{found}: {shown!r}", ADVICE

@@ -309,28 +309,29 @@ def starts(command: str, place: Place, depth: int = DEPTH) -> Iterator[tuple[str
                     yield from starts(text, place, depth - 1)
 
 
-def _root(cwd: Path) -> Path | None:
+def config_root(cwd: Path) -> Path | None:
     for folder in (cwd, *cwd.parents):
         if (folder / "basicly.toml").is_file() or (folder / "basicly.d").is_dir():
             return folder
     return None
 
 
+def config_files(root: Path) -> list[Path]:
+    fragments = sorted((root / "basicly.d").glob("*.toml"))
+    named = [root / "basicly.toml", *fragments, root / "basicly.local.toml"]
+    return [path for path in named if path.is_file()]
+
+
 def refuses_every_start(cwd: Path) -> bool:
-    root = _root(cwd.absolute())
+    root = config_root(cwd.absolute())
     if root is None:
         return False
     found = False
-    for path in (
-        root / "basicly.toml",
-        *sorted((root / "basicly.d").glob("*.toml")),
-        root / "basicly.local.toml",
-    ):
-        if path.is_file():
-            hooks = tomllib.loads(path.read_text(encoding="utf-8")).get("hooks", {})
-            found = hooks.get("windows-programs", {}).get(SETTING, found)
-            if not isinstance(found, bool):
-                raise ValueError(f"hooks.windows-programs.{SETTING} must be true or false")
+    for path in config_files(root):
+        hooks = tomllib.loads(path.read_text(encoding="utf-8")).get("hooks", {})
+        found = hooks.get("windows-programs", {}).get(SETTING, found)
+        if not isinstance(found, bool):
+            raise ValueError(f"hooks.windows-programs.{SETTING} must be true or false")
     return found
 
 
