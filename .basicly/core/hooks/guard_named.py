@@ -17,8 +17,14 @@ from guard_wrappers import POWERSHELLS, PYTHON, name_of, script_of
 KEY = "test_run"
 WORKERS = "{workers}"
 LOCAL = "basicly.local.toml"
-PROGRAM_FOLDERS = frozenset({"bin", "Scripts"})
-VERBS = frozenset({"run", "auto"})
+PROGRAM_FOLDERS = frozenset({"bin", ".bin", "Scripts"})
+PACKAGE_RUNNERS = frozenset({"npx", "bunx", "pnpx"})
+MANY_TARGETS = frozenset({"make", "gmake", "ninja"})
+VERBS = frozenset({"run", "r", "run-parallel", "p", "auto"})
+NO_RUN = HELP | {"--list", "--dry-run", "--just-print", "--collect-only", "--listTests"}
+PREVIEW = {"make": "-n", "gmake": "-n", "ninja": "-n", "tox": "-l"}
+CONFIG = re.compile(r"\.conf(?:ig)?\.")
+FOLDER = re.compile(r"^(?:-C|--directory=)(.+)$")
 SETTINGS = frozenset({
     ".ini",
     ".toml",
@@ -33,20 +39,23 @@ SETTINGS = frozenset({
     ".mk",
 })
 LINE = re.compile(r"(?:::.*|:\d+)$")
-MOVE = re.compile(r"\b(?:cd|pushd|directory|chdir|-C)[\s=]+['\"]?([^\s'\";&|)]+)")
+MOVE = re.compile(
+    r"(?<![\w-])(?:cd|pushd|chdir|-C|--directory|--chdir)[\s=]+"
+    r"(?:\"([^\"]+)\"|'([^']+)'|([^\s'\";&|)]+))"
+)
 FAULTS = (OSError, ValueError, TypeError, AttributeError, LookupError, RecursionError)
 
 
 class Form(NamedTuple):
     kind: str
     name: str
+    folder: Path
     rest: list[str]
 
 
 class Named(NamedTuple):
     check: str
     form: Form
-    root: Path
 
 
 def placed(word: str, folder: Path) -> str:
@@ -57,8 +66,22 @@ def placed(word: str, folder: Path) -> str:
         return word
 
 
+def _moved(rest: list[str], folder: Path) -> tuple[Path, list[str]]:
+    kept: list[str] = []
+    words = iter(rest)
+    for word in words:
+        joined = FOLDER.match(word)
+        if joined or word in {"-C", "--directory"}:
+            folder = Path(os.path.normpath(folder / (joined[1] if joined else next(words, "."))))
+        else:
+            kept.append(word)
+    return folder, kept
+
+
 def form(raw: list[str], folder: Path) -> Form:
     words = [word.replace("\\", "/") for word in raw]
+    if name_of(words[0]) in PACKAGE_RUNNERS:
+        words = [word for word in words[1:] if word not in {"-y", "--yes"}] or words
     head, name = PurePosixPath(words[0]), name_of(words[0])
     kind, value, rest = "tool", name, words[1:]
     if PYTHON.fullmatch(name):
@@ -71,8 +94,10 @@ def form(raw: list[str], folder: Path) -> Form:
         kind, value, rest = "script", script, words[words.index(script) + 1 :]
     elif len(head.parts) > 1 and head.parent.name not in PROGRAM_FOLDERS:
         kind, value = "script", words[0]
-    value = placed(value, folder) if kind == "script" else value
-    return Form(kind, value, [placed(word, folder) for word in rest])
+    if kind == "script":
+        return Form(kind, placed(value, folder), folder, [placed(word, folder) for word in rest])
+    folder, rest = _moved(rest, folder)
+    return Form(kind, value, folder, [placed(word, folder) for word in rest])
 
 
 def _wanted(command: list[str], root: Path) -> Form:
@@ -101,7 +126,7 @@ def _read(path: Path, root: Path, before: list[Named]) -> list[Named]:
         if check.get(KEY) is not True or set(check.get("modes") or ()) != {"full"}:
             continue
         try:
-            found.append(Named(str(check.get("name")), _wanted(check["command"], root), root))
+            found.append(Named(str(check.get("name")), _wanted(check["command"], root)))
         except FAULTS:
             continue
     return found
@@ -123,7 +148,8 @@ def names_a_marked_project(command: str, cwd: Path) -> bool:
     folders = [cwd.absolute()]
     for move in MOVE.finditer(command):
         try:
-            folders.append((folders[-1] / Path(move[1]).expanduser()).absolute())
+            target = Path(move[1] or move[2] or move[3])
+            folders.append((folders[-1] / target.expanduser()).absolute())
         except RuntimeError:
             continue
     return any(named_tests(Path(os.path.normpath(folder))) for folder in folders)
@@ -131,7 +157,8 @@ def names_a_marked_project(command: str, cwd: Path) -> bool:
 
 def _one_file(word: str, folder: Path) -> bool:
     path = folder / LINE.sub("", word)
-    return bool(path.suffix) and path.suffix.lower() not in SETTINGS and path.is_file()
+    settings = path.suffix.lower() in SETTINGS or CONFIG.search(path.name)
+    return bool(path.suffix) and not settings and path.is_file()
 
 
 def _target(word: str) -> bool:
@@ -139,32 +166,49 @@ def _target(word: str) -> bool:
     return not fixed and word not in VERBS
 
 
-def _more(given: Form, check: Named, folder: Path) -> list[str] | None:
-    wanted = check.form
-    if given[:2] != wanted[:2]:
-        return None
-    if given.kind == "tool":
-        named = [
-            place for flag, place in zip(given.rest, given.rest[1:], strict=False) if flag == "-C"
-        ]
-        if Path(os.path.normpath(folder / (named or ["."])[0])) != check.root:
-            return None
-    more = list(given.rest)
+def _more(given: Form, wanted: Form) -> list[str] | None:
+    rest = list(given.rest)
+    left = []
     for word in wanted.rest:
-        if word not in more:
+        if not word.startswith("-"):
+            left.append(word)
+        elif word in rest:
+            rest.remove(word)
+        elif word != "--":
             return None
-        more.remove(word)
-    choice = given.kind == "tool" and not wanted.rest and any(map(_target, more))
-    return None if choice or any(_one_file(word, folder) for word in more) else more
+    more: list[str] = []
+    option = given.name in MANY_TARGETS
+    for word in rest:
+        if left and word == left[0]:
+            left.pop(0)
+            continue
+        free = option or word.startswith("-") or "=" in word
+        if left and not free:
+            return None
+        more.append(word)
+        option = word.startswith("-") or given.name in MANY_TARGETS
+    return None if left else more
+
+
+def _same_run(given: Form, wanted: Form) -> bool:
+    if given[:2] != wanted[:2] or (given.kind == "tool" and given.folder != wanted.folder):
+        return False
+    more = _more(given, wanted)
+    if more is None or any(_one_file(word, given.folder) for word in more):
+        return False
+    return given.kind == "script" or bool(wanted.rest) or not any(map(_target, more))
+
+
+def _runs_nothing(words: list[str], given: Form) -> bool:
+    if NO_RUN.intersection(words) or PREVIEW.get(given.name) in words:
+        return True
+    return name_of(words[0]) in SHELL_RUNNERS and given.kind == "script" and words[1] == "-n"
 
 
 def named_case(words: list[str], cwd: Path) -> str:
     folder = Path(os.path.normpath(cwd.absolute()))
-    checks = named_tests(folder)
-    if not checks or HELP.intersection(words):
-        return ""
     given = form(words, folder)
-    for check in checks:
-        if _more(given, check, folder) is not None:
+    for check in named_tests(folder if given.kind == "script" else given.folder):
+        if _same_run(given, check.form) and not _runs_nothing(words, given):
             return f"the check {check.check!r} of basicly.toml, a test run for full mode"
     return ""

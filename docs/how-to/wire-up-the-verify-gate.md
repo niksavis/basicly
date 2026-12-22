@@ -88,7 +88,8 @@ modes = ["full"]
 test_run = true
 ```
 
-The guard then refuses this command, also with more arguments or in another order, and names the check.
+The guard then refuses this command, also with more options or arguments, and names the check.
+The words of the check must come in the same order. An option that the check names must be in the command.
 It lets the command pass when an argument names a source file that exists, for example one test file.
 A script counts in each folder. A program such as `make` or `tox` counts only in the folder of `basicly.toml`, and `tox -e lint` passes when the check is only `tox`.
 Mark a command that starts one test run. For a chain in `bash -c` the guard knows only the whole chain.

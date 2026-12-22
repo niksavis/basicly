@@ -52,6 +52,18 @@ modes = ["full"]
 test_run = true
 
 [[verify.checks]]
+name = "nested"
+command = ["make", "-C", "docs", "site"]
+modes = ["full"]
+test_run = true
+
+[[verify.checks]]
+name = "package"
+command = ["npm", "run", "spec", "--", "--workers={workers}"]
+modes = ["full"]
+test_run = true
+
+[[verify.checks]]
 name = "types"
 command = ["python3", "scripts/check_types.py"]
 modes = ["full"]
@@ -89,6 +101,7 @@ def project(tmp_path: Path) -> Path:
         (tmp_path / "scripts" / name).write_text("x = 1\n", encoding="utf-8")
     (tmp_path / "scripts" / "test.sh").write_text("true\n", encoding="utf-8")
     (tmp_path / "docs").mkdir()
+    (tmp_path / "playwright.config.ts").write_text("x\n", encoding="utf-8")
     (tmp_path / "tests").mkdir()
     (tmp_path / "tests" / "login.spec.ts").write_text("x\n", encoding="utf-8")
     (tmp_path / "pytest.ini").write_text("", encoding="utf-8")
@@ -133,6 +146,16 @@ def _answer(command: str, cwd: Path, tool: str = "Bash") -> str:
         ("bash -x scripts/test.sh", "shell"),
         ("bash -c 'make lint && echo done'", "chain"),
         ("npx playwright test", "browser"),
+        ("./node_modules/.bin/playwright test --reporter=dot", "browser"),
+        ("npx playwright test --config playwright.config.ts", "browser"),
+        ("tox run-parallel", "matrix"),
+        ("tox r", "matrix"),
+        ("make -C docs site", "nested"),
+        ("make --directory=docs site", "nested"),
+        ("cd docs && make site", "nested"),
+        ("npm run spec", "package"),
+        ("npm --silent run spec -- --workers=2", "package"),
+        ("make clean e2e", "e2e"),
         ("python3 scripts/run_tests.py -j 4 -c pytest.ini", "unit-suite"),
     ],
 )
@@ -163,6 +186,14 @@ def test_a_full_mode_test_run_of_the_config_is_refused(
         "echo done with the review",
         "cd docs && make e2e",
         "make -C docs e2e",
+        "make site",
+        "make -n e2e",
+        "bash -n scripts/test.sh",
+        "npx playwright test --list",
+        "npm run lint -w spec",
+        "npm run lint",
+        "npm --filter spec run build",
+        "npx playwright codegen test",
         "npx playwright test tests/login.spec.ts",
         "python3 scripts/run_tests.py -q tests/test_one.py",
         "cd ~nosuchuser && ls",
@@ -174,7 +205,14 @@ def test_another_command_passes(project: Path, command: str) -> None:
 
 
 @pytest.mark.parametrize(
-    "command", ["cd PROJECT; make e2e", "(cd PROJECT && make e2e)", "cd PROJECT\nmake e2e"]
+    "command",
+    [
+        "cd PROJECT; make e2e",
+        "(cd PROJECT && make e2e)",
+        "cd PROJECT\nmake e2e",
+        'cd "PROJECT" && make e2e',
+        "make -C PROJECT e2e",
+    ],
 )
 def test_a_session_outside_the_project_gets_the_same_answer(
     project: Path, tmp_path_factory: pytest.TempPathFactory, command: str
