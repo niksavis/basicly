@@ -7,7 +7,8 @@
           {
             "type": "command",
             "command": "python3 -c \"import sys,runpy,pathlib;h=pathlib.Path.cwd();r=sys.argv[1];g=next((p/r for p in (h,*h.parents) if (p/r).is_file()),None);g or sys.exit('guard: '+r+' not found in '+str(h)+' or above; run basicly install');sys.argv[:]=[str(g),*sys.argv[2:]];runpy.run_path(str(g),run_name='__main__')\" \".basicly/core/hooks/guard.py\" codex pre",
-            "commandWindows": "py -3.14 -c \"import sys,runpy,pathlib;h=pathlib.Path.cwd();r=sys.argv[1];g=next((p/r for p in (h,*h.parents) if (p/r).is_file()),None);g or sys.exit('guard: '+r+' not found in '+str(h)+' or above; run basicly install');sys.argv[:]=[str(g),*sys.argv[2:]];runpy.run_path(str(g),run_name='__main__')\" \".basicly/core/hooks/guard.py\" codex pre"
+            "commandWindows": "py -3.14 -c \"import sys,runpy,pathlib;h=pathlib.Path.cwd();r=sys.argv[1];g=next((p/r for p in (h,*h.parents) if (p/r).is_file()),None);g or sys.exit('guard: '+r+' not found in '+str(h)+' or above; run basicly install');sys.argv[:]=[str(g),*sys.argv[2:]];runpy.run_path(str(g),run_name='__main__')\" \".basicly/core/hooks/guard.py\" codex pre",
+            "onFailure": "block"
           }
         ]
       }

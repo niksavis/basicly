@@ -107,6 +107,14 @@ def test_guard_specs_call_guard_py_with_python3_and_py_3_14() -> None:
     assert "EncodedCommand" not in json.dumps(settings)
 
 
+def test_the_projected_codex_guard_blocks_a_call_that_it_cannot_check(tmp_path: Path) -> None:
+    codex_hooks.sync_hooks(tmp_path, _guard_specs(), ".basicly/core/hooks")
+    hooks = json.loads((tmp_path / codex_hooks.CONFIG).read_text(encoding="utf-8"))["hooks"]
+
+    assert [hook.get("onFailure") for hook in hooks["PreToolUse"][0]["hooks"]] == ["block"]
+    assert "onFailure" not in hooks["SessionStart"][0]["hooks"][0]
+
+
 def test_guard_launcher_has_no_shell_metacharacters_of_sh_or_cmd() -> None:
     assert not set(codex_hooks.LAUNCHER) & set('"$`\\!%&|<>^')
 

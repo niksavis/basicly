@@ -1,0 +1,1 @@
+- The Codex guard now refuses a tool call when the guard itself cannot start. Before, a missing `guard.py` or Python let the call run. It needs Codex 0.173.0 or later. After the upgrade, trust the changed hook in Codex with `/hooks`. Tested with Codex 0.179.0 on Linux. (basicly-3yvfyog)

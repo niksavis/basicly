@@ -25,7 +25,13 @@ LAUNCHER = (
 
 def guard_hook(hooks_relpath: str, stage: str) -> dict:
     tail = f'-c "{LAUNCHER}" "{hooks_relpath}/{GUARD_SCRIPT}" codex {GUARD_EVENTS[stage]}'
-    return {"type": "command", "command": f"python3 {tail}", "commandWindows": f"py -3.14 {tail}"}
+    block = {"onFailure": "block"} if stage == "pretooluse" else {}
+    return {
+        "type": "command",
+        "command": f"python3 {tail}",
+        "commandWindows": f"py -3.14 {tail}",
+        **block,
+    }
 
 
 def guarded(spec: HookSpec) -> bool:
