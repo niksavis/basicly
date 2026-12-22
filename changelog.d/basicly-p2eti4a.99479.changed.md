@@ -1,1 +1,1 @@
-- The `orchestration` skill now says that a question with a diff, a text or a list goes to the person only after an independent review of it passed, and that a rename starts with a search of all files for the old name. (basicly-p2eti4a.99479)
+- The `orchestration` skill now says that the person approves a diff, a file text or a change list only after an agent that did not write it finds no fault in it, and that a rename starts with a search of all files for the old name. (basicly-p2eti4a.99479)
