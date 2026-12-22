@@ -6,7 +6,31 @@ to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## v0.79.0 - 2026-12-22
+
+Delta: v0.78.0..v0.79.0
+
 The orchestration texts now name the program STEER-IT and call its command `steer-it`. Before you upgrade a workspace with orchestration on, check that `steer-it overseer --help` works. Without that command, the seat hook checks nothing and the tool guard refuses every tool call, so the Overseer cannot work (basicly-p2eti4a.15162). A workspace with orchestration off needs nothing. The output style Tired Engineer and the skill `plain-english` ask for the style of ASD-STE100 and claim no conformance. The skill `release-process` now lets an "Ask first" list of the repository win over its own release rule (basicly-p2eti4a.32043). The README of `basicly-tracker` has a prompt again that a coding agent follows to install the tracker (basicly-9pyaygb.77740). Claude Code followed it to the end in a test repository on Linux. The Codex guard now refuses a tool call when the guard itself cannot start. It needs Codex 0.173.0 or later. After the upgrade, trust the changed hook in Codex with `/hooks`, because Codex does not run it before that (basicly-3yvfyog). This release is tested on Linux, WSL included. Windows and macOS are not tested.
+
+### Added
+
+- The README of `basicly-tracker` has a prompt again that you copy into a coding agent. The agent installs the tracker, sets the id prefix, lists the ready work and serves the page. (basicly-9pyaygb.77740)
+
+### Changed
+
+- The Overseer agent, the orchestrator agent, the `orchestration` skill and the lessons ruleset now name the program STEER-IT and call its command `steer-it`. Before you upgrade a workspace with orchestration on, check that `steer-it overseer --help` works: the seat hook and the tool guard of the Overseer need that command. (basicly-p2eti4a.15162)
+
+- The output style Tired Engineer and the skill `plain-english` now ask for the style of ASD-STE100 and claim no conformance. The style asks for an update at each new part of long work. The skill `release-process` now says that an "Ask first" list of the repository wins over its rule that an agent may release. (basicly-p2eti4a.32043)
+
+### Fixed
+
+- The Codex guard now refuses a tool call when the guard itself cannot start, and names the remedy when `guard.py` is missing or `python3` is older than 3.14. Before, the call ran in Codex. Copilot now shows the same remedy. It needs Codex 0.173.0 or later. After the upgrade, trust the changed hook in Codex with `/hooks`. Tested with Codex 0.179.0 on Linux. (basicly-3yvfyog)
+
+- The output style schema now says when `keep_coding_instructions` has an effect: only on the full Claude Code system prompt. Opus 5.6, Opus 5.5 and Fable 5.2 get the shorter prompt, where the value changes nothing. (basicly-p2eti4a.15162)
+
+### Platform checks
+
+- macOS not declared in .github/workflows/compatibility.yml
 
 ## v0.78.0 - 2026-12-17
 

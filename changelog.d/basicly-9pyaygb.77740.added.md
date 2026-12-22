@@ -1,1 +1,0 @@
-- The README of `basicly-tracker` has a prompt again that you copy into a coding agent. The agent installs the tracker, sets the id prefix, lists the ready work and serves the page. (basicly-9pyaygb.77740)
