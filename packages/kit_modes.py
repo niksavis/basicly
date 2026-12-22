@@ -213,20 +213,33 @@ def _refuse_no_user_install(package: Package) -> None:
     )
 
 
-def _check_version(package: Package, request, found: str) -> None:
+def _refuse_other_version(package: Package, found: str) -> None:
+    if not package.check:
+        return
+    pin = package.installer.load_kit_module(
+        package.kit.directory, "pin.py", f"basicly_kit_pin_{package.kit.name}"
+    )
+    with tempfile.TemporaryDirectory() as scratch:
+        ledger = Path(scratch) / package.check[-1]
+        ledger.mkdir(parents=True)
+        pin.write(ledger)
+        _check_version(package, Path(scratch), found, "this version, so nothing was written")
+
+
+def _check_version(package: Package, where: Path, found: str, refused: str) -> None:
     if not package.check:
         return
     done = subprocess.run(  # noqa: S603 # nosec B603 — only the installed tool knows its version; reading its files would guess at uv's layout
         [found, *package.check],
-        cwd=request.target,
+        cwd=where,
         capture_output=True,
         text=True,
         check=False,
     )
     if done.returncode != 0:
         raise SystemExit(
-            f"{package.user.command}: the user install at {found} refused this repository, "
-            f"so the vendored copy was kept:\n{done.stdout}{done.stderr}"
+            f"{package.user.command}: the user install at {found} refused {refused}:\n"
+            f"{done.stdout}{done.stderr}"
         )
 
 
@@ -245,6 +258,8 @@ def install_mode(package: Package, request, sandbox: bool) -> int:
     found = None if sandbox else user_command(command)
     if not sandbox and found is None:
         _refuse_no_user_install(package)
+    if found is not None:
+        _refuse_other_version(package, found)
     declared = () if kit.rules is None else tuple(kit.rules(kit.directory))
     installer.write_rules(request, declared)
     typed = runner(package, sandbox)
@@ -256,7 +271,7 @@ def install_mode(package: Package, request, sandbox: bool) -> int:
     if kit.configure_file:
         installer.configure_host(configured, kit.directory)
     if found is not None:
-        _check_version(package, request, found)
+        _check_version(package, target, found, "this repository, so the vendored copy was kept")
         _drop_file(target, Path(package.user.places[0]), stream, command)
         if kit.name != "tracker":
             install_user(kit.directory, package.user, user_home(), stream)

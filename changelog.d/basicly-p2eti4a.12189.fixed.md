@@ -1,0 +1,1 @@
+- `basicly-tracker init` now checks the version of the `basicly-tracker` on PATH before it writes. When that version does not fit, it changes nothing in the repository. Before, it left a ledger and a commit hook that the older tool refuses.

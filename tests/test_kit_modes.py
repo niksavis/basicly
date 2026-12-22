@@ -218,6 +218,18 @@ def test_the_board_install_still_writes_its_user_skill_and_names_both_tracker_sk
         assert "the `work-tracker` or `basicly-tracker` skill" in path.read_text(encoding="utf-8")
 
 
+def _files(root: Path) -> dict[str, bytes]:
+    return {
+        path.relative_to(root).as_posix(): path.read_bytes()
+        for path in root.rglob("*")
+        if path.is_file() and path.suffix != ".pyc"
+    }
+
+
+def _kit_version() -> str:
+    return tracker.installer.read_kit_constant(KIT_ROOT / "tracker", "pin.py", "KIT_VERSION")
+
+
 def _vendored(package, root: Path) -> None:
     tracker.installer.install(_request(package, root))
     ledger = root / ".basicly" / "ledger"
@@ -228,7 +240,9 @@ def _vendored(package, root: Path) -> None:
 def test_the_vendored_copy_stays_when_the_user_install_refuses_the_pin(
     machine: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    bin_dir = _user_tool(machine, 'echo "this ledger pins another tracker" >&2; exit 1')
+    bin_dir = _user_tool(
+        machine, 'test -d .git || exit 0; echo "this ledger pins another tracker" >&2; exit 1'
+    )
     monkeypatch.setenv("PATH", f"{bin_dir}{os.pathsep}{os.environ['PATH']}")
     package = _package()
     root = _repo(machine)
@@ -237,6 +251,30 @@ def test_the_vendored_copy_stays_when_the_user_install_refuses_the_pin(
     with pytest.raises(SystemExit, match="so the vendored copy was kept"):
         modes.install_mode(package, _request(package, root), sandbox=False)
     assert (root / ".basicly" / "kit" / "tracker" / "cli.py").is_file()
+
+
+@pytest.mark.skipif(sys.platform == "win32", reason="the stand-in user tool is a POSIX script")
+@pytest.mark.parametrize("vendored", [False, True], ids=["new-repository", "installed-repository"])
+def test_a_refused_version_leaves_every_file_of_the_repository_as_it_was(
+    machine: Path, monkeypatch: pytest.MonkeyPatch, vendored: bool
+) -> None:
+    bin_dir = _user_tool(
+        machine,
+        f'test "$(cat .basicly/ledger/.kit-version)" = "{_kit_version()}" || exit 0\n'
+        'echo "this ledger pins another tracker" >&2; exit 1',
+    )
+    monkeypatch.setenv("PATH", f"{bin_dir}{os.pathsep}{os.environ['PATH']}")
+    package = _package()
+    root = _repo(machine)
+    if vendored:
+        _vendored(package, root)
+        (root / ".basicly" / "ledger" / ".kit-version").write_text("0.1.0\n", encoding="utf-8")
+    before = _files(root)
+
+    with pytest.raises(SystemExit, match="so nothing was written"):
+        modes.install_mode(package, _request(package, root), sandbox=False)
+
+    assert _files(root) == before
 
 
 def test_the_sandbox_mode_replaces_the_vendored_copy_and_keeps_the_ledger_bytes(
