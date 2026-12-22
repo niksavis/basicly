@@ -159,7 +159,7 @@ The texts P1 and P3 were run in the same way, old text against new text, on 2026
 | `plain-english` (5 cases, P1) | 18 of 27 | 17 of 27 | 10 of 15 and 9 of 15 |
 | `release-process` (3 cases, P3) | 6 of 12 | 6 of 12 | 9 of 9 and 9 of 9 |
 
-The difference of 1 in 27 is within the noise of 3 runs. In `plain-english`, task 2 rose from 1 to 3 of 6 and task 5 fell from 2 to 0 of 6, where the skill fired in 1 run before and in none after. The description that decides on firing did not change. No case of `release-process` holds an "Ask first" list, so these runs do not test the new sentence of P3. P2 changes only the output style, which has no eval. The two rounds were 48 runs and cost 3.84 USD as the CLI reports it.
+The difference of 1 in 27 is within the noise of 3 runs. In `plain-english`, task 2 rose from 1 to 3 of 6, task 4 fell from 6 to 5 of 6, and task 5 fell from 2 to 0 of 6, where the skill fired in 1 run before and in none after. The description that decides on firing did not change. No case of `release-process` holds an "Ask first" list, so these runs do not test the new sentence of P3. P2 changes only the output style, which has no eval. The two rounds were 48 runs and cost 3.84 USD as the CLI reports it.
 
 ## Comparison with /doctor prompt-audit
 
@@ -173,7 +173,7 @@ A session can run it: `claude -p "/doctor prompt-audit" --model claude-opus-5-6 
 | `researcher` and `interface-facts` disagree | Confirmed. The test gave no evidence for a change, so it is open |
 | The style asks for an update every few tool calls | Agrees with the guide (P2, applied) |
 | The style wants one fact per sentence, no joined facts and at most three nouns in a row | Not changed. These rules shape sentences but drop no grammar. The principal set them, and no run compared the text without them |
-| The style names no scope, so it can spread into documents for other readers | Not changed. No case was found, and the style is at its cap of 375 words |
+| The style names no scope, so it can spread into documents for other readers | Not changed. No case was found, and the style holds 374 of at most 375 words |
 | The style sets fixed counts, such as 1 to 3 sentences | Not changed. No run shows lost content |
 | The description of `reviewer` names a retired agent | Not changed. A test requires it |
 | Caps in `reviewer` and `swarm` | Kept. The reviewer cap has its own measurement (basicly-q3bbvu1) |
