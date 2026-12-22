@@ -21,6 +21,7 @@ from guard_shell import (
 DG_GIT_VALUE_FLAGS = frozenset({"-C", "-c", "--git-dir", "--work-tree", "--namespace"})
 DG_ALIAS_PREFIX = "alias."
 DG_STASH_READS = frozenset({"list", "show"})
+DG_STASH_DELETES = frozenset({"drop", "clear"})
 DG_CLEAN_DRY = re.compile(r"^-[A-Za-z]*n[A-Za-z]*$")
 DG_APPROVAL = re.compile(
     r"^BASICLY_APPROVAL=([a-z][a-z0-9]*-[a-z0-9.]+)@(\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(?::\d{2})?Z)$"
@@ -28,13 +29,21 @@ DG_APPROVAL = re.compile(
 DG_APPROVAL_AGE = timedelta(minutes=60)
 DG_ASSIGNMENT = re.compile(r"^[A-Za-z_]\w*=")
 DG_FORCE = frozenset(RULES["force_push"]["flags"])
-DG_ADVICE = (
-    "this discards uncommitted work and is an ask-first item; undo your own edit by "
-    "editing the file back, or ask the Orchestrator. After an approval, name it as a prefix "
+DG_AFTER = (
+    " After an approval, name it as a prefix "
     "of the same command: BASICLY_APPROVAL=<record>@<entry stamp, UTC, under 60 minutes "
     "old> git ...; the use is logged to .basicly/usage/approvals.jsonl. The owner can run "
     "it himself with ! <command>. Reading forms pass: git restore --staged, git stash "
     "list, git stash show, git clean -n."
+)
+DG_ADVICE = (
+    "this discards uncommitted work and is an ask-first item; undo your own edit by "
+    "editing the file back, or ask the Orchestrator." + DG_AFTER
+)
+DG_STASH_ADVICE = (
+    "all worktrees of a repository share one list of stashes, so a pop or an apply can take the "
+    "entry of another session. This is an ask-first item. To keep unfinished work, commit it on "
+    "your own branch, or ask the Orchestrator." + DG_AFTER
 )
 DG_FORCE_ADVICE = (
     "a force-push rewrites a pushed branch and stays with the owner; no approval prefix "
@@ -155,6 +164,15 @@ def dg_log(cwd: str, approval: str, command: str) -> bool:
     return False
 
 
+def dg_advice(segment: str) -> str:
+    tokens = segment_tokens(segment)
+    while DG_ASSIGNMENT.match(tokens[0]):
+        tokens = tokens[1:]
+    words = dg_git_words(tokens)
+    kept = words[0] == "stash" and not DG_STASH_DELETES.intersection(words[1:2])
+    return DG_STASH_ADVICE if kept else DG_ADVICE
+
+
 def dg_command(payload: dict) -> str | None:
     if str(payload.get("tool_name", "")).lower() != "bash":
         return None
@@ -178,7 +196,9 @@ def discard_guard(payload: dict) -> Outcome | None:
     found = dg_discarding(command)
     refused = [segment for segment, approval in found if approval is None]
     if forced or refused:
-        shown, advice = (forced[0], DG_FORCE_ADVICE) if forced else (refused[0], DG_ADVICE)
+        shown, advice = (
+            (forced[0], DG_FORCE_ADVICE) if forced else (refused[0], dg_advice(refused[0]))
+        )
         return refuse(f"discard-guard: refusing {shown!r}: {advice}")
     cwd = str(payload.get("cwd") or ".")
     for segment, approval in found:

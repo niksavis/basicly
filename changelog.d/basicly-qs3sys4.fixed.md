@@ -1,0 +1,1 @@
+- The refusal of `git stash`, `push`, `pop` and `apply` now names the true reason: all worktrees of a repository share one list of stashes, so a pop can take the entry of another session. The guard refuses the same commands as before. (basicly-qs3sys4)

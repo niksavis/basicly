@@ -1,0 +1,52 @@
+from __future__ import annotations
+
+import json
+import subprocess
+import sys
+from pathlib import Path
+
+import pytest
+
+GUARD = Path(__file__).resolve().parent.parent / ".basicly" / "core" / "hooks" / "guard.py"
+SHARED = "all worktrees of a repository share one list of stashes"
+DISCARDS = "this discards uncommitted work"
+
+
+def _refusal(command: str) -> str:
+    payload = {"tool_name": "Bash", "tool_input": {"command": command}, "cwd": "."}
+    done = subprocess.run(
+        [sys.executable, str(GUARD), "claude", "pre"],
+        input=json.dumps(payload),
+        capture_output=True,
+        text=True,
+        encoding="utf-8",
+        check=False,
+    )
+    assert done.returncode == 2, done.stdout + done.stderr
+    return done.stderr
+
+
+@pytest.mark.parametrize(
+    "command",
+    [
+        "git stash",
+        "git stash push -m keep",
+        "git stash pop",
+        "git -C x stash apply",
+        "BASICLY_APPROVAL=basicly-abc@2020-01-01T00:00Z git stash",
+        "git -c alias.x=stash x",
+    ],
+)
+def test_a_stash_is_refused_with_its_true_reason(command: str) -> None:
+    refusal = _refusal(command)
+
+    assert SHARED in refusal
+    assert DISCARDS not in refusal
+
+
+@pytest.mark.parametrize("command", ["git stash drop", "git stash clear", "git reset --hard"])
+def test_a_command_that_deletes_work_says_so(command: str) -> None:
+    refusal = _refusal(command)
+
+    assert DISCARDS in refusal
+    assert SHARED not in refusal
