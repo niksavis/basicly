@@ -203,6 +203,21 @@ def test_the_default_mode_keeps_a_personal_skill_of_the_same_name(
     assert (root / ".claude" / "skills" / "tracker" / "SKILL.md").is_file()
 
 
+@pytest.mark.skipif(sys.platform == "win32", reason="the stand-in user tool is a POSIX script")
+def test_the_board_install_still_writes_its_user_skill_and_names_both_tracker_skills(
+    machine: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    bin_dir = _user_tool(machine, "exit 0")
+    (bin_dir / "basicly-tracker").rename(bin_dir / "basicly-board")
+    monkeypatch.setenv("PATH", f"{bin_dir}{os.pathsep}{os.environ['PATH']}")
+    package = board.PACKAGE._replace(kit=board.KIT._replace(directory=KIT_ROOT / "board"))
+
+    modes.install_mode(package, _request(package, _repo(machine)), sandbox=False)
+
+    for path in modes.user_skill_paths(machine / "home", board.USER_SKILL):
+        assert "the `work-tracker` or `basicly-tracker` skill" in path.read_text(encoding="utf-8")
+
+
 def _vendored(package, root: Path) -> None:
     tracker.installer.install(_request(package, root))
     ledger = root / ".basicly" / "ledger"
