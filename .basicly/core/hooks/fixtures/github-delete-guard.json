@@ -1,0 +1,288 @@
+[
+  {
+    "name": "repository, -X DELETE",
+    "payload": {
+      "tool_name": "Bash",
+      "tool_input": {
+        "command": "gh api -X DELETE repos/OWNER/NAME"
+      },
+      "cwd": "."
+    },
+    "expect": "block"
+  },
+  {
+    "name": "repository, -XDELETE",
+    "payload": {
+      "tool_name": "Bash",
+      "tool_input": {
+        "command": "gh api -XDELETE repos/OWNER/NAME"
+      },
+      "cwd": "."
+    },
+    "expect": "block"
+  },
+  {
+    "name": "repository, --method DELETE",
+    "payload": {
+      "tool_name": "Bash",
+      "tool_input": {
+        "command": "gh api --method DELETE repos/OWNER/NAME"
+      },
+      "cwd": "."
+    },
+    "expect": "block"
+  },
+  {
+    "name": "repository, --method=DELETE",
+    "payload": {
+      "tool_name": "Bash",
+      "tool_input": {
+        "command": "gh api --method=DELETE repos/OWNER/NAME"
+      },
+      "cwd": "."
+    },
+    "expect": "block"
+  },
+  {
+    "name": "repository, method after the path and lower case",
+    "payload": {
+      "tool_name": "Bash",
+      "tool_input": {
+        "command": "gh api /repos/OWNER/NAME -X delete"
+      },
+      "cwd": "."
+    },
+    "expect": "block"
+  },
+  {
+    "name": "repository, joined flags and an equals sign",
+    "payload": {
+      "tool_name": "Bash",
+      "tool_input": {
+        "command": "gh api -iX=DELETE repos/{owner}/{repo}"
+      },
+      "cwd": "."
+    },
+    "expect": "block"
+  },
+  {
+    "name": "repository, full address",
+    "payload": {
+      "tool_name": "Bash",
+      "tool_input": {
+        "command": "gh api -X DELETE https://api.github.com/repos/OWNER/NAME"
+      },
+      "cwd": "."
+    },
+    "expect": "block"
+  },
+  {
+    "name": "repository, behind a token and wrappers",
+    "payload": {
+      "tool_name": "Bash",
+      "tool_input": {
+        "command": "GH_TOKEN=x timeout 20 env A=b bash -c 'gh api -X DELETE \"repos/OWNER/NAME\"'"
+      },
+      "cwd": "."
+    },
+    "expect": "block"
+  },
+  {
+    "name": "release",
+    "payload": {
+      "tool_name": "Bash",
+      "tool_input": {
+        "command": "gh api -X DELETE repos/OWNER/NAME/releases/1"
+      },
+      "cwd": "."
+    },
+    "expect": "block"
+  },
+  {
+    "name": "tag",
+    "payload": {
+      "tool_name": "Bash",
+      "tool_input": {
+        "command": "gh api --method DELETE repos/OWNER/NAME/git/refs/tags/v1"
+      },
+      "cwd": "."
+    },
+    "expect": "block"
+  },
+  {
+    "name": "branch",
+    "payload": {
+      "tool_name": "Bash",
+      "tool_input": {
+        "command": "gh api -XDELETE repos/OWNER/NAME/git/refs/heads/lane"
+      },
+      "cwd": "."
+    },
+    "expect": "block"
+  },
+  {
+    "name": "release in a loop",
+    "payload": {
+      "tool_name": "Bash",
+      "tool_input": {
+        "command": "for id in 1 2; do gh api -X DELETE repos/OWNER/NAME/releases/$id; done"
+      },
+      "cwd": "."
+    },
+    "expect": "block"
+  },
+  {
+    "name": "branch through xargs",
+    "payload": {
+      "tool_name": "Bash",
+      "tool_input": {
+        "command": "cat list | xargs -I{} gh api -X DELETE repos/OWNER/NAME/git/refs/heads/{}"
+      },
+      "cwd": "."
+    },
+    "expect": "block"
+  },
+  {
+    "name": "release, repository in one variable",
+    "payload": {
+      "tool_name": "Bash",
+      "tool_input": {
+        "command": "gh api -X DELETE \"repos/$R/releases/1\""
+      },
+      "cwd": "."
+    },
+    "expect": "block"
+  },
+  {
+    "name": "target that the command does not show",
+    "payload": {
+      "tool_name": "Bash",
+      "tool_input": {
+        "command": "gh api -X DELETE \"$TARGET\""
+      },
+      "cwd": "."
+    },
+    "expect": "block"
+  },
+  {
+    "name": "target from another command, method after it",
+    "payload": {
+      "tool_name": "Bash",
+      "tool_input": {
+        "command": "gh api \"repos/$(cat name)/releases/1\" -X DELETE"
+      },
+      "cwd": "."
+    },
+    "expect": "block"
+  },
+  {
+    "name": "read of a repository",
+    "payload": {
+      "tool_name": "Bash",
+      "tool_input": {
+        "command": "gh api repos/OWNER/NAME"
+      },
+      "cwd": "."
+    },
+    "expect": "allow"
+  },
+  {
+    "name": "GET by name",
+    "payload": {
+      "tool_name": "Bash",
+      "tool_input": {
+        "command": "gh api -X GET repos/OWNER/NAME/releases"
+      },
+      "cwd": "."
+    },
+    "expect": "allow"
+  },
+  {
+    "name": "POST of a branch",
+    "payload": {
+      "tool_name": "Bash",
+      "tool_input": {
+        "command": "gh api --method POST repos/OWNER/NAME/git/refs -f ref=refs/heads/x -f sha=abc"
+      },
+      "cwd": "."
+    },
+    "expect": "allow"
+  },
+  {
+    "name": "PATCH of a release",
+    "payload": {
+      "tool_name": "Bash",
+      "tool_input": {
+        "command": "gh api -XPATCH repos/OWNER/NAME/releases/1 -f name=DELETE"
+      },
+      "cwd": "."
+    },
+    "expect": "allow"
+  },
+  {
+    "name": "PUT of a topic",
+    "payload": {
+      "tool_name": "Bash",
+      "tool_input": {
+        "command": "gh api --method=PUT repos/OWNER/NAME/topics -f 'names[]=x'"
+      },
+      "cwd": "."
+    },
+    "expect": "allow"
+  },
+  {
+    "name": "DELETE of a label on an issue",
+    "payload": {
+      "tool_name": "Bash",
+      "tool_input": {
+        "command": "gh api -X DELETE repos/OWNER/NAME/issues/1/labels/bug"
+      },
+      "cwd": "."
+    },
+    "expect": "allow"
+  },
+  {
+    "name": "DELETE as a field value",
+    "payload": {
+      "tool_name": "Bash",
+      "tool_input": {
+        "command": "gh api repos/OWNER/NAME/releases -f body='-X DELETE'"
+      },
+      "cwd": "."
+    },
+    "expect": "allow"
+  },
+  {
+    "name": "DELETE of a label, repository in one variable",
+    "payload": {
+      "tool_name": "Bash",
+      "tool_input": {
+        "command": "gh api -X DELETE repos/$R/issues/1/labels/bug"
+      },
+      "cwd": "."
+    },
+    "expect": "allow"
+  },
+  {
+    "name": "text that names the command",
+    "payload": {
+      "tool_name": "Bash",
+      "tool_input": {
+        "command": "echo 'gh api -X DELETE repos/OWNER/NAME'"
+      },
+      "cwd": "."
+    },
+    "expect": "allow"
+  },
+  {
+    "name": "search for the text",
+    "payload": {
+      "tool_name": "Bash",
+      "tool_input": {
+        "command": "rg -n 'gh api -X DELETE' docs"
+      },
+      "cwd": "."
+    },
+    "expect": "allow"
+  }
+]
