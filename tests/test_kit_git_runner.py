@@ -240,6 +240,62 @@ def test_a_timeout_stops_git_and_its_children_and_raises_by_name(tmp_path: Path)
     assert not _alive(pid)
 
 
+def _slow_ref_hook(repo: Path, body: str) -> None:
+    hook = repo / ".git" / "hooks" / "reference-transaction"
+    hook.parent.mkdir(exist_ok=True)
+    hook.write_text(f'#!/bin/sh\n[ "$1" = prepared ] || exit 0\n{body}\n', encoding="utf-8")
+    hook.chmod(0o755)
+
+
+def _commit(repo: Path) -> str:
+    identity = ["-c", "user.name=t", "-c", "user.email=t@example.invalid"]
+    clean = {key: value for key, value in os.environ.items() if not key.startswith("GIT_")}
+    subprocess.run(
+        ["git", *identity, "commit", "-q", "--allow-empty", "-m", "one"],
+        cwd=repo,
+        env=clean,
+        check=True,
+    )
+    return runner.run(["rev-parse", "HEAD"], repo).strip()
+
+
+@pytest.mark.skipif(sys.platform == "win32", reason="Windows has no SIGTERM for a group")
+def test_a_stopped_git_removes_the_ref_lock_that_it_holds(tmp_path: Path) -> None:
+    repo = _init_repo(tmp_path / "repo")
+    head = _commit(repo)
+    lock = repo / ".git" / "refs" / "heads" / "other.lock"
+    seen = tmp_path / "seen"
+    _slow_ref_hook(repo, f"[ -e '{lock.as_posix()}' ] && : > '{seen.as_posix()}'\nsleep 30")
+
+    with pytest.raises(runner.GitTimeoutError):
+        runner.run(["update-ref", "refs/heads/other", head], repo, timeout=1.0)
+
+    assert seen.exists()
+    assert not lock.exists()
+
+
+@pytest.mark.skipif(sys.platform == "win32", reason="Windows has no SIGTERM for a group")
+def test_a_git_child_that_ignores_the_soft_stop_is_killed(tmp_path: Path) -> None:
+    pid_file = tmp_path / "ssh.pid"
+    stubborn = f"trap '' TERM; echo $$ > '{pid_file.as_posix()}'; while :; do sleep 1; done #"
+
+    started = time.monotonic()
+    with pytest.raises(runner.GitTimeoutError):
+        runner.run(
+            ["ls-remote", runner.END_OF_OPTIONS, "ssh://git@example.invalid/owner/repo.git"],
+            tmp_path,
+            timeout=1.0,
+            env={"GIT_SSH_COMMAND": stubborn},
+        )
+
+    assert time.monotonic() - started < 10
+    deadline = time.monotonic() + 5
+    pid = int(pid_file.read_text().strip())
+    while _alive(pid) and time.monotonic() < deadline:
+        time.sleep(0.05)
+    assert not _alive(pid)
+
+
 def test_a_refused_url_never_echoes_a_credential() -> None:
     token = "ghp" + "_" + "A" * 20
 
