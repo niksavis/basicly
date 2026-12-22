@@ -1,0 +1,1 @@
+- The `orchestration` skill now says that a question with a diff, a text or a list goes to the person only after an independent review of it passed, and that a rename starts with a search of all files for the old name. (basicly-p2eti4a.99479)
