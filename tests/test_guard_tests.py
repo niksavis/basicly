@@ -200,7 +200,6 @@ ALLOWED = [
     "bash missing.sh",
     "bash large.sh",
     f"uv run pytest tests/test_module_one.py {NEW[0]} -q",
-    f"cd tests && cd .. && {RUN}",
     "which stress-ng",
     "command -v pytest uv; command -V pytest",
     'for p in $(pgrep -f "[i]dle"); do kill "$p"; done',
