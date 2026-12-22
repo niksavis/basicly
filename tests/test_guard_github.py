@@ -75,6 +75,10 @@ def test_each_agent_decides_each_case_the_same_way(case: dict) -> None:
         'foreach ($i in 1,2) { gh api -X DELETE "repos/OWNER/NAME/releases/$i" }',
         "if ($ok) { gh api -X DELETE repos/OWNER/NAME }",
         "& gh.exe api -X DELETE repos/OWNER/NAME",
+        '1,2 | % {gh api -X DELETE "repos/OWNER/NAME/releases/$_"}',
+        "if ($ok) {gh api repos/OWNER/NAME -X DELETE}",
+        "$b = @'\ndon't\n'@\ngh api -X DELETE repos/OWNER/NAME",
+        "<#\n don't\n#>\ngh api -X DELETE repos/OWNER/NAME",
         '1,2 | ForEach-Object { gh api -X DELETE "repos/OWNER/NAME/releases/$_" }',
     ],
 )

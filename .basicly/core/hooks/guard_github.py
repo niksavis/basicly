@@ -3,7 +3,8 @@ from __future__ import annotations
 import re
 
 from guard_shell import Outcome, flat, refuse
-from guard_words import name_of, simple_commands
+from guard_words import simple_commands
+from guard_wrappers import name_of
 
 VALUE_LONG = frozenset({
     "--method",
@@ -28,6 +29,11 @@ ONE_PART_ENDPOINTS = frozenset({
     "subscription",
     "vulnerability-alerts",
 })
+ENDPOINTS = ONE_PART_ENDPOINTS | {
+    *("actions", "autolinks", "branches", "check-runs", "collaborators", "comments", "contents"),
+    *("dependabot", "deployments", "environments", "hooks", "invitations", "issues", "keys"),
+    *("labels", "milestones", "pulls", "rulesets", "secrets"),
+}
 REPOSITORY = "a delete of a repository"
 HIDDEN = "a delete of a target that the command does not show"
 TOO_DEEP = "a delete in a command that is nested too deep to read"
@@ -83,11 +89,19 @@ def endpoint_deleted(tail: list[str]) -> str:
 
 def possible_tails(root: str, rest: list[str]) -> list[list[str]]:
     if "$" in root:
-        return [rest, rest[1:], rest[2:]]
+        in_git = rest[:1] == ["refs"] or rest[0] in {"heads", "tags"}
+        reference = ["git", *(rest if rest[0] == "refs" else ["refs", *rest])]
+        return (
+            [reference]
+            if in_git
+            else [rest]
+            if rest[0] in ENDPOINTS
+            else [rest, rest[1:], rest[2:]]
+        )
     if root == "repositories":
         return [rest[1:]]
     if "$" in rest[0] and "$" not in rest[1]:
-        return [rest[1:], rest[2:]]
+        return [rest[1:]] if rest[1] in ENDPOINTS else [rest[1:], rest[2:]]
     return [rest[2:]]
 
 

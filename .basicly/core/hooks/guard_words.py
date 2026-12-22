@@ -1,67 +1,73 @@
 from __future__ import annotations
 
 import re
+from dataclasses import dataclass, field
 
-from guard_shell import SHELL_RUNNERS, runner_inner
+from guard_shell import SHELL_RUNNERS
+from guard_wrappers import EVALUATORS, POWERSHELLS, UNKNOWN, name_of, unwrapped
 
 KEYWORDS = frozenset({
-    *("do", "then", "else", "elif", "if", "while", "until", "!", "time"),
+    *("do", "then", "else", "elif", "if", "while", "until", "!"),
     *("export", "local", "readonly", "declare", "typeset"),
 })
-EVALUATORS = frozenset({"eval", "iex", "invoke-expression"})
-SUDO_VALUE_FLAGS = frozenset({"-u", "-g", "-h", "-p", "-C", "-D", "-R", "-T", "-U", "-r", "-t"})
 ASSIGNMENT = re.compile(r"([A-Za-z_]\w*)=(.*)", re.DOTALL)
 POWERSHELL_ASSIGNMENT = re.compile(r"\$([A-Za-z_]\w*)=(.*)", re.DOTALL)
 VARIABLE = re.compile(r"\$(?:\{(\w+)\}|(\w+))")
+ARRAY = re.compile(r"\$\{(\w+)\[[@*]\]\}")
 EXPANSION = re.compile(r"\$\{[^}]*\}")
-ARITHMETIC = re.compile(r"\$?\(\((?:(?!\bapi\b)[^\n])*?\)\)")
+QUOTED_EXPANSION = re.compile(r"\$\{(?:[^}'\"\\]|\\.|'[^']*'|\"[^\"]*\")*\}", re.DOTALL)
+ARITHMETIC = re.compile(
+    r"\$?\(\((?:(?![A-Za-z_]\w*[ \t]+-?[A-Za-z_./])[\w\s$+*/%<>=!&|^~?:;,()\[\]{}#.-])*?\)\)"
+)
+ESCAPED_QUOTE = re.compile(r"\$'((?:[^'\\]|\\.)*)'?", re.DOTALL)
 HEREDOC = re.compile(r"<<-?[ \t]*(?:'([^'\n]*)'|\"([^\"\n]*)\"|(\\?)([^\s'\"<>|;&()]+))")
+HERE_STRING = re.compile(r"@(['\"])[ \t]*\n(.*?)\n\1@", re.DOTALL)
+BLOCK_COMMENT = re.compile(r"<#.*?(?:#>|\Z)", re.DOTALL)
 REDIRECT = re.compile(r"&?[<>]{1,2}[&|]?")
-UNKNOWN = "$()"
 TICK = chr(96)
+STATE = ("words", "word", "bare", "dropping", "targets", "fresh", "piped", "collected", "braces")
 
 
-def name_of(word: str) -> str:
-    return re.split(r"[\\/]", word)[-1].lower().removesuffix(".exe")
+@dataclass
+class Document:
+    tag: str
+    literal: bool
+    text: str | None = None
+    targets: list[str] = field(default_factory=list)
+    runs: bool = False
+    printed: bool = False
 
 
-def marked(words: list[str]) -> list[str]:
-    for index, word in enumerate(words):
-        mark = ""
-        if word == "-I":
-            mark = "".join(words[index + 1 : index + 2])
-        elif word.startswith("-I"):
-            mark = word[2:]
-        elif word.startswith("--replace") or word == "-i":
-            mark = word.partition("=")[2] or "{}"
-        if mark:
-            rest = [later.replace(mark, UNKNOWN) for later in words[index + 1 :]]
-            return [*words[: index + 1], *rest]
-    return words
-
-
-def without_sudo(words: list[str]) -> list[str]:
-    rest = words[1:]
-    while rest and rest[0].startswith("-"):
-        rest = rest[2:] if rest[0] in SUDO_VALUE_FLAGS else rest[1:]
-    return rest
+@dataclass
+class Memory:
+    found: list[list[str]] = field(default_factory=list)
+    known: dict[str, str | None] = field(default_factory=dict)
+    arrays: dict[str, list[str]] = field(default_factory=dict)
+    heads: list[str] = field(default_factory=list)
+    files: dict[str, str] = field(default_factory=dict)
+    started: set[str] = field(default_factory=set)
 
 
 class Reader:
-    def __init__(self, text: str, parent: Reader | None = None, escape: str = "\\") -> None:
+    def __init__(self, text: str, memory: Memory, escape: str = "\\") -> None:
         self.text = text.replace("\r\n", "\n")
+        self.memory = memory
         self.escape = escape
         self.at = 0
-        self.is_child = parent is not None
-        self.found: list[list[str]] = parent.found if parent else []
-        self.known: dict[str, str | None] = parent.known if parent else {}
-        self.heads: list[str] = parent.heads if parent else []
-        self.documents: list[tuple[str, bool]] = []
-        self.strings: list[str] = []
+        self.documents: list[Document] = []
+        self.printed: str | None = None
+        self.clear()
+
+    def clear(self) -> None:
         self.words: list[str] = []
         self.word: str | None = None
         self.bare = True
         self.dropping = ""
+        self.targets: list[str] = []
+        self.fresh: list[Document] = []
+        self.piped: list[Document] = []
+        self.collected: list[str] | None = None
+        self.braces = 0
 
     def add(self, text: str, bare: bool = False) -> None:
         self.word = (self.word or "") + text
@@ -72,31 +78,46 @@ class Reader:
         self.word, self.bare = None, True
         if word is None:
             return
-        if self.dropping:
-            if self.dropping == "<<<":
-                self.strings.append(word)
-            self.dropping = ""
+        if self.dropping == "<<<":
+            self.fresh.append(Document("", True, word))
+        elif self.dropping:
+            self.targets += [word.removeprefix("./")] if ">" in self.dropping else []
         elif bare and word in {"{", "}"}:
             self.end_command()
         else:
             self.words.append(word)
-
-    def end_command(self) -> None:
-        self.end_word()
         self.dropping = ""
-        words, self.words = self.words, []
-        if words:
-            self.command(words)
+
+    def end_command(self, piped: bool = False) -> None:
+        self.end_word()
+        words, targets, fresh = self.words, self.targets, self.fresh
+        self.words, self.targets, self.fresh, self.dropping = [], [], [], ""
+        if self.collected is not None:
+            self.collected += words
+            return
+        before = len(self.memory.heads)
+        self.command(words)
+        runs = not SHELL_RUNNERS.isdisjoint(self.memory.heads[before:])
+        targets += words[1:] if words[:1] == ["tee"] else []
+        self.piped += fresh
+        for document in self.piped:
+            document.runs = document.runs or runs
+        for document in fresh:
+            document.targets = targets
+            document.printed = words == ["cat"] and not targets
+        self.documents += fresh
+        self.piped = self.piped if piped else []
 
     def learn(self, name: str, value: str | None) -> None:
-        self.known[name] = value if self.known.get(name, value) == value else None
+        known = self.memory.known
+        known[name] = value if known.get(name, value) == value else None
 
     def after_assignments(self, words: list[str]) -> list[str]:
         if joined := POWERSHELL_ASSIGNMENT.fullmatch(words[0]) if words else None:
             words = ["$" + joined[1], "=", *([joined[2]] if joined[2] else []), *words[1:]]
-        if len(words) > 1 and words[0].startswith("$") and words[1] == "=":
+        if len(words) > 1 and words[0].startswith(("$", "[")) and words[1] in {"=", "+="}:
             if len(words) == 3:
-                self.learn(words[0][1:], words[2])
+                self.learn(words[0].partition("$")[2], words[2])
             return words[2:]
         index = 0
         pairs = [ASSIGNMENT.fullmatch(word) for word in words]
@@ -107,6 +128,15 @@ class Reader:
                 self.learn(pair[1], pair[2])
         return words[index:]
 
+    def start(self, script: str) -> None:
+        name = script.removeprefix("./")
+        self.memory.started.add(name)
+        if text := self.memory.files.pop(name, ""):
+            self.child(text).read()
+
+    def child(self, text: str, escape: str = "\\") -> Reader:
+        return Reader(text, self.memory, escape)
+
     def command(self, words: list[str]) -> None:
         while words and words[0] in KEYWORDS:
             words = words[1:]
@@ -115,41 +145,66 @@ class Reader:
             return
         if words[0] in {"for", "read"}:
             for name in words[1:2] if words[0] == "for" else words[1:]:
-                self.known[name] = None
-        self.found.append(words)
+                self.memory.known[name] = None
+        self.memory.found.append(words)
         name = name_of(words[0])
-        self.heads.append(name)
-        if name == "sudo":
-            self.command(without_sudo(words))
-        elif name in EVALUATORS:
-            Reader(" ".join(words[1:]), self, self.escape).read()
-        elif inner := runner_inner(marked(words) if name == "xargs" else words):
-            Reader(inner, self).read()
+        self.memory.heads.append(name)
+        self.start(words[0])
+        if name in SHELL_RUNNERS or name in {".", "source"}:
+            for script in [word for word in words[1:] if not word.startswith("-")][:1]:
+                self.start(script)
+        same = name in POWERSHELLS or (name in EVALUATORS and self.escape == TICK)
+        for inner in unwrapped(words):
+            if isinstance(inner, str):
+                self.child(inner, TICK if same else "\\").read()
+            else:
+                self.command(inner)
 
     def nested(self, stop: str) -> None:
-        held = (self.words, self.word, self.bare, self.dropping)
-        self.words, self.word, self.bare, self.dropping = [], None, True, ""
+        held = [getattr(self, name) for name in STATE]
+        self.clear()
+        self.printed = None
         self.read_until(stop)
-        self.words, self.word, self.bare, self.dropping = held
-        self.add(UNKNOWN)
+        for name, value in zip(STATE, held, strict=True):
+            setattr(self, name, value)
+        self.add(UNKNOWN if self.printed is None else self.printed)
+
+    def array(self) -> None:
+        name = (self.word or "").rstrip("+=")
+        held = [getattr(self, state) for state in STATE]
+        self.clear()
+        self.collected = values = []
+        self.read_until(")")
+        for state, value in zip(STATE, held, strict=True):
+            setattr(self, state, value)
+        self.word = None
+        self.memory.arrays[name] = [*self.memory.arrays.get(name, []), *values]
+
+    def pieces(self, values: list[str]) -> None:
+        for index, value in enumerate(values):
+            if index:
+                self.end_word()
+            self.add(value)
 
     def variable(self, quoted: bool) -> None:
+        if array := ARRAY.match(self.text, self.at):
+            self.at = array.end()
+            self.pieces(self.memory.arrays.get(array[1], [UNKNOWN]))
+            return
         match = VARIABLE.match(self.text, self.at)
         if match is None:
-            other = EXPANSION.match(self.text, self.at)
+            other = None if quoted else QUOTED_EXPANSION.match(self.text, self.at)
+            other = other or EXPANSION.match(self.text, self.at)
             self.at = other.end() if other else self.at + 1
             self.add(UNKNOWN if other else "$")
             return
         self.at = match.end()
         name = match[1] or match[2]
-        value = self.known.get(name)
+        value = self.memory.known.get(name)
         if value is None or quoted:
             self.add("$" + name if value is None else value)
-            return
-        for index, piece in enumerate(value.split()):
-            if index:
-                self.end_word()
-            self.add(piece)
+        else:
+            self.pieces(value.split())
 
     def expands(self, quoted: bool) -> bool:
         letter = self.text[self.at]
@@ -185,7 +240,7 @@ class Reader:
                 self.add(letter)
                 self.at += 1
 
-    def document(self, tag: str) -> str:
+    def body(self, tag: str) -> str:
         lines = []
         while self.at < len(self.text):
             end = self.text.find("\n", self.at)
@@ -198,19 +253,15 @@ class Reader:
         return "\n".join(lines)
 
     def end_line(self) -> None:
-        runs = not SHELL_RUNNERS.isdisjoint(self.heads)
         documents, self.documents = self.documents, []
-        strings, self.strings = self.strings, []
-        if not self.is_child:
-            self.heads.clear()
-        for text in strings if runs else []:
-            Reader(text, self).read()
-        for tag, literal in documents:
-            body = Reader(self.document(tag), self)
-            if runs:
-                body.read()
-            elif not literal:
-                body.quoted("")
+        for document in documents:
+            text = self.body(document.tag) if document.text is None else document.text
+            if document.runs or not self.memory.started.isdisjoint(document.targets):
+                self.child(text).read()
+            elif not document.literal:
+                self.child(text).quoted("")
+            self.memory.files.update(dict.fromkeys(document.targets, text))
+            self.printed = text if document.printed else self.printed
 
     def redirects(self) -> bool:
         document = HEREDOC.match(self.text, self.at)
@@ -222,7 +273,7 @@ class Reader:
         self.end_word()
         if document:
             tag = document[1] or document[2] or document[4] or ""
-            self.documents.append((tag, not document[4] or bool(document[3])))
+            self.fresh.append(Document(tag, not document[4] or bool(document[3])))
             self.at = document.end()
             return True
         self.dropping = "<<<" if self.text.startswith("<<<", self.at) else operator[0]
@@ -233,18 +284,62 @@ class Reader:
         if letter in " \t":
             self.end_word()
         elif letter in ";|&)\n":
-            self.end_command()
+            self.end_command(letter == "|" and not self.text.startswith("||", self.at))
         elif letter != "(":
             return False
         self.at += 1
         if letter == "\n":
             self.end_line()
         elif letter == "(" and self.word and self.word.endswith("="):
-            self.nested(")")
+            self.array()
         elif letter == "(":
             self.end_command()
             self.read_until(")")
         return True
+
+    def powershell(self, letter: str) -> bool:
+        if self.escape != TICK:
+            return False
+        if comment := BLOCK_COMMENT.match(self.text, self.at):
+            self.at = comment.end()
+            return True
+        if string := HERE_STRING.match(self.text, self.at):
+            self.at = string.end()
+            self.add(string[2])
+            if string[1] == '"':
+                self.child(string[2], TICK).quoted("")
+            return True
+        if letter == "{" and self.word is not None:
+            self.braces += 1
+        elif letter == "}" and self.braces:
+            self.braces -= 1
+        elif letter in "{}":
+            self.end_command()
+            self.at += 1
+            return True
+        return False
+
+    def plain_quote(self, letter: str) -> bool:
+        if letter == "'":
+            end = self.text.find("'", self.at + 1)
+            end = len(self.text) if end < 0 else end
+            self.add(self.text[self.at + 1 : end])
+            self.at = end + 1
+        elif letter == '"':
+            self.at += 1
+            self.quoted('"')
+        elif self.escape != TICK and self.text.startswith('$"', self.at):
+            self.at += 1
+        elif match := ESCAPED_QUOTE.match(self.text, self.at) if self.escape != TICK else None:
+            self.at = match.end()
+            self.add(re.sub(r"\\(.)", r"\1", match[1], flags=re.DOTALL))
+        else:
+            return False
+        return True
+
+    def comment(self, stop: str) -> None:
+        ends = [self.text.find(mark, self.at) for mark in ("\n", stop if stop == TICK else "\n")]
+        self.at = min([end for end in ends if end >= 0], default=len(self.text))
 
     def read_until(self, stop: str) -> None:
         while self.at < len(self.text):
@@ -257,21 +352,18 @@ class Reader:
                 self.at += 2
                 if after != "\n":
                     self.add(after)
-            elif letter == "'":
-                end = self.text.find("'", self.at + 1)
-                end = len(self.text) if end < 0 else end
-                self.add(self.text[self.at + 1 : end])
-                self.at = end + 1
-            elif letter == '"':
-                self.at += 1
-                self.quoted('"')
             elif letter == "#" and self.word is None:
-                end = self.text.find("\n", self.at)
-                self.at = len(self.text) if end < 0 else end
+                self.comment(stop)
             elif self.text.startswith(("<(", ">("), self.at):
                 self.at += 2
                 self.nested(")")
-            elif not (self.expands(False) or self.redirects() or self.separates(letter)):
+            elif not (
+                self.powershell(letter)
+                or self.plain_quote(letter)
+                or self.expands(False)
+                or self.redirects()
+                or self.separates(letter)
+            ):
                 self.add(letter, True)
                 self.at += 1
         self.end_command()
@@ -279,8 +371,8 @@ class Reader:
     def read(self) -> list[list[str]]:
         self.read_until("")
         self.end_line()
-        return self.found
+        return self.memory.found
 
 
 def simple_commands(command: str, powershell: bool = False) -> list[list[str]]:
-    return Reader(command, escape=TICK if powershell else "\\").read()
+    return Reader(command, Memory(), TICK if powershell else "\\").read()

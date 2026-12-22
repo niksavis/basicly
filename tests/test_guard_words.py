@@ -35,6 +35,20 @@ simple_commands = importlib.import_module("guard_words").simple_commands
         ("v=1; a $v ${v} '$v' $w", [["a", "1", "1", "$v", "$w"]]),
         ("v=1; v=2; a $v", [["a", "$v"]]),
         ("timeout 5 bash -c 'a b'", None),
+        ("a $'it\\'s'; b", [["a", "it's"], ["b"]]),
+        ("x=(b 'c d'); a \"${x[@]}\" e", [["a", "b", "c d", "e"]]),
+        ("$((\n 1 << 2\n)); a", [["$()"], ["a"]]),
+        ("y=${x%%'}'*}; a", [["a"]]),
+        ("bash x; cat <<'EOF'\na\nEOF", [["bash", "x"], ["cat"]]),
+        ("cat <<'EOF' | bash\na\nEOF", [["cat"], ["bash"], ["a"]]),
+        ("cat > x.sh <<'EOF'\na\nEOF\nbash x.sh", [["cat"], ["bash", "x.sh"], ["a"]]),
+        ("cat > x.sh <<'EOF' && ./x.sh\na\nEOF", [["cat"], ["./x.sh"], ["a"]]),
+        ("bash -c \"$(cat <<'EOF'\na b\nEOF\n)\"", None),
+        ("find . -exec a b \\;", None),
+        ("parallel a b ::: 1 2", None),
+        ("watch -n 5 'a b'", None),
+        ("trap 'a b' EXIT", None),
+        ("time -p a b", None),
         ("sudo -u me a b", [["sudo", "-u", "me", "a", "b"], ["a", "b"]]),
         ("eval 'a b'", [["eval", "a b"], ["a", "b"]]),
     ],
@@ -48,6 +62,24 @@ def test_a_command_is_read_as_the_shell_reads_it(
         assert found[-1] == ["a", "b"]
     else:
         assert found == expected
+
+
+@pytest.mark.parametrize(
+    ("command", "expected"),
+    [
+        ("1 | % {a b}", [["1"], ["%"], ["a", "b"]]),
+        ("a {x}/{y}", [["a"], ["x"], ["/{y}"]]),
+        ("a r/{x}/{y}", [["a", "r/{x}/{y}"]]),
+        ("$b = @'\ndon't\n'@\na", [["don't"], ["a"]]),
+        ("<#\n don't\n#>\na", [["a"]]),
+        ("$r += a b", [["a", "b"]]),
+        ("pwsh -Command 'a b'", [["pwsh", "-Command", "a b"], ["a", "b"]]),
+    ],
+)
+def test_powershell_blocks_strings_and_comments_are_read(
+    command: str, expected: list[list[str]]
+) -> None:
+    assert simple_commands(command, powershell=True) == expected
 
 
 def test_powershell_reads_a_backtick_as_its_escape_and_a_backslash_as_text() -> None:
