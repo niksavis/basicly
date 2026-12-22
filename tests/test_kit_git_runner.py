@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import importlib.util
 import os
+import signal
 import subprocess
 import sys
 import time
@@ -285,15 +286,36 @@ def test_a_git_child_that_ignores_the_soft_stop_is_killed(tmp_path: Path) -> Non
             ["ls-remote", runner.END_OF_OPTIONS, "ssh://git@example.invalid/owner/repo.git"],
             tmp_path,
             timeout=1.0,
-            env={"GIT_SSH_COMMAND": stubborn},
+            env={"GIT_SSH_COMMAND": stubborn, "GIT_SSH_VARIANT": "ssh"},
         )
 
-    assert time.monotonic() - started < 10
+    assert 1.9 < time.monotonic() - started < 10
     deadline = time.monotonic() + 5
     pid = int(pid_file.read_text().strip())
     while _alive(pid) and time.monotonic() < deadline:
         time.sleep(0.05)
     assert not _alive(pid)
+
+
+@pytest.mark.skipif(sys.platform == "win32", reason="Windows has no SIGTERM for a group")
+def test_a_kill_that_macos_refuses_for_an_ended_group_still_raises_the_timeout(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    real = os.killpg
+
+    def killpg(group: int, sent: int) -> None:
+        real(group, sent)
+        if sent == signal.SIGKILL:
+            raise PermissionError(1, "Operation not permitted")
+
+    monkeypatch.setattr(os, "killpg", killpg)
+    with pytest.raises(runner.GitTimeoutError):
+        runner.run(
+            ["ls-remote", runner.END_OF_OPTIONS, "ssh://git@example.invalid/owner/repo.git"],
+            tmp_path,
+            timeout=0.5,
+            env={"GIT_SSH_COMMAND": "trap '' TERM; sleep 5 #", "GIT_SSH_VARIANT": "ssh"},
+        )
 
 
 def test_a_refused_url_never_echoes_a_credential() -> None:
