@@ -62,7 +62,7 @@ USER_SKILL = modes.UserSkill(
             "description: In a repository that holds .basicly/ledger/, serve the tracker",
         ),
         ("python3 .basicly/kit/board/server.py", "basicly-board"),
-        ("the `work-tracker` skill", "the `basicly-tracker` skill"),
+        ("the `work-tracker` skill", "the `work-tracker` or `basicly-tracker` skill"),
         ("`.basicly/kit/board/README.md` has the table", "The board README has the table"),
     ),
 )
@@ -86,7 +86,11 @@ def _replacements(typed: str) -> tuple:
     return (
         ("python3 .basicly/kit/board/server.py", typed),
         ("`.basicly/kit/board/README.md` has the table", "The board README has the table"),
-        *((("`work-tracker` skill", "`basicly-tracker` skill"),) if default else ()),
+        *(
+            (("`work-tracker` skill", "`work-tracker` or `basicly-tracker` skill"),)
+            if default
+            else ()
+        ),
         *((("`tracker-board` skill", "`basicly-board` skill"),) if default else ()),
     )
 

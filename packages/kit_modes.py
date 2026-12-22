@@ -258,7 +258,8 @@ def install_mode(package: Package, request, sandbox: bool) -> int:
     if found is not None:
         _check_version(package, request, found)
         _drop_file(target, Path(package.user.places[0]), stream, command)
-        install_user(kit.directory, package.user, user_home(), stream)
+        if kit.name != "tracker":
+            install_user(kit.directory, package.user, user_home(), stream)
     if kit.name == "tracker":
         installer.write_bootstrap(kit.directory, target)
     _write_guidance(package, request, typed, skill=found is None)
