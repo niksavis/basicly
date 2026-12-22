@@ -42,6 +42,21 @@ def pushed_range(root: Path, refs: str) -> str | None:
     return hashlib.sha256("\n".join(sorted(spans)).encode()).hexdigest()
 
 
+def git_hooks_digest(root: Path) -> str | None:
+    found = _git(root, "rev-parse", "--git-path", "hooks")
+    if not found or not found.strip():
+        return None
+    digest = hashlib.sha256()
+    try:
+        for path in sorted((root / found.strip()).glob("*")):
+            if path.is_file() and path.suffix != ".sample":
+                digest.update(f"{path.name}\0".encode())
+                digest.update(hashlib.sha256(path.read_bytes()).digest())
+    except OSError:
+        return None
+    return digest.hexdigest()
+
+
 def key(root: Path, interpreter: str | None, pushed: str | None = None) -> str | None:
     if os.environ.get("CI") or not os.environ.get("BASICLY_SNAPSHOT_TREE") or not interpreter:
         return None
@@ -50,11 +65,12 @@ def key(root: Path, interpreter: str | None, pushed: str | None = None) -> str |
         return None
     listed = _git(root, "ls-files", "--others", "--exclude-standard")
     tree = _git(root, "write-tree")
+    hooks = git_hooks_digest(root)
     linked = set(os.environ.get("BASICLY_SNAPSHOT_LINKS", "").splitlines())
-    if listed is None or set(listed.splitlines()) - linked or not tree:
+    if listed is None or set(listed.splitlines()) - linked or not tree or not hooks:
         return None
     scope = f"+{span}" if span else ""
-    return f"{tree.strip()}{scope}:{interpreter}"
+    return f"{tree.strip()}{scope}:{interpreter}:{hooks}"
 
 
 @cache

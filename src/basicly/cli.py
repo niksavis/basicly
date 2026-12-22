@@ -145,6 +145,7 @@ from .hooks import (
     load_hook_specs,
     missing_hook_installations,
     remove_managed_hooks,
+    replaced_hook_installations,
     selected_hook_specs,
     sync_hooks,
 )
@@ -2236,12 +2237,23 @@ def _core_hooks_dir(paths: ProjectPaths) -> Path:
 
 def cmd_hooks_build(_args: argparse.Namespace) -> int:
     repo_root = _repo_root()
+    repair = getattr(_args, "repair", False)
+    if repair and (_args.no_install or _args.runtime_only):
+        print(
+            "--repair activates the git hooks, so it needs neither --no-install nor "
+            "--runtime-only; run `basicly hooks-build --repair`",
+            file=sys.stderr,
+        )
+        return 2
     if getattr(_args, "runtime_only", False):
         result = lefthook_binary.sync_binary(repo_root)
         _report_sync(result, repo_root, noun="runtime files", label="Lefthook runtime")
         return 0
     paths = load_project_paths(repo_root)
     selection = load_technology_selection(repo_root)
+    stages = hook_stages(selected_hook_specs(load_hook_specs(), selection))
+    if not getattr(_args, "no_install", False):
+        hook_installation_writes(repo_root, stages, _core_hooks_dir(paths), repair=repair)
     config_path = repo_root / "lefthook.yml"
     config_existed = config_path.exists()
     result = sync_hooks(repo_root, _core_hooks_dir(paths), selection)
@@ -2276,16 +2288,17 @@ def cmd_hooks_build(_args: argparse.Namespace) -> int:
     copilot_result = sync_copilot_hooks(repo_root, _core_hooks_dir(paths), selection)
     _report_sync(copilot_result, repo_root, noun="copilot hook files", label="Copilot hooks")
 
-    stages = hook_stages(selected_hook_specs(load_hook_specs(), selection))
     if getattr(_args, "no_install", False):
         print("Skipped activation (--no-install). Run `basicly hooks-build` to activate.")
         return 0
 
-    ok, message = install_hooks(repo_root, stages, _core_hooks_dir(paths))
+    ok, message = install_hooks(repo_root, stages, _core_hooks_dir(paths), repair=repair)
     if ok:
         print(f"Activated git hooks for stages: {', '.join(stages)}.")
     else:
         print(f"Could not auto-activate git hooks: {message}", file=sys.stderr)
+        if repair:
+            return 1
     ledger = repo_root / owned_store.LEDGER_DIR
     if not any(ledger.glob(glob) for glob in ("events-*.jsonl", "pending-*.jsonl")):
         print(
@@ -2368,16 +2381,24 @@ def cmd_hooks_check(_args: argparse.Namespace) -> int:
     selection = load_technology_selection(repo_root)
     mismatches = _hook_mismatches(repo_root)
 
-    if _report_mismatches(
+    stages = hook_stages(selected_hook_specs(load_hook_specs(), selection))
+    replaced = replaced_hook_installations(repo_root, stages)
+    if replaced:
+        print(
+            f"Not the basicly launcher: git hooks {', '.join(replaced)}. The basicly checks of "
+            "these stages do not run. Run `basicly hooks-build`; it keeps a hook that you wrote "
+            "and runs it together with the checks.",
+            file=sys.stderr,
+        )
+    stale = _report_mismatches(
         mismatches,
         repo_root,
         stale_message=_hooks_stale_message(mismatches, repo_root / _core_hooks_dir(paths)),
-    ):
+    )
+    if stale or replaced:
         return 1
 
-    missing = missing_hook_installations(
-        repo_root, hook_stages(selected_hook_specs(load_hook_specs(), selection))
-    )
+    missing = missing_hook_installations(repo_root, stages)
     if missing:
         remedy = "Run `basicly hooks-build` to activate them locally."
         print(
@@ -5387,7 +5408,15 @@ def _build_parser() -> argparse.ArgumentParser:
         action="store_true",
         help="Restore only the bundled executable and license; preserve hook configuration",
     )
-    subparsers.add_parser("hooks-check", help="Check projected hooks are up to date")
+    hooks_build_parser.add_argument(
+        "--repair",
+        action="store_true",
+        help="Put the basicly launcher back where Lefthook replaced it; keep your own hooks",
+    )
+    subparsers.add_parser(
+        "hooks-check",
+        help="Check that projected hooks are up to date and no Git hook replaced the launcher",
+    )
 
     for command, help_text in (
         ("permissions-build", "Project agent permissions and remove the generated Codex policy"),

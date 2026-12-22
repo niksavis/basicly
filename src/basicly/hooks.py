@@ -19,7 +19,13 @@ from .lefthook_config import (
     HookSpec,
     hook_dispatch,
 )
-from .legacy_hooks import back_up_leftovers, foreign_git_hook, parse_config
+from .legacy_hooks import (
+    back_up,
+    back_up_leftovers,
+    foreign_git_hook,
+    lefthook_launcher,
+    parse_config,
+)
 from .projection import SyncResult, atomic_write_text, write_if_changed
 from .schema import ValidationError, technology_selected
 
@@ -182,8 +188,41 @@ def missing_hook_installations(repo_root: Path, stages: list[str]) -> list[str]:
     ]
 
 
+def replaced_hook_installations(repo_root: Path, stages: list[str]) -> list[str]:
+    directory = _git_hooks_dir(repo_root)
+    missing = missing_hook_installations(repo_root, stages)
+    return [stage for stage in missing if (directory / stage).is_file()]
+
+
+def _over_basicly_launcher(path: Path) -> bool:
+    saved = path.with_name(f"{path.name}.basicly-original")
+    renamed = path.with_name(f"{path.name}.old")
+    return (
+        path.is_file()
+        and lefthook_launcher(path.name, path.read_bytes())
+        and (saved.exists() or (renamed.is_file() and HOOK_MARKER.encode() in renamed.read_bytes()))
+    )
+
+
+def _refuse_hook_conflict(path: Path, saved: Path, foreign: Path) -> None:
+    held = next((kept for kept in (saved, foreign) if path.exists() and kept.exists()), foreign)
+    if not held.exists():
+        return
+    if _over_basicly_launcher(path):
+        raise ValueError(
+            f"Lefthook replaced the basicly launcher of the {path.name} hook, and {held.name} "
+            "holds the hook that basicly keeps; no hook changed; run "
+            "`basicly hooks-build --repair` to put the launcher back"
+        )
+    raise ValueError(
+        f"the git hooks folder holds {held.name} and no basicly launcher for {path.name}; "
+        "no hook changed; move the file that you do not need out of that folder, then run "
+        "`basicly hooks-build`"
+    )
+
+
 def _hook_installation_plan(
-    repo_root: Path, stages: list[str], core_hooks_dir: Path
+    repo_root: Path, stages: list[str], core_hooks_dir: Path, *, repair: bool = False
 ) -> list[tuple[Path, bytes, int]]:
     directory = _git_hooks_dir(repo_root)
     writes: list[tuple[Path, bytes, int]] = []
@@ -192,11 +231,10 @@ def _hook_installation_plan(
         saved = directory / f"{stage}.basicly-original"
         foreign = directory / f"{stage}.basicly-foreign"
         current = path.read_bytes() if path.exists() else b""
-        managed = HOOK_MARKER.encode() in current
-        if path.exists() and saved.exists() and not managed:
-            raise ValueError(f"{saved.name} already exists; resolve the hook conflict first")
-        if foreign.exists() and not managed:
-            raise ValueError(f"{foreign.name} already exists; resolve the hook conflict first")
+        replaced = _over_basicly_launcher(path)
+        managed = HOOK_MARKER.encode() in current or (replaced and (repair or not saved.exists()))
+        if not managed:
+            _refuse_hook_conflict(path, saved, foreign)
         saved_body = saved.read_bytes() if saved.exists() else current if not managed else b""
         cleaned = foreign_git_hook(stage, saved_body)
         mode = (
@@ -226,27 +264,32 @@ def _hook_installation_plan(
 
 
 def hook_installation_writes(
-    repo_root: Path, stages: list[str], core_hooks_dir: Path
+    repo_root: Path, stages: list[str], core_hooks_dir: Path, *, repair: bool = False
 ) -> list[Path]:
     if not (repo_root / ".git").exists():
         return []
-    return [
-        path for path, _content, _mode in _hook_installation_plan(repo_root, stages, core_hooks_dir)
-    ]
+    plan = _hook_installation_plan(repo_root, stages, core_hooks_dir, repair=repair)
+    return [path for path, _content, _mode in plan]
 
 
 def install_hooks(
-    repo_root: Path, stages: list[str], core_hooks_dir: Path = Path(".basicly/core/hooks")
+    repo_root: Path,
+    stages: list[str],
+    core_hooks_dir: Path = Path(".basicly/core/hooks"),
+    *,
+    repair: bool = False,
 ) -> tuple[bool, str]:
     if not (repo_root / ".git").exists():
         return False, "not a git repository; run `git init`, then `basicly hooks-build`"
     if shutil.which("uv") is None:
         return False, "uv is not on PATH; install uv, then `basicly hooks-build`"
     try:
-        writes = _hook_installation_plan(repo_root, stages, core_hooks_dir)
+        writes = _hook_installation_plan(repo_root, stages, core_hooks_dir, repair=repair)
         lefthook_binary.sync_binary(repo_root)
     except ValueError as exc:
         return False, str(exc)
+    for path in [path for path, _content, _mode in writes if _over_basicly_launcher(path)]:
+        back_up(path)
     for path, content, mode in writes:
         write_if_changed(path, content)
         path.chmod(mode & 0o777)

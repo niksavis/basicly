@@ -29,6 +29,12 @@ def foreign_git_hook(stage: str, content: bytes) -> bytes:
     return b"".join(kept)
 
 
+def lefthook_launcher(stage: str, content: bytes) -> bool:
+    body = foreign_git_hook(stage, content).rstrip()
+    call = f'call_lefthook run "{stage}" "$@"'.encode()
+    return b"\ncall_lefthook()" in body and body.endswith(b"\n" + call)
+
+
 BACKUP = "basicly-backup"
 UNREAD_LEFTOVERS = ("*.old",)
 
@@ -42,18 +48,20 @@ def _free_name(backup: Path, name: str) -> Path:
     return target
 
 
+def back_up(leftover: Path) -> Path:
+    backup = leftover.parent / BACKUP
+    backup.mkdir(exist_ok=True)
+    target = _free_name(backup, leftover.name)
+    leftover.rename(target)
+    print(f"Moved {leftover.name} to {BACKUP}/{target.name}")
+    return target
+
+
 def back_up_leftovers(directory: Path) -> list[Path]:
     leftovers = sorted(
         path for pattern in UNREAD_LEFTOVERS for path in directory.glob(pattern) if path.is_file()
     )
-    moved: list[Path] = []
-    for leftover in leftovers:
-        (directory / BACKUP).mkdir(exist_ok=True)
-        target = _free_name(directory / BACKUP, leftover.name)
-        leftover.rename(target)
-        print(f"Moved {leftover.name} to {BACKUP}/{target.name}")
-        moved.append(target)
-    return moved
+    return [back_up(leftover) for leftover in leftovers]
 
 
 def parse_config(path: Path, text: str) -> dict:
