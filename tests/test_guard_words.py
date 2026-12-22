@@ -43,6 +43,11 @@ simple_commands = importlib.import_module("guard_words").simple_commands
         ("cat <<'EOF' | bash\na\nEOF", [["cat"], ["bash"], ["a"]]),
         ("cat > x.sh <<'EOF'\na\nEOF\nbash x.sh", [["cat"], ["bash", "x.sh"], ["a"]]),
         ("cat > x.sh <<'EOF' && ./x.sh\na\nEOF", [["cat"], ["./x.sh"], ["a"]]),
+        (
+            "cat > x.sh <<'EOF'\na\nEOF\nbash -euo pipefail x.sh",
+            [["cat"], ["bash", "-euo", "pipefail", "x.sh"], ["a"]],
+        ),
+        ('x=(b); x=(c); x+=(d); a "${x[@]}"', [["a", "c", "d"]]),
         ("bash -c \"$(cat <<'EOF'\na b\nEOF\n)\"", None),
         ("find . -exec a b \\;", None),
         ("parallel a b ::: 1 2", None),
@@ -69,6 +74,10 @@ def test_a_command_is_read_as_the_shell_reads_it(
     [
         ("1 | % {a b}", [["1"], ["%"], ["a", "b"]]),
         ("a {x}/{y}", [["a"], ["x"], ["/{y}"]]),
+        ("1 | %{a b}", [["1"], ["%"], ["a", "b"]]),
+        ("try{a}catch{ b }", [["try"], ["a"], ["catch"], ["b"]]),
+        ("$r=(a b)", [["a", "b"], ["$()"]]),
+        ("a stash@{0} @{x=1}", [["a", "stash@{0}", "@{x=1}"]]),
         ("a r/{x}/{y}", [["a", "r/{x}/{y}"]]),
         ("$b = @'\ndon't\n'@\na", [["don't"], ["a"]]),
         ("<#\n don't\n#>\na", [["a"]]),

@@ -25,6 +25,10 @@ HERE_STRING = re.compile(r"@(['\"])[ \t]*\n(.*?)\n\1@", re.DOTALL)
 BLOCK_COMMENT = re.compile(r"<#.*?(?:#>|\Z)", re.DOTALL)
 REDIRECT = re.compile(r"&?[<>]{1,2}[&|]?")
 TICK = chr(96)
+BLOCK_WORDS = frozenset({
+    *("%", "?", "foreach-object", "where-object", "else", "try", "catch", "finally", "do"),
+    *("begin", "process", "end"),
+})
 STATE = ("words", "word", "bare", "dropping", "targets", "fresh", "piped", "collected", "braces")
 
 
@@ -151,7 +155,13 @@ class Reader:
         self.memory.heads.append(name)
         self.start(words[0])
         if name in SHELL_RUNNERS or name in {".", "source"}:
-            for script in [word for word in words[1:] if not word.startswith("-")][:1]:
+            before = ["", *words[1:]]
+            scripts = [
+                word
+                for last, word in zip(before, words[1:], strict=False)
+                if not word.startswith(("-", "+")) and not re.fullmatch(r"[-+][a-z]*o", last)
+            ]
+            for script in scripts[:1]:
                 self.start(script)
         same = name in POWERSHELLS or (name in EVALUATORS and self.escape == TICK)
         for inner in unwrapped(words):
@@ -170,7 +180,7 @@ class Reader:
         self.add(UNKNOWN if self.printed is None else self.printed)
 
     def array(self) -> None:
-        name = (self.word or "").rstrip("+=")
+        name, adds = (self.word or "").rstrip("+="), (self.word or "").endswith("+=")
         held = [getattr(self, state) for state in STATE]
         self.clear()
         self.collected = values = []
@@ -178,7 +188,7 @@ class Reader:
         for state, value in zip(STATE, held, strict=True):
             setattr(self, state, value)
         self.word = None
-        self.memory.arrays[name] = [*self.memory.arrays.get(name, []), *values]
+        self.memory.arrays[name] = [*(self.memory.arrays.get(name, []) if adds else []), *values]
 
     def pieces(self, values: list[str]) -> None:
         for index, value in enumerate(values):
@@ -291,7 +301,7 @@ class Reader:
         if letter == "\n":
             self.end_line()
         elif letter == "(" and self.word and self.word.endswith("="):
-            self.array()
+            self.nested(")") if self.escape == TICK else self.array()
         elif letter == "(":
             self.end_command()
             self.read_until(")")
@@ -309,7 +319,8 @@ class Reader:
             if string[1] == '"':
                 self.child(string[2], TICK).quoted("")
             return True
-        if letter == "{" and self.word is not None:
+        opens = self.bare and (self.word is None or self.word.lower() in BLOCK_WORDS)
+        if letter == "{" and not opens:
             self.braces += 1
         elif letter == "}" and self.braces:
             self.braces -= 1
