@@ -10,7 +10,7 @@ from collections.abc import Callable
 from functools import cache
 from pathlib import Path
 
-from guard_named import named_tests
+from guard_named import names_a_marked_project
 from guard_plain import lifted
 from guard_related import Present, Related, judged, module_test
 from guard_runs import ADVICE, WORTH, Facts, added_refusal
@@ -262,10 +262,9 @@ def lt_directory(command: str, cwd: Path) -> Path:
     while found := LT_LEADING_CD.match(rest):
         try:
             named = shlex.split(found["dir"])
-        except ValueError:
+            cwd = cwd / Path(named[0]).expanduser() if named else cwd
+        except ValueError, RuntimeError:
             return cwd
-        if named:
-            cwd = cwd / Path(named[0]).expanduser()
         rest = rest[found.end() :]
     return cwd
 
@@ -323,7 +322,7 @@ def local_test_guard_could_fire(payload: dict) -> bool:
         or "py.test" in text
         or (("npm" in text or "yarn" in text) and "test" in text)
         or ("basicly" in text and ("consumer-proof" in text or "full" in text))
-        or bool(named_tests(lt_directory(command, Path(str(payload.get("cwd") or "."))).absolute()))
+        or names_a_marked_project(command, Path(str(payload.get("cwd") or ".")))
     )
 
 

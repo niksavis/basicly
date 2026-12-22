@@ -22,6 +22,30 @@ modes = ["full"]
 test_run = true
 
 [[verify.checks]]
+name = "shell"
+command = ["bash", "scripts/test.sh", "-j", "{workers}"]
+modes = ["full", "full"]
+test_run = true
+
+[[verify.checks]]
+name = "chain"
+command = ["bash", "-c", "make lint && echo done"]
+modes = ["full"]
+test_run = true
+
+[[verify.checks]]
+name = "odd"
+command = ["CI=1"]
+modes = ["full"]
+test_run = true
+
+[[verify.checks]]
+name = "browser"
+command = ["npx", "playwright", "test"]
+modes = ["full"]
+test_run = true
+
+[[verify.checks]]
 name = "matrix"
 command = ["tox"]
 modes = ["full"]
@@ -63,7 +87,11 @@ def project(tmp_path: Path) -> Path:
     for name in ("run_tests.py", "check_types.py", "smoke_tests.py"):
         (tmp_path / "scripts").mkdir(exist_ok=True)
         (tmp_path / "scripts" / name).write_text("x = 1\n", encoding="utf-8")
+    (tmp_path / "scripts" / "test.sh").write_text("true\n", encoding="utf-8")
+    (tmp_path / "docs").mkdir()
     (tmp_path / "tests").mkdir()
+    (tmp_path / "tests" / "login.spec.ts").write_text("x\n", encoding="utf-8")
+    (tmp_path / "pytest.ini").write_text("", encoding="utf-8")
     (tmp_path / "tests" / "test_one.py").write_text("x = 1\n", encoding="utf-8")
     (tmp_path / "suite.sh").write_text("set -e\nmake e2e JOBS=8\n", encoding="utf-8")
     (tmp_path / "basicly.toml").write_text(CHECKS, encoding="utf-8")
@@ -94,6 +122,18 @@ def _answer(command: str, cwd: Path, tool: str = "Bash") -> str:
         ("tox", "matrix"),
         ("tox -p 4", "matrix"),
         ("tox tests", "matrix"),
+        ("tox run -p auto", "matrix"),
+        ("python -m tox", "matrix"),
+        (".venv/bin/tox", "matrix"),
+        ("make e2e", "e2e"),
+        ("make -j8 e2e JOBS=4", "e2e"),
+        ("cd docs && make -C .. e2e", "e2e"),
+        ("./scripts/test.sh", "shell"),
+        ("sh scripts/test.sh -j4", "shell"),
+        ("bash -x scripts/test.sh", "shell"),
+        ("bash -c 'make lint && echo done'", "chain"),
+        ("npx playwright test", "browser"),
+        ("python3 scripts/run_tests.py -j 4 -c pytest.ini", "unit-suite"),
     ],
 )
 def test_a_full_mode_test_run_of_the_config_is_refused(
@@ -119,10 +159,47 @@ def test_a_full_mode_test_run_of_the_config_is_refused(
         "make build",
         "tox -e lint",
         "tox --version",
+        "tox run -e lint",
+        "echo done with the review",
+        "cd docs && make e2e",
+        "make -C docs e2e",
+        "npx playwright test tests/login.spec.ts",
+        "python3 scripts/run_tests.py -q tests/test_one.py",
+        "cd ~nosuchuser && ls",
+        "cd ~- && ls",
     ],
 )
 def test_another_command_passes(project: Path, command: str) -> None:
     assert _answer(command, project) == ""
+
+
+@pytest.mark.parametrize(
+    "command", ["cd PROJECT; make e2e", "(cd PROJECT && make e2e)", "cd PROJECT\nmake e2e"]
+)
+def test_a_session_outside_the_project_gets_the_same_answer(
+    project: Path, tmp_path_factory: pytest.TempPathFactory, command: str
+) -> None:
+    outside = tmp_path_factory.mktemp("outside")
+
+    assert "'e2e'" in _answer(command.replace("PROJECT", str(project)), outside)
+
+
+def test_a_path_with_backslashes_is_the_same_script(project: Path) -> None:
+    assert "'shell'" in _answer(".\\scripts\\test.sh", project, "PowerShell")
+
+
+def test_the_checks_of_the_local_config_replace_the_others(project: Path) -> None:
+    local = '[[verify.checks]]\nname = "quick"\ncommand = ["make", "e2e"]\nmodes = ["fast"]\n'
+    (project / "basicly.local.toml").write_text(local, encoding="utf-8")
+
+    assert _answer("make e2e", project) == ""
+
+
+def test_a_config_that_nests_too_deep_keeps_the_other_refusals(project: Path) -> None:
+    deep = "test_run = " + "[" * 5000 + "]" * 5000
+    (project / "basicly.toml").write_text(deep, encoding="utf-8")
+
+    assert "whole suite" in _answer("uv run python -m unittest", project)
 
 
 def test_powershell_and_a_github_runner_get_the_same_answer(
