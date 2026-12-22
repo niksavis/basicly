@@ -109,17 +109,10 @@ def test_a_redirect_to_another_version_leaves_every_file_as_it_was(
     assert _files(root) == before
 
 
-@pytest.mark.skipif(sys.platform == "win32", reason="the stand-in user tool is a POSIX script")
-@pytest.mark.parametrize("ledger", ["attached", "missing", "empty"])
-def test_a_vault_repository_takes_an_older_tool_that_accepts_it(
-    machine: Path, monkeypatch: pytest.MonkeyPatch, ledger: str
-) -> None:
+def _vault_repo(machine: Path, monkeypatch: pytest.MonkeyPatch, ledger: str) -> Path:
     for name in [name for name in os.environ if name.startswith("GIT_")]:
         monkeypatch.delenv(name)
     monkeypatch.setenv("XDG_STATE_HOME", str(machine / "state"))
-    bin_dir = _user_tool(machine, _refuses_the_new_pin())
-    monkeypatch.setenv("PATH", f"{bin_dir}{os.pathsep}{os.environ['PATH']}")
-    package = _package()
     root = _repo(machine)
     vault = machine / "vault.git"
     env = _clean_env()
@@ -134,7 +127,36 @@ def test_a_vault_repository_takes_an_older_tool_that_accepts_it(
         (root / ".basicly").rename(machine / "aside")
     if ledger == "empty":
         (root / ".basicly" / "ledger").mkdir(parents=True)
+    return root
+
+
+@pytest.mark.skipif(sys.platform == "win32", reason="the stand-in user tool is a POSIX script")
+@pytest.mark.parametrize("ledger", ["attached", "missing", "empty"])
+def test_a_vault_repository_takes_an_older_tool_that_accepts_it(
+    machine: Path, monkeypatch: pytest.MonkeyPatch, ledger: str
+) -> None:
+    root = _vault_repo(machine, monkeypatch, ledger)
+    bin_dir = _user_tool(machine, _refuses_the_new_pin())
+    monkeypatch.setenv("PATH", f"{bin_dir}{os.pathsep}{os.environ['PATH']}")
+    package = _package()
 
     assert modes.install_mode(package, _request(package, root), sandbox=False) == 0
 
     assert (root / ".basicly" / "ledger").is_file()
+
+
+@pytest.mark.skipif(sys.platform == "win32", reason="the stand-in user tool is a POSIX script")
+@pytest.mark.parametrize("ledger", ["attached", "missing", "empty"])
+def test_a_tool_that_knows_no_vault_leaves_every_file_as_it_was(
+    machine: Path, monkeypatch: pytest.MonkeyPatch, ledger: str
+) -> None:
+    root = _vault_repo(machine, monkeypatch, ledger)
+    bin_dir = _user_tool(machine, "test -d .basicly/ledger")
+    monkeypatch.setenv("PATH", f"{bin_dir}{os.pathsep}{os.environ['PATH']}")
+    package = _package()
+    before = _files(root)
+
+    with pytest.raises(SystemExit, match="so nothing was written"):
+        modes.install_mode(package, _request(package, root), sandbox=False)
+
+    assert _files(root) == before

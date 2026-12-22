@@ -10,6 +10,7 @@ from pathlib import Path
 from typing import Any, NamedTuple
 
 KITS_ROOT = Path(".basicly")
+VAULT_CONFIG = ".basicly-tracker.toml"
 USER_SKILL_ROOT = Path(".claude") / "skills"
 USER_SKILL_ROOTS = (USER_SKILL_ROOT, Path(".agents") / "skills")
 USER_MARK = "<!-- written by {command} init --user; {command} uninstall --user removes it -->"
@@ -226,15 +227,16 @@ def _refuse_other_version(package: Package, target: Path, found: str) -> None:
         f"basicly_kit_configure_{package.kit.name}",
     )
     writes_no_pin = hook.frozen_install(held)
-    if held.is_file() or (held / "redirect").is_file():
+    if (held / "redirect").is_file():
         _check_version(package, target, found, "this repository, so nothing was written")
         return
-    if writes_no_pin:
-        return
     with tempfile.TemporaryDirectory() as scratch:
-        ledger = Path(scratch) / package.check[-1]
-        ledger.mkdir(parents=True)
-        pin.write(ledger)
+        if writes_no_pin:
+            shutil.copy(target / VAULT_CONFIG, scratch)
+        else:
+            ledger = Path(scratch) / package.check[-1]
+            ledger.mkdir(parents=True)
+            pin.write(ledger)
         _check_version(package, Path(scratch), found, "this version, so nothing was written")
 
 
