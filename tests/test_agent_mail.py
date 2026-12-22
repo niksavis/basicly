@@ -12,6 +12,8 @@ from types import ModuleType
 
 import pytest
 
+from basicly.skills import Enabled, sync_skills
+
 REPO = Path(__file__).resolve().parents[1]
 SOURCE = REPO / ".basicly/core/skills/agent-mail/scripts/agent_mail.py"
 SKILL_TEXT = REPO / ".basicly/core/skills/agent-mail/skill.yaml"
@@ -313,7 +315,9 @@ def test_a_lock_has_exactly_one_winner_among_concurrent_processes(tmp_path: Path
 def test_the_projected_script_runs_without_engine_or_site_packages(
     tmp_path: Path, host: str
 ) -> None:
-    folder = REPO / host / "skills/agent-mail/scripts"
+    root = tmp_path / "consumer" / host / "skills"
+    sync_skills(REPO, [root], enabled=Enabled(skills=frozenset({"agent-mail"})))
+    folder = root / "agent-mail/scripts"
     for module in MODULES:
         assert (folder / module).read_bytes() == (SCRIPTS / module).read_bytes()
     projected = tmp_path / "scripts"

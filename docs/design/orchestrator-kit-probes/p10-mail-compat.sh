@@ -15,7 +15,7 @@ if [[ -z $shell_tool || ! -f $shell_tool ]]; then
   exit 2
 fi
 repo="$(cd "$(dirname "${BASH_SOURCE[0]}")/../../.." && pwd)"
-py_dir="$repo/.agents/skills/agent-mail/scripts"
+py_dir="$repo/.basicly/core/skills/agent-mail/scripts"
 [[ -f $py_dir/agent_mail.py ]] || { printf 'refused: %s has no agent_mail.py\n' "$py_dir" >&2; exit 2; }
 
 work="$(mktemp -d)"

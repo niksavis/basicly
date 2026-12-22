@@ -246,7 +246,9 @@ They leave monetary cost and broader reliability unresolved.
 
 The [Opus 5.5 prompting pass](../research/opus-5-5-prompting-pass.md) checks the catalog against the
 Opus 5.5 prompting guide, rule by rule, with a known-match control (basicly-3i052o2). It is evidence
-for the best-practices audit, not a specification.
+for the best-practices audit, not a specification. The
+[Opus 5.6 prompting pass](../research/opus-5-6-prompting-pass.md) repeats it for Opus 5.6, with test
+runs and the loaded size (basicly-p2eti4a.15162).
 
 The [deepseek-harness plugin review](../research/deepseek-harness-plugin-review.md) gives each
 concept of that harness one disposition with its source and the record that carries it
