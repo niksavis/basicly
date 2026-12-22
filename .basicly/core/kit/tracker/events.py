@@ -1162,11 +1162,13 @@ def end_last_line(path: Path) -> None:
         return
     data = path.read_bytes()
     torn = ledger_files.torn_tail(data)
+    kept = data.removesuffix(torn)
+    with path.open("r+b") as stream:
+        stream.truncate(len(kept))
+        stream.seek(0, os.SEEK_END)
+        stream.write(b"" if not kept or kept.endswith(b"\n") else b"\n")
     if not torn:
-        with path.open("ab") as stream:
-            stream.write(b"\n")
         return
-    _publish_text(path, data.removesuffix(torn).decode("utf-8"))
     print(
         f"tracker: dropped the last line of {path.name}, because an interrupted write left it "
         f"incomplete ({len(torn)} bytes that begin with {torn[:80].decode('utf-8', 'replace')!a}). "

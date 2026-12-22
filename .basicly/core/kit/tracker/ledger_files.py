@@ -22,10 +22,10 @@ def ledger_paths(directory: Path | str) -> list[Path]:
 
 def torn_tail(data: bytes) -> bytes:
     tail = data[max(data.rfind(b"\n"), data.rfind(b"\r")) + 1 :]
-    if not tail.strip():
-        return b""
+    text = tail.decode("utf-8", errors="surrogateescape")
     try:
-        json.loads(tail.decode("utf-8"))
+        end = json.JSONDecoder().raw_decode(text)[1]
     except ValueError:
-        return tail
-    return b""
+        end = 0
+    rest = text[end:]
+    return rest.encode("utf-8", errors="surrogateescape") if rest.strip() else b""

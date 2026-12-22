@@ -372,7 +372,7 @@ is published by a write to a temporary file and an atomic rename. Contention is 
 
 - **Torn line.** Before an append, the writer checks that the last byte is a newline. If it is
   not, and the last line is complete JSON, the writer adds the newline and keeps the event. If
-  the last line is not complete JSON, the writer drops that fragment by an atomic rename and
+  the last line is not complete JSON, the writer cuts the fragment off and
   says so once on stderr. `compact` does the same for each shard. Until then the fold skips the
   fragment, silently. `fsck` quarantines any other unparseable line by line number and names
   the step that repairs it. No command edits such a line.

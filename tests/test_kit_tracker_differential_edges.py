@@ -131,7 +131,7 @@ def test_a_line_that_is_not_an_event_is_refused_by_file_line_and_fsck(
 def _unreadable(log: str, command: str) -> str:
     return (
         f"the ledger holds 1 line(s) that are not events ({log}:2), so its records cannot be "
-        f"read whole; run `{command}` to see each line, then delete those lines or "
+        f"read whole; run `{command}` to see each line and its repair, or "
         "restore the file from git"
     )
 

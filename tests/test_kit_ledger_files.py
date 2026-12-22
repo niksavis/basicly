@@ -106,6 +106,33 @@ def test_a_write_after_a_torn_line_keeps_every_reader_working(ledger: Path, tear
     assert second.stderr == ""
 
 
+def test_the_repair_keeps_a_complete_event_before_other_bytes(ledger: Path) -> None:
+    log = ledger / events.INITIAL_LOG_NAME
+    whole = log.read_bytes()
+    log.write_bytes(whole.removesuffix(b"\n") + b"\0\0")
+
+    _note(ledger, "next")
+
+    assert log.read_bytes().startswith(whole)
+    assert _texts(ledger) == ["complete", "next"]
+
+
+@pytest.mark.skipif(sys.platform == "win32", reason="file modes and links are POSIX")
+def test_the_repair_keeps_the_mode_and_the_link_of_the_file(ledger: Path, tmp_path: Path) -> None:
+    log = ledger / events.INITIAL_LOG_NAME
+    target = tmp_path / "elsewhere.jsonl"
+    log.rename(target)
+    log.symlink_to(target)
+    target.write_bytes(target.read_bytes() + b'{"torn')
+    target.chmod(0o664)
+
+    _note(ledger, "next")
+
+    assert log.is_symlink()
+    assert target.stat().st_mode & 0o777 == 0o664
+    assert _texts(ledger) == ["complete", "next"]
+
+
 def test_a_complete_last_line_without_its_line_end_is_kept(
     ledger: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
