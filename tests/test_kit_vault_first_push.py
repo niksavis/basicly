@@ -102,6 +102,33 @@ def test_a_write_never_puts_back_commits_that_were_taken_out_of_the_vault(
     assert _ids(bare)[held[0]] == 1
 
 
+def test_a_rewrite_that_a_fetch_found_first_still_warns_at_the_next_write(
+    bare: Path, run: Run, ready: tuple[str, Any]
+) -> None:
+    record, clone = ready
+    _git(bare, "update-ref", "refs/heads/main", "refs/heads/main~1")
+    run("fetch", "--vault", clone.url)
+
+    code, shown = run("comment", LEDGER, record, "one")
+
+    assert code == 0
+    assert f"run fsck --repair --vault {clone.url}" in shown["sync"]["warning"]
+    assert len(_queue(clone)) == 1
+
+
+def test_a_vault_that_cannot_store_the_push_warns_at_each_write(
+    bare: Path, run: Run, ready: tuple[str, Any]
+) -> None:
+    record, clone = ready
+    (bare / "refs" / "heads" / "main.lock").touch()
+
+    shown = [run("comment", LEDGER, record, text) for text in ("one", "two")]
+
+    assert [code for code, _report in shown] == [0, 0]
+    assert ["cannot lock ref" in report["sync"]["warning"] for _code, report in shown] == [True] * 2
+    assert len(_queue(clone)) == 2
+
+
 def _outrun_by_another_clone(
     tmp_path: Path, bare: Path, run: Run, record: str, monkeypatch: pytest.MonkeyPatch
 ) -> None:

@@ -58,6 +58,10 @@ class DeadlineError(ShareError):
     pass
 
 
+class DroppedError(ShareError):
+    pass
+
+
 @dataclass(frozen=True)
 class Plan:
     wall: Callable[[], float]
@@ -272,8 +276,8 @@ def _retry_head(clone: Any, plan: Plan, runner: Runner, budget: float, previous:
     return {}
 
 
-def dropped(clone: Any) -> ShareError:
-    return ShareError(
+def dropped(clone: Any) -> DroppedError:
+    return DroppedError(
         "the vault head dropped commits this clone had seen; "
         f"run fsck --repair --vault {clone.url}, then sync again"
     )

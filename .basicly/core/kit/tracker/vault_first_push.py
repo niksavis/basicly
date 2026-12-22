@@ -34,8 +34,8 @@ vault_push_guard = _load("vault_push_guard.py", "basicly_tracker_kit_vault_push_
 HEAD_MOVED = (
     "fetch first",
     "non-fast-forward",
-    "cannot lock ref",
-    "failed to update ref",
+    "but expected",
+    "incorrect old value provided",
     vault_push_guard.MOVED,
 )
 OUTRUN = "another clone wrote first; these events are saved and go with the next write"
@@ -63,9 +63,9 @@ def _fetch_within(runner: Runner, left: Clock) -> Runner:
 
 
 def _after_refusal(
-    clone: Any, plan: Any, runner: Runner, left: Clock, tried: tuple[Exception, list]
+    clone: Any, plan: Any, runner: Runner, left: Clock, tried: tuple[Exception, list, str]
 ) -> dict | None:
-    exc, batch = tried
+    exc, batch, known = tried
     trouble = vault_clone.vault_trouble
     fetched = vault_share._share_head(clone, plan, _fetch_within(runner, left), left(), fresh=False)
     if fetched.get("retracted"):
@@ -75,9 +75,8 @@ def _after_refusal(
     kept = {line.get("id") for line in vault_share.prune(clone)}
     landed = [line for line in batch if line.get("id") not in kept]
     said = str(getattr(exc, "stderr", ""))
-    if len(landed) < len(batch) and not any(text in said for text in HEAD_MOVED):
-        return None
-    if not fetched.get("fetched", True):
+    raced = fetched["head"] != known and any(text in said for text in HEAD_MOVED)
+    if len(landed) < len(batch) and not raced:
         return None
     trouble.passed(clone, "push")
     report = {"shared": len(landed), "head": fetched["head"], "pending": len(kept)}
@@ -104,7 +103,11 @@ def share(
         head = vault_clone._covered_head(clone, stamped, left())
         if head and not vault_clone.unrepaired(clone, stamped, left()):
             return _push_known(clone, state, plan, stamped, (head, waited, left))
-    return vault_share.share(clone, state, plan=plan, runner=runner, clock=clock)
+    try:
+        return vault_share.share(clone, state, plan=plan, runner=runner, clock=clock)
+    except vault_share.DroppedError as exc:
+        vault_clone.vault_trouble.failed(clone, "push", exc, plan.wall())
+        raise
 
 
 def _push_known(clone: Any, state: Path, plan: Any, runner: Runner, known: tuple) -> dict:
@@ -131,7 +134,7 @@ def _push_known(clone: Any, state: Path, plan: Any, runner: Runner, known: tuple
     except git_runner.GitRunnerError as exc:
         if "signature" in str(getattr(exc, "stderr", "")).lower():
             raise vault_share.ShareError(vault_share.SIGNED_ONLY) from None
-        report = _after_refusal(clone, plan, runner, left, (exc, batch))
+        report = _after_refusal(clone, plan, runner, left, (exc, batch, head))
         if report is not None:
             return report
         raise vault_share.DeadlineError(vault_share._push_failure(exc, 1, len(batch))) from None
