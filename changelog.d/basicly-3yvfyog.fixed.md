@@ -1,0 +1,1 @@
+- The Codex guard now refuses a tool call when the guard itself cannot start, and names the remedy when `guard.py` is missing or `python3` is older than 3.14. Before, the call ran in Codex. Copilot now shows the same remedy. It needs Codex 0.173.0 or later. After the upgrade, trust the changed hook in Codex with `/hooks`. Tested with Codex 0.179.0 on Linux. (basicly-3yvfyog)

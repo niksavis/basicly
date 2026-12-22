@@ -228,7 +228,7 @@ def test_codex_launcher_runs_guard_from_a_subfolder_on_the_native_shell(
     assert (b"discard-guard" in result.stderr) == (code == 2)
 
 
-def test_codex_launcher_without_guard_fails_open_with_a_reason(tmp_path: Path) -> None:
+def test_codex_launcher_without_guard_refuses_with_a_reason(tmp_path: Path) -> None:
     result = _codex_launcher(tmp_path, {"tool_name": "Bash", "tool_input": {"command": "true"}})
-    assert result.returncode == 1
+    assert result.returncode == 2
     assert b"not found" in result.stderr

@@ -3,6 +3,8 @@ from __future__ import annotations
 import base64
 import json
 import re
+import subprocess
+import sys
 from pathlib import Path
 
 import pytest
@@ -105,6 +107,39 @@ def test_guard_specs_call_guard_py_with_python3_and_py_3_14() -> None:
     assert start["command"].endswith('/guard.py" codex start')
     assert "lefthook-runtime.py" not in json.dumps(settings)
     assert "EncodedCommand" not in json.dumps(settings)
+
+
+def test_the_projected_codex_guard_blocks_a_call_that_it_cannot_check(tmp_path: Path) -> None:
+    codex_hooks.sync_hooks(tmp_path, _guard_specs(), ".basicly/core/hooks")
+    hooks = json.loads((tmp_path / codex_hooks.CONFIG).read_text(encoding="utf-8"))["hooks"]
+
+    assert [hook.get("onFailure") for hook in hooks["PreToolUse"][0]["hooks"]] == ["block"]
+    assert "onFailure" not in hooks["SessionStart"][0]["hooks"][0]
+
+
+def _launch(cwd: Path, stage: str, prelude: str = "") -> subprocess.CompletedProcess[str]:
+    argv = ["-c", prelude + codex_hooks.LAUNCHER, ".basicly/core/hooks/guard.py", "codex", stage]
+    return subprocess.run(
+        [sys.executable, *argv], cwd=cwd, capture_output=True, text=True, check=False
+    )
+
+
+@pytest.mark.parametrize(("stage", "code"), [("pre", 2), ("start", 1)])
+@pytest.mark.parametrize(
+    ("prelude", "remedy"),
+    [
+        ("", "run basicly install"),
+        ("import sys;sys.version_info=(3,12,1);sys.version='3.12.1 x';", "Python 3.14 or later"),
+    ],
+)
+def test_the_guard_launcher_names_the_remedy_when_it_cannot_start(
+    tmp_path: Path, prelude: str, remedy: str, stage: str, code: int
+) -> None:
+    done = _launch(tmp_path, stage, prelude)
+
+    assert done.returncode == code
+    assert remedy in done.stderr
+    assert "Traceback" not in done.stderr
 
 
 def test_guard_launcher_has_no_shell_metacharacters_of_sh_or_cmd() -> None:

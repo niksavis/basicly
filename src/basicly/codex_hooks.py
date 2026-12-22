@@ -17,15 +17,24 @@ GUARD_EVENTS = {"pretooluse": "pre", "sessionstart": "start"}
 GUARD_SCRIPT = "guard.py"
 LAUNCHER = (
     "import sys,runpy,pathlib;h=pathlib.Path.cwd();r=sys.argv[1];"
+    "stop=lambda m:(sys.stderr.write('guard: '+m),sys.exit(2 if sys.argv[-1]=='pre' else 1));"
+    "(3,14).__le__(sys.version_info[:2]) or "
+    "stop('python3 is '+sys.version.split()[0]+'; put Python 3.14 or later first on PATH');"
     "g=next((p/r for p in (h,*h.parents) if (p/r).is_file()),None);"
-    "g or sys.exit('guard: '+r+' not found in '+str(h)+' or above; run basicly install');"
+    "g or stop(r+' not found in '+str(h)+' or above; run basicly install');"
     "sys.argv[:]=[str(g),*sys.argv[2:]];runpy.run_path(str(g),run_name='__main__')"
 )
 
 
 def guard_hook(hooks_relpath: str, stage: str) -> dict:
     tail = f'-c "{LAUNCHER}" "{hooks_relpath}/{GUARD_SCRIPT}" codex {GUARD_EVENTS[stage]}'
-    return {"type": "command", "command": f"python3 {tail}", "commandWindows": f"py -3.14 {tail}"}
+    block = {"onFailure": "block"} if stage == "pretooluse" else {}
+    return {
+        "type": "command",
+        "command": f"python3 {tail}",
+        "commandWindows": f"py -3.14 {tail}",
+        **block,
+    }
 
 
 def guarded(spec: HookSpec) -> bool:
