@@ -23,6 +23,34 @@ You need git, [uv](https://docs.astral.sh/uv/) and Python 3.14 or later.
 uv tool install 'git+https://github.com/niksavis/basicly@v0.78.0#subdirectory=packages/basicly-tracker'
 ```
 
+## Install with a coding agent
+
+Copy this prompt into a coding agent that runs in the root of your git repository.
+
+```text
+Install the basicly work tracker in this git repository, as
+https://github.com/niksavis/basicly/blob/main/packages/basicly-tracker/README.md
+describes. Do these four steps in order. When a command fails, stop and show me its output.
+
+1. Install. Run these two commands:
+   uv tool install 'git+https://github.com/niksavis/basicly@v0.78.0#subdirectory=packages/basicly-tracker'
+   basicly-tracker init --scope project
+   Tell me which files the second command wrote in my home folder.
+2. Configure. Choose a short id prefix from the name of this repository and set it.
+   It starts with a letter and holds only lowercase letters and digits:
+   basicly-tracker config .basicly/ledger set prefix PREFIX
+   Do not choose my holder name. Tell me to run `git config basicly.holder NAME`,
+   and that the ledger shows this name to everyone who can read the repository.
+3. Use. List the work that can start, and tell me how many records it shows:
+   basicly-tracker ready .basicly/ledger
+4. See. Start the page in the background:
+   basicly-tracker serve .basicly/ledger
+   When the port is taken, add --port with a free port. Check that the printed URL answers.
+   Then give me the URL and the command that starts the page again.
+
+Commit nothing. I review the new files first.
+```
+
 ## Local mode from start to close
 
 Run these commands from the root of your git repository.
