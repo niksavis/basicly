@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import json
 from pathlib import Path
 
 LOG_GLOB = "events-*.jsonl"
@@ -17,3 +18,14 @@ def pending_paths(directory: Path | str) -> list[Path]:
 
 def ledger_paths(directory: Path | str) -> list[Path]:
     return log_paths(directory) + pending_paths(directory)
+
+
+def torn_tail(data: bytes) -> bytes:
+    tail = data[max(data.rfind(b"\n"), data.rfind(b"\r")) + 1 :]
+    if not tail.strip():
+        return b""
+    try:
+        json.loads(tail.decode("utf-8"))
+    except ValueError:
+        return tail
+    return b""

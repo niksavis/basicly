@@ -370,10 +370,12 @@ One lock serializes the writers of a ledger. Events are appended as plain lines.
 is published by a write to a temporary file and an atomic rename. Contention is reported as
 **retryable**, so a caller waits and tries again instead of failing a gate.
 
-- **Torn line.** Before an append, the writer checks that the last byte is a newline, and
-  writes one if not. Otherwise the next append joins a partial line and corrupts a good
-  event. The fold skips one unparseable last line with no final newline, silently. `fsck`
-  quarantines any other unparseable line by line number, and nothing edits it.
+- **Torn line.** Before an append, the writer checks that the last byte is a newline. If it is
+  not, and the last line is complete JSON, the writer adds the newline and keeps the event. If
+  the last line is not complete JSON, the writer drops that fragment by an atomic rename and
+  says so once on stderr. `compact` does the same for each shard. Until then the fold skips the
+  fragment, silently. `fsck` quarantines any other unparseable line by line number and names
+  the step that repairs it. No command edits such a line.
 - **The lock is the guarantee, not `O_APPEND`.** POSIX makes each `write()` call atomic on a
   regular file, but a buffered writer can split one long line into several calls, and
   `O_APPEND` is not atomic on NFS. The size cap of §4.2 limits the exposure; it does not
@@ -709,7 +711,7 @@ of the design:
 
 | Failure | Recovery |
 | --- | --- |
-| Torn write (crash mid-append) | The fold skips the partial last line; the events before it are intact |
+| Torn write (crash mid-append) | The fold skips the partial last line, and the next write to that file drops it; the events before it are intact |
 | Unparseable interior line | Quarantined by line number and reported; never edited |
 | Corrupt derived snapshot or index | Delete and rebuild from the log; never repaired in place |
 | Bad merge (both sides appended) | Both event sets survive; the fold is order-independent for distinct events |

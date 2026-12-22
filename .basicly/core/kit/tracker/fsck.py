@@ -191,7 +191,9 @@ def _unparseable_findings(quarantined: Iterable[Any]) -> list[Finding]:
             subject=f"{bad.path.name}:{bad.line_number}",
             detail=(
                 f"the line is not an event and was written whole, so it is interior garbage "
-                f"wherever it sits: {bad.reason}"
+                f"wherever it sits: {bad.reason}. An interrupted write or a merge can leave such "
+                f"a line. To repair the ledger, delete line {bad.line_number} of "
+                f"{bad.path.as_posix()} and run `fsck` again"
             ),
         )
         for bad in quarantined

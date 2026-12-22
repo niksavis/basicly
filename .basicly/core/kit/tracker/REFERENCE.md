@@ -606,6 +606,11 @@ Fold the whole log and report anything broken. Exit 0 clean, 1 stale derivative,
 python3 .basicly/kit/tracker/cli.py fsck .basicly/ledger
 ```
 
+A write that stops inside a line does not break the ledger. The next write to that file drops
+the incomplete line, keeps every complete event and says so on stderr. An older version left
+such a line in the middle of the file. `fsck` then exits 2 and names the file and the line.
+Delete that line and run `fsck` again.
+
 With `--vault`, `fsck` reports the vault clone instead: the head, `refs/basicly/seen`, every
 retracted ref and whether it is repaired, every quarantined commit with its rule, and the queue
 size. When a fetched head no longer holds the commit `seen` named, the old tip is kept as
