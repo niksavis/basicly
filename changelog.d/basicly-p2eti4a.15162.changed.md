@@ -1,1 +1,0 @@
-- The Overseer agent, the orchestrator agent, the `orchestration` skill and the lessons ruleset now name the program STEER-IT and call its command `steer-it`. Before you upgrade a workspace with orchestration on, check that `steer-it overseer --help` works: the seat hook and the tool guard of the Overseer need that command. (basicly-p2eti4a.15162)

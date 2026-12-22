@@ -1,1 +1,0 @@
-- The output style schema now says when `keep_coding_instructions` has an effect: only on the full Claude Code system prompt. Opus 5.6, Opus 5.5 and Fable 5.2 get the shorter prompt, where the value changes nothing. (basicly-p2eti4a.15162)
