@@ -23,7 +23,7 @@ read_commands = _load("guard_words").read_commands
 
 
 def _case(command: str) -> str:
-    return guard_tests.lt_refusal(read_commands(command), guard_tests.Place(Path()))[0]
+    return guard_tests.added_refusal(command, False, Path(), guard_tests.lt_facts())[0]
 
 
 @pytest.mark.parametrize(

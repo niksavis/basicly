@@ -1,0 +1,152 @@
+from __future__ import annotations
+
+import importlib
+import json
+import os
+import subprocess
+import sys
+from pathlib import Path
+from types import ModuleType
+
+import pytest
+
+HOOKS = Path(__file__).resolve().parent.parent / ".basicly" / "core" / "hooks"
+OLD = "tests/test_old.py"
+NEW = "tests/test_new.py"
+UNITS = [f"unit{letter}" for letter in "abcdef"]
+SIX = " ".join(f"tests/test_{name}.py" for name in UNITS)
+WRITE = f"cat > {OLD} <<'EOF'\nx = 1\nEOF\n"
+
+LIFTED = {
+    "help": "uv run pytest --help",
+    "a file that the call writes": f"{WRITE}uv run pytest {OLD} -q",
+    "a changed file by its absolute path": f"uv run pytest {{ROOT}}/{NEW} -q",
+    "six files named after changed modules": f"uv run pytest {SIX} -q -n 4",
+}
+ALSO_LIFTED = [
+    "python -m pytest -h | head -5",
+    f"echo x > {OLD}; python3 -m pytest {OLD} 2>&1 | tail -3",
+    f"cd {{ROOT}} && echo x > {OLD} && uv run pytest {OLD} 2>/dev/null",
+    f"cat > tests/test_brand.py <<'EOF'\nx = 1\nEOF\npytest {NEW} tests/test_brand.py",
+]
+DOUBTS = {
+    "help with a folder": "uv run pytest --help tests",
+    "help after a file": f"uv run pytest {OLD} --help",
+    "help as the value of a flag": "uv run pytest -k --help",
+    "help of another runner": "npm test --help",
+    "help and then a suite": "uv run pytest --help; uv run pytest",
+    "a variable": f"F={OLD}; echo x > $F; uv run pytest {OLD}",
+    "a stale variable": f'F={NEW}; F+=" tests"; uv run pytest $F',
+    "a variable of another shell": f"F={NEW}; bash -c 'uv run pytest $F'",
+    "a positional parameter": 'uv run pytest "$@"',
+    "a substitution": f"echo x > {OLD}; echo $(date); uv run pytest {OLD}",
+    "backticks": f"echo x > {OLD}; echo `date`; uv run pytest {OLD}",
+    "a function": 't() {\nuv run pytest "$@"\n}\nt',
+    "a loop": f"echo x > {OLD}; for t in a; do\nuv run pytest {OLD}\ndone",
+    "a condition": f"if ls; then echo x > {OLD}; fi; uv run pytest {OLD}",
+    "a wrapper": f"echo x > {OLD}; timeout 60 pytest {OLD}",
+    "an empty environment": "env - pytest --help",
+    "an assignment": f"echo x > {OLD}; A=1 pytest {OLD}",
+    "a folder that is missing": f"cd nowhere; uv run pytest {OLD}",
+    "a folder that is computed": f'cd "$(git rev-parse --show-toplevel)"; uv run pytest {OLD}',
+    "a later change of the folder": f"echo x > {OLD}; cd tests; uv run pytest {OLD}",
+    "the folder before": f"cd tests && ls; cd - && uv run pytest {NEW}",
+    "a write that may not run": f"ls && echo x > {OLD}; uv run pytest {OLD}",
+    "a write after a failure": f"ls || echo x > {OLD}; uv run pytest {OLD}",
+    "a write in a pipe": f"echo x | cat > {OLD}; uv run pytest {OLD}",
+    "an added line": f"echo x >> {OLD}; uv run pytest {OLD}",
+    "a write after the run": f"uv run pytest {OLD} > {OLD}",
+    "a quoted arrow": f"echo '>' {OLD}; uv run pytest {OLD}",
+    "an arrow in a text": f"echo 'a > {OLD}'; uv run pytest {OLD}",
+    "a heredoc that the shell reads": f"cat > {OLD} <<EOF\nx\nEOF\nuv run pytest {OLD}",
+    "a heredoc text with an arrow": f"cat <<'EOF'\n EOF\necho x > {OLD}\nEOF\npytest {OLD}",
+    "a file taken back": f"echo x > {OLD}; git checkout {OLD}; uv run pytest {OLD}",
+    "an editor": f"sed -i s/a/b/ {OLD} && uv run pytest {OLD}",
+    "a copy": f"cp a.py {OLD}; uv run pytest {OLD}",
+    "a written file and a folder": f"echo x > {OLD}; uv run pytest {OLD} tests",
+    "a written file and an unchanged one": f"echo x > {OLD}; pytest {OLD} tests/test_held.py",
+    "a list of files": "echo x > tests/test_*.py; uv run pytest tests/test_*.py",
+    "an unchanged file by its absolute path": f"uv run pytest {{ROOT}}/{OLD}",
+    "an absolute path from another folder": f"cd /; uv run pytest {{ROOT}}/{OLD}",
+    "a computed absolute path": f"uv run pytest $PWD/{NEW}",
+    "six files and an unchanged one": f"uv run pytest {SIX} {OLD}",
+    "six files and a missing one": f"uv run pytest {SIX} tests/test_gone.py",
+    "a job in the background": f"uv run pytest {NEW} &",
+    "a comment": f"uv run pytest {NEW} # note",
+    "a square bracket": f"uv run pytest '{NEW}::test_one[a=1]'",
+}
+
+
+@pytest.fixture(scope="module")
+def guard() -> ModuleType:
+    sys.path.insert(0, str(HOOKS))
+    try:
+        return importlib.import_module("guard")
+    finally:
+        sys.path.remove(str(HOOKS))
+
+
+@pytest.fixture(scope="module")
+def root(tmp_path_factory: pytest.TempPathFactory) -> Path:
+    folder = tmp_path_factory.mktemp("lane")
+    held = [OLD, "tests/test_held.py", *SIX.split()]
+    for path in (*held, *(f"src/{name}.py" for name in UNITS)):
+        (folder / path).parent.mkdir(exist_ok=True)
+        (folder / path).write_text("x = 1\n", encoding="utf-8")
+    env = {name: value for name, value in os.environ.items() if not name.startswith("GIT_")}
+    who = ["-c", "user.name=t", "-c", "user.email=t@example.invalid"]
+    for step in (["init", "-q"], ["add", "-A"], ["commit", "-q", "-m", "start"]):
+        subprocess.run(["git", *who, *step], cwd=folder, check=True, capture_output=True, env=env)
+    for path in (NEW, *(f"src/{name}.py" for name in UNITS)):
+        (folder / path).write_text("x = 2\n", encoding="utf-8")
+    return folder
+
+
+def _said(guard: ModuleType, root: Path, command: str, tool: str = "Bash") -> str:
+    text = command.replace("{ROOT}", root.as_posix())
+    payload = {"tool_name": tool, "tool_input": {"command": text}, "cwd": str(root)}
+    checks = tuple(one for one in guard.PRE_CHECKS if one.check_id == "local-test-guard")
+    return guard.evaluate(checks, payload).err
+
+
+@pytest.fixture(autouse=True)
+def _clean(monkeypatch: pytest.MonkeyPatch) -> None:
+    for name in [name for name in os.environ if name.startswith("GIT_")]:
+        monkeypatch.delenv(name)
+    monkeypatch.delenv("BASICLY_HOLDER", raising=False)
+
+
+@pytest.mark.parametrize("command", [*LIFTED.values(), *ALSO_LIFTED])
+def test_a_named_exception_passes(guard: ModuleType, root: Path, command: str) -> None:
+    assert _said(guard, root, command) == ""
+
+
+@pytest.mark.parametrize("command", LIFTED.values(), ids=LIFTED)
+def test_the_first_check_refuses_an_exception_when_nothing_lifts_it(
+    guard: ModuleType, root: Path, monkeypatch: pytest.MonkeyPatch, command: str
+) -> None:
+    monkeypatch.setattr(sys.modules["guard_tests"], "lifted", lambda *_: False)
+
+    assert "refusing pytest" in _said(guard, root, command)
+
+
+@pytest.mark.parametrize("command", LIFTED.values(), ids=LIFTED)
+def test_powershell_has_no_exception(guard: ModuleType, root: Path, command: str) -> None:
+    assert "refusing pytest" in _said(guard, root, command, "PowerShell")
+
+
+@pytest.mark.parametrize("command", DOUBTS.values(), ids=DOUBTS)
+def test_in_doubt_the_refusal_stays(guard: ModuleType, root: Path, command: str) -> None:
+    assert "local-test-guard: refusing" in _said(guard, root, command)
+
+
+def test_a_refusal_of_the_first_check_stays_when_the_reader_finds_nothing(
+    guard: ModuleType, root: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(sys.modules["guard_tests"], "added_refusal", lambda *_: ("", ""))
+    cases = json.loads((HOOKS / "fixtures/local-test-guard.json").read_text("utf-8"))
+    named = [case for case in cases if case["name"].startswith("script test: a local test set")]
+    refused = [case["payload"]["tool_input"]["command"] for case in named]
+
+    assert len(refused) > 15
+    assert [text for text in [*refused, *DOUBTS.values()] if not _said(guard, root, text)] == []

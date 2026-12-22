@@ -19,6 +19,7 @@ def _load(name: str) -> ModuleType:
 
 
 guard_tests = _load("guard_tests")
+guard_runs = sys.modules["guard_runs"]
 Memory = _load("guard_memory").Memory
 read_program = _load("guard_programs").read_program
 read_commands = _load("guard_words").read_commands
@@ -38,9 +39,9 @@ def _checkout(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
 def _case(*lines: str) -> str:
     memory = Memory()
     read_program("\n".join(["import subprocess", *lines]), memory)
-    place = guard_tests.Place(Path())
+    place = guard_runs.Place(Path(), guard_tests.lt_facts())
     place.changed, place.planned = frozenset({NEW}), frozenset()
-    return guard_tests.lt_refusal(memory, place)[0]
+    return guard_runs.refusal(memory, place)[0]
 
 
 @pytest.mark.parametrize(
@@ -96,9 +97,9 @@ def test_a_file_that_the_same_call_writes_counts_as_changed(tmp_path: Path, comm
     text = command.format(new="tests/test_brand.py", old=OLD, root=tmp_path)
     found = []
     for words in (text, f"pytest {OLD} > out.txt"):
-        place = guard_tests.Place(tmp_path)
+        place = guard_runs.Place(tmp_path, guard_tests.lt_facts())
         place.changed, place.planned = frozenset(), frozenset()
-        found.append(guard_tests.lt_refusal(read_commands(words), place)[0])
+        found.append(guard_runs.refusal(read_commands(words), place)[0])
 
     assert found[0] == ""
     assert "unchanged test file" in found[1]

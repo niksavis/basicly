@@ -1,6 +1,5 @@
 from __future__ import annotations
 
-import re
 from collections.abc import Iterator, Sequence
 from contextlib import contextmanager
 from dataclasses import dataclass, field
@@ -33,16 +32,12 @@ class Command:
     targets: list[str] = field(default_factory=list)
     scope: tuple[int, ...] = ()
     computed: bool = False
-    given: bool = False
 
 
 KEYWORDS = frozenset({
     *("do", "then", "else", "elif", "if", "while", "until", "!"),
     *("export", "local", "readonly", "declare", "typeset"),
 })
-HEREDOC = re.compile(r"<<-?[ \t]*(?:'([^'\n]*)'|\"([^\"\n]*)\"|(\\?)([^\s'\"<>|;&()]+))")
-HERE_STRING = re.compile(r"@(['\"])[ \t]*\n(.*?)\n\1@", re.DOTALL)
-BLOCK_COMMENT = re.compile(r"<#.*?(?:#>|\Z)", re.DOTALL)
 BLOCK_LOOPS = frozenset({"for", "foreach", "foreach-object", "%"})
 BLOCK_WORDS = frozenset({
     *("%", "?", "foreach-object", "where-object", "else", "try", "catch", "finally", "do"),
@@ -72,34 +67,20 @@ class Memory:
     scopes: int = 0
     computed: bool = False
     after_do: bool = False
-    given: bool = False
-    body_next: bool = False
-    bodies: list[bool] = field(default_factory=list)
-
-    def brace(self, opens: bool) -> None:
-        if opens:
-            self.bodies.append(self.body_next)
-        elif self.bodies:
-            self.bodies.pop()
-        self.body_next = False
 
     @contextmanager
-    def apart(self, really: bool = True, given: bool | None = None) -> Iterator[None]:
-        held = self.scope, self.given, self.bodies
+    def apart(self, really: bool = True) -> Iterator[None]:
+        held = self.scope
         self.scopes += 1
-        self.scope = (*self.scope, self.scopes) if really else self.scope
-        if given is not None:
-            self.given, self.bodies = given, []
+        self.scope = (*held, self.scopes) if really else held
         yield
-        self.scope, self.given, self.bodies = held
+        self.scope = held
 
     def learn(self, name: str, value: str | None) -> None:
         self.known[name] = value if self.known.get(name, value) == value else None
 
     def record(self, words: list[str]) -> None:
         found = Command(words, tuple(self.loops), scope=self.scope, computed=self.computed)
-        found.given = self.given or any(self.bodies)
-        self.body_next = words[0] == "function"
         self.commands.append(found)
         self.note(words)
 

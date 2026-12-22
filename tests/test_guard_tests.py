@@ -132,8 +132,6 @@ REFUSED = [
 
 ALLOWED = [
     "cat > tests/test_brand.py <<'EOF'\nx = 1\nEOF\nuv run pytest tests/test_brand.py -q",
-    f"sed -i s/a/b/ {OLD[0]} && uv run pytest {OLD[0]} -q",
-    f"cp /tmp/one.py {OLD[0]} && cd . && uv run pytest {OLD[0]} -q",
     f't() {{ uv run pytest "${{1:-{NEW[0]}}}"; }}; t',
     COPY,
     f"(cd copy1 && {COPY}); (cd copy2 && {COPY})",
@@ -148,7 +146,6 @@ ALLOWED = [
     f"(cd tests && ls) && {RUN}",
     f"bash -c 'cd tests && ls'; {RUN}",
     f"pushd tests; ls; popd; {RUN}",
-    f"cd tests && ls; cd - && {RUN}",
     f"cd tests && cd .. && {RUN}",
     f"cat <(cd tests && ls); {RUN}",
     f't() {{ uv run pytest "$1" -q; }}; t {NEW[0]}',
@@ -164,7 +161,6 @@ ALLOWED = [
     f"{RUN} -n 4",
     f"uv run pytest {' '.join(NEW)} -q -n 4",
     f"uv run pytest {NEW[0]}::test_one {NEW[1]}::test_two -q",
-    f"uv run pytest '{NEW[0]}::test_one[a=1]' -q",
     f"python -m pytest -q -p no:cacheprovider {NEW[0]}",
     f"python -X utf8 -m pytest -q {NEW[0]}",
     f"uv run --with pytest python -B -m pytest -q {NEW[0]}",
@@ -196,7 +192,6 @@ ALLOWED = [
     "bash large.sh",
     f"uv run pytest tests/test_module_one.py {NEW[0]} -q",
     "which stress-ng",
-    "command -v pytest uv; command -V pytest",
     'for p in $(pgrep -f "[i]dle"); do kill "$p"; done',
     "for d in */; do :; done",
     "python - <<'EOF'\nprint(\"\\$\")\nEOF",
@@ -285,24 +280,6 @@ def test_the_refusal_names_the_case_the_right_command_and_github(
     assert text.startswith("local-test-guard: refusing ")
     assert "run each test file that you changed once" in text or "with sleep" in text
     assert "belong to GitHub" in text
-
-
-def test_more_than_five_files_pass_when_each_is_the_test_of_a_changed_module(
-    checkout: Path,
-) -> None:
-    names = [f"unit{letter}" for letter in "abcdef"]
-    _files(checkout, {f"src/{name}.py": "x = 1\n" for name in names})
-    _files(checkout, {f"tests/test_{name}.py": "x = 1\n" for name in names})
-    changed = frozenset(f"src/{name}.py" for name in names)
-    place = sys.modules["guard_tests"].Place(checkout)
-    place.changed, place.planned = changed, frozenset()
-    run = sys.modules["guard_runners"].Run("pytest", [f"tests/test_{name}.py" for name in names])
-    gone = sys.modules["guard_runners"].Run("pytest", ["tests/test_gone.py"])
-
-    command = sys.modules["guard_memory"].Command(["pytest"])
-    assert sys.modules["guard_tests"].lt_file_case(run, place, command) == ""
-    place.changed = frozenset({"src/gone.py"})
-    assert "missing test file" in sys.modules["guard_tests"].lt_file_case(gone, place, command)
 
 
 def test_a_session_on_a_github_runner_gets_the_same_answer(
