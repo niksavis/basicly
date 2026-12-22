@@ -2,7 +2,7 @@ from __future__ import annotations
 
 import re
 
-from guard_memory import Document, Loop, Memory, visible
+from guard_memory import Document, Loop, Memory
 from guard_shell import SHELL_RUNNERS
 from guard_wrappers import (
     EVALUATORS,
@@ -12,6 +12,7 @@ from guard_wrappers import (
     REPEATERS,
     UNKNOWN,
     name_of,
+    script_of,
     unwrapped,
 )
 
@@ -35,7 +36,10 @@ BLOCK_COMMENT = re.compile(r"<#.*?(?:#>|\Z)", re.DOTALL)
 REDIRECT = re.compile(r"&?[<>]{1,2}[&|]?")
 TICK = chr(96)
 REPEATING = frozenset({"xargs", *REPEATERS, *FINDERS})
-BLOCK_LOOPS = frozenset({"for", "foreach", "foreach-object", "%"})
+BLOCK_WORDS = frozenset({
+    *("%", "?", "foreach-object", "where-object", "else", "try", "catch", "finally", "do"),
+    *("begin", "process", "end"),
+})
 STATE = ("words", "word", "bare", "dropping", "targets", "fresh", "piped", "collected", "braces")
 
 
@@ -127,22 +131,6 @@ class Reader:
     def child(self, text: str, escape: str = "\\") -> Reader:
         return Reader(text, self.memory, escape)
 
-    def opens(self, words: list[str]) -> None:
-        memory, name = self.memory, words[0].lower()
-        if self.escape != TICK:
-            if name == "for":
-                items = visible(words[3:]) if words[2:3] == ["in"] else None
-                counts = words[2:3] != ["in"]
-                memory.open_loop(Loop("".join(words[1:2]), items, counts))
-            elif name == "read" and memory.loops and memory.loops[-1].spins:
-                memory.loops[-1].name = words[-1]
-        elif name in BLOCK_LOOPS:
-            memory.pending = Loop("_" if name in {"%", "foreach-object"} else "")
-        elif memory.pending and words[1:2] == ["in"]:
-            memory.pending.name = words[0].lstrip("$")
-            listed = [item for word in words[2:] for item in word.split(",") if item]
-            memory.pending.items = None if ".." in "".join(listed) else visible(listed)
-
     def after_keywords(self, words: list[str]) -> list[str]:
         memory = self.memory
         while words and words[0] in KEYWORDS:
@@ -172,13 +160,12 @@ class Reader:
             for name in words[1:2] if words[0] == "for" else words[1:]:
                 self.memory.known[name] = None
         self.memory.record(words)
-        self.opens(words)
+        self.memory.enter(words, self.escape == TICK)
         name = name_of(words[0])
         self.memory.heads.append(name)
         self.start(words[0])
         if name in SHELL_RUNNERS or name in {".", "source"}:
-            for script in [word for word in words[1:] if not word.startswith("-")][:1]:
-                self.start(script)
+            self.start(script_of(words))
         same = name in POWERSHELLS or (name in EVALUATORS and self.escape == TICK)
         if name in REPEATING:
             self.memory.open_loop(Loop())
@@ -200,7 +187,7 @@ class Reader:
         self.add(UNKNOWN if self.printed is None else self.printed)
 
     def array(self) -> None:
-        name = (self.word or "").rstrip("+=")
+        name, adds = (self.word or "").rstrip("+="), (self.word or "").endswith("+=")
         held = [getattr(self, state) for state in STATE]
         self.clear()
         self.collected = values = []
@@ -208,7 +195,7 @@ class Reader:
         for state, value in zip(STATE, held, strict=True):
             setattr(self, state, value)
         self.word = None
-        self.memory.arrays[name] = [*self.memory.arrays.get(name, []), *values]
+        self.memory.arrays[name] = [*(self.memory.arrays.get(name, []) if adds else []), *values]
 
     def pieces(self, values: list[str]) -> None:
         for index, value in enumerate(values):
@@ -324,7 +311,7 @@ class Reader:
         if letter == "\n":
             self.end_line()
         elif letter == "(" and self.word and self.word.endswith("="):
-            self.array()
+            self.nested(")") if self.escape == TICK else self.array()
         elif letter == "(":
             self.end_command()
             self.read_until(")")
@@ -342,7 +329,8 @@ class Reader:
             if string[1] == '"':
                 self.child(string[2], TICK).quoted("")
             return True
-        if letter == "{" and self.word is not None:
+        opens = self.bare and (self.word is None or self.word.lower() in BLOCK_WORDS)
+        if letter == "{" and not opens:
             self.braces += 1
         elif letter == "}" and self.braces:
             self.braces -= 1

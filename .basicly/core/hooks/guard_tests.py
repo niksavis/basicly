@@ -22,7 +22,7 @@ from guard_shell import (
     tool_arguments,
 )
 from guard_words import Reader, read_commands
-from guard_wrappers import PYTHON, name_of
+from guard_wrappers import PYTHON, name_of, script_of
 
 LT_ADVICE = (
     "Local runs stay small: run each test file that you changed once, with at most 4 workers, "
@@ -261,7 +261,7 @@ def lt_started(command: Command, memory: Memory, place: Place) -> Memory | None:
         return inner
     script = value if kind == "script" else ""
     if name in SHELL_RUNNERS or name in {".", "source"}:
-        script = next((word for word in words[1:] if word.endswith("sh") or "/" in word), "")
+        script = script_of(words)
     elif not kind and "/" in words[0]:
         script = words[0]
     known = script.removeprefix("./")

@@ -30,6 +30,9 @@ class Command:
     targets: list[str] = field(default_factory=list)
 
 
+BLOCK_LOOPS = frozenset({"for", "foreach", "foreach-object", "%"})
+
+
 def visible(items: Sequence[str]) -> list[str] | None:
     hidden = any(mark in item for item in items for mark in "$*?[{")
     return None if hidden or not items else list(items)
@@ -67,6 +70,21 @@ class Memory:
     def close_loop(self) -> None:
         if self.loops:
             self.loops.pop()
+
+    def enter(self, words: list[str], in_blocks: bool) -> None:
+        name = words[0].lower()
+        if not in_blocks:
+            if name == "for":
+                items = visible(words[3:]) if words[2:3] == ["in"] else None
+                self.open_loop(Loop("".join(words[1:2]), items, words[2:3] != ["in"]))
+            elif name == "read" and self.loops and self.loops[-1].spins:
+                self.loops[-1].name = words[-1]
+        elif name in BLOCK_LOOPS:
+            self.pending = Loop("_" if name in {"%", "foreach-object"} else "")
+        elif self.pending and words[1:2] == ["in"]:
+            self.pending.name = words[0].lstrip("$")
+            listed = [item for word in words[2:] for item in word.split(",") if item]
+            self.pending.items = None if ".." in "".join(listed) else visible(listed)
 
     def open_block(self) -> None:
         self.blocks.append(self.pending is not None)

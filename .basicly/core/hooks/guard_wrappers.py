@@ -43,6 +43,13 @@ def after_flags(words: list[str], with_value: frozenset[str]) -> list[str]:
     return rest
 
 
+def script_of(words: list[str]) -> str:
+    for last, word in zip(["", *words[1:]], words[1:], strict=False):
+        if not word.startswith(("-", "+")) and not re.fullmatch(r"[-+][a-z]*o", last):
+            return word
+    return ""
+
+
 def marked(words: list[str]) -> list[str]:
     for index, word in enumerate(words):
         mark = ""
