@@ -35,7 +35,9 @@ describes. Do these four steps in order. When a command fails, stop and show me 
 1. Install. Run these two commands:
    uv tool install 'git+https://github.com/niksavis/basicly@v0.78.0#subdirectory=packages/basicly-tracker'
    basicly-tracker init --scope project
-2. Configure. Choose a short lowercase id prefix from the name of this repository and set it:
+   Tell me which files the second command wrote in my home folder.
+2. Configure. Choose a short id prefix from the name of this repository and set it.
+   It starts with a letter and holds only lowercase letters and digits:
    basicly-tracker config .basicly/ledger set prefix PREFIX
    Do not choose my holder name. Tell me to run `git config basicly.holder NAME`,
    and that the ledger shows this name to everyone who can read the repository.

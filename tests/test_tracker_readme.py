@@ -144,8 +144,14 @@ def test_the_agent_prompt_installs_configures_and_uses_the_tracker(
         "Use",
         "See",
     ]
-    assert commands[0] == install
-    assert commands[-1] == ["basicly-tracker", "serve", ".basicly/ledger"]
+    assert commands == [
+        install,
+        ["basicly-tracker", "init", "--scope", "project"],
+        ["basicly-tracker", "config", ".basicly/ledger", "set", "prefix", "PREFIX"],
+        ["basicly-tracker", "ready", ".basicly/ledger"],
+        ["basicly-tracker", "serve", ".basicly/ledger"],
+    ]
+    assert "import" not in prompt
 
     repository = _repository(tmp_path / "clock", environment)
     for argv in commands[1:-1]:
