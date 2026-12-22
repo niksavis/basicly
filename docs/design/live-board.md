@@ -25,7 +25,7 @@ Done: the principal answers from the board alone what runs now, what waits, and 
 | Kit board page | `.basicly/core/kit/board/web/index.html` (1344 lines) | the same browser | live; polls `/api/v1/version` every 2 s, reloads open records every 15 s |
 | Record map | `.basicly/core/kit/tracker/record_graph.py` `plan`, drawn by `index.html` | the page | live; dependency waves of an epic's direct children |
 | Static HTML board | `.basicly/core/kit/tracker/board.py` (`cli.py board DIR --out FILE`) | none outside its tests | superseded; its page says nothing updates on its own |
-| Board JSON | `src/basicly/tracker_board_json.py`, from `basicly tracker list --json --all-projects` | steerly `goal.py`, `needs.py` | live; all prefixes of one vault, with `ready` |
+| Board JSON | `src/basicly/tracker_board_json.py`, from `basicly tracker list --json --all-projects` | STEER-IT `src/steer_it/goal.py`, `src/steer_it/needs.py` | live; all prefixes of one vault, with `ready` |
 | Adapter contract v1 | `basicly tracker items --json`, `describe --json` | handily `readers/basicly.ts` (items only); handily `adapter.ts` for user adapters | live; must stay |
 | Activity board note | `docs/design/harness-activity-board.md` | none | dead; its code was removed in 861c5420c |
 
@@ -127,7 +127,7 @@ The check fails when a vault's fetch age (`fetched_age`) or the CI check age is 
 | `docs/design/harness-activity-board.md` | now (this change) | the link in `docs/architecture/conventions.md` |
 | `.basicly/core/kit/tracker/board.py` and `tests/test_kit_tracker_board.py` (751 lines) | after level 2 ships | `ledger_views.py` import, `vault_cli.py` `READS`, `GUIDANCE.md`, `REFERENCE.md`, `SPEC.md`, `docs/reference/kits.md`, a changelog fragment |
 
-Board JSON stays: it is the read model for levels 0 and 1, and steerly reads its `ready` field.
+Board JSON stays: it is the read model for levels 0 and 1, and STEER-IT reads its `ready` field.
 
 ## Decisions
 
