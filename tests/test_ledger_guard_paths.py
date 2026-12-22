@@ -1,6 +1,8 @@
 from __future__ import annotations
 
 import os
+import subprocess
+import sys
 from pathlib import Path
 
 import pytest
@@ -44,6 +46,30 @@ def test_guard_refuses_live_reads_through_current_paths(
         assert allowed.read_text() == "allowed"
         with pytest.raises(pytest.fail.Exception, match="path-control reads the live ledger"):
             target.read_text()
+
+
+@pytest.mark.parametrize("fork", [False, True])
+def test_the_flag_folder_lives_as_long_as_the_process_that_made_it(
+    tmp_path: Path, fork: bool
+) -> None:
+    if fork and not hasattr(os, "fork"):
+        pytest.skip("this platform has no fork")
+    program = "import os, sys\nfrom tests import ledger_guard\n"
+    if fork:
+        program += "child = os.fork()\nif not child:\n    sys.exit()\nos.waitpid(child, 0)\n"
+    program += "print(ledger_guard._FLAGS.is_dir(), ledger_guard._FLAGS)\n"
+    folder = dict.fromkeys(("TMPDIR", "TEMP", "TMP"), str(tmp_path))
+    done = subprocess.run(
+        [sys.executable, "-c", program],
+        cwd=Path(__file__).parents[1],
+        env={**os.environ, **folder},
+        capture_output=True,
+        text=True,
+        check=True,
+    )
+
+    assert done.stdout.startswith(f"True {tmp_path}")
+    assert list(tmp_path.iterdir()) == []
 
 
 def directory_link(alias: Path, target: Path) -> None:
