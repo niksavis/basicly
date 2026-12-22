@@ -241,7 +241,6 @@ def _replacements(typed: str) -> tuple:
             "`.basicly/kit/tracker/REFERENCE.md` lists every command with one example.",
             f"`{typed} --help` lists every command.",
         ),
-        *((("`work-tracker` skill", "`basicly-tracker` skill"),) if typed == KIT.command else ()),
     )
 
 

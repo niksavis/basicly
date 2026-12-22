@@ -35,7 +35,6 @@ describes. Do these four steps in order. When a command fails, stop and show me 
 1. Install. Run these two commands:
    uv tool install 'git+https://github.com/niksavis/basicly@v0.78.0#subdirectory=packages/basicly-tracker'
    basicly-tracker init --scope project
-   Tell me which files the second command wrote in my home folder.
 2. Configure. Choose a short id prefix from the name of this repository and set it.
    It starts with a letter and holds only lowercase letters and digits:
    basicly-tracker config .basicly/ledger set prefix PREFIX
@@ -208,6 +207,7 @@ Plain `basicly-tracker init` installs the tracker skills for the user, under `~/
 It leaves repository files alone.
 `--user` and `--scope user` select the same scope.
 Repository options such as `--into` and `--sandbox` select project installation.
+Project installation writes nothing in the home folder.
 An explicit user scope refuses repository options before writing files.
 The installer refuses to overwrite a skill it does not own.
 

@@ -176,11 +176,31 @@ def test_the_default_mode_writes_no_kit_code_and_the_sandbox_mode_one_file(
     assert not (root / ".basicly" / "tracker.pyz").exists()
     for folder in (".claude", ".agents"):
         assert (root / folder / "skills" / "tracker" / "SKILL.md").is_file()
-        assert modes.user_skill_paths(machine / "home", tracker.USER_SKILL)[0].is_file()
     assert not (root / ".basicly" / "kit").exists()
     assert (root / ".basicly" / "ledger" / ".kit-version").is_file()
     assert "__pycache__" not in (root / ".gitignore").read_text(encoding="utf-8")
-    assert modes.user_skill_path(machine / "home", tracker.USER_SKILL).is_file()
+    assert not (machine / "home").exists()
+
+
+@pytest.mark.skipif(sys.platform == "win32", reason="the stand-in user tool is a POSIX script")
+def test_the_default_mode_keeps_a_personal_skill_of_the_same_name(
+    machine: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    cli = KIT_ROOT / "tracker" / "cli.py"
+    bin_dir = _user_tool(machine, f'exec "{sys.executable}" "{cli}" "$@"')
+    monkeypatch.setenv("PATH", f"{bin_dir}{os.pathsep}{os.environ['PATH']}")
+    package = _package()
+    root = _repo(machine)
+    paths = modes.user_skill_paths(machine / "home", tracker.USER_SKILL)
+    texts = [f"{modes.USER_MARK.format(command='basicly-tracker')}\nmy edit\n", "my own skill\n"]
+    for path, text in zip(paths, texts, strict=True):
+        path.parent.mkdir(parents=True)
+        path.write_text(text, encoding="utf-8")
+
+    modes.install_mode(package, _request(package, root), sandbox=False)
+
+    assert [path.read_text(encoding="utf-8") for path in paths] == texts
+    assert (root / ".claude" / "skills" / "tracker" / "SKILL.md").is_file()
 
 
 def _vendored(package, root: Path) -> None:

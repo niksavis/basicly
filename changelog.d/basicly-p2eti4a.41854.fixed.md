@@ -1,0 +1,1 @@
+- `basicly-tracker init --scope project` no longer writes the tracker skill into the home folder. Before, it replaced an older personal `basicly-tracker` skill without a question, and stopped halfway when that skill was your own. A personal skill now stays as it is; `basicly-tracker init --user` still updates it. (basicly-p2eti4a.41854)
