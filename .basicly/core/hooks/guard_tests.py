@@ -41,6 +41,7 @@ LT_SHELL_TOOLS = frozenset({"bash", "powershell"})
 LT_WORKERS = 4
 LT_FILES = 5
 LT_RUNS = 2
+LT_QUIET = frozenset({"-q", "-qq", "-v", "-vv", "-s", "-x", "-B", "--"})
 LT_EDITORS = frozenset({"sed", "perl"})
 LT_COPIERS = frozenset({"cp", "mv", "touch"})
 LT_SCRIPT_BYTES = 512_000
@@ -166,6 +167,12 @@ class Place:
     def planned(self) -> frozenset[str]:
         return lt_planned_files(self.cwd)
 
+    def full(self, path: str) -> str:
+        return os.path.normpath(self.cwd.absolute() / path)
+
+    def shown(self, path: str) -> str:
+        return self.full(path).removeprefix(f"{self.cwd.absolute()}/")
+
     def present(self, path: str) -> bool:
         return (self.cwd / path).is_file()
 
@@ -231,6 +238,7 @@ def lt_file_case(run: Run, place: Place, computed: bool = False) -> str:
         return ""
     files = [lt_module_file(path, place) if run.dotted else path for path in shown]
     files = list(dict.fromkeys(path.split("::", 1)[0].removeprefix("./") for path in files))
+    files = [place.shown(path) if path.startswith("/") else path for path in files]
     hidden = [path for path in files if "$" in path]
     folders = [path for path in files if not path.endswith(".py")]
     if hidden:
@@ -240,7 +248,7 @@ def lt_file_case(run: Run, place: Place, computed: bool = False) -> str:
     changed = None if run.runner != "pytest" and len(files) <= LT_FILES else place.changed
     if changed is None:
         return lt_count_case(run.runner, files, place)
-    changed |= place.written
+    changed |= {path for path in files if place.full(path) in place.written}
     own = [path for path in files if place.present(path) and own_test(path, changed)]
     unchanged = [path for path in files if path not in changed and path not in own]
     found = judged(files, unchanged, lambda: place.planned, place.related, place.present)
@@ -248,18 +256,16 @@ def lt_file_case(run: Run, place: Place, computed: bool = False) -> str:
 
 
 def lt_count_case(runner: str, files: list[str], place: Place) -> str:
-    named = {path.removeprefix("./") for path in files}
-    if (
-        len(named) <= LT_FILES
-        or runner == "cargo test"
-        or named <= {*(place.changed or ()), *place.written}
-    ):
+    named = {path.removeprefix("./") for path in files if "." in path or "/" in path}
+    if len(named) <= LT_FILES or runner == "cargo test":
+        return ""
+    if all(path in (place.changed or ()) or place.full(path) in place.written for path in named):
         return ""
     return f"{runner} over {len(named)} test files is a test set"
 
 
-def lt_again_case(run: Run, seen: Counter[tuple[str, ...]]) -> str:
-    key = (run.runner, *run.files, "-k", *run.names)
+def lt_again_case(run: Run, words: list[str], seen: Counter[tuple[str, ...]]) -> str:
+    key = tuple(word for word in words if word not in LT_QUIET)
     seen[key] += 1
     again = run.files and seen[key] > LT_RUNS and not any("$" in part for part in key)
     return f"{run.runner} runs the same tests more than {LT_RUNS} times" if again else ""
@@ -331,8 +337,7 @@ def lt_refusal(
     seen: Counter[tuple[str, ...]] | None = None,
 ) -> tuple[str, str]:
     seen = Counter() if seen is None else seen
-    place.written |= memory.written
-    place.written.update(path for each in memory.commands for path in lt_written(each.words))
+    place.written.update(place.full(path) for path in memory.written)
     if load := lt_load(memory):
         return load, LT_LOAD_ADVICE
     places: list[tuple[tuple[int, ...], Place]] = [((), place)]
@@ -340,6 +345,8 @@ def lt_refusal(
         while len(places) > 1 and command.scope[: len(places[-1][0])] != places[-1][0]:
             places.pop()
         place = places[-1][1]
+        made = [*command.targets, *lt_written(command.words)]
+        place.written.update(place.full(path) for path in made)
         if command.words[0] in LT_MOVES:
             if len(places) > 1 and places[-1][0] == command.scope:
                 places.pop()
@@ -347,7 +354,9 @@ def lt_refusal(
             continue
         shown = " ".join(command.words)[:200]
         run = test_run(command.words)
-        if run and (found := lt_case(run, command, place) or lt_again_case(run, seen)):
+        if run and (
+            found := lt_case(run, command, place) or lt_again_case(run, command.words, seen)
+        ):
             return f"{found}: {shown!r}", LT_ADVICE
         inner = lt_started(command, memory, place) if depth else None
         found, advice = lt_refusal(inner, place, depth - 1, seen) if inner else ("", "")

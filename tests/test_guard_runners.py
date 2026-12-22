@@ -61,6 +61,10 @@ def test_a_whole_suite_of_a_runner_is_refused(command: str) -> None:
         "npx vitest run src/a.test.ts",
         "cargo test one two three four five six",
         "npm run build",
+        "; ".join(f"npx vitest run src/a.test.ts -t {name}" for name in ("one", "two", "three")),
+        "; ".join(f"go test ./pkg -run=Test{name}" for name in ("A", "B", "C")),
+        "; ".join(f"cargo test -p {name} parses" for name in ("core", "util", "cli")),
+        "go test -run TestX -count 1 -timeout 30s -coverprofile c.out -tags integration ./pkg",
     ],
 )
 def test_a_named_test_or_a_listing_is_allowed(command: str) -> None:

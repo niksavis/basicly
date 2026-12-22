@@ -21,6 +21,7 @@ def _load(name: str) -> ModuleType:
 guard_tests = _load("guard_tests")
 Memory = _load("guard_memory").Memory
 read_program = _load("guard_programs").read_program
+read_commands = _load("guard_words").read_commands
 
 NEW, OLD = "tests/test_new1.py", "tests/test_old1.py"
 CMD = 'cmd = ["uv", "run", "pytest"]'
@@ -76,6 +77,29 @@ def test_a_program_that_starts_one_test_once_is_allowed(lines: list[str]) -> Non
 )
 def test_a_program_that_repeats_or_widens_a_run_is_refused(lines: list[str], case: str) -> None:
     assert case in _case(*lines)
+
+
+@pytest.mark.parametrize(
+    "command",
+    [
+        "printf 'x = 1' > {new}; pytest {new}",
+        "echo 'x = 1' >> {old}; pytest {old}",
+        "echo 'x = 1' | tee {new}; pytest {new}",
+        "cat > {root}/{new} <<'EOF'\nx = 1\nEOF\ncd {root} && pytest {new}",
+        "printf 'x = 1' > {new}; pytest {root}/{new}",
+        "cd tests && printf 'x = 1' > test_brand.py; cd .. && pytest {new}",
+    ],
+)
+def test_a_file_that_the_same_call_writes_counts_as_changed(tmp_path: Path, command: str) -> None:
+    text = command.format(new="tests/test_brand.py", old=OLD, root=tmp_path)
+    found = []
+    for words in (text, f"pytest {OLD} > out.txt"):
+        place = guard_tests.Place(tmp_path)
+        place.changed, place.planned = frozenset(), frozenset()
+        found.append(guard_tests.lt_refusal(read_commands(words), place)[0])
+
+    assert found[0] == ""
+    assert "unchanged test file" in found[1]
 
 
 def test_a_program_that_nests_too_deep_is_no_reason_to_refuse() -> None:
