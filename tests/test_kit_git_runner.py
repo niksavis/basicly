@@ -302,11 +302,11 @@ def test_a_kill_that_macos_refuses_for_an_ended_group_still_raises_the_timeout(
 ) -> None:
     if sys.platform == "win32":
         pytest.skip("Windows has no SIGTERM for a group")
-    real = os.killpg
+    real, hard = os.killpg, signal.SIGKILL
 
     def killpg(group: int, sent: int) -> None:
         real(group, sent)
-        if sent == signal.SIGKILL:
+        if sent == hard:
             raise PermissionError(1, "Operation not permitted")
 
     monkeypatch.setattr(os, "killpg", killpg)
