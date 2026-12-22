@@ -220,8 +220,16 @@ def _refuse_other_version(package: Package, target: Path, found: str) -> None:
         package.kit.directory, "pin.py", f"basicly_kit_pin_{package.kit.name}"
     )
     held = target / package.check[-1]
+    hook = package.installer.load_kit_module(
+        package.kit.directory,
+        package.kit.configure_file,
+        f"basicly_kit_configure_{package.kit.name}",
+    )
+    writes_no_pin = hook.frozen_install(held)
     if held.is_file() or (held / "redirect").is_file():
         _check_version(package, target, found, "this repository, so nothing was written")
+        return
+    if writes_no_pin:
         return
     with tempfile.TemporaryDirectory() as scratch:
         ledger = Path(scratch) / package.check[-1]

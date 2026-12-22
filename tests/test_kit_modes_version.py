@@ -110,8 +110,9 @@ def test_a_redirect_to_another_version_leaves_every_file_as_it_was(
 
 
 @pytest.mark.skipif(sys.platform == "win32", reason="the stand-in user tool is a POSIX script")
+@pytest.mark.parametrize("ledger", ["attached", "missing", "empty"])
 def test_a_vault_repository_takes_an_older_tool_that_accepts_it(
-    machine: Path, monkeypatch: pytest.MonkeyPatch
+    machine: Path, monkeypatch: pytest.MonkeyPatch, ledger: str
 ) -> None:
     for name in [name for name in os.environ if name.startswith("GIT_")]:
         monkeypatch.delenv(name)
@@ -129,6 +130,10 @@ def test_a_vault_repository_takes_an_older_tool_that_accepts_it(
     subprocess.run(
         [sys.executable, *attach, "--prefix", "abc", "--yes"], cwd=root, env=env, check=True
     )  # nosec B603
+    if ledger != "attached":
+        (root / ".basicly").rename(machine / "aside")
+    if ledger == "empty":
+        (root / ".basicly" / "ledger").mkdir(parents=True)
 
     assert modes.install_mode(package, _request(package, root), sandbox=False) == 0
 
