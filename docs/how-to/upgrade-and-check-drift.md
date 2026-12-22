@@ -145,7 +145,7 @@ cannot grant itself access; you can also run the command from your own terminal.
 This retry keeps hooks, signing, loop checkpoints and dotenv protections active.
 It does not require changing a machine-wide permissions profile.
 
-### From v0.79.0: tracker compaction
+### From v0.24.1: tracker compaction
 
 Post-merge tracker hooks now report pending shards without folding, staging or creating
 commits. Re-running install replaces the managed hook behavior while preserving foreign

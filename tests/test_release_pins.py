@@ -80,6 +80,20 @@ def test_moving_pins_that_already_name_the_version_is_refused(cut: Path) -> None
     assert any(f"already name v{NEXT}" in reason for reason in again.refusals)
 
 
+def test_no_history_heading_names_the_version_that_the_next_pin_move_rewrites() -> None:
+    root = Path(__file__).resolve().parents[1]
+    headings = {
+        version
+        for rel in release.pin_paths(root)
+        for version in re.findall(
+            r"^#+ From v(\d+\.\d+\.\d+)", (root / rel).read_text(encoding="utf-8"), re.MULTILINE
+        )
+    }
+
+    assert headings
+    assert not headings & release_pins.pinned_versions(root)
+
+
 def test_moving_pins_on_a_dirty_tree_is_refused(cut: Path) -> None:
     (cut / "stray.txt").write_text("dirt\n", encoding="utf-8")
 
