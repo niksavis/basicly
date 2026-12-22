@@ -1,0 +1,1 @@
+- The local test guard now refuses what it let through: a whole suite behind a Python option such as `-X utf8`, a whole suite of `unittest`, `cargo`, `go`, `node` or `vitest`, a test in a loop, a repeat flag, more than 4 workers, and artificial load, also inside a script. More than 5 test files that belong to changed modules by name now pass. (basicly-wqju0f6)

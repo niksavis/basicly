@@ -40,6 +40,10 @@ def names_module(stem: str, name: str, text: str) -> bool:
     return found is not None
 
 
+def own_test(path: str, changed: frozenset[str]) -> bool:
+    return Path(path).stem.removeprefix(TEST_PREFIX) in module_stems(changed)
+
+
 def module_test(cwd: Path, path: str, changed: frozenset[str]) -> bool:
     name = Path(path).stem
     stems = module_stems(changed)

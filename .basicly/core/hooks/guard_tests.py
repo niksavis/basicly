@@ -3,178 +3,54 @@ from __future__ import annotations
 import json
 import os
 import re
-import shlex
 import subprocess  # nosec B404
 import sys
-from collections.abc import Callable
+from functools import cached_property
 from pathlib import Path
 
-from guard_related import Present, Related, judged, module_test
+from guard_memory import Command, Loop, Memory
+from guard_programs import read_program
+from guard_related import judged, module_test, own_test
+from guard_runners import Run, python_part, test_run
 from guard_shell import (
+    SHELL_RUNNERS,
     Outcome,
     deny_json,
     flat,
     nesting_refusal,
     refuse,
-    segment_tokens,
-    split_pipeline_segments,
-    strip_heredocs,
     tool_arguments,
 )
+from guard_words import Reader, read_commands
+from guard_wrappers import PYTHON, name_of
 
-LT_ALLOWED = (
-    "run the one test file you changed, for example uv run pytest tests/test_x.py -q, "
-    "or the staged checks: uv run basicly verify --mode staged --affected; "
-    "CI runs the full suite on the pull request"
+LT_ADVICE = (
+    "Local runs stay small: run each test file that you changed once, with at most 4 workers, "
+    "for example uv run pytest tests/test_x.py -q -n 4, or the staged checks: "
+    "uv run basicly verify --mode staged --affected. Repeated runs, timing and the full suite "
+    "belong to GitHub: CI runs them on the pull request"
 )
-LT_PYTEST_VALUE_FLAGS = frozenset({
-    "-k",
-    "-m",
-    "-n",
-    "-p",
-    "-c",
-    "-o",
-    "-W",
-    "-r",
-    "--rootdir",
-    "--deselect",
-    "--ignore",
-    "--maxfail",
-    "--tb",
-    "--durations",
-    "--basetemp",
-    "--confcutdir",
-    "--dist",
-})
+LT_LOAD_ADVICE = (
+    "Wait with sleep in the loop, or run the one test file that you changed once. Load, repeated "
+    "runs and timing belong to GitHub: CI runs them on the pull request"
+)
 LT_HELD_STATUSES = ("open", "in_progress")
 LT_HOLDER_VARIABLE = "BASICLY_HOLDER"
-LT_RUNNERS = frozenset({"uv", "uvx", "python", "python3", "env", "timeout", "nice"})
-LT_NPM = frozenset({"npm", "pnpm", "yarn"})
-LT_ASSIGN = re.compile(r"^[A-Za-z_]\w*=")
-LT_REDIRECT = re.compile(r"^(?:\d+|&)?(?:>>?|<|>&|<&)(?P<target>.*)$")
 LT_SHELL_TOOLS = frozenset({"bash", "powershell"})
-LT_LEADING_CD = re.compile(r"^\s*cd\s+(?P<dir>'[^']*'|\"[^\"]*\"|[^\s;&|]+)\s*&&")
-LT_FULL_MODE = re.compile(r"--mode[ =]full\b")
-
-Changed = Callable[[], "frozenset[str] | None"]
-Planned = Callable[[], "frozenset[str]"]
-
-
-def lt_taskset(tokens: list[str]) -> list[str]:
-    rest, given = tokens[1:], False
-    while rest and rest[0].startswith("-"):
-        given = rest.pop(0).startswith("--cpu-list=") or given
-    return rest if given else rest[1:]
-
-
-def lt_runner(tokens: list[str]) -> list[str]:
-    tokens = tokens[1:]
-    while tokens and (tokens[0] in {"run", "-m", "--"} or tokens[0].startswith("-")):
-        skip = 2 if tokens[0] in {"--with", "--from", "--python", "-k", "-s"} else 1
-        tokens = tokens[skip:]
-    return tokens[1:] if tokens and tokens[0].isdigit() else tokens
-
-
-def lt_strip(tokens: list[str]) -> list[str]:
-    while tokens:
-        if LT_ASSIGN.match(tokens[0]):
-            tokens = tokens[1:]
-        elif Path(tokens[0]).name == "taskset":
-            tokens = lt_taskset(tokens)
-        elif Path(tokens[0]).name in LT_RUNNERS:
-            tokens = lt_runner(tokens)
-        else:
-            break
-    return tokens
-
-
-def lt_paths(args: list[str]) -> list[str]:
-    found, rest = [], list(args)
-    while rest:
-        head = rest.pop(0)
-        redirect = LT_REDIRECT.match(head)
-        if redirect:
-            rest = rest[1:] if not redirect["target"] else rest
-        elif head in LT_PYTEST_VALUE_FLAGS:
-            rest = rest[1:]
-        elif not head.startswith("-") and "=" not in head:
-            found.append(head.split("::", 1)[0])
-    return found
-
-
-def lt_pytest(
-    args: list[str],
-    changed_of: Changed,
-    planned: Planned | None = None,
-    related: Related | None = None,
-    present: Present | None = None,
-) -> str | None:
-    paths = [path.removeprefix("./") for path in lt_paths(args)]
-    if not paths:
-        return "pytest with no test file runs the whole suite"
-    folders = [path for path in paths if not path.endswith(".py")]
-    if folders:
-        return f"pytest over the folder {folders[0]} runs a test set"
-    changed = changed_of()
-    unchanged = [path for path in dict.fromkeys(paths) if path not in (changed or frozenset())]
-    if changed is None:
-        if len(set(paths)) > 1 and unchanged:
-            count = len(set(paths))
-            return f"pytest over {count} test files, {len(unchanged)} unchanged, is a test set"
-        return None
-    return judged(paths, unchanged, planned, related, present)
-
-
-def lt_npm(tokens: list[str]) -> str | None:
-    words = tokens[1:]
-    if words[:1] == ["run"]:
-        words = words[1:]
-    if not words or words[0] != "test":
-        return None
-    files = [word for word in words[1:] if word != "--" and not word.startswith("-")]
-    return None if files else f"{tokens[0]} test with no test file runs the whole suite"
-
-
-def lt_basicly(words: list[str]) -> str | None:
-    if words[:1] == ["consumer-proof"]:
-        return "basicly consumer-proof runs the consumer proof, which CI runs"
-    if words[:1] == ["verify"] and LT_FULL_MODE.search(" ".join(words)):
-        return "basicly verify --mode full runs the full suite"
-    return None
-
-
-def lt_segment_refusal(
-    tokens: list[str],
-    changed_of: Changed,
-    planned: Planned | None = None,
-    related: Related | None = None,
-    present: Present | None = None,
-) -> str | None:
-    tokens = lt_strip(tokens)
-    if not tokens:
-        return None
-    head = Path(tokens[0]).name
-    if head in {"pytest", "py.test"}:
-        return lt_pytest(tokens[1:], changed_of, planned, related, present)
-    if head in LT_NPM:
-        return lt_npm(tokens)
-    if head == "basicly":
-        return lt_basicly(tokens[1:])
-    return None
-
-
-def lt_refusal(
-    command: str,
-    changed_of: Changed,
-    planned: Planned | None = None,
-    related: Related | None = None,
-    present: Present | None = None,
-) -> str | None:
-    for segment in split_pipeline_segments(strip_heredocs(command)):
-        found = lt_segment_refusal(segment_tokens(segment), changed_of, planned, related, present)
-        if found:
-            return f"{found}: {segment.strip()!r}"
-    return None
+LT_WORKERS = 4
+LT_FILES = 5
+LT_SCRIPT_BYTES = 512_000
+LT_DEPTH = 3
+LT_STRESS = frozenset({"stress", "stress-ng"})
+LT_NULL = frozenset({"/dev/null", "$null", "NUL"})
+LT_IDLE = frozenset({":", "true", "[", "[[", "test", "kill", "continue", "$true"})
+LT_WORTH = re.compile(
+    r"pytest|py\.test|unittest|vitest|stress|basicly|python|\b(?:yes|test|while|until|for|foreach"
+    r"|repeat|source|bash|zsh|dash|sh)\b|\.(?:sh|py)\b|(?:^|[;&|\s])\.\s"
+)
+LT_IN_SCRIPT = re.compile(
+    r"pytest|py\.test|unittest|vitest|stress|\btest\b|basicly|\byes\b|while|pass"
+)
 
 
 def lt_run(cwd: Path, argv: list[str], timeout: int = 5) -> str | None:
@@ -258,19 +134,6 @@ def lt_planned_files(cwd: Path) -> frozenset[str]:
     return frozenset(lt_relative(top, cwd, found))
 
 
-def lt_directory(command: str, cwd: Path) -> Path:
-    rest = command
-    while found := LT_LEADING_CD.match(rest):
-        try:
-            named = shlex.split(found["dir"])
-        except ValueError:
-            return cwd
-        if named:
-            cwd = cwd / Path(named[0]).expanduser()
-        rest = rest[found.end() :]
-    return cwd
-
-
 def lt_command(payload: dict) -> str | None:
     tool = str(payload.get("tool_name") or payload.get("toolName") or "").lower()
     if tool not in LT_SHELL_TOOLS:
@@ -280,43 +143,177 @@ def lt_command(payload: dict) -> str | None:
     return command if isinstance(command, str) else None
 
 
-def remembered(compute: Changed) -> Changed:
-    held: list[frozenset[str] | None] = []
+class Place:
+    def __init__(self, cwd: Path) -> None:
+        self.cwd = cwd
 
-    def once() -> frozenset[str] | None:
-        if not held:
-            held.append(compute())
-        return held[0]
+    @cached_property
+    def changed(self) -> frozenset[str] | None:
+        return lt_changed_files(self.cwd)
 
-    return once
+    @cached_property
+    def planned(self) -> frozenset[str]:
+        return lt_planned_files(self.cwd)
+
+    def present(self, path: str) -> bool:
+        return (self.cwd / path).is_file()
+
+    def related(self, path: str) -> bool:
+        return module_test(self.cwd, path, self.changed or frozenset())
+
+    def moved(self, words: list[str]) -> Place:
+        named = [word for word in words[1:] if not word.startswith("-")]
+        return Place(self.cwd / Path(named[0]).expanduser()) if named else self
+
+    def script(self, name: str) -> str:
+        path = self.cwd / name
+        try:
+            if not path.is_file() or path.stat().st_size > LT_SCRIPT_BYTES:
+                return ""
+            text = path.read_text(encoding="utf-8", errors="replace")
+        except OSError, ValueError:
+            return ""
+        if not LT_IN_SCRIPT.search(text):
+            return ""
+        return "" if lt_git(self.cwd, "ls-files", "--error-unmatch", "--", name) else text
+
+
+def lt_module_file(name: str, place: Place) -> str:
+    if name.endswith(".py") or "/" in name:
+        return name.removeprefix("./")
+    parts = name.split(".")
+    for count in range(len(parts), 0, -1):
+        path = "/".join(parts[:count]) + ".py"
+        if place.present(path):
+            return path
+    tests = [index for index, part in enumerate(parts) if part.startswith("test_")]
+    return "/".join(parts[: tests[0] + 1]) + ".py" if tests else name
+
+
+def lt_loop_case(run: Run, loops: tuple[Loop, ...]) -> str:
+    for loop in loops:
+        mark = re.compile(rf"\$\{{?{re.escape(loop.name)}\b\}}?") if loop.name else None
+        if mark is None or not any(mark.search(path) for path in run.files):
+            return f"{run.runner} in a loop repeats the same tests"
+        if loop.items is None:
+            return f"{run.runner} in a loop over test files that the command does not show"
+        if len(set(loop.items)) < len(loop.items):
+            return f"{run.runner} in a loop that names a test file more than once"
+        run.files = [
+            mark.sub(lambda _, item=item: item, path) for path in run.files for item in loop.items
+        ]
+    return ""
+
+
+def lt_file_case(run: Run, place: Place) -> str:
+    files = [lt_module_file(path, place) if run.dotted else path for path in run.files]
+    files = list(dict.fromkeys(path.split("::", 1)[0].removeprefix("./") for path in files))
+    hidden = [path for path in files if "$" in path]
+    folders = [path for path in files if not path.endswith(".py")]
+    if hidden:
+        return f"{run.runner} over a test file that the command does not show"
+    if folders:
+        return f"{run.runner} over {folders[0]} runs a test set"
+    changed = place.changed
+    if changed is None:
+        many = len(files) > LT_FILES
+        return f"{run.runner} over {len(files)} test files is a test set" if many else ""
+    if run.pattern and not place.present(files[0]):
+        return ""
+    own = [path for path in files if place.present(path) and own_test(path, changed)]
+    unchanged = [path for path in files if path not in changed and path not in own]
+    found = judged(files, unchanged, lambda: place.planned, place.related, place.present)
+    return (found or "").replace("pytest", run.runner, 1)
+
+
+def lt_case(command: Command, place: Place) -> str:
+    run = test_run(command.words)
+    if run is None:
+        return ""
+    if run.repeats:
+        return f"{run.runner} with {run.repeats} repeats the same tests"
+    if found := lt_loop_case(run, command.loops) or run.whole:
+        return found
+    if run.workers and not (run.workers.isdecimal() and int(run.workers) <= LT_WORKERS):
+        return f"{run.runner} with {run.workers} workers, more than {LT_WORKERS}"
+    return lt_file_case(run, place) if run.judged else ""
+
+
+def lt_load(memory: Memory) -> str:
+    for command in memory.commands:
+        name = name_of(command.words[0])
+        if name in LT_STRESS and not {"--help", "--version"}.intersection(command.words):
+            return f"{name} makes artificial load"
+        if name == "yes" and LT_NULL.intersection(command.targets):
+            return "yes into the null device makes artificial load"
+    for loop in memory.every_loop:
+        if loop.spins and all(words[0] in LT_IDLE for words in loop.inner):
+            return "a loop that does nothing makes artificial load"
+    return ""
+
+
+def lt_started(command: Command, memory: Memory, place: Place) -> Memory | None:
+    words, name = command.words, name_of(command.words[0])
+    inner = Memory(loops=list(command.loops))
+    kind, value, _ = python_part(words) if PYTHON.fullmatch(name) else ("", "", [])
+    if kind == "code":
+        read_program(value, inner)
+        return inner
+    script = value if kind == "script" else ""
+    if name in SHELL_RUNNERS or name in {".", "source"}:
+        script = next((word for word in words[1:] if word.endswith("sh") or "/" in word), "")
+    elif not kind and "/" in words[0]:
+        script = words[0]
+    known = script.removeprefix("./")
+    held = memory.files.get(known, "")
+    if not script or "$" in script or (known in memory.written and not held):
+        return None
+    text = held or place.script(script)
+    if kind == "script" or re.match(r"#!.*python", text):
+        read_program(text, inner)
+    elif text and (
+        name in SHELL_RUNNERS | {".", "source"} or script.endswith("sh") or text[:2] == "#!"
+    ):
+        Reader(text, inner).read()
+    return inner
+
+
+def lt_refusal(memory: Memory, place: Place, depth: int = LT_DEPTH) -> tuple[str, str]:
+    if load := lt_load(memory):
+        return load, LT_LOAD_ADVICE
+    for command in memory.commands:
+        if command.words[0] in {"cd", "pushd"}:
+            place = place.moved(command.words)
+            continue
+        shown = " ".join(command.words)[:200]
+        if found := lt_case(command, place):
+            return f"{found}: {shown!r}", LT_ADVICE
+        inner = lt_started(command, memory, place) if depth else None
+        found, advice = lt_refusal(inner, place, depth - 1) if inner else ("", "")
+        if found:
+            return f"{found}, started by {shown.splitlines()[0]!r}", advice
+    return "", ""
+
+
+def on_github(payload: dict) -> bool:
+    session = payload.get("session_id") or payload.get("sessionId")
+    return os.environ.get("GITHUB_ACTIONS") == "true" and session not in {None, "", "fixture"}
 
 
 def local_test_guard_could_fire(payload: dict) -> bool:
-    text = flat(lt_command(payload) or "")
-    return (
-        "pytest" in text
-        or "py.test" in text
-        or (("npm" in text or "yarn" in text) and "test" in text)
-        or ("basicly" in text and ("consumer-proof" in text or "full" in text))
-    )
+    return bool(LT_WORTH.search(flat(lt_command(payload) or "")))
 
 
 def local_test_guard(payload: dict) -> Outcome | None:
     command = lt_command(payload)
-    if command is None:
+    if command is None or on_github(payload):
         return None
     if nested := nesting_refusal(command):
         return nested
-    cwd = lt_directory(command, Path(str(payload.get("cwd") or ".")))
-    changed = remembered(lambda: lt_changed_files(cwd))
-    found = lt_refusal(
-        command,
-        changed,
-        lambda: lt_planned_files(cwd),
-        lambda path: module_test(cwd, path, changed() or frozenset()),
-        lambda path: (cwd / path).is_file(),
-    )
+    tool = str(payload.get("tool_name") or payload.get("toolName") or "").lower()
+    memory = read_commands(command, tool == "powershell")
+    found, advice = lt_refusal(memory, Place(Path(str(payload.get("cwd") or "."))))
     if not found:
         return None
-    reason = f"local-test-guard: refusing {found}. Local runs stay small: {LT_ALLOWED}"
+    reason = f"local-test-guard: refusing {found}. {advice}"
     return refuse(reason, deny_json(payload, reason))

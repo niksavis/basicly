@@ -1,10 +1,19 @@
 from __future__ import annotations
 
 import re
-from dataclasses import dataclass, field
 
+from guard_memory import Document, Loop, Memory, visible
 from guard_shell import SHELL_RUNNERS
-from guard_wrappers import EVALUATORS, POWERSHELLS, UNKNOWN, name_of, unwrapped
+from guard_wrappers import (
+    EVALUATORS,
+    FINDERS,
+    POWERSHELLS,
+    PYTHON,
+    REPEATERS,
+    UNKNOWN,
+    name_of,
+    unwrapped,
+)
 
 KEYWORDS = frozenset({
     *("do", "then", "else", "elif", "if", "while", "until", "!"),
@@ -25,27 +34,9 @@ HERE_STRING = re.compile(r"@(['\"])[ \t]*\n(.*?)\n\1@", re.DOTALL)
 BLOCK_COMMENT = re.compile(r"<#.*?(?:#>|\Z)", re.DOTALL)
 REDIRECT = re.compile(r"&?[<>]{1,2}[&|]?")
 TICK = chr(96)
+REPEATING = frozenset({"xargs", *REPEATERS, *FINDERS})
+BLOCK_LOOPS = frozenset({"for", "foreach", "foreach-object", "%"})
 STATE = ("words", "word", "bare", "dropping", "targets", "fresh", "piped", "collected", "braces")
-
-
-@dataclass
-class Document:
-    tag: str
-    literal: bool
-    text: str | None = None
-    targets: list[str] = field(default_factory=list)
-    runs: bool = False
-    printed: bool = False
-
-
-@dataclass
-class Memory:
-    found: list[list[str]] = field(default_factory=list)
-    known: dict[str, str | None] = field(default_factory=dict)
-    arrays: dict[str, list[str]] = field(default_factory=dict)
-    heads: list[str] = field(default_factory=list)
-    files: dict[str, str] = field(default_factory=dict)
-    started: set[str] = field(default_factory=set)
 
 
 class Reader:
@@ -95,29 +86,28 @@ class Reader:
         if self.collected is not None:
             self.collected += words
             return
-        before = len(self.memory.heads)
+        before, recorded = len(self.memory.heads), len(self.memory.commands)
         self.command(words)
-        runs = not SHELL_RUNNERS.isdisjoint(self.memory.heads[before:])
+        heads = self.memory.heads[before:]
         targets += words[1:] if words[:1] == ["tee"] else []
+        for command in self.memory.commands[recorded:]:
+            command.targets = targets
         self.piped += fresh
         for document in self.piped:
-            document.runs = document.runs or runs
+            document.runs = document.runs or not SHELL_RUNNERS.isdisjoint(heads)
+            document.program = document.program or any(PYTHON.fullmatch(head) for head in heads)
         for document in fresh:
             document.targets = targets
             document.printed = words == ["cat"] and not targets
         self.documents += fresh
         self.piped = self.piped if piped else []
 
-    def learn(self, name: str, value: str | None) -> None:
-        known = self.memory.known
-        known[name] = value if known.get(name, value) == value else None
-
     def after_assignments(self, words: list[str]) -> list[str]:
         if joined := POWERSHELL_ASSIGNMENT.fullmatch(words[0]) if words else None:
             words = ["$" + joined[1], "=", *([joined[2]] if joined[2] else []), *words[1:]]
         if len(words) > 1 and words[0].startswith(("$", "[")) and words[1] in {"=", "+="}:
             if len(words) == 3:
-                self.learn(words[0].partition("$")[2], words[2])
+                self.memory.learn(words[0].partition("$")[2], words[2])
             return words[2:]
         index = 0
         pairs = [ASSIGNMENT.fullmatch(word) for word in words]
@@ -125,7 +115,7 @@ class Reader:
             index += 1
         for pair in pairs if index == len(pairs) else []:
             if pair:
-                self.learn(pair[1], pair[2])
+                self.memory.learn(pair[1], pair[2])
         return words[index:]
 
     def start(self, script: str) -> None:
@@ -137,16 +127,52 @@ class Reader:
     def child(self, text: str, escape: str = "\\") -> Reader:
         return Reader(text, self.memory, escape)
 
-    def command(self, words: list[str]) -> None:
+    def opens(self, words: list[str]) -> None:
+        memory, name = self.memory, words[0].lower()
+        if self.escape != TICK:
+            if name == "for":
+                items = visible(words[3:]) if words[2:3] == ["in"] else None
+                counts = words[2:3] != ["in"]
+                memory.open_loop(Loop("".join(words[1:2]), items, counts))
+            elif name == "read" and memory.loops and memory.loops[-1].spins:
+                memory.loops[-1].name = words[-1]
+        elif name in BLOCK_LOOPS:
+            memory.pending = Loop("_" if name in {"%", "foreach-object"} else "")
+        elif memory.pending and words[1:2] == ["in"]:
+            memory.pending.name = words[0].lstrip("$")
+            listed = [item for word in words[2:] for item in word.split(",") if item]
+            memory.pending.items = None if ".." in "".join(listed) else visible(listed)
+
+    def after_keywords(self, words: list[str]) -> list[str]:
+        memory = self.memory
         while words and words[0] in KEYWORDS:
+            if words[0] in {"while", "until"}:
+                memory.pending = Loop(spins=True)
+                if self.escape != TICK:
+                    memory.open_loop(memory.pending)
+                    memory.pending = None
             words = words[1:]
-        words = self.after_assignments(words)
+        if words[:1] == ["done"] and self.escape != TICK:
+            memory.close_loop()
+        return words
+
+    def command(self, words: list[str]) -> None:
+        kept = self.after_keywords(words)
+        words = self.after_assignments(kept)
         if not words:
+            self.memory.note(["="]) if kept else None
+            return
+        if words[0] == "repeat" and self.escape != TICK:
+            self.memory.open_loop(Loop())
+            if len(words) > 2:
+                self.command(words[2:])
+                self.memory.close_loop()
             return
         if words[0] in {"for", "read"}:
             for name in words[1:2] if words[0] == "for" else words[1:]:
                 self.memory.known[name] = None
-        self.memory.found.append(words)
+        self.memory.record(words)
+        self.opens(words)
         name = name_of(words[0])
         self.memory.heads.append(name)
         self.start(words[0])
@@ -154,11 +180,15 @@ class Reader:
             for script in [word for word in words[1:] if not word.startswith("-")][:1]:
                 self.start(script)
         same = name in POWERSHELLS or (name in EVALUATORS and self.escape == TICK)
+        if name in REPEATING:
+            self.memory.open_loop(Loop())
         for inner in unwrapped(words):
             if isinstance(inner, str):
                 self.child(inner, TICK if same else "\\").read()
             else:
                 self.command(inner)
+        if name in REPEATING:
+            self.memory.close_loop()
 
     def nested(self, stop: str) -> None:
         held = [getattr(self, name) for name in STATE]
@@ -256,11 +286,14 @@ class Reader:
         documents, self.documents = self.documents, []
         for document in documents:
             text = self.body(document.tag) if document.text is None else document.text
-            if document.runs or not self.memory.started.isdisjoint(document.targets):
+            if document.program:
+                self.memory.record(["python", "-c", text])
+            elif document.runs or not self.memory.started.isdisjoint(document.targets):
                 self.child(text).read()
             elif not document.literal:
                 self.child(text).quoted("")
             self.memory.files.update(dict.fromkeys(document.targets, text))
+            self.memory.written.update(document.targets)
             self.printed = text if document.printed else self.printed
 
     def redirects(self) -> bool:
@@ -315,6 +348,10 @@ class Reader:
             self.braces -= 1
         elif letter in "{}":
             self.end_command()
+            if letter == "{":
+                self.memory.open_block()
+            else:
+                self.memory.close_block()
             self.at += 1
             return True
         return False
@@ -368,11 +405,15 @@ class Reader:
                 self.at += 1
         self.end_command()
 
-    def read(self) -> list[list[str]]:
+    def read(self) -> Memory:
         self.read_until("")
         self.end_line()
-        return self.memory.found
+        return self.memory
+
+
+def read_commands(command: str, powershell: bool = False) -> Memory:
+    return Reader(command, Memory(), TICK if powershell else "\\").read()
 
 
 def simple_commands(command: str, powershell: bool = False) -> list[list[str]]:
-    return Reader(command, Memory(), TICK if powershell else "\\").read()
+    return [found.words for found in read_commands(command, powershell).commands]

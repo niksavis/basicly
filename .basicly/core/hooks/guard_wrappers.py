@@ -19,6 +19,18 @@ REPEATERS = {
     "parallel": frozenset({"-j", "--jobs", "-N", "-n", "-a", "--colsep", "--delay", "--joblog"}),
 }
 
+PYTHON = re.compile(r"(?:python|pypy)[\d.]*|py")
+RUN_VALUE_FLAGS = frozenset({
+    *("-p", "-w", "-c", "--with", "--from", "--python", "--group", "--extra", "--project"),
+    *("--directory", "--package", "--env-file", "--index", "--with-requirements", "--rcfile"),
+    *("--with-editable", "--only-group", "--no-group", "--call", "--source"),
+})
+LAUNCHERS = {
+    **dict.fromkeys(("uv", "poetry", "pipenv", "pdm", "hatch", "rye", "coverage"), ("run",)),
+    **dict.fromkeys(("npm", "pnpm", "yarn"), ("exec", "x", "dlx")),
+    **dict.fromkeys(("uvx", "npx", "bunx"), ()),
+}
+
 
 def name_of(word: str) -> str:
     return re.split(r"[\\/]", word)[-1].lower().removesuffix(".exe")
@@ -60,10 +72,26 @@ def executed(words: list[str]) -> list[list[str]]:
     return [*found, held] if held else found
 
 
+def launched(words: list[str]) -> list[str]:
+    verbs = LAUNCHERS[name_of(words[0])]
+    rest = [words[0], *after_flags(words, RUN_VALUE_FLAGS)] if verbs else words
+    if rest[1:3] == ["tool", "run"]:
+        rest = rest[1:]
+    elif verbs and rest[1:2] != [verb for verb in rest[1:2] if verb in verbs]:
+        return []
+    rest = rest[1:] if verbs else rest
+    while len(rest) > 1 and rest[1].startswith("-"):
+        if rest[1] in {"-m", "--module"}:
+            return ["python", "-m", *rest[2:]]
+        rest = rest[2:] if rest[1] in RUN_VALUE_FLAGS else rest[1:]
+    script = rest[1:2] and rest[1].endswith(".py")
+    return ["python", *rest[1:]] if script else rest[1:]
+
+
 def unwrapped(words: list[str]) -> list[list[str] | str]:
     name = name_of(words[0])
-    if name in PREFIXES:
-        return [after_flags(words, PREFIXES[name])]
+    if name in LAUNCHERS or name in PREFIXES:
+        return [launched(words) if name in LAUNCHERS else after_flags(words, PREFIXES[name])]
     if name in EVALUATORS or name == "trap":
         return [" ".join(words[1:2] if name == "trap" else words[1:])]
     if name in REPEATERS:
@@ -75,5 +103,6 @@ def unwrapped(words: list[str]) -> list[list[str] | str]:
     if name in POWERSHELLS:
         starts = [index for index, word in enumerate(words) if word.lower().startswith("-c")]
         return [" ".join(words[starts[0] + 1 :])] if starts else []
-    inner = runner_inner(marked(words) if name == "xargs" else words)
+    asks = name == "command" and words[1:2] in (["-v"], ["-V"])
+    inner = None if asks else runner_inner(marked(words) if name == "xargs" else words)
     return [inner] if inner else []
