@@ -41,7 +41,8 @@ def names_module(stem: str, name: str, text: str) -> bool:
 
 
 def own_test(path: str, changed: frozenset[str]) -> bool:
-    return Path(path).stem.removeprefix(TEST_PREFIX) in module_stems(changed)
+    stem = Path(path).stem
+    return stem.startswith(TEST_PREFIX) and stem[len(TEST_PREFIX) :] in module_stems(changed)
 
 
 def module_test(cwd: Path, path: str, changed: frozenset[str]) -> bool:

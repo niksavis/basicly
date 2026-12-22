@@ -131,7 +131,6 @@ REFUSED = [
 ]
 
 ALLOWED = [
-    "cat > tests/test_brand.py <<'EOF'\nx = 1\nEOF\nuv run pytest tests/test_brand.py -q",
     f't() {{ uv run pytest "${{1:-{NEW[0]}}}"; }}; t',
     COPY,
     f"(cd copy1 && {COPY}); (cd copy2 && {COPY})",

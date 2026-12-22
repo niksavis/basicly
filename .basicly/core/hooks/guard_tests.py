@@ -298,21 +298,19 @@ def lt_facts() -> Facts:
 
 
 def lt_lifted(command: str, cwd: Path, facts: Facts) -> bool:
-    rest = command
-    while found := LT_LEADING_CD.match(rest):
-        rest = rest[found.end() :]
-    changed = facts.changed(cwd)
-
     def asked(arguments: list[str], grown: frozenset[str]) -> str | None:
         return lt_pytest(
             arguments,
             lambda: grown,
             lambda: facts.planned(cwd),
-            lambda path: module_test(cwd, path, changed or frozenset()),
-            lambda path: (cwd / path).is_file() or path in grown,
+            lambda path: module_test(cwd, path, facts.changed(cwd) or frozenset()),
+            lambda path: (cwd / path).is_file(),
         )
 
-    return lifted(rest, cwd, changed, lt_paths, asked)
+    try:
+        return lifted(command, cwd, lambda: facts.changed(cwd), lt_paths, asked)
+    except OSError, ValueError:
+        return False
 
 
 def local_test_guard_could_fire(payload: dict) -> bool:

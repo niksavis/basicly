@@ -15,21 +15,33 @@ OLD = "tests/test_old.py"
 NEW = "tests/test_new.py"
 UNITS = [f"unit{letter}" for letter in "abcdef"]
 SIX = " ".join(f"tests/test_{name}.py" for name in UNITS)
-WRITE = f"cat > {OLD} <<'EOF'\nx = 1\nEOF\n"
 
 LIFTED = {
     "help": "uv run pytest --help",
-    "a file that the call writes": f"{WRITE}uv run pytest {OLD} -q",
     "a changed file by its absolute path": f"uv run pytest {{ROOT}}/{NEW} -q",
     "six files named after changed modules": f"uv run pytest {SIX} -q -n 4",
 }
 ALSO_LIFTED = [
     "python -m pytest -h | head -5",
-    f"echo x > {OLD}; python3 -m pytest {OLD} 2>&1 | tail -3",
-    f"cd {{ROOT}} && echo x > {OLD} && uv run pytest {OLD} 2>/dev/null",
-    f"cat > tests/test_brand.py <<'EOF'\nx = 1\nEOF\npytest {NEW} tests/test_brand.py",
+    "pytest --version 2>&1 | tail -n 3",
+    "cd {ROOT} && uv run pytest -V",
+    f"cd {{ROOT}}/ && python3 -m pytest {{ROOT}}/{NEW}::test_one {NEW} -k one 2>&1",
 ]
 DOUBTS = {
+    "a file that the call writes": f"cat > {OLD} <<'EOF'\nx = 1\nEOF\nuv run pytest {OLD}",
+    "a new file that the call writes": "echo x > tests/test_brand.py; pytest tests/test_brand.py",
+    "a file that a condition writes": f"ls &&\necho x > {OLD}\npytest {OLD}",
+    "a redirect that fails": f"cat < missing.txt > {OLD}; pytest {OLD}",
+    "a heredoc with a joined end word": ("pytest --help; cat <<'EOF'x\nEOFx\npytest tests\nEOF"),
+    "a program that starts the tests": "pytest --help; rg --pre pytest x tests",
+    "help and another command": "pytest --help; ls",
+    "help on two lines": "pytest --help\npytest",
+    "help in a quote": "pytest '--help'",
+    "help into a program": "pytest --help | sh",
+    "a file with the name of a module": "pytest tests/unita.py",
+    "six files with the names of modules": "pytest " + SIX.replace("test_", ""),
+    "the home folder": f"cd && uv run pytest {OLD}",
+    "a changed absolute path and an unchanged file": f"uv run pytest {{ROOT}}/{NEW} {OLD}",
     "help with a folder": "uv run pytest --help tests",
     "help after a file": f"uv run pytest {OLD} --help",
     "help as the value of a flag": "uv run pytest -k --help",
@@ -90,7 +102,7 @@ def guard() -> ModuleType:
 def root(tmp_path_factory: pytest.TempPathFactory) -> Path:
     folder = tmp_path_factory.mktemp("lane")
     held = [OLD, "tests/test_held.py", *SIX.split()]
-    for path in (*held, *(f"src/{name}.py" for name in UNITS)):
+    for path in (*held, *(f"{top}/{name}.py" for name in UNITS for top in ("src", "tests"))):
         (folder / path).parent.mkdir(exist_ok=True)
         (folder / path).write_text("x = 1\n", encoding="utf-8")
     env = {name: value for name, value in os.environ.items() if not name.startswith("GIT_")}
@@ -128,6 +140,17 @@ def test_the_first_check_refuses_an_exception_when_nothing_lifts_it(
     monkeypatch.setattr(sys.modules["guard_tests"], "lifted", lambda *_: False)
 
     assert "refusing pytest" in _said(guard, root, command)
+
+
+def test_an_error_while_an_exception_is_judged_keeps_the_refusal(
+    guard: ModuleType, root: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    def broken(*_: object) -> bool:
+        raise UnicodeDecodeError("utf-8", b"x", 0, 1, "bad")
+
+    monkeypatch.setattr(sys.modules["guard_tests"], "lifted", broken)
+
+    assert [text for text in LIFTED.values() if not _said(guard, root, text)] == []
 
 
 @pytest.mark.parametrize("command", LIFTED.values(), ids=LIFTED)
