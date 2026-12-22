@@ -1,0 +1,1 @@
+- A tracker write no longer warns about a failed push when the vault is reachable. It now pushes at once and fetches only when another clone wrote first; its events then stay saved and go with the next write. The fetch before each push used up the 3 seconds that a write waits. A push that fails for another reason still warns. (basicly-p2eti4a.62939)

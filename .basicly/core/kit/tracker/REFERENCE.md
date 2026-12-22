@@ -393,7 +393,9 @@ queued, and `left`, each queued id. When an event stays queued, because the vaul
 reached or another share holds the lock, `next` names the command that shares it:
 `sync --vault URL`. A
 person's write shares at once when the slot is due; otherwise a later `fetch` or write shares
-it. `status --vault` makes no network call: it prints the fetch age, the last shared event and
+it. That share pushes onto the head this clone knows, with no fetch before it, and waits at most
+3 s. When another clone wrote first, the vault refuses the push. The write then fetches, keeps its
+events queued for the next write and prints no warning. Any other failed push prints one. `status --vault` makes no network call: it prints the fetch age, the last shared event and
 its age per writer, the queued count and the oldest queued age, and any unrepaired retraction.
 
 ```sh

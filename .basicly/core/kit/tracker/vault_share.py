@@ -272,6 +272,13 @@ def _retry_head(clone: Any, plan: Plan, runner: Runner, budget: float, previous:
     return {}
 
 
+def dropped(clone: Any) -> ShareError:
+    return ShareError(
+        "the vault head dropped commits this clone had seen; "
+        f"run fsck --repair --vault {clone.url}, then sync again"
+    )
+
+
 def _share_head(clone: Any, plan: Plan, runner: Runner, budget: float, *, fresh: bool) -> dict:
     if fresh:
         settled = vault_clone.settle(clone, runner=runner, timeout=budget, lock_wait=budget)
@@ -373,10 +380,7 @@ def _share(
             head = str(fetched["head"])
             fetch_waits += float(fetched.get("fetch_lock_wait_s") or 0.0)
             if fetched.get("retracted") or vault_clone.unrepaired(clone, runner, budget):
-                raise ShareError(
-                    "the vault head dropped commits this clone had seen; "
-                    f"run fsck --repair --vault {clone.url}, then sync again"
-                )
+                raise dropped(clone)
             stop = vault_clone.ended(clone)
             if stop is not None:
                 return _stopped(head, stop, clone)
