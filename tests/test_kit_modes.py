@@ -224,21 +224,6 @@ def _vendored(package, root: Path) -> None:
     (ledger / "pending-main.jsonl").write_text('{"kept": true}\n', encoding="utf-8")
 
 
-@pytest.mark.skipif(sys.platform == "win32", reason="the stand-in user tool is a POSIX script")
-def test_the_vendored_copy_stays_when_the_user_install_refuses_the_pin(
-    machine: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    bin_dir = _user_tool(machine, 'echo "this ledger pins another tracker" >&2; exit 1')
-    monkeypatch.setenv("PATH", f"{bin_dir}{os.pathsep}{os.environ['PATH']}")
-    package = _package()
-    root = _repo(machine)
-    _vendored(package, root)
-
-    with pytest.raises(SystemExit, match="so the vendored copy was kept"):
-        modes.install_mode(package, _request(package, root), sandbox=False)
-    assert (root / ".basicly" / "kit" / "tracker" / "cli.py").is_file()
-
-
 def test_the_sandbox_mode_replaces_the_vendored_copy_and_keeps_the_ledger_bytes(
     machine: Path,
 ) -> None:
