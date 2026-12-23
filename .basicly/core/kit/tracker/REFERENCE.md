@@ -571,8 +571,8 @@ python3 .basicly/kit/tracker/cli.py search .basicly/ledger launcher --project ac
 - A Codex or Copilot session searches its own project only. This keeps projects apart by
   habit. It is not access control, because the session can read the same files.
 
-The time grows with the log of the vault. A log of 58 MB took 0.2 s for two ordinary words and
-0.4 s for a very common word. A log of 580 MB took 1.5 s and 3.9 s.
+The time grows with the log of the vault. On one Linux machine a log of 58 MB took 0.26 s for two
+ordinary words and 0.60 s for a very common word. A log of 580 MB took 1.8 s and 4.8 s.
 
 ## Shape
 
