@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import json
 from pathlib import Path
 
 LOG_GLOB = "events-*.jsonl"
@@ -17,3 +18,24 @@ def pending_paths(directory: Path | str) -> list[Path]:
 
 def ledger_paths(directory: Path | str) -> list[Path]:
     return log_paths(directory) + pending_paths(directory)
+
+
+def _bytes(text: str) -> bytes:
+    return text.encode("utf-8", errors="surrogateescape")
+
+
+def last_line(data: bytes) -> tuple[int, bytes, bytes]:
+    begin = max(data.rfind(b"\n"), data.rfind(b"\r")) + 1
+    rest = data[begin:].decode("utf-8", errors="surrogateescape")
+    decoder = json.JSONDecoder()
+    kept = ""
+    while rest := rest.lstrip():
+        try:
+            value, end = decoder.raw_decode(rest)
+        except ValueError:
+            break
+        if not isinstance(value, dict) or "id" not in value:
+            break
+        kept += rest[:end] + "\n"
+        rest = rest[end:]
+    return begin, _bytes(kept), _bytes(rest)

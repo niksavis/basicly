@@ -1,8 +1,10 @@
 from __future__ import annotations
 
+import atexit
 import ctypes
 import json
 import os
+import shutil
 import stat
 import sys
 import tempfile
@@ -35,6 +37,14 @@ _CACHE_FILES = 64
 CHILD_ENV = "BASICLY_TEST_READ_GUARD"
 CHILD_DIR = Path(__file__).resolve().parent / "child_guard"
 _FLAGS = Path(tempfile.mkdtemp(prefix="basicly-read-guard-"))
+
+
+def _remove_flags(owner: int) -> None:
+    if os.getpid() == owner:
+        shutil.rmtree(_FLAGS, ignore_errors=True)
+
+
+atexit.register(_remove_flags, os.getpid())
 
 
 def _native_resolver() -> Callable[[str | os.PathLike[str]], str] | None:
