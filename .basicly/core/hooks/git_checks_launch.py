@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import importlib.util
+import json
 import os
 import subprocess  # nosec B404
 import sys
@@ -95,8 +96,10 @@ def adds_commits(root: Path, refs: str) -> bool:
 def run_foreign_hook(root: Path, arguments: list[str], raw: bytes | None) -> int:
     foreign = os.environ.get("BASICLY_FOREIGN_HOOK")
     running = os.environ.get(RUNNING, "").splitlines()
-    called = f"{root.resolve()}\t{(root / (foreign or '')).resolve()}"
-    if not foreign or called in running:
+    if not foreign:
+        return 0
+    called = json.dumps([str(root.resolve()), foreign])
+    if called in running:
         return 0
     env = {name: value for name, value in os.environ.items() if name != "BASICLY_FOREIGN_HOOK"}
     env[RUNNING] = "\n".join([*running, called])

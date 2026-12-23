@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import importlib.util
+import os
 from pathlib import Path
 from typing import Any
 
@@ -35,6 +36,12 @@ PRE_COMMIT = (
     f'if [ -x "$here/{STAGE}.legacy" ]; then\n'
     f'  PRE_COMMIT_RUNNING_LEGACY=1 "$here/{STAGE}.legacy" "$@"\n'
     "fi\n"
+)
+CALLS_LEGACY = (
+    "#!/bin/sh\n"
+    'echo run >> "$PRE_COMMIT_RUNS"\n'
+    f'if [ "$(wc -l < "$PRE_COMMIT_RUNS")" -gt {MOST} ]; then exit 9; fi\n'
+    f'exec "$(git rev-parse --git-path hooks)/{STAGE}.legacy" "$@"\n'
 )
 PERSON_LINE = 'echo run >> "$PERSON_RUNS"\n'
 PERSON = f"#!/bin/sh\n{PERSON_LINE}"
@@ -123,6 +130,55 @@ def test_a_second_pre_commit_install_over_a_launcher_ends(tmp_path: Path, checks
     assert marks(tmp_path) == (["check "] if checks == "present" else [])
 
 
+@pytest.mark.parametrize("body", [PRE_COMMIT, CALLS_LEGACY], ids=["pre-commit", "a person"])
+@pytest.mark.parametrize("first", ["", PERSON], ids=["no first hook", "a first hook"])
+def test_a_saved_hook_that_calls_a_renamed_launcher_ends_without_checks(
+    tmp_path: Path, body: str, first: str
+) -> None:
+    repo = _counted(tmp_path)
+    hook = repo / ".git/hooks" / STAGE
+    saved = hook.with_name(f"{STAGE}.basicly-original")
+    if first:
+        _write(hook, first)
+        installed, said = install_hooks(repo, [STAGE], Path(HOOKS))
+        assert installed, said
+        saved.unlink()
+    _pre_commit_install(repo)
+    _write(hook, body)
+    installed, said = install_hooks(repo, [STAGE], Path(HOOKS))
+    assert installed, said
+    for name in (*GIT_CHECKS, lefthook_config.RUNTIME):
+        (repo / HOOKS / name).unlink()
+
+    code, output = _commit(repo, tmp_path)
+
+    assert code == 0, output
+    assert _runs(tmp_path / "pre-commit-runs") == 1
+
+
+def test_a_renamed_launcher_ends_when_the_checkout_holds_older_checks(tmp_path: Path) -> None:
+    repo = _counted(tmp_path)
+    _pre_commit_install(repo)
+    installed, said = install_hooks(repo, [STAGE], Path(HOOKS))
+    assert installed, said
+    for name in ("git_checks_launch.py", lefthook_config.RUNTIME):
+        script = repo / HOOKS / name
+        body = script.read_text(encoding="utf-8")
+        for new, old in (
+            (lefthook_config.HOOK_NOTE, "NO_NOTE"),
+            ("if called in running:", "if False:"),
+            ("env=env, ", ""),
+        ):
+            assert new in body
+            body = body.replace(new, old)
+        script.write_text(body, encoding="utf-8")
+
+    code, output = _commit(repo, tmp_path)
+
+    assert code == 0, output
+    assert marks(tmp_path) == ["check "]
+
+
 def test_a_renamed_launcher_without_checks_still_runs_the_first_hook_of_a_person(
     tmp_path: Path,
 ) -> None:
@@ -178,7 +234,7 @@ def test_a_saved_hook_is_left_out_only_when_it_already_runs_for_the_same_checkou
     monkeypatch.setenv("PERSON_RUNS", str(runs))
     monkeypatch.setenv("NOTES", str(notes))
     monkeypatch.setenv("BASICLY_FOREIGN_HOOK", str(saved))
-    first, second = tmp_path / "first", tmp_path / "second"
+    first, second = tmp_path / f"fi{chr(0x2028)}rst", tmp_path / "second"
     first.mkdir()
     second.mkdir()
 
@@ -191,3 +247,24 @@ def test_a_saved_hook_is_left_out_only_when_it_already_runs_for_the_same_checkou
     assert _runs(runs) == 1
     assert runtime.run_foreign_hook(second, [], None) == 0
     assert _runs(runs) == 2
+
+
+@pytest.mark.skipif(os.name == "nt", reason="a symbolic link needs a right on Windows")
+@pytest.mark.parametrize("script", ["git_checks_launch.py", lefthook_config.RUNTIME])
+def test_one_script_that_is_the_saved_hook_of_two_stages_runs_for_each(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, script: str
+) -> None:
+    runtime = _runtime(script)
+    runs, notes = tmp_path / "person-runs", tmp_path / "notes"
+    shared = tmp_path / "shared"
+    _write(shared, f'{PERSON}echo "$BASICLY_RUNNING_HOOKS" > "$NOTES"\n')
+    monkeypatch.setenv("PERSON_RUNS", str(runs))
+    monkeypatch.setenv("NOTES", str(notes))
+    monkeypatch.delenv(runtime.RUNNING, raising=False)
+    for count, stage in enumerate(("post-commit", "pre-push"), 1):
+        saved = tmp_path / f"{stage}.legacy"
+        saved.symlink_to(shared)
+        monkeypatch.setenv("BASICLY_FOREIGN_HOOK", str(saved))
+        assert runtime.run_foreign_hook(tmp_path, [], None) == 0
+        assert _runs(runs) == count
+        monkeypatch.setenv(runtime.RUNNING, notes.read_text(encoding="utf-8"))

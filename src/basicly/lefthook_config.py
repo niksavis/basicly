@@ -254,6 +254,8 @@ def config_mismatches(
 
 
 GIT_HOOK_MARKER = "basicly Lefthook launcher"
+HOOK_NOTE = "BASICLY_RUNNING_HOOKS"
+GIT_CHECKS_LAUNCH = "git_checks_launch.py"
 STALE_KIT = (
     "basicly hook: .basicly/lefthook.yml or run-python.sh is out of date; "
     "run `basicly hooks-build`, or `basicly install` when run-python.sh is missing"
@@ -262,6 +264,7 @@ STALE_KIT = (
 
 def render_git_launcher(stage: str, core_hooks_dir: Path, saved_body: bytes) -> bytes:
     checks = (core_hooks_dir / GIT_CHECKS).as_posix()
+    launch = (core_hooks_dir / GIT_CHECKS_LAUNCH).as_posix()
     run_python = (core_hooks_dir / RUN_PYTHON).as_posix()
     runtime = (core_hooks_dir / RUNTIME).as_posix()
     original = f"$(git rev-parse --git-path hooks)/{stage}.basicly-original"
@@ -276,6 +279,9 @@ def render_git_launcher(stage: str, core_hooks_dir: Path, saved_body: bytes) -> 
         f'basicly_legacy="{legacy}"',
         f'if [ ! -f "{checks}" ] && [ ! -f "{runtime}" ]; then',
         f'  if [ -x "$basicly_original" ]{may_call}; then',
+        '    basicly_call="$PWD|$basicly_original"',
+        '    case "|$BASICLY_SAVED_HOOKS|" in *"|$basicly_call|"*) exit 0 ;; esac',
+        '    export BASICLY_SAVED_HOOKS="$BASICLY_SAVED_HOOKS|$basicly_call"',
         '    exec "$basicly_original" "$@"',
         "  fi",
         "  exit 0",
@@ -290,7 +296,10 @@ def render_git_launcher(stage: str, core_hooks_dir: Path, saved_body: bytes) -> 
     if from_pre_commit:
         lines.extend([
             f'if [ -x "$basicly_legacy" ] && {not_renamed}; then',
-            '  export BASICLY_FOREIGN_HOOK="$basicly_legacy"',
+            f'  if grep -q {HOOK_NOTE} "{launch}" 2>/dev/null ||',
+            f'    ! grep -q "{GIT_HOOK_MARKER}" "$basicly_legacy"; then',
+            '    export BASICLY_FOREIGN_HOOK="$basicly_legacy"',
+            "  fi",
             "fi",
         ])
     wired = f'grep -q -F \'{GIT_CHECKS}"\' "{MANAGED_CONFIG}" 2>/dev/null'
