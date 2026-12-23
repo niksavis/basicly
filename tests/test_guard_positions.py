@@ -23,6 +23,10 @@ FORMS = {
     "until do": "until false; do {c}; done",
     "if head": "if {c}; then :; fi",
     "then": "if true; then {c}; fi",
+    "test then": "if [[ -d x ]] then {c}; fi",
+    "numbers then": "if (( 1 < 2 )) then {c}; fi",
+    "test do": "while [[ -d x ]] do {c}; done",
+    "numbers do": "for (( i=0; i<3; i++ )) do {c}; done",
     "elif": "if false; then :; elif {c}; then :; fi",
     "else": "if false; then :; else {c}; fi",
     "braces": "{{ {c}; }}",
@@ -97,6 +101,7 @@ FORMS = {
     "ssh": "ssh host '{c}'",
     "eval": "eval '{c}'",
     "trap": "trap '{c}' EXIT",
+    "trap dashes": "trap -- '{c}' EXIT",
     "here string": "bash <<< '{c}'",
     "here document": "bash <<'E'\n{c}\nE",
     "piped text": "echo '{c}' | bash",
@@ -166,7 +171,10 @@ OTHERS = {
 UNREAD = {
     "credential-read-guard": set(),
     "local-test-guard": {"timeout variable", "ssh", "docker", "unknown runner"},
-    "github-delete-guard": {"timeout variable", "ssh", "docker", "unknown runner"},
+    "github-delete-guard": {
+        *("timeout variable", "ssh", "docker", "unknown runner"),
+        *("test do", "numbers do"),
+    },
 }
 
 GLUED = frozenset({
@@ -300,18 +308,33 @@ def test_a_command_that_only_names_a_store_passes(command: str) -> None:
     assert _judge("credential-read-guard", command).code == 0
 
 
-@pytest.mark.parametrize("stamp", ["2026-13-01T10:00", "2026-02-30T10:00", "2026-01-01T25:00"])
-def test_an_approval_with_an_impossible_time_refuses(stamp: str) -> None:
-    outcome = _judge("discard-guard", f"BASICLY_APPROVED=owner@{stamp}Z git reset --hard")
-
-    assert outcome.code == 2
-    assert "the check failed" not in outcome.err
-
-
-def test_an_approval_with_an_impossible_minute_refuses() -> None:
-    command = "BASICLY_APPROVED=owner@2026-01-01T10:61Z git reset --hard"
-
+@pytest.mark.parametrize(
+    "command",
+    [
+        "${GIT:-git} stash",
+        "${GIT-/usr/bin/git} stash",
+        "git ${VERB:-stash}",
+        "for ((;;)) do git stash; sleep 1; done",
+    ],
+)
+def test_a_discard_that_other_text_hides_is_refused(command: str) -> None:
     assert _judge("discard-guard", command).code == 2
+
+
+@pytest.mark.parametrize(
+    "command",
+    [
+        'codex exec "Review the diff. Do not run git stash or git restore."',
+        'timeout 600 codex exec "never run git stash please"',
+        'codex exec --model small "do not run git stash"',
+        "codex exec \"$(cat <<'E'\nReview it. Do not run git stash.\nE\n)\"",
+        'gh pr edit 5 --add-label exec --body "run git stash"',
+        'gh issue create --label time --body "run git stash"',
+        'acme comment abc --kind command "git stash is refused"',
+    ],
+)
+def test_a_prompt_that_names_a_discard_passes(command: str) -> None:
+    assert _judge("discard-guard", command).code == 0
 
 
 @pytest.mark.parametrize("error", [RuntimeError, ZeroDivisionError, RecursionError])

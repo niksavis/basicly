@@ -8,6 +8,7 @@ from guard_cursor import (
     ARITHMETIC,
     ARRAY,
     BLOCK_COMMENT,
+    DEFAULT,
     ESCAPED_QUOTE,
     EXPANSION,
     HERE_STRING,
@@ -73,6 +74,8 @@ class Reader(Cursor):
                 self.memory.close_loop()
             if bare and word in {"case", "esac"} and self.starts():
                 self.cases = self.cases + 1 if word == "case" else max(self.cases - 1, 0)
+            if bare and self.tested(word):
+                self.end_command()
             self.words.append(word)
         self.dropping = ""
 
@@ -210,7 +213,8 @@ class Reader(Cursor):
             argument = other and re.match(r"\$\{[\d@*]", other[0])
             if other and self.escape != TICK and ("$(" in other[0] or TICK in other[0]):
                 self.child(other[0][2:].removesuffix("}")).quoted("")
-            self.add("$@" if argument else UNKNOWN if other else "$")
+            default = other and DEFAULT.fullmatch(other[0])
+            self.add(default[1] if default else "$@" if argument else UNKNOWN if other else "$")
             return
         self.at = match.end()
         name = match[1] or match[2]

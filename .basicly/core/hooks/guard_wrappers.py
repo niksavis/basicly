@@ -138,7 +138,7 @@ def unwrapped(words: list[str]) -> list[list[str] | str]:
     if name in ASKS or name in POWERSHELLS:
         return asked(words)
     if name in EVALUATORS or name == "trap":
-        return [" ".join(words[1:2] if name == "trap" else words[1:])]
+        return [" ".join(after_flags(words, frozenset())[:1] if name == "trap" else words[1:])]
     if name in REPEATERS:
         rest = after_flags(words, REPEATERS[name])
         ends = [index for index, word in enumerate(rest) if word.startswith(":::")]

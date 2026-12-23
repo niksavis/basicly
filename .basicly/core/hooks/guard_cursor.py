@@ -4,6 +4,7 @@ import re
 from typing import TYPE_CHECKING
 
 from guard_memory import KEYWORDS, Loop
+from guard_wrappers import UNKNOWN
 
 if TYPE_CHECKING:
     from guard_memory import Document, Memory
@@ -13,6 +14,7 @@ POWERSHELL_ASSIGNMENT = re.compile(r"\$([A-Za-z_]\w*)=(.*)", re.DOTALL)
 VARIABLE = re.compile(r"\$(?:\{(\w+)\}|(\w+))")
 ARRAY = re.compile(r"\$\{(\w+)\[[@*]\]\}")
 EXPANSION = re.compile(r"\$\{[^}]*\}")
+DEFAULT = re.compile(r"\$\{\w+:?[-=]([\w./+-]+)\}")
 QUOTED_EXPANSION = re.compile(r"\$\{(?:[^}'\"\\]|\\.|'[^']*'|\"[^\"]*\")*\}", re.DOTALL)
 ARITHMETIC = re.compile(
     r"\$?\(\((?:(?![A-Za-z_]\w*[ \t]+-?[A-Za-z_./])[\w\s$+*/%<>=!&|^~?:;,()\[\]{}#.-])*?\)\)"
@@ -96,6 +98,10 @@ class Cursor:
     def comment(self, stop: str) -> None:
         ends = [self.text.find(mark, self.at) for mark in ("\n", stop if stop == TICK else "\n")]
         self.at = min([end for end in ends if end >= 0], default=len(self.text))
+
+    def tested(self, word: str) -> bool:
+        ends = self.words[-1:] in (["]]"], [UNKNOWN]) and self.collected is None
+        return ends and word == "then" and self.words[0] in KEYWORDS
 
     def after_assignments(self, words: list[str]) -> list[str]:
         if joined := POWERSHELL_ASSIGNMENT.fullmatch(words[0]) if words else None:
