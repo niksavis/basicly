@@ -4,8 +4,8 @@ import contextlib
 import importlib.util
 import json
 import sys
+import time
 from collections.abc import Callable, Mapping
-from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
@@ -156,8 +156,8 @@ def _span(seconds: object) -> str:
 
 
 def _moment(at: float, now: float) -> str:
-    then, today = (datetime.fromtimestamp(one, UTC) for one in (at, now))
-    return then.strftime("%H:%M UTC" if then.date() == today.date() else "%Y-%m-%d %H:%M UTC")
+    then, today = time.gmtime(at), time.gmtime(now)
+    return time.strftime("%H:%M UTC" if then[:3] == today[:3] else "%Y-%m-%d %H:%M UTC", then)
 
 
 def _warning(block: Mapping[str, Any]) -> str:
