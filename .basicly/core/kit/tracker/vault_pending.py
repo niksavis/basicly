@@ -91,6 +91,7 @@ def present(clone: Any, want: Any, *, clock: Callable[[], float], wait: bool = T
     base = vault_view.present(clone, want, clock=clock, wait=wait)
     template = vault_view.templates.read(base)
     queue = clone.folder / vault_queue.QUEUE_NAME
+    pending = vault_queue.pending(queue)
     key = _digest((clone.folder / vault_view.vault_clone.EVENTS_NAME, queue), template)
     folder = clone.folder / ("pending.all" if want.all_projects else "pending-" + want.prefix)
     vault_view.vault_clone.private(folder)
@@ -99,7 +100,6 @@ def present(clone: Any, want: Any, *, clock: Callable[[], float], wait: bool = T
         if marker.is_file() and marker.read_text(encoding="utf-8") == key:
             return folder
         published = vault_view.vault_clone.valid_events(clone)
-        pending = vault_queue.pending(queue)
         combined, held, unshared = projection(published, pending, want)
         shown = vault_view.renumbered(vault_view.carried(combined, want), held)
         lines = "".join(events.to_json(event) + "\n" for event in shown)

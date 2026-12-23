@@ -137,7 +137,7 @@ changed on both sides. That breaks requirement 1 in §4.3.
   and reports the unavailable cache on stderr. It never serves a stale snapshot instead.
   Explicit refresh and rebuild commands still require write access; other I/O errors fail.
 - The first line of the snapshot is a header. It carries the id of the last folded event,
-  the event count, the log line count and the snapshot format version, which is 2.
+  the event count, the log line count and the snapshot format version, which is 4.
 - A snapshot is stale when its line count, last event or format version differs from the
   log. So a crash between an append and a rename cannot serve old state.
 - A reader refuses a snapshot whose format version is newer than its own, and folds the log
@@ -366,7 +366,9 @@ kit's command line sets it from the environment: `agent:<name>` from `BR_AGENT_N
 
 ### 4.4 Concurrency and resilience
 
-One lock serializes the writers of a ledger. Events are appended as plain lines. A snapshot
+One lock serializes the writers of a ledger. Events are appended as plain lines. Only the line
+feed ends a line. The writer escapes the characters 0085, 2028 and 2029 hex, because an older
+reader ends a line there too. A snapshot
 is published by a write to a temporary file and an atomic rename. Contention is reported as
 **retryable**, so a caller waits and tries again instead of failing a gate.
 
