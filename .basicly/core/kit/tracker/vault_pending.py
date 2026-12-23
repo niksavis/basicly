@@ -123,7 +123,8 @@ def present(clone: Any, want: Any, *, clock: Callable[[], float], wait: bool = T
         if before == key:
             return folder
         source = vault_grow.Source(want, shape, raw, pending, projection)
-        built = vault_grow.grown(folder, before, source) or vault_grow.whole(source)
+        with vault_view.named_errors(clone):
+            built = vault_grow.grown(folder, before, source) or vault_grow.whole(source)
         state = folder / vault_grow.STATE_NAME
         state.unlink(missing_ok=True)
         _write(folder, built, template)

@@ -21,7 +21,10 @@ PAYLOADS: tuple[Any, ...] = (
     {"statuses": ["open"]},
     {"events": [{"kind": "claim", "record": "acme-a1"}]},
 )
-ODD_VALUES: tuple[Any, ...] = (None, 7, "", "acme-b2", "acme-a1 ", [], ["x"], {"a": 1}, True)
+ODD_VALUES: tuple[Any, ...] = (
+    *(None, 7, "", "acme-b2", "acme-a1 ", [], ["x"], {"a": 1}, True),
+    *(10**400, -1, float("inf"), float("nan")),
+)
 ESCAPED = bytes([92]) + b"u0061cme-"
 SEQUENCES, STEPS = 60, 7
 
@@ -111,7 +114,7 @@ def _from_nothing(source: Any) -> tuple[bytes, list[str]]:
 def _outcome(build: Any, *given: Any) -> Any:
     try:
         return build(*given)
-    except (ValueError, TypeError, AttributeError, KeyError) as exc:
+    except (ValueError, TypeError, AttributeError, KeyError, ArithmeticError) as exc:
         return type(exc)
 
 

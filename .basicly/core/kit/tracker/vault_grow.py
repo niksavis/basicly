@@ -84,6 +84,8 @@ def is_plain(line: Mapping[str, object]) -> bool:
         return False
     if not name or not name.isascii() or not vault_view.ids.is_record_id(record):
         return False
+    if vault_view.vault_fold.time_of(line) is None:
+        return False
     if kind != vault_view.LEDGER_KIND:
         return True
     body = line.get(vault_view.LEDGER_FIELD)

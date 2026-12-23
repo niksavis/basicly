@@ -1,9 +1,13 @@
 from __future__ import annotations
 
 import json
+import os
+import subprocess
 import threading
-from collections.abc import Iterator
+import time
+from collections.abc import Callable, Iterator
 from pathlib import Path
+from typing import Any
 
 import pytest
 
@@ -128,6 +132,74 @@ def test_only_the_newest_views_stay_on_disk(world: World) -> None:
         world.views.tick()
     kept = [folder for folder in world.builds if folder.exists()]
     assert kept == world.builds[-world.views.kept_views :]
+
+
+class Shared:
+    def __init__(self, root: Path) -> None:
+        self.ledger = root / "repo" / ".basicly" / "ledger"
+        self.ledger.mkdir(parents=True)
+        vault = root / "vault"
+        text = f'vault = "{vault.as_posix()}"\nprefix = "acme"\n'
+        (root / "repo" / ".basicly-tracker.toml").write_text(text, encoding="utf-8")
+        env = {key: value for key, value in os.environ.items() if not key.startswith("GIT_")}
+        subprocess.run(["git", "init", "--bare", "-q", str(vault)], check=True, env=env)
+        bare = str(self.clone.bare)
+        subprocess.run(["git", "init", "--bare", "-q", bare], check=True, env=env)
+        cli.vault_cli.vault_clone.durable(self.clone.folder / "view.tried", "1e18\n")
+        self.moves = 0
+
+    @property
+    def clone(self) -> Any:
+        return cli.vault_cli.view_clone(self.ledger)
+
+    def hold(self, *found: tuple[str, str, dict[str, Any]]) -> None:
+        held, events = cli.vault_cli.vault_clone, cli.vault_cli.vault_view.events
+        lines = []
+        for at, (record, kind, payload) in enumerate(found):
+            made = events.event_id_for(record, kind, payload)
+            event = events.Event(made, record, at, kind, "t", "2026-01-01T00:00:00Z", payload)
+            body = json.loads(events.to_json(event))
+            line = {"at": 1.5, "id": f"l{at}", "session": "s", "writer": "w", "record": record}
+            lines.append(json.dumps({**line, "kind": "ledger", "ledger": body}, sort_keys=True))
+        self.moves += 1
+        held.durable(self.clone.folder / held.EVENTS_NAME, "".join(f"{one}\n" for one in lines))
+        held.durable(self.clone.folder / held.COVERS_NAME, str(self.moves) * 40 + "\n")
+
+
+Found = tuple[str, str, dict[str, Any]]
+FIRST: Found = ("acme-a1", "created", {"title": "first"})
+BAD: Found = ("acme-a1", "note", {"text": 5})
+SECOND: Found = ("acme-b2", "created", {"title": "second"})
+
+
+def _until(done: Callable[[], object]) -> bool:
+    end = time.monotonic() + 60
+    while not done() and time.monotonic() < end:
+        time.sleep(0.02)
+    return bool(done())
+
+
+def test_the_refresh_thread_lives_through_a_bad_vault_line_and_shows_the_repaired_vault(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setenv("BASICLY_TRACKER_STATE", str(tmp_path / "state"))
+    shared = Shared(tmp_path)
+    shared.hold(FIRST)
+    made = server.make_server(shared.ledger, "127.0.0.1", 0)
+    views, logged = made.views, []
+    views.poll_s, views.log = 0.02, logged.append
+    try:
+        assert views.tick() is True
+        views.start()
+        shared.hold(FIRST, BAD)
+        assert _until(lambda: logged)
+        assert views.tick() is False
+        shared.hold(FIRST, SECOND)
+        assert _until(lambda: any(b"acme-b2" in body for _, body in views.current[1].values()))
+        assert views.thread.is_alive()
+    finally:
+        views.stop()
+        made.server_close()
 
 
 class Recording:

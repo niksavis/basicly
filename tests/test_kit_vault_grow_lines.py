@@ -74,6 +74,12 @@ FORMS: dict[str, dict[str, Any]] = {
     "ledger id of another holder line": _ledger(_event(A, id=_held(B, "bo")["id"])),
     "line without an id": _ledger(_event(A), id=None),
     "line id of another line": _ledger(_event(A), id="held-b2"),
+    "claim at a time of 401 digits": {"kind": "claim", "record": A, "at": 10**400},
+    "claim of another project at such a time": {
+        "kind": "claim",
+        "record": "other-a1",
+        "at": 10**400,
+    },
 }
 
 SHORT = {
@@ -161,6 +167,10 @@ ONE_POINT: dict[str, bytes] = {
     "an event id of another record": _text({**PLAIN, "ledger": _event(A, id=f"{B}#ev-0123456789")}),
     "an event id without its record": _text({**PLAIN, "ledger": _event(A, id="ev-0123456789")}),
     "a known line id": _text({**PLAIN, "id": "l1"}),
+    "a time of 401 digits": _text({**PLAIN, "at": 10**400}),
+    "a time below zero": _text({**PLAIN, "at": -1}),
+    "a time that is no number": _text({**PLAIN, "at": float("nan")}),
+    "a time that is a text": _text({**PLAIN, "at": "9.5"}),
 }
 ONE_TEXT = {
     "an escaped letter in the id": _text(PLAIN).replace(b'"l9"', b'"' + ESCAPE + b'6c9"'),

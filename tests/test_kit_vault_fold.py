@@ -64,6 +64,16 @@ def test_the_holder_can_give_a_record_back_or_hand_it_over() -> None:
     assert handed.records["r"].holder == ("w2", "s2")
 
 
+@pytest.mark.parametrize("at", [10**400, 1e300, float("inf"), float("nan"), -1, True, "5", None])
+def test_a_time_that_no_clock_can_show_counts_as_no_time(at: object) -> None:
+    lines = [_event("claim", "w1", "s1", at=at), _event("take", "w2", "s2", at=at)]
+    for given in (lines[:1], lines):
+        state = vault_fold.fold(given).records["r"]
+        assert state.holder is not None
+        assert state.since is None
+    assert vault_fold.fold([_event("claim", "w1", "s1", at=5)]).records["r"].since == 5.0
+
+
 def test_an_unknown_fold_kind_is_kept_and_holder_changes_on_that_record_refuse() -> None:
     folded = vault_fold.fold([
         _event("claim", "w1", "s1"),

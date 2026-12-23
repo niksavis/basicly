@@ -290,7 +290,7 @@ def _key(clone: Any, template: Mapping[str, object]) -> str:
 
 
 @contextlib.contextmanager
-def _named_errors(clone: Any) -> Iterator[None]:
+def named_errors(clone: Any) -> Iterator[None]:
     try:
         yield
     except ids.IdError as exc:
@@ -308,7 +308,7 @@ def template_of(
     wait: bool = True,
 ) -> dict[str, object]:
 
-    with _named_errors(clone):
+    with named_errors(clone):
         ids.validate_prefix(want.prefix)
         if _stale(clone, clock) and (wait or not held(clone)):
             _fetch(clone, clock, runner)
@@ -318,7 +318,7 @@ def template_of(
 def ready_clone(clone: Any, runner: Runner = git_runner.run) -> None:
 
     timeout = git_runner.DEFAULT_TIMEOUT
-    with _named_errors(clone):
+    with named_errors(clone):
         refuse_shallow(clone, runner, timeout)
         if not settled_head(clone):
             vault_clone.settle(clone, runner=runner, timeout=timeout)
@@ -339,7 +339,7 @@ def present(
     if key and marker.is_file() and marker.read_text(encoding="utf-8") == key:
         return marker.parent
     ready_clone(clone, runner)
-    with _named_errors(clone):
+    with named_errors(clone):
         return build(clone, want, key or _key(clone, template), template)
 
 
