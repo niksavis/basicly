@@ -12,6 +12,7 @@ from typing import Any
 HOOKS = Path(__file__).resolve().parent
 CORE_KEYS = ("core.worktree", "core.bare")
 SNAPSHOT_STAGES = ("pre-commit", "pre-push")
+OWN_LAUNCHER = b"# basicly Lefthook launcher"
 type Published = tuple[ModuleType, Any]
 
 
@@ -91,9 +92,16 @@ def adds_commits(root: Path, refs: str) -> bool:
     return False
 
 
+def own_launcher(hook: Path) -> bool:
+    try:
+        return OWN_LAUNCHER in hook.read_bytes().splitlines()[:2]
+    except OSError:
+        return False
+
+
 def run_foreign_hook(root: Path, arguments: list[str], raw: bytes | None) -> int:
     foreign = os.environ.get("BASICLY_FOREIGN_HOOK")
-    if not foreign:
+    if not foreign or own_launcher(root / foreign):
         return 0
     command = [foreign, *arguments]
     if os.name == "nt":

@@ -13,6 +13,7 @@ from pathlib import Path
 from typing import Any
 
 KEEP_GOING = ("pre-commit", "commit-msg")
+OWN_LAUNCHER = b"# basicly Lefthook launcher"
 REFUSED = (
     "commit refused by {count} checks: {names}. Each check above names its fault and repair; "
     "repair all of them, stage the repairs with git add PATH, then run the same git commit again"
@@ -150,9 +151,16 @@ def dispatch() -> int:
     return code
 
 
+def own_launcher(hook: Path) -> bool:
+    try:
+        return OWN_LAUNCHER in hook.read_bytes().splitlines()[:2]
+    except OSError:
+        return False
+
+
 def run_foreign_hook(root: Path, arguments: list[str], raw: bytes | None) -> int:
     foreign = os.environ.get("BASICLY_FOREIGN_HOOK")
-    if not foreign:
+    if not foreign or own_launcher(root / foreign):
         return 0
     command = [foreign, *arguments]
     if os.name == "nt":
