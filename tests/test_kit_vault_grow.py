@@ -3,6 +3,7 @@ from __future__ import annotations
 import json
 import shutil
 import time
+from functools import partial
 from pathlib import Path
 from typing import Any
 
@@ -131,7 +132,13 @@ def test_a_damaged_state_file_or_view_leads_to_a_whole_build(tmp_path: Path, bar
     log = folder / vault_view.events.INITIAL_LOG_NAME
 
     def cut_log() -> None:
-        log.write_bytes(log.read_bytes()[:-20])
+        log.write_bytes(log.read_bytes()[20:])
+
+    def with_a_field(name: str, value: object, damage: bool) -> None:
+        held = json.loads(note.read_text(encoding="utf-8"))
+        note.write_text(json.dumps({**held, name: value}), encoding="utf-8")
+        if damage:
+            log.write_bytes(log.read_bytes().replace(b"acme-b2", b"acme-b3"))
 
     def without_a_field() -> None:
         held = json.loads(note.read_text(encoding="utf-8"))
@@ -145,6 +152,21 @@ def test_a_damaged_state_file_or_view_leads_to_a_whole_build(tmp_path: Path, bar
         lambda: note.write_text("[]", encoding="utf-8"),
         note.unlink,
         cut_log,
+        *(
+            partial(with_a_field, name, value, name in {"key", "shape"})
+            for name, value in (
+                ("key", "another kit"),
+                ("shape", "another view"),
+                ("lines", "3"),
+                ("lines", None),
+                ("lines", -1),
+                ("pending", None),
+                ("pending", [["acme-a1"]]),
+                ("real_end", "x"),
+                ("published_end", 5.5),
+                ("published_end", -5),
+            )
+        ),
     ]
     for seq, damage in enumerate(damages, start=3):
         damage()
@@ -215,4 +237,74 @@ def test_a_line_id_that_another_record_already_used_is_shown_as_a_whole_build_sh
 
     shown = _read(clone)
 
+    assert _read_whole(clone) == shown
+
+
+def test_a_line_that_holds_lost_lines_of_others_does_not_lead_to_a_whole_build(
+    tmp_path: Path, bare: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    _push(tmp_path, bare, "m1", _carry([*_record("acme-a1"), *_record("acme-b2")]))
+    clone, state = _machine(tmp_path, bare, "writer")
+    _read(clone)
+    log = clone.folder / vault_view.vault_clone.EVENTS_NAME
+    lost = [json.loads(line) for line in log.read_text(encoding="utf-8").splitlines()]
+    _write(clone, state, [{"kind": "requeue", "payload": {"events": lost}}])
+    _share(clone, state)
+    _read(clone)
+    seen = _numbered(monkeypatch)
+
+    _write(clone, state, _status("acme-a1", "closed", 3))
+    shown = _read(clone)
+
+    assert seen == [{"acme-a1"}]
+    assert _read_whole(clone) == shown
+
+
+def test_a_known_vault_line_that_changed_leads_to_a_whole_build(tmp_path: Path, bare: Path) -> None:
+    _push(tmp_path, bare, "m1", _carry([*_record("acme-a1"), *_record("acme-b2")]))
+    clone, state = _machine(tmp_path, bare, "writer")
+    _read(clone)
+    log = clone.folder / vault_view.vault_clone.EVENTS_NAME
+    log.write_bytes(log.read_bytes().replace(b"acme-b2", b"acme-b3"))
+
+    _write(clone, state, _status("acme-a1", "closed", 3))
+    shown = _read(clone)
+
+    assert b"acme-b3" in shown[0]
+    assert _read_whole(clone) == shown
+
+
+def test_a_line_that_names_two_records_is_shown_as_a_whole_build_shows_it(
+    tmp_path: Path, bare: Path
+) -> None:
+    held = {"name": vault_view.events.HOLDER_FIELD, "value": "ann"}
+    both = {**_carry([_ev("acme-b2", "field", held, 3)])[0], "record": "acme-a1"}
+    _push(tmp_path, bare, "m1", _carry([*_record("acme-a1"), *_record("acme-b2")]))
+    clone, state = _machine(tmp_path, bare, "writer")
+    _read(clone)
+    log = clone.folder / vault_view.vault_clone.EVENTS_NAME
+    with log.open("a", encoding="utf-8") as lines:
+        lines.write(json.dumps({**both, "id": "acme-a1#ev-0000000001"}) + "\n")
+    _read(clone)
+
+    _write(clone, state, _status("acme-a1", "closed", 3))
+    shown = _read(clone)
+
+    assert _read_whole(clone) == shown
+
+
+def test_a_waiting_line_that_was_taken_back_leaves_the_view(tmp_path: Path, bare: Path) -> None:
+    _push(tmp_path, bare, "m1", _carry([*_record("acme-a1"), *_record("acme-b2")]))
+    clone, state = _machine(tmp_path, bare, "writer")
+    _write(clone, state, [CLAIM])
+    _share(clone, state)
+    assert b"ann" in _read(clone)[0]
+    _write(clone, state, _status("acme-a1", "closed", 3))
+    _read(clone)
+    (clone.folder / vault_queue.QUEUE_NAME).write_text("", encoding="utf-8")
+
+    _write(clone, state, _status("acme-b2", "closed", 3))
+    shown = _read(clone)
+
+    assert shown[0].count(b'"closed"') == 2
     assert _read_whole(clone) == shown

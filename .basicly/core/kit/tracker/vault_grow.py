@@ -29,7 +29,8 @@ def _load(name: str) -> Any:
 vault_view = _load("vault_view")
 events = vault_view.events
 STATE_NAME = "pending-state.json"
-FIELDS = {"key", "shape", "lines", "digest", "published_end", "real_end", "size", "pending"}
+TEXTS = ("key", "shape", "digest")
+NUMBERS = ("lines", "published_end", "real_end", "size")
 RECORD = re.compile(rb'"record"\s*:\s*("(?:[^"\\]|\\.)*")')
 IDENTIFIER = re.compile(rb'"id"\s*:\s*("(?:[^"\\]|\\.)*")')
 COMMENT_LINE = b'"kind": "comment"'
@@ -129,14 +130,26 @@ def state_of(source: Source, built: Built, key: str) -> str:
     return json.dumps(held, sort_keys=True) + "\n"
 
 
+def _is_state(held: object) -> bool:
+    if not isinstance(held, dict):
+        return False
+    pending = held.get("pending")
+    return (
+        all(type(held.get(name)) is str for name in TEXTS)
+        and all(type(held.get(name)) is int for name in NUMBERS)
+        and isinstance(pending, list)
+        and all(type(name) is str for name in pending)
+        and held["lines"] >= 0
+        and 0 <= held["published_end"] <= held["real_end"] <= held["size"]
+    )
+
+
 def _state(folder: Path, key: str, source: Source) -> dict[str, Any] | None:
     try:
         held = json.loads((folder / STATE_NAME).read_text(encoding="utf-8"))
     except OSError, ValueError:
         return None
-    if not isinstance(held, dict) or not held.keys() >= FIELDS:
-        return None
-    if (held["key"], held["shape"]) != (key, source.shape):
+    if not _is_state(held) or (held["key"], held["shape"]) != (key, source.shape):
         return None
     count = held["lines"]
     if count > len(source.lines) or _digest(source.lines[:count]) != held["digest"]:
@@ -153,17 +166,25 @@ def _ids(line: Mapping[str, object]) -> set[object]:
     return {line.get("id"), body.get("id") if isinstance(body, dict) else None}
 
 
-def _split(lines: Iterable[bytes], touched: set[str]) -> tuple[list[dict], set[bytes]]:
+def _repeats_an_id(lines: Iterable[bytes], wanted: set[object]) -> bool:
+    marks = _marks(wanted)
+    return any(
+        not marks.isdisjoint(IDENTIFIER.findall(line)) and _ids(json.loads(line)) & wanted
+        for line in lines
+    )
+
+
+def _split(lines: Iterable[bytes], touched: set[str]) -> tuple[list[dict], list[bytes]]:
     marks = _marks(touched)
     mine: list[dict] = []
-    others: set[bytes] = set()
+    others: list[bytes] = []
     for line in lines:
         if not marks.isdisjoint(RECORD.findall(line)):
             parsed = json.loads(line)
             if _names(parsed) & touched:
                 mine.append(parsed)
                 continue
-        others.update(IDENTIFIER.findall(line))
+        others.append(line)
     return mine, others
 
 
@@ -186,7 +207,7 @@ def grown(folder: Path, key: str, source: Source) -> Built | None:
     mine = [*before, *tail, *source.pending]
     if any(len(_names(line)) > 1 for line in mine):
         return None
-    if not others.isdisjoint(_marks(set().union(*map(_ids, mine)))):
+    if _repeats_an_id(others, set().union(*map(_ids, mine)) - {None}):
         return None
     first, waiting, holders, unshared = _parts([*before, *tail], source)
     old = {event.id for event in vault_view.carried(before, source.want)}
