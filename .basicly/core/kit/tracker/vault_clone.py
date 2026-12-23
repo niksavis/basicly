@@ -190,7 +190,8 @@ def durable(path: Path, text: str, *, append: bool = False, errors: str = "stric
 
     target = path if append else events.temporary_beside(path)
     try:
-        with target.open("a" if append else "w", encoding="utf-8", errors=errors) as stream:
+        mode = "a" if append else "w"
+        with target.open(mode, encoding="utf-8", errors=errors, newline="\n") as stream:
             stream.write(text)
             stream.flush()
             os.fsync(stream.fileno())

@@ -199,7 +199,15 @@ def test_a_damaged_error_file_never_breaks_a_write(tmp_path: Path, bare: Path, r
     assert "sync" not in shown
 
 
-@pytest.mark.parametrize("damaged", ['{"id": "cut", "payload": {"text": "keep me', '["keep me"]'])
+@pytest.mark.parametrize(
+    "damaged",
+    [
+        '{"id": "cut", "payload": {"text": "keep me',
+        '["keep me"]',
+        '{"text": "keep me\r here',
+        '{"text": "keep me\r',
+    ],
+)
 def test_a_sync_keeps_and_names_a_damaged_queue_line(
     tmp_path: Path, bare: Path, run: Run, damaged: str
 ) -> None:
@@ -209,9 +217,11 @@ def test_a_sync_keeps_and_names_a_damaged_queue_line(
     written = run("comment", LEDGER, record, "a good one")
 
     synced = run("sync", "--vault", str(bare))
+    ended = run("hook", "stop", "--vault", str(bare))
+    checked = run("fsck", "--repair", "--vault", str(bare))
 
-    assert queue.read_text(encoding="utf-8") == damaged + "\n"
-    for code, shown in (written, synced):
+    assert queue.read_bytes() == f"{damaged}\n".encode()
+    for code, shown in (written, synced, ended, checked):
         assert code == 0
         assert shown["sync"]["damaged"] == 1
         assert "keep me" in shown["sync"]["warning"]

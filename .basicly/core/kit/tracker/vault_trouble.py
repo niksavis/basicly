@@ -48,6 +48,8 @@ REPORTS = frozenset({
     "delete",
     "dep",
     "finish",
+    "fsck",
+    "hook",
     "mark-ready",
     "reparent",
     "resolve",
@@ -145,7 +147,15 @@ def _span(seconds: object) -> str:
     return f"{whole} s" if whole < 120 else f"{whole // 60} min"
 
 
-def _warning(block: Mapping[str, Any]) -> str:
+def damage(lines: Sequence[str]) -> str:
+    return (
+        f"damaged lines in the vault queue, kept and not shared: {len(lines)}, "
+        f"the first begins with {lines[0][:START_MAX]!r}; write its text again, then remove "
+        "the line from queue.jsonl in the vault clone, status names its folder"
+    )
+
+
+def _warning(block: Mapping[str, Any], damaged: Sequence[str]) -> str:
     parts = []
     if block.get("git_said"):
         parts.append(
@@ -162,12 +172,8 @@ def _warning(block: Mapping[str, Any]) -> str:
             f"writes not confirmed as shared: {block['queued']}, "
             f"the oldest is {_span(block['oldest_age_s'])} old; run sync"
         )
-    if block.get("damaged"):
-        parts.append(
-            f"damaged lines in the vault queue, kept and not shared: {block['damaged']}, "
-            f"the first begins with {block['damaged_start']!r}; write its text again, then remove "
-            "the line from queue.jsonl in the vault clone, status names its folder"
-        )
+    if damaged:
+        parts.append(damage(damaged))
     return "; ".join(parts)
 
 
@@ -195,8 +201,8 @@ def trouble(
             "locks": locks(clone, clock),
         }
     if damaged:
-        block |= {"damaged": len(damaged), "damaged_start": damaged[0][:START_MAX]}
-    return {"warning": _warning(block), **block}
+        block |= {"damaged": len(damaged)}
+    return {"warning": _warning(block, damaged), **block}
 
 
 def _clone_of(args: Any, vault_cli: Any) -> Any:

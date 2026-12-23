@@ -125,7 +125,7 @@ def _event(line: str) -> dict[str, object] | None:
 
 
 def rows(queue: Path) -> list[tuple[str, dict[str, object] | None]]:
-    text = queue.read_text(encoding="utf-8", errors=KEEP_BYTES) if queue.exists() else ""
+    text = queue.read_bytes().decode("utf-8", KEEP_BYTES) if queue.exists() else ""
     return [(line, _event(line)) for line in text.split("\n")]
 
 
