@@ -64,6 +64,36 @@ modes = ["full"]
 test_run = true
 
 [[verify.checks]]
+name = "outside"
+command = ["ninja", "-C", "../build", "test"]
+modes = ["full"]
+test_run = true
+
+[[verify.checks]]
+name = "verbose"
+command = ["ctest", "-V"]
+modes = ["full"]
+test_run = true
+
+[[verify.checks]]
+name = "host"
+command = ["docker", "run", "-h", "box", "image"]
+modes = ["full"]
+test_run = true
+
+[[verify.checks]]
+name = "folder"
+command = ["uv", "run", "--directory", "docs", "nox"]
+modes = ["full"]
+test_run = true
+
+[[verify.checks]]
+name = "env-folder"
+command = ["env", "-C", "docs", "make", "sub"]
+modes = ["full"]
+test_run = true
+
+[[verify.checks]]
 name = "types"
 command = ["python3", "scripts/check_types.py"]
 modes = ["full"]
@@ -127,36 +157,32 @@ def _answer(command: str, cwd: Path, tool: str = "Bash") -> str:
         ("uv run python -u ./scripts/run_tests.py", "unit-suite"),
         ("taskset -c 0-3 python3 -B scripts/run_tests.py | tail -5", "unit-suite"),
         ("CI=1 ./scripts/run_tests.py", "unit-suite"),
-        ("cd scripts && python3 run_tests.py", "unit-suite"),
-        ("python3 scripts/run_tests.py tests", "unit-suite"),
         ("git status; make e2e JOBS=4", "e2e"),
+        ("make e2e", "e2e"),
+        ("make e2e -j8", "e2e"),
+        ("cd docs && cd .. && make e2e", "e2e"),
         ("bash suite.sh", "e2e"),
-        ("python3 -m scripts.run_tests", "unit-suite"),
         ("tox", "matrix"),
         ("tox -p 4", "matrix"),
-        ("tox tests", "matrix"),
-        ("tox run -p auto", "matrix"),
+        ("tox -p auto -vv", "matrix"),
         ("python -m tox", "matrix"),
-        (".venv/bin/tox", "matrix"),
-        ("make e2e", "e2e"),
-        ("make -j8 e2e JOBS=4", "e2e"),
-        ("cd docs && make -C .. e2e", "e2e"),
+        (".venv/bin/tox --quiet", "matrix"),
         ("./scripts/test.sh", "shell"),
         ("sh scripts/test.sh -j4", "shell"),
-        ("bash -x scripts/test.sh", "shell"),
+        ("bash -x scripts/test.sh -j 4", "shell"),
         ("bash -c 'make lint && echo done'", "chain"),
         ("npx playwright test", "browser"),
-        ("./node_modules/.bin/playwright test --reporter=dot", "browser"),
-        ("npx playwright test --config playwright.config.ts", "browser"),
-        ("tox run-parallel", "matrix"),
-        ("tox r", "matrix"),
+        ("npx -y playwright test --workers=4", "browser"),
+        ("./node_modules/.bin/playwright test --headed", "browser"),
         ("make -C docs site", "nested"),
-        ("make --directory=docs site", "nested"),
-        ("cd docs && make site", "nested"),
         ("npm run spec", "package"),
-        ("npm --silent run spec -- --workers=2", "package"),
-        ("make clean e2e", "e2e"),
-        ("python3 scripts/run_tests.py -j 4 -c pytest.ini", "unit-suite"),
+        ("npm run spec -- --workers=2", "package"),
+        ("ninja -C ../build test", "outside"),
+        ("ctest -V", "verbose"),
+        ("docker run -h box image", "host"),
+        ("uv run --directory docs nox", "folder"),
+        ("cd docs && nox", "folder"),
+        ("env -C docs make sub", "env-folder"),
     ],
 )
 def test_a_full_mode_test_run_of_the_config_is_refused(
@@ -177,25 +203,36 @@ def test_a_full_mode_test_run_of_the_config_is_refused(
         "python3 scripts/smoke_tests.py",
         "python3 -B scripts/run_tests.py tests/test_one.py",
         "python3 -B scripts/run_tests.py tests/test_one.py::test_x",
+        "python3 scripts/run_tests.py -q tests/test_one.py",
+        "python3 scripts/run_tests.py -k one",
         "python3 scripts/run_tests.py --help",
         "cat scripts/run_tests.py",
         "make build",
-        "tox -e lint",
-        "tox --version",
-        "tox run -e lint",
-        "echo done with the review",
-        "cd docs && make e2e",
-        "make -C docs e2e",
         "make site",
         "make -n e2e",
+        "make -nB e2e",
+        "make e2e -n",
+        "cd docs && make e2e",
+        "make -C docs e2e",
+        "tox -e lint",
+        "tox -elint",
+        "tox -e=lint",
+        "tox run -e lint",
+        "tox --version",
+        "tox --notest",
+        "tox --listenvs",
+        "nox",
         "bash -n scripts/test.sh",
+        "bash -nv scripts/test.sh",
         "npx playwright test --list",
-        "npm run lint -w spec",
-        "npm run lint",
-        "npm --filter spec run build",
-        "npx playwright codegen test",
         "npx playwright test tests/login.spec.ts",
-        "python3 scripts/run_tests.py -q tests/test_one.py",
+        "npx playwright test tests/app.config.spec.ts",
+        "npx playwright codegen test",
+        "npm run lint",
+        "npm run lint -w spec",
+        "npm run -w spec lint",
+        "npm --filter spec run build",
+        "echo done with the review",
         "cd ~nosuchuser && ls",
         "cd ~- && ls",
     ],
@@ -211,7 +248,7 @@ def test_another_command_passes(project: Path, command: str) -> None:
         "(cd PROJECT && make e2e)",
         "cd PROJECT\nmake e2e",
         'cd "PROJECT" && make e2e',
-        "make -C PROJECT e2e",
+        "env -C PROJECT make e2e",
     ],
 )
 def test_a_session_outside_the_project_gets_the_same_answer(

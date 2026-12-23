@@ -88,10 +88,15 @@ modes = ["full"]
 test_run = true
 ```
 
-The guard then refuses this command, also with more options or arguments, and names the check.
-The words of the check must come in the same order. An option that the check names must be in the command.
-It lets the command pass when an argument names a source file that exists, for example one test file.
-A script counts in each folder. A program such as `make` or `tox` counts only in the folder of `basicly.toml`, and `tox -e lint` passes when the check is only `tox`.
+The guard then refuses this command in the folder where the check runs it, and names the check.
+It compares the words of the command with the words of the check, in the same order.
+The start of the command does not change the answer: `python scripts/run_tests.py`, `uv run python scripts/run_tests.py` and `./scripts/run_tests.py` are the same script.
+Options at the end, such as `-v`, `-j 8` or `--workers=4`, do not change the answer either.
+Each other extra word lets the command pass. So one test file after the command passes, and `tox -e lint` passes when the check is only `tox`.
+An option that runs no test, such as `--help` or `--list`, passes too.
+
+The guard does not guess. It lets the same test run pass when the words have another order or another spelling, or when the command runs in another folder.
+It does not read a variable before the command: `TOXENV=lint tox` is refused when the check is `tox`.
 Mark a command that starts one test run. For a chain in `bash -c` the guard knows only the whole chain.
 The key works only on a check whose only mode is `full`, because your local gate runs the checks of the other modes.
 A check without the key passes, for example a type check.
