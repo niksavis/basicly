@@ -7,6 +7,7 @@ from pathlib import Path
 
 from . import checkout, lefthook_artifacts
 from .projection import SyncResult, sync_file
+from .scaffolds import UVX_COMMAND
 
 VERSION = lefthook_artifacts.VERSION
 PIN_CONFIG = Path(".basicly/lefthook.yml")
@@ -60,6 +61,14 @@ def _install_command(repo_root: Path, config: str, runtime_only: bool = False) -
     return f"basicly hooks-build{suffix}"
 
 
+def build_command(repo_root: Path) -> str:
+    return _install_command(repo_root, _pin_text(repo_root))
+
+
+def running_command(repo_root: Path) -> str:
+    return _install_command(repo_root, UVX_COMMAND)
+
+
 def older_than_pin(repo_root: Path) -> str | None:
     needed = checkout_pin(repo_root)
     if not needed or version_of(VERSION) >= needed:
@@ -67,7 +76,7 @@ def older_than_pin(repo_root: Path) -> str | None:
     return (
         f"this basicly bundles Lefthook {VERSION}, older than the min_version "
         f"{_dotted(needed)} in {PIN_CONFIG.as_posix()}; nothing was written; run "
-        f"`{_install_command(repo_root, _pin_text(repo_root))}` with a basicly that bundles "
+        f"`{build_command(repo_root)}` with a basicly that bundles "
         f"Lefthook {_dotted(needed)} or newer"
     )
 

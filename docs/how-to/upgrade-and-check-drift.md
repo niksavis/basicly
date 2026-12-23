@@ -311,6 +311,38 @@ to run these repair commands. A missing runtime prints the repair steps, and the
 installed agent instructions tell the agent to run them and retry. Keep the hooks
 enabled: after setup, generated-file edits remain refused.
 
+### When Lefthook replaced the git hooks
+
+A plain `lefthook run` or `lefthook install` writes its own launchers over those of
+basicly. The basicly checks then do not run, and `basicly hooks-check` fails and names
+the hooks. `basicly hooks-build` does not move a file that it did not write. It changes
+nothing, exits 1 and prints both commands. Copy them from the message: they run the
+version of basicly that asks. For one hook they are:
+
+```sh
+basicly hooks-build --back-up pre-commit
+basicly hooks-build --keep pre-commit
+```
+
+- `--back-up` is right when Lefthook wrote the hook. The file moves to
+  `basicly-backup` in the hooks folder. The basicly launcher starts Lefthook itself,
+  so the jobs in `lefthook.yml` still run. It also moves a hook that you kept before, so
+  it takes back an earlier `--keep`.
+- `--keep` is right when you wrote the hook. It runs before the basicly checks. A Lefthook
+  launcher that you keep runs the checks twice.
+
+A repository that used Lefthook before basicly gets this question once per clone.
+`basicly install` writes all other files, asks the same question and exits 1.
+
+`hooks-build` finds the word `lefthook` outside a comment line. It does not find a hook
+that starts Lefthook through another script. It keeps such a hook and runs it.
+
+`basicly worktree create` and `basicly worktree cleanup` leave the git hooks as they are
+when another version of basicly installed the repository. They print both versions and the
+command that repairs the difference.
+
+### What the runtime command changes
+
 The first command installs only the pinned executable and MIT license from the
 basicly package. It preserves hook configuration and does not activate Git hooks.
 The second command checks configuration without rewriting it. Install adds this
