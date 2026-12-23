@@ -90,6 +90,10 @@ def _hook_checks(repository: Path, record: str, paths: list[Path]) -> dict[str, 
     }
 
 
+def _offered_reads() -> set[str]:
+    return set(importlib.import_module("basicly.tracker_query").HANDLERS) - {"serve"}
+
+
 def _offered_forms(calls: list[dict[str, Any]]) -> list[str]:
     mirror = importlib.import_module("basicly.mirror")
     usage = importlib.import_module("basicly.tracker_usage")
@@ -97,8 +101,7 @@ def _offered_forms(calls: list[dict[str, Any]]) -> list[str]:
     exercised = {usage.split_invocation(list(row["argv"]))[0] for row in calls if not row["read"]}
     if exercised != offered or not {"create", "comments add"} <= offered:
         raise ValueError("the engine proof does not cover every offered write form")
-    queries = importlib.import_module("basicly.tracker_query")
-    offered_reads = set(queries.HANDLERS) - {"serve"}
+    offered_reads = _offered_reads()
     exercised_reads = {row["argv"][0] for row in calls if row["read"]}
     if exercised_reads != offered_reads or not {"list", "show"} <= offered_reads:
         raise ValueError("the engine proof does not cover every offered read command")
@@ -209,6 +212,10 @@ def worker(repository: Path) -> dict[str, Any]:
         ("describe", "--json"),
     ):
         invoke(*argv, read=True)
+    if "search" in _offered_reads():
+        invoke("search", "engine", "usable", "--json", read=True)
+        if [hit["id"] for hit in json.loads(calls[-1]["stdout"])["hits"]] != [record]:
+            raise ValueError("the engine search must find exactly the written record")
     found, unreadable = commands.events.read_events(ledger)
     if unreadable:
         raise ValueError("the engine produced unreadable history")
@@ -239,6 +246,19 @@ def _observations(report: dict[str, Any]) -> dict[str, Any]:
     return observed
 
 
+def _shared_reads(
+    released: dict[str, Any], candidate: dict[str, Any]
+) -> tuple[dict[str, Any], dict[str, Any]]:
+    before, after = (
+        {row["argv"][0] for row in report["calls"] if row["read"]}
+        for report in (released, candidate)
+    )
+    if lost := sorted(before - after):
+        raise ValueError(f"the candidate engine lost read commands: {', '.join(lost)}")
+    kept = [row for row in candidate["calls"] if not row["read"] or row["argv"][0] in before]
+    return released, {**candidate, "calls": kept}
+
+
 def compare(tag: str, output: Path, *, candidate_source: Path | None = None) -> dict[str, object]:
     output.mkdir(parents=True, exist_ok=False)
     _engine(tag, output / "baseline-engine")
@@ -263,7 +283,10 @@ def compare(tag: str, output: Path, *, candidate_source: Path | None = None) -> 
             raise ValueError(f"{name} engine proof failed: {done.stdout}{done.stderr}")
         reports[name] = json.loads(done.stdout)
     (output / "reports.json").write_text(json.dumps(reports, indent=2), encoding="utf-8")
-    if _observations(reports["released"]) != _observations(reports["candidate"]):
+    released, candidate = _shared_reads(
+        _observations(reports["released"]), _observations(reports["candidate"])
+    )
+    if released != candidate:
         raise ValueError(
             "engine-driven reports or events differ from the released engine with its old kit"
         )

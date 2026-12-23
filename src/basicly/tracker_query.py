@@ -10,7 +10,7 @@ from collections.abc import Callable, Mapping, Sequence
 from pathlib import Path
 from typing import Any
 
-from basicly import __version__, owned_store, redact, tracker_board_json, ui
+from basicly import __version__, owned_store, redact, tracker_board_json, tracker_search, ui
 
 QUERIES_KIT_MODULE = "queries"
 VAULT_SHARE_KIT_MODULE = "vault_share"
@@ -103,6 +103,10 @@ def cmd_ready(args: argparse.Namespace) -> int:
         ],
     )
     return 0
+
+
+def cmd_search(args: argparse.Namespace) -> int:
+    return tracker_search.cmd_search(args, owned_store.ledger_dir(Path.cwd()))
 
 
 def cmd_blocked(args: argparse.Namespace) -> int:
@@ -348,6 +352,7 @@ def _sync(args: argparse.Namespace, view: Any, clone: Any) -> int:
 
 HANDLERS: dict[str, Callable[[argparse.Namespace], int]] = {
     "ready": cmd_ready,
+    "search": cmd_search,
     "blocked": cmd_blocked,
     "stats": cmd_stats,
     "show": cmd_show,
@@ -369,6 +374,8 @@ def add_parsers(tracker_sub: Any) -> None:
         if name == "ready":
             view.add_argument("--limit", type=int, default=None, help="At most this many")
             owned_store.packaged_kit("arguments").all_projects_argument(view)
+
+    tracker_search.add_parser(tracker_sub)
 
     sync = tracker_sub.add_parser(
         "sync", help="Fetch the vault now and refresh the local tracker view"

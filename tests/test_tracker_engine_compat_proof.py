@@ -20,7 +20,7 @@ def test_actual_engine_write_reports_and_events_match_the_released_engine(
 
     assert report["result"] == "pass"
     assert report["forms"] == 9
-    assert report["reads"] == 7
+    assert report["reads"] == 8
 
 
 def _proof(monkeypatch: pytest.MonkeyPatch) -> Any:
@@ -46,6 +46,19 @@ def test_a_real_engine_version_change_keeps_its_diagnostic_and_all_legacy_behavi
     reports = json.loads((tmp_path / "version-proof/reports.json").read_text(encoding="utf-8"))
     assert reports["candidate"]["engine_version"] == "0.0.0-proof"
     assert reports["released"]["engine_version"] != "0.0.0-proof"
+
+
+def test_the_comparison_leaves_out_a_new_read_command_and_refuses_a_lost_one(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    proof = _proof(monkeypatch)
+    old, new = {"argv": ["list"], "read": True}, {"argv": ["search", "a"], "read": True}
+    write = {"argv": ["create", "a"], "read": False}
+    held, grown = {"calls": [write, old]}, {"calls": [write, old, new]}
+
+    assert proof._shared_reads(held, grown) == (held, held)
+    with pytest.raises(ValueError, match="lost read commands: search"):
+        proof._shared_reads(grown, held)
 
 
 @pytest.mark.parametrize("change", ["version", "report", "event", "formatting"])

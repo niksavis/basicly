@@ -16,6 +16,7 @@ READ_SUBCOMMANDS = frozenset({
     "ready",
     "schema",
     "scheduler",
+    "search",
     "show",
     "stats",
     "where",
