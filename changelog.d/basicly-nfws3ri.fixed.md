@@ -1,0 +1,1 @@
+- Two versions of basicly on one machine no longer slow each other down. Each version keeps its own stored record list, so a switch does not build it again. A list that no version used for three days is removed. The first call after this update builds the list once.

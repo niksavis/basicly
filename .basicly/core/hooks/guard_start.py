@@ -72,7 +72,7 @@ def place(start: Path) -> Place | None:
     url = clones.vault_source(config.vault)[0]
     state = Path(clones.state_root(os.environ, Path.home(), windows=os.name == "nt"))
     folder = state / "vaults" / hashlib.sha256(url.encode("utf-8")).hexdigest()[:24]
-    return Place(config.path.parent, folder, folder / f"pending-{config.prefix}")
+    return Place(config.path.parent, folder, kit("vault_lists").answered(folder, config.prefix))
 
 
 def stored(view: Path) -> tuple[dict | None, bool]:

@@ -109,6 +109,27 @@ def test_a_changed_view_marker_labels_the_stored_list(repo: Path, capsys) -> Non
     assert len(shown) == 7
 
 
+def test_the_first_start_of_another_kit_version_shows_the_last_stored_list(
+    repo: Path, capsys: pytest.CaptureFixture[str], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    _store(repo)
+    before = GS.place(repo).view
+    monkeypatch.setattr(GS.kit("ready_store"), "_VIEW_CODE", ["f" * 64])
+    monkeypatch.setattr(GS.kit("ready_store"), "_CODE", ["f" * 64])
+
+    shown = _start(repo, capsys)
+
+    assert GS.place(repo).view == before
+    assert shown[0] == "ready: 4 records; `basicly tracker ready` lists them" + GS.STALE
+    assert shown[1] == "  demo-a First ready"
+
+    mine = GS.kit("vault_lists").folder(before.parent, "pending", "demo")
+    mine.mkdir()
+    (mine / GS.VIEW_KEY).write_text("view-1\n", encoding="utf-8")
+    (mine / "ready.json").write_text((before / "ready.json").read_text("utf-8"), "utf-8")
+    assert GS.place(repo).view == mine
+
+
 def test_no_stored_answer_and_no_status_names_the_bootstrap(repo: Path, capsys) -> None:
     shown = _start(repo, capsys)
 

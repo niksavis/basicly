@@ -27,6 +27,8 @@ def _load(name: str) -> Any:
 vault_view = _load("vault_view")
 vault_queue = _load("vault_queue")
 vault_grow = _load("vault_grow")
+vault_aside = _load("vault_aside")
+vault_lists = vault_view.vault_lists
 events = vault_view.events
 KEY_NAME = "pending.key"
 PENDING_NAME = "pending-records.json"
@@ -111,9 +113,30 @@ def _whole(source: Any) -> Any:
 
 
 def present(clone: Any, want: Any, *, clock: Callable[[], float], wait: bool = True) -> Path:
+    prefix = "" if want.all_projects else want.prefix
+    folder = vault_lists.folder(clone.folder, vault_lists.PENDING, prefix)
+    try:
+        return _stored(folder, clone, want, clock=clock, wait=wait)
+    except OSError as error:
+        if not vault_aside.covers(error) or not vault_view.settled_head(clone):
+            raise
+        return vault_aside.present(folder, error, lambda aside: _fill(aside, clone, want))
+
+
+def _fill(folder: Path, clone: Any, want: Any) -> None:
+    with vault_view.named_errors(clone):
+        template = vault_view.template_in(want, clone)
+        shape = _shape(template)
+        key, raw, pending = _current(clone, shape)
+        if _bytes(folder / KEY_NAME) != key.encode():
+            built = vault_grow.whole(vault_grow.Source(want, shape, raw, pending, projection))
+            _write(folder, built, template)
+            vault_view.vault_clone.durable(folder / KEY_NAME, key)
+
+
+def _stored(folder: Path, clone: Any, want: Any, *, clock: Callable[[], float], wait: bool) -> Path:
     template = vault_view.template_of(clone, want, clock=clock, wait=wait)
     shape = _shape(template)
-    folder = clone.folder / ("pending.all" if want.all_projects else "pending-" + want.prefix)
     vault_view.vault_clone.private(folder)
     marker = folder / KEY_NAME
 
@@ -122,6 +145,7 @@ def present(clone: Any, want: Any, *, clock: Callable[[], float], wait: bool = T
     if not ready:
         vault_view.ready_clone(clone)
     with events.LedgerLock(folder, timeout_s=vault_view.VIEW_LOCK_WAIT_S):
+        vault_lists.use(folder)
         if not ready or _bytes(marker) != key.encode():
             key, raw, pending = _current(clone, shape)
         before = _bytes(marker).decode("utf-8")
@@ -136,6 +160,7 @@ def present(clone: Any, want: Any, *, clock: Callable[[], float], wait: bool = T
         vault_view.vault_clone.durable(marker, key)
         if built.plain:
             vault_view.vault_clone.durable(state, vault_grow.state_of(source, built, key))
+    vault_lists.sweep(folder)
     return folder
 
 

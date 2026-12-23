@@ -59,7 +59,7 @@ def test_a_warm_pending_view_skips_the_projection_and_any_file_change_rebuilds_i
     assert _key(folder) != second
 
 
-def test_a_kit_change_rebuilds_both_views_and_an_unchanged_kit_reuses_them(
+def test_a_kit_change_builds_both_views_beside_the_old_ones_and_an_unchanged_kit_reuses_them(
     tmp_path: Path, bare: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     store = vault_pending.vault_view.ready_store
@@ -82,10 +82,11 @@ def test_a_kit_change_rebuilds_both_views_and_an_unchanged_kit_reuses_them(
     with (kit / "vault_view.py").open("a", encoding="utf-8") as stream:
         stream.write("\n")
     store._VIEW_CODE.clear()
-    vault_pending.present(reader, WANT, clock=time.time)
+    changed = vault_pending.present(reader, WANT, clock=time.time)
     assert calls == [1]
-    vault_view.present(reader, WANT, clock=time.time)
-    assert _key(folder) != first[0] and view.read_text(encoding="utf-8") != first[1]
+    changed_view = vault_view.present(reader, WANT, clock=time.time) / vault_view.KEY_NAME
+    assert _key(changed) != first[0] and changed_view.read_text(encoding="utf-8") != first[1]
+    assert (_key(folder), view.read_text(encoding="utf-8")) == first
 
 
 BAD_BODIES: dict[str, tuple[str, dict[str, object]]] = {
