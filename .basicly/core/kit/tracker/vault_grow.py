@@ -207,16 +207,20 @@ def grown(folder: Path, key: str, source: Source) -> Built | None:
     mine = [*before, *tail, *source.pending]
     if any(len(_names(line)) > 1 for line in mine):
         return None
-    if _repeats_an_id(others, set().union(*map(_ids, mine)) - {None}):
-        return None
     first, waiting, holders, unshared = _parts([*before, *tail], source)
+    used = set().union(*map(_ids, mine), (event.id for event in holders)) - {None}
+    if _repeats_an_id(others, used):
+        return None
     old = {event.id for event in vault_view.carried(before, source.want)}
     published = data[: held["published_end"]]
     fresh = [event for event in first if event.id not in old]
     ends = {}
     for line in data[held["real_end"] :].splitlines(keepends=True):
-        record = str(json.loads(line)["record"])
-        if record not in touched:
-            ends[record] = line
+        end = json.loads(line)
+        if end["record"] in touched:
+            continue
+        if end["id"] in used:
+            return None
+        ends[str(end["record"])] = line
     ends.update({event.record: _encoded([event]) for event in holders})
     return _joined(published + _encoded(fresh), waiting, ends, unshared)
