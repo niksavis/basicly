@@ -335,9 +335,8 @@ def to_vault(
             private_map.write(destination, result.mapping)
             saved = True
         try:
-            vault_share._push(
-                plan.clone, str(shown["tip"]), plan.runner, git_runner.DEFAULT_TIMEOUT, plan.clock
-            )
+            limit = git_runner.DEFAULT_TIMEOUT, ""
+            vault_share._push(plan.clone, str(shown["tip"]), plan.runner, limit, plan.clock)
         except git_runner.GitRunnerError:
             continue
         vault_clone.settle(plan.clone, runner=plan.runner)

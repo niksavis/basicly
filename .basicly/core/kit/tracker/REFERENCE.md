@@ -397,7 +397,11 @@ reached or another share holds the lock, `next` names the command that shares it
 person's write shares at once when the slot is due; otherwise a later `fetch` or write shares
 it. That share pushes onto the head this clone knows, with no fetch before it, and waits at most
 3 s. When another clone wrote first, the vault refuses the push. The write then fetches, keeps its
-events queued for the next write and prints no warning. Any other failed push prints one. `status --vault` makes no network call: it prints the fetch age, the last shared event and
+events queued for the next write and prints no warning. When the time ends before git answers,
+the push can still arrive. The write then gives the `note` `the last push to the vault is not
+confirmed yet`. After the next fetch, `ready`, `sync`, `hook` and each write warn with
+`not shared since HH:MM UTC` and the number of entries when the vault does not hold them. Any other
+failed push prints a warning at once. `status --vault` makes no network call: it prints the fetch age, the last shared event and
 its age per writer, the queued count and the oldest queued age, and any unrepaired retraction.
 
 ```sh

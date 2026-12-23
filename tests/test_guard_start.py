@@ -128,6 +128,36 @@ def test_a_failed_refresh_replaces_the_pointer_line(repo: Path, capsys) -> None:
     )
 
 
+def _stop_a_push(root: Path, fetched: float) -> None:
+    clone = GS.place(root).clone
+    clones = GS.kit("vault_clone")
+    held = clones.Clone("", clone, False)
+    line = {"id": "q1", "at": 900.0}
+    (clone / GS.kit("vault_queue").QUEUE_NAME).write_text(json.dumps(line) + "\n", "utf-8")
+    (clone / clones.FETCHED_NAME).write_text(f"{fetched}\n", "utf-8")
+    trouble = clones.vault_trouble
+    stopped = trouble.git_runner.GitTimeoutError("the push did not finish within 2.75 s")
+    trouble.failed(held, "push", stopped, 950.0, "that limit comes from the deadline")
+
+
+@pytest.mark.parametrize(
+    ("fetched", "said"),
+    [
+        (940.0, "tracker: the last push to the vault is not confirmed yet"),
+        (960.0, "tracker: not shared since 00:15 UTC: 1 entry, run sync"),
+    ],
+)
+def test_the_start_names_a_push_that_is_not_confirmed(
+    repo: Path, capsys, fetched: float, said: str
+) -> None:
+    _store(repo)
+    _stop_a_push(repo, fetched)
+
+    shown = _start(repo, capsys)
+
+    assert shown[-2:] == [said, GS.POINTER]
+
+
 def test_a_running_refresh_blocks_a_second_one_until_its_lock_is_stale(repo: Path) -> None:
     found = GS.place(repo)
     spawn = Spawned()
@@ -218,6 +248,7 @@ def test_a_list_where_every_task_is_held_names_none_to_take(repo: Path, capsys) 
 
 def test_long_titles_keep_the_start_within_1000_characters(repo: Path, capsys) -> None:
     _store(repo, records=[{**row, "title": "word " * 200} for row in TOP_THREE])
+    _stop_a_push(repo, 960.0)
 
     shown = "\n".join(_start(repo, capsys))
 

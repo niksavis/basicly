@@ -1,0 +1,1 @@
+- **A slow push gives no false alarm.** When git needs more time than a tracker write has, the write now says in one line that the push is not confirmed yet. After the next fetch, `ready`, `sync` and the session start say `not shared since HH:MM` with the number of entries, but only when the vault does not hold them (basicly-z9i1m87).

@@ -132,6 +132,15 @@ def refresh_failure(clone: Path | None) -> str | None:
     return f"tracker refresh failed at {held.get('at', '')}: {held.get('reason', '')}; {BOOTSTRAP}"
 
 
+def share_lines(clone: Path | None, clock: Callable[[], float]) -> list[str]:
+    if clone is None:
+        return []
+    clones = kit("vault_clone")
+    held = clones.Clone("", clone, False)
+    said = clones.vault_trouble.line(held, clones, kit("vault_queue"), clock)
+    return [f"tracker: {said.partition('; ')[0]}"[:REASON_CAP]] if said else []
+
+
 def has_status(clone: Path | None) -> bool:
     return clone is not None and (clone / STATUS_NAME).is_file()
 
@@ -242,7 +251,11 @@ def orientation(found: Place | None, spawn: Spawn, clock: Callable[[], float]) -
     failure = refresh_failure(found.clone)
     if answer is None:
         return [failure or (NOT_STORED if has_status(found.clone) else f"tracker: {BOOTSTRAP}")]
-    return [*ready_lines(answer, fresh), *take_lines(answer, found.root), failure or POINTER]
+    return [
+        *ready_lines(answer, fresh),
+        *take_lines(answer, found.root),
+        *([failure] if failure else [*share_lines(found.clone, clock), POINTER]),
+    ]
 
 
 def read_failure(error: BaseException) -> str:

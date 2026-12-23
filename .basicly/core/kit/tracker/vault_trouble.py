@@ -5,6 +5,7 @@ import importlib.util
 import json
 import sys
 from collections.abc import Callable, Mapping
+from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
@@ -33,7 +34,10 @@ LATE_AFTER = 300.0
 SAID_MAX = 300
 LOCK_FOLDERS = ("refs", "logs", "reftable")
 TIME_MAX = 1e12
+FETCHED_NAME = "fetched"
 COMPOSED = frozenset({"start", "finish"})
+UNCONFIRMED = "the last push to the vault is not confirmed yet"
+SAID = ("warning", "note")
 SHOWN = ("queued", "oldest_age_s", "failing_for_s")
 REPORTS = frozenset({
     "apply-sheet",
@@ -47,7 +51,9 @@ REPORTS = frozenset({
     "delete",
     "dep",
     "finish",
+    "hook",
     "mark-ready",
+    "ready",
     "reparent",
     "resolve",
     "review",
@@ -91,14 +97,19 @@ def _read(clone: Any, step: str) -> dict[str, Any]:
     return {}
 
 
-def failed(clone: Any, step: str, exc: Exception, at: float) -> None:
+def failed(clone: Any, step: str, exc: Exception, at: float, limit: str = "") -> None:
     held = _read(clone, step)
     stopped = isinstance(exc, git_runner.GitTimeoutError)
+    refused = bool(held) and not held.get("unconfirmed")
     entry = {
         "first": held.get("first", at),
         "at": at,
-        "said": held["said"] if held and stopped else said(clone, exc),
+        "said": held["said"]
+        if refused and stopped
+        else "; ".join(part for part in (said(clone, exc), limit) if part),
     }
+    if step == "push" and stopped and not refused:
+        entry["unconfirmed"] = True
     target = _path(clone, step)
     with contextlib.suppress(OSError):
         target.write_text(json.dumps(entry, sort_keys=True) + "\n", encoding="utf-8")
@@ -144,6 +155,11 @@ def _span(seconds: object) -> str:
     return f"{whole} s" if whole < 120 else f"{whole // 60} min"
 
 
+def _moment(at: float, now: float) -> str:
+    then, today = (datetime.fromtimestamp(one, UTC) for one in (at, now))
+    return then.strftime("%H:%M UTC" if then.date() == today.date() else "%Y-%m-%d %H:%M UTC")
+
+
 def _warning(block: Mapping[str, Any]) -> str:
     parts = []
     if block.get("git_said"):
@@ -156,7 +172,13 @@ def _warning(block: Mapping[str, Any]) -> str:
         "remove it only when no git process uses that clone, status names its folder"
         for lock in block.get("locks", [])
     ]
-    if block.get("queued"):
+    if block.get("missing"):
+        count = block["missing"]
+        parts.append(
+            f"not shared since {block['since']}: {count} {'entry' if count == 1 else 'entries'}, "
+            f"run sync; the last push: {block['push_said']}"
+        )
+    elif block.get("queued"):
         parts.append(
             f"writes not confirmed as shared: {block['queued']}, "
             f"the oldest is {_span(block['oldest_age_s'])} old; run sync"
@@ -164,17 +186,32 @@ def _warning(block: Mapping[str, Any]) -> str:
     return "; ".join(parts)
 
 
+def _fetched(clone: Any) -> float:
+    with contextlib.suppress(OSError, ValueError):
+        return float((clone.folder / FETCHED_NAME).read_text(encoding="utf-8").strip())
+    return 0.0
+
+
 def trouble(clone: Any, queued: list[dict], clock: Clock) -> dict[str, object] | None:
     errors = {step: held for step in STEPS if (held := _read(clone, step))}
     times = [
         at for line in queued if isinstance(at := line.get("at"), (int, float)) and _is_time(at)
     ]
-    if "push" in errors and not any(at <= errors["push"]["at"] for at in times):
-        del errors["push"]
+    sent = [at for at in times if "push" in errors and at <= errors["push"]["at"]]
+    if not sent:
+        errors.pop("push", None)
+    stopped = errors.pop("push") if errors.get("push", {}).get("unconfirmed") else None
+    missing = stopped is not None and _fetched(clone) > stopped["at"]
     oldest = round(max(0.0, clock() - min(times)), 1) if times else None
-    if not errors and (oldest is None or oldest < LATE_AFTER):
-        return None
     block: dict[str, object] = {"queued": len(queued), "oldest_age_s": oldest}
+    if stopped is not None and missing:
+        block |= {
+            "missing": len(sent),
+            "since": _moment(min(sent), clock()),
+            "push_said": stopped["said"],
+        }
+    elif not errors and (oldest is None or oldest < LATE_AFTER):
+        return None if stopped is None else {"note": UNCONFIRMED, **block}
     if errors:
         step = next(iter(errors))
         held = errors[step]
@@ -191,8 +228,25 @@ def trouble(clone: Any, queued: list[dict], clock: Clock) -> dict[str, object] |
 def _clone_of(args: Any, vault_cli: Any) -> Any:
     if vault := getattr(args, "vault", None):
         return vault_cli.vault_clone.locate(vault_cli._state(args), vault)
-    directory = getattr(args, "directory", None)
+    directory = getattr(args, "asked", None) or getattr(args, "directory", None)
     return None if directory is None else vault_cli.view_clone(directory)
+
+
+def of_clone(
+    clone: Any, vault_clone: Any, vault_queue: Any, clock: Clock
+) -> dict[str, object] | None:
+    if clone is None or not clone.folder.is_dir():
+        return None
+    valid = vault_clone.valid_ids(clone)
+    lines = vault_queue.pending(clone.folder / vault_queue.QUEUE_NAME)
+    return trouble(clone, [line for line in lines if str(line.get("id")) not in valid], clock)
+
+
+def line(clone: Any, vault_clone: Any, vault_queue: Any, clock: Clock) -> str:
+    block = None
+    with contextlib.suppress(OSError, ValueError):
+        block = of_clone(clone, vault_clone, vault_queue, clock)
+    return next((str(block[key]) for key in SAID if key in block), "") if block else ""
 
 
 def attach(args: Any, report: dict[str, Any], vault_cli: Any) -> dict[str, Any]:
@@ -202,17 +256,12 @@ def attach(args: Any, report: dict[str, Any], vault_cli: Any) -> dict[str, Any]:
     block = None
     with contextlib.suppress(OSError, ValueError, vault_cli.vault_write.events.LedgerError):
         clone = _clone_of(args, vault_cli)
-        if clone is not None and clone.folder.is_dir():
-            queue = vault_cli.vault_queue
-            valid = vault_cli.vault_clone.valid_ids(clone)
-            lines = queue.pending(clone.folder / queue.QUEUE_NAME)
-            waiting = [line for line in lines if str(line.get("id")) not in valid]
-            block = trouble(clone, waiting, clock)
+        block = of_clone(clone, vault_cli.vault_clone, vault_cli.vault_queue, clock)
     if block is None:
         return report
     kept = {key: block[key] for key in SHOWN if key in block}
     if isinstance(report.get("refused"), str) and args.command in COMPOSED:
         return {**report, "sync": kept}
-    if isinstance(report.get("refused"), str):
+    if isinstance(report.get("refused"), str) and "warning" in block:
         return {**report, "refused": f"{report['refused']}; {block['warning']}", "sync": kept}
-    return {**report, "sync": {"warning": block["warning"], **kept}}
+    return {**report, "sync": {**{key: block[key] for key in SAID if key in block}, **kept}}
