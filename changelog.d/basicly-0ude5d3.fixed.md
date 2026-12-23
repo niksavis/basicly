@@ -1,1 +1,0 @@
-- The Overseer agent now ends its session when the seat hook refuses it. Before, its text told it to run `steer-it overseer check` itself. Only the person or the orchestrator runs that check. (basicly-0ude5d3)
