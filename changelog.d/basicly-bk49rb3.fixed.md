@@ -1,0 +1,1 @@
+- With a shared vault, the first tracker command after a write is faster: the tracker now adds the changed records to its stored view, and it no longer builds a second view that nothing reads. Before, it built the whole view again from all vault events after each write and each share.
