@@ -3,6 +3,7 @@ from __future__ import annotations
 import functools
 import os
 import subprocess
+import time
 from pathlib import Path
 from typing import Any
 
@@ -137,6 +138,7 @@ class _SlowGit:
         self.now = 0.0
         self.slow = slow
         self.started: list[str] = []
+        self.fetch_limits: list[float] = []
 
     def clock(self) -> float:
         return self.now
@@ -144,6 +146,8 @@ class _SlowGit:
     def __call__(self, args: list[str], cwd: Path, **options: Any) -> str:
         verb = next((word for word in ("fetch", "push") if word in args), "")
         self.started += [verb] * bool(verb)
+        if verb == "fetch":
+            self.fetch_limits.append(options["timeout"])
         if verb == "fetch" == self.slow:
             self.now += 60.0
             raise git_runner.GitTimeoutError("fetch timed out")
@@ -157,6 +161,7 @@ class _SlowGit:
 def _slow(monkeypatch: pytest.MonkeyPatch, verb: str) -> _SlowGit:
     git = _SlowGit(verb)
     first_push = cli.vault_cli.vault_hooks.vault_first_push
+    assert first_push.share.__kwdefaults__["clock"] is time.monotonic
     slowed = functools.partial(first_push.share, runner=git, clock=git.clock)
     monkeypatch.setattr(first_push, "share", slowed)
     return git
@@ -217,6 +222,7 @@ def test_an_outrun_write_starts_no_further_fetch_when_its_time_is_over(
 
     assert code == 0
     assert git.started == started
+    assert git.fetch_limits == [cli.vault_cli.vault_hooks.HOOK_DEADLINE] * started.count("fetch")
     assert "writes not confirmed as shared: 1" in shown["sync"]["warning"]
     assert len(_queue(clone)) == 1
 
