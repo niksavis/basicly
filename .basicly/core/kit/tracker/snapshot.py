@@ -591,6 +591,28 @@ def _publish_compacted(path: Path, body: bytes) -> None:
         raise
 
 
+def _carried_lines(
+    ledger: Path, shards: Sequence[Path], known: dict[str, bytes]
+) -> tuple[list[str], int]:
+    carried: list[str] = []
+    duplicates = 0
+    for path in shards:
+        events.end_last_line(path)
+        for line in path.read_bytes().splitlines(keepends=True):
+            if not line.strip():
+                continue
+            ident = _stored_id(line)
+            if ident is not None and ident in known:
+                if known[ident] != line:
+                    raise _differing(ledger, ident, (known[ident], line))
+                duplicates += 1
+                continue
+            if ident is not None:
+                known[ident] = line
+            carried.append(line.removesuffix(b"\n").decode("utf-8"))
+    return carried, duplicates
+
+
 def compact(
     directory: Path | str,
     *,
@@ -616,20 +638,8 @@ def compact(
         ]
         trunk = events.append_target(ledger, writer="")
         known, rewritten, duplicates = _stored_lines(ledger)
-        carried: list[str] = []
-        for path in shards:
-            for line in path.read_bytes().splitlines(keepends=True):
-                if not line.strip():
-                    continue
-                ident = _stored_id(line)
-                if ident is not None and ident in known:
-                    if known[ident] != line:
-                        raise _differing(ledger, ident, (known[ident], line))
-                    duplicates += 1
-                    continue
-                if ident is not None:
-                    known[ident] = line
-                carried.append(line.removesuffix(b"\n").decode("utf-8"))
+        carried, repeated = _carried_lines(ledger, shards, known)
+        duplicates += repeated
         for path, body in rewritten.items():
             _publish_compacted(path, body)
         if carried:
