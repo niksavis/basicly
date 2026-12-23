@@ -3,11 +3,20 @@ from __future__ import annotations
 import json
 from typing import TYPE_CHECKING, Any
 
-from tests.test_kit_vault_cli_wiring import _environment
+from tests.test_kit_vault_cli_wiring import LEDGER, _environment
 from tests.test_kit_vault_first_push import ready
 from tests.test_kit_vault_share import bare
 from tests.test_kit_vault_trouble import Run, run
-from tests.test_kit_vault_unconfirmed import _is_lost, _kept, _lands, _refused, _write, trouble
+from tests.test_kit_vault_unconfirmed import (
+    _is_lost,
+    _kept,
+    _lands,
+    _refused,
+    _write,
+    git_runner,
+    trouble,
+    vault_clone,
+)
 
 if TYPE_CHECKING:
     import pytest
@@ -48,7 +57,7 @@ def test_a_push_that_stays_open_for_long_names_its_time_and_the_command(
 
     assert "warning" not in block
     assert block["note"].startswith("a push to the vault is not confirmed since ")
-    assert block["note"].endswith(": 1 entry; run sync to check")
+    assert block["note"].endswith(": 1 entry, run sync to check")
 
 
 def test_an_error_of_git_is_told_in_the_words_of_git_only(
@@ -75,3 +84,60 @@ def test_a_new_error_does_not_take_the_first_time_of_a_settled_one(
     fresh = json.loads((clone.folder / "push.error").read_text(encoding="utf-8"))["first"]
 
     assert (longer, fresh) == (100.0, 900.0)
+
+
+def test_a_push_that_is_stopped_again_and_again_warns_after_5_minutes(
+    ready: tuple[str, Any],
+) -> None:
+    _record, clone = ready
+    late = git_runner.GitTimeoutError("stopped")
+    start = 9e8
+    lines: list[dict] = []
+    shown = []
+
+    for at in (start, start + 200.0, start + 400.0):
+        lines.append({"id": f"e{at:.0f}", "at": at})
+        sent = trouble.Sent("", tuple(line["id"] for line in lines))
+        trouble.failed(clone, "push", late, at, sent)
+        shown.append(trouble.trouble(clone, lines, lambda at=at: at, 0.0))
+
+    assert ["note" in one for one in shown] == [True, True, False]
+    assert "writes not confirmed as shared: 3, the oldest is 6 min old" in shown[2]["warning"]
+
+
+def test_an_entry_that_a_fetch_did_not_find_warns_again_after_the_next_stop(
+    ready: tuple[str, Any],
+) -> None:
+    _record, clone = ready
+    late = git_runner.GitTimeoutError("stopped")
+    lines = [{"id": "a", "at": 9e8}]
+    trouble.failed(clone, "push", late, 9e8, trouble.Sent("", ("a",)))
+    found = trouble.trouble(clone, lines, lambda: 9e8 + 60.0, 9e8 + 30.0)
+    trouble.failed(clone, "push", late, 9e8 + 7200.0, trouble.Sent("", ("a", "b")))
+
+    again = trouble.trouble(clone, [*lines, {"id": "b", "at": 9e8}], lambda: 9e8 + 7201.0, 0.0)
+
+    assert "not shared since" in found["warning"]
+    assert "writes not confirmed as shared: 2" in again["warning"]
+
+
+def test_a_fetch_that_ends_during_the_read_gives_no_false_alarm(
+    run: Run, ready: tuple[str, Any], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    record, clone = ready
+    _write(monkeypatch, run, record, _lands)
+    stopped = _kept(clone)["at"]
+    real = vault_clone.valid_ids
+
+    def fetch_behind(one: Any) -> set[str]:
+        before = real(one)
+        assert vault_clone.fetch(clone, clock=lambda: stopped + 1.0)["fetched"]
+        return before
+
+    with monkeypatch.context() as racing:
+        racing.setattr(vault_clone, "valid_ids", fetch_behind)
+        during = run("ready", LEDGER)[1]
+    after = run("ready", LEDGER)[1]
+
+    assert during["sync"]["note"] == trouble.UNCONFIRMED
+    assert "sync" not in after

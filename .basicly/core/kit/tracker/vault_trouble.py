@@ -248,13 +248,22 @@ def _age(lines: list[dict], now: float) -> float | None:
 
 
 def _open_question(stopped: Mapping[str, Any], unsure: list[dict], now: float) -> str:
-    if now - stopped["at"] < LATE_AFTER:
+    if now - stopped["first"] < LATE_AFTER:
         return UNCONFIRMED
     count = len(unsure)
     return (
-        f"a push to the vault is not confirmed since {_moment(stopped['at'], now)}: "
-        f"{count} {'entry' if count == 1 else 'entries'}; run sync to check"
+        f"a push to the vault is not confirmed since {_moment(stopped['first'], now)}: "
+        f"{count} {'entry' if count == 1 else 'entries'}, run sync to check"
     )
+
+
+def _keeps_failing(stopped: Mapping[str, Any], unsure: list[dict]) -> bool:
+    return bool(unsure) and stopped["at"] - stopped["first"] >= LATE_AFTER
+
+
+def _others(queued: list[dict], some: list[dict]) -> list[dict]:
+    known = {id(line) for line in some}
+    return [line for line in queued if id(line) not in known]
 
 
 def _open_steps(clone: Any, queued: list[dict]) -> tuple[dict, dict, list[dict], str]:
@@ -266,16 +275,19 @@ def _open_steps(clone: Any, queued: list[dict]) -> tuple[dict, dict, list[dict],
         errors.pop("push", None)
         return errors, stopped, unsure, ""
     replaced = unsure and errors["push"]["at"] <= stopped["at"]
-    if replaced and all(line in unsure for line in failing):
+    if replaced and not _others(failing, unsure):
         return errors, stopped, unsure, errors.pop("push")["said"]
     return errors, stopped, unsure, ""
 
 
-def trouble(clone: Any, queued: list[dict], clock: Clock) -> dict[str, object] | None:
+def trouble(
+    clone: Any, queued: list[dict], clock: Clock, fetched: float | None = None
+) -> dict[str, object] | None:
+    fetched = _fetched(clone) if fetched is None else fetched
     errors, stopped, unsure, earlier = _open_steps(clone, queued)
-    waiting = _age([line for line in queued if line not in unsure], clock())
+    waiting = _age(_others(queued, unsure), clock())
     block: dict[str, object] = {"queued": len(queued), "oldest_age_s": _age(queued, clock())}
-    if unsure and _fetched(clone) > stopped["at"]:
+    if unsure and fetched > stopped["at"]:
         said_by_git = [stopped["said"], earlier] if earlier else [stopped["said"]]
         block |= {
             "missing": len(unsure),
@@ -284,6 +296,7 @@ def trouble(clone: Any, queued: list[dict], clock: Clock) -> dict[str, object] |
         }
     elif (
         not errors
+        and not _keeps_failing(stopped, unsure)
         and not (unsure and stopped["at"] > clock())
         and (waiting is None or waiting < LATE_AFTER)
     ):
@@ -313,9 +326,11 @@ def of_clone(
 ) -> dict[str, object] | None:
     if clone is None or not clone.folder.is_dir():
         return None
+    fetched = _fetched(clone)
     valid = vault_clone.valid_ids(clone)
     lines = vault_queue.pending(clone.folder / vault_queue.QUEUE_NAME)
-    return trouble(clone, [line for line in lines if str(line.get("id")) not in valid], clock)
+    queued = [line for line in lines if str(line.get("id")) not in valid]
+    return trouble(clone, queued, clock, fetched)
 
 
 def line(clone: Any, vault_clone: Any, vault_queue: Any, clock: Clock) -> str:
