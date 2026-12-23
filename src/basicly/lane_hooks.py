@@ -8,6 +8,8 @@ from .config import load_project_paths
 from .hooks import hook_installation_writes, missing_hook_installations
 from .schema import ValidationError
 
+LEFT = "hooks: left as they are"
+
 
 def version_gap(main: Path) -> str | None:
     try:
@@ -24,12 +26,17 @@ def version_gap(main: Path) -> str | None:
     )
 
 
+def _installed_at(worktree: Path) -> Path:
+    main = main_checkout(worktree)
+    return main if (main / load_project_paths(main).state_path).exists() else worktree
+
+
 def left_alone(worktree: Path, stages: list[str]) -> str | None:
-    if not (worktree / ".git").exists() or not (gap := version_gap(main_checkout(worktree))):
+    if not (worktree / ".git").exists() or not (gap := version_gap(_installed_at(worktree))):
         return None
     missing = ", ".join(missing_hook_installations(worktree, stages))
     lost = f"; the basicly launcher is not in {missing}" if missing else ""
-    return f"hooks: left as they are{lost}; {gap}"
+    return f"{LEFT}{lost}; {gap}"
 
 
 def refuse_conflict(main: Path, stages: list[str]) -> None:

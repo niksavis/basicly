@@ -5412,7 +5412,9 @@ def _build_parser() -> argparse.ArgumentParser:
         ("--back-up", "Move these git hooks to the backup folder; the launcher replaces them"),
         ("--keep", "Keep these git hooks; the launcher runs them with the basicly checks"),
     ):
-        hooks_build_parser.add_argument(flag, nargs="+", metavar="HOOK", help=help_text)
+        hooks_build_parser.add_argument(
+            flag, action="extend", nargs="+", metavar="HOOK", help=help_text
+        )
     subparsers.add_parser(
         "hooks-check", help="Check that projected hooks and git hook launchers are in place"
     )

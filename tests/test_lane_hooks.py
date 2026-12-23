@@ -4,7 +4,7 @@ from pathlib import Path
 
 import pytest
 
-from basicly import __version__, hooks, state, worktree
+from basicly import __version__, hooks, lane_hooks, state, worktree
 from tests.test_worktree import _git, _init_repo
 
 STATE = ".basicly/state/install.json"
@@ -89,6 +89,21 @@ def test_another_version_names_the_launchers_that_are_not_there(
     line = next(line for line in capsys.readouterr().out.splitlines() if "hooks: " in line)
     assert "the basicly launcher is not in post-merge, post-commit, pre-commit, " in line
     assert NEWER in line
+
+
+def test_a_lane_of_a_bare_repository_names_the_version_that_installed_it(
+    repo: Path, tmp_path: Path
+) -> None:
+    state.write_install_state(repo / STATE, NEWER, {})
+    _git(repo, "add", "-f", STATE)
+    _git(repo, "commit", "-m", "chore: install")
+    bare, lane = tmp_path / "home" / ".git", tmp_path / "home" / "lane"
+    _git(tmp_path, "clone", "-q", "--bare", str(repo), str(bare))
+    _git(bare, "worktree", "add", "-q", "-b", "lane", str(lane))
+
+    note = lane_hooks.left_alone(lane, ["pre-commit"])
+
+    assert note is not None and NEWER in note
 
 
 def test_a_hook_that_calls_lefthook_stops_create_before_a_lane_exists(repo: Path) -> None:

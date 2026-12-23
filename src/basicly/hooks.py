@@ -187,7 +187,7 @@ def launcher_refusal(
 ) -> str | None:
     if not (repo_root / ".git").exists():
         return None
-    command = lefthook_binary.build_command(repo_root)
+    command = lefthook_binary.running_command(repo_root)
     return git_launchers.refusal(_git_hooks_dir(repo_root), stages, command, choice)
 
 
@@ -212,7 +212,8 @@ def _refuse_unlike_saved(saved: Path, body: bytes, stage: str) -> None:
 
 
 def _backed_up(directory: Path, choice: git_launchers.Choice) -> list[Path]:
-    return [path for stage in choice.back_up for path in git_launchers.to_back_up(directory, stage)]
+    stages = dict.fromkeys(choice.back_up)
+    return [path for stage in stages for path in git_launchers.to_back_up(directory, stage)]
 
 
 def _hook_installation_plan(
@@ -221,6 +222,8 @@ def _hook_installation_plan(
     directory = _git_hooks_dir(repo_root)
     if refused := launcher_refusal(repo_root, stages, choice):
         raise ValueError(refused)
+    if empty := git_launchers.nothing_to_back_up(directory, choice):
+        raise ValueError(empty)
     gone = _backed_up(directory, choice)
     writes: list[tuple[Path, bytes, int]] = []
     for stage in stages:
@@ -232,7 +235,7 @@ def _hook_installation_plan(
         managed = git_launchers.wrote_launcher(path)
         if present and not managed:
             _refuse_unlike_saved(saved, current, stage)
-        if not managed:
+        if not managed and path not in gone:
             _refuse_unlike_saved(foreign, foreign_git_hook(stage, current), stage)
         saved_body = saved.read_bytes() if held else current if not managed else b""
         cleaned = foreign_git_hook(stage, saved_body)

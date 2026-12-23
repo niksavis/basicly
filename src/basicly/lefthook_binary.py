@@ -7,6 +7,7 @@ from pathlib import Path
 
 from . import checkout, lefthook_artifacts
 from .projection import SyncResult, sync_file
+from .scaffolds import UVX_COMMAND
 
 VERSION = lefthook_artifacts.VERSION
 PIN_CONFIG = Path(".basicly/lefthook.yml")
@@ -62,6 +63,10 @@ def _install_command(repo_root: Path, config: str, runtime_only: bool = False) -
 
 def build_command(repo_root: Path) -> str:
     return _install_command(repo_root, _pin_text(repo_root))
+
+
+def running_command(repo_root: Path) -> str:
+    return _install_command(repo_root, UVX_COMMAND)
 
 
 def older_than_pin(repo_root: Path) -> str | None:

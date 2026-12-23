@@ -316,7 +316,8 @@ enabled: after setup, generated-file edits remain refused.
 A plain `lefthook run` or `lefthook install` writes its own launchers over those of
 basicly. The basicly checks then do not run, and `basicly hooks-check` fails and names
 the hooks. `basicly hooks-build` does not move a file that it did not write. It changes
-nothing, exits 1 and prints both commands. For one hook they are:
+nothing, exits 1 and prints both commands. Copy them from the message: they run the
+version of basicly that asks. For one hook they are:
 
 ```sh
 basicly hooks-build --back-up pre-commit
@@ -325,7 +326,8 @@ basicly hooks-build --keep pre-commit
 
 - `--back-up` is right when Lefthook wrote the hook. The file moves to
   `basicly-backup` in the hooks folder. The basicly launcher starts Lefthook itself,
-  so the jobs in `lefthook.yml` still run.
+  so the jobs in `lefthook.yml` still run. It also moves a hook that you kept before, so
+  it takes back an earlier `--keep`.
 - `--keep` is right when you wrote the hook. It runs before the basicly checks. A Lefthook
   launcher that you keep runs the checks twice.
 

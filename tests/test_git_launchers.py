@@ -5,88 +5,40 @@ import json
 import os
 import shlex
 import shutil
-import subprocess
 import sys
 from pathlib import Path
 from types import ModuleType
 
 import pytest
 
-from basicly import cli, hooks, lefthook_binary, lefthook_config
+from basicly import cli, hooks
 from basicly.git_launchers import Choice
 from basicly.legacy_hooks import BACKUP
-from tests.git_checks_harness import clean_env
-from tests.native_hooks import repository
+from tests.git_launchers_fixture import (
+    CALLS,
+    CORE_HOOKS,
+    PERSON,
+    STAGES,
+    executable,
+    git,
+    held,
+    lefthook_run,
+    make_repo,
+)
 
-STAGES = ["pre-commit", "commit-msg"]
-PERSON = b'#!/bin/sh\nprintf "%s" "$1" > person-output\n'
 EVERY = ["post-merge", "post-commit", "pre-commit", "commit-msg", "pre-push"]
-CALLS = b"#!/bin/sh\nprintf called >> person-output\nexit 0\nlefthook run commit-msg\n"
-CORE_HOOKS = Path(".basicly/core/hooks")
-
-
-def _git(repo: Path, *args: str) -> subprocess.CompletedProcess:
-    return subprocess.run(
-        ["git", *args],
-        cwd=repo,
-        env=clean_env(),
-        capture_output=True,
-        text=True,
-        encoding="utf-8",
-        check=False,
-    )
-
-
-def _lefthook_run(repo: Path) -> None:
-    held = _git(repo, "rev-parse", "--path-format=absolute", "--git-path", "hooks")
-    assert Path(held.stdout.strip()).resolve() == (repo / ".git/hooks").resolve()
-    (repo / ".git/info/lefthook.checksum").unlink(missing_ok=True)
-    subprocess.run(
-        [str(lefthook_binary.binary_path(repo)), "run", "pre-commit"],
-        cwd=repo,
-        env=clean_env(),
-        capture_output=True,
-        check=False,
-    )
-
-
-def _executable(path: Path, body: bytes) -> None:
-    path.write_bytes(body)
-    path.chmod(0o755)
 
 
 @pytest.fixture
 def repo(tmp_path: Path) -> Path:
-    root = repository(tmp_path / "repo")
-    (root / CORE_HOOKS / "allow.py").write_text("raise SystemExit(0)\n", encoding="utf-8")
-    (root / CORE_HOOKS / "message.py").write_text(
-        "import sys\nfrom pathlib import Path\n"
-        'assert Path(sys.argv[1]).read_text(encoding="utf-8").startswith("chore: ")\n',
-        encoding="utf-8",
-    )
-    specs = [
-        hooks.HookSpec("allow", "allow.py", "pre-commit", always_run=True),
-        hooks.HookSpec("message", "message.py", "commit-msg", pass_filenames=True),
-    ]
-    lefthook_config.sync_config(root, specs, CORE_HOOKS.as_posix())
-    assert _git(root, "add", ".").returncode == 0
-    return root
+    return make_repo(tmp_path / "repo")
 
 
 @pytest.fixture
 def cli_repo(work_repo: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
-    assert _git(work_repo, "init", "-qb", "main").returncode == 0
+    assert git(work_repo, "init", "-qb", "main").returncode == 0
     monkeypatch.chdir(work_repo)
     return work_repo
-
-
-def _held(repo: Path) -> dict[str, bytes]:
-    folder = repo / ".git/hooks"
-    return {
-        path.relative_to(folder).as_posix(): path.read_bytes()
-        for path in folder.rglob("*")
-        if path.is_file()
-    }
 
 
 def _printed(shown: str, flag: str) -> list[str]:
@@ -99,9 +51,9 @@ def test_hooks_build_leaves_replaced_launchers_until_a_person_decides(
 ) -> None:
     assert cli.main(["hooks-build"]) == 0
     assert cli.main(["hooks-check"]) == 0
-    _lefthook_run(cli_repo)
-    before = _held(cli_repo)
-    tracked = _git(cli_repo, "status", "--porcelain").stdout
+    lefthook_run(cli_repo)
+    before = held(cli_repo)
+    tracked = git(cli_repo, "status", "--porcelain").stdout
     capsys.readouterr()
 
     assert cli.main(["hooks-check"]) == 1
@@ -110,27 +62,27 @@ def test_hooks_build_leaves_replaced_launchers_until_a_person_decides(
 
     shown = capsys.readouterr().err
     assert ", ".join(EVERY) in shown
-    assert _held(cli_repo) == before
-    assert _git(cli_repo, "status", "--porcelain").stdout == tracked
+    assert held(cli_repo) == before
+    assert git(cli_repo, "status", "--porcelain").stdout == tracked
     assert _printed(shown, "--keep") == ["hooks-build", "--keep", *EVERY]
     command = _printed(shown, "--back-up")
     assert command == ["hooks-build", "--back-up", *EVERY]
     assert cli.main(command) == 0
     assert cli.main(["hooks-check"]) == 0
     assert cli.main(["hooks-build"]) == 0
-    assert _held(cli_repo)[f"{BACKUP}/pre-push"] == before["pre-push"]
+    assert held(cli_repo)[f"{BACKUP}/pre-push"] == before["pre-push"]
 
 
 def test_hooks_check_passes_when_the_launcher_runs_a_hook_that_a_person_keeps(
     cli_repo: Path,
 ) -> None:
     hook = cli_repo / ".git/hooks/pre-commit"
-    _executable(hook, PERSON)
+    executable(hook, PERSON)
     assert cli.main(["hooks-build"]) == 0
 
     assert cli.main(["hooks-check"]) == 0
 
-    _executable(hook, PERSON)
+    executable(hook, PERSON)
     assert cli.main(["hooks-check"]) == 1
 
 
@@ -147,7 +99,7 @@ def test_a_clone_that_never_had_a_launcher_fails_outside_ci_only(
     monkeypatch.setenv("CI", ci)
     assert cli.main(["hooks-build", "--runtime-only"]) == 0
     if own is not None:
-        _executable(cli_repo / ".git/hooks/pre-push", own)
+        executable(cli_repo / ".git/hooks/pre-push", own)
     capsys.readouterr()
 
     assert cli.main(["hooks-check"]) == code
@@ -176,7 +128,7 @@ def test_hooks_check_names_one_replaced_launcher_in_ci(
 ) -> None:
     monkeypatch.setenv("CI", "true")
     assert cli.main(["hooks-build"]) == 0
-    _executable(cli_repo / ".git/hooks/pre-push", PERSON)
+    executable(cli_repo / ".git/hooks/pre-push", PERSON)
     capsys.readouterr()
 
     assert cli.main(["hooks-check"]) == 1
@@ -195,59 +147,74 @@ def test_hooks_check_names_one_replaced_launcher_in_ci(
     ids=["comment", "marker-in-a-comment", "marker-on-line-three", "own-first-line"],
 )
 def test_a_hook_that_only_names_a_launcher_is_a_hook_of_the_person(repo: Path, own: bytes) -> None:
-    _executable(repo / ".git/hooks/commit-msg", own)
+    executable(repo / ".git/hooks/commit-msg", own)
 
     assert hooks.install_hooks(repo, STAGES)[0]
 
     assert (repo / ".git/hooks/commit-msg.basicly-original").read_bytes() == own
-    done = _git(repo, "commit", "-m", "chore: allowed")
+    done = git(repo, "commit", "-m", "chore: allowed")
     assert done.returncode == 0, done.stdout + done.stderr
     assert (repo / "person-output").read_text(encoding="utf-8") == "called"
 
 
 def test_a_kept_hook_that_calls_lefthook_runs_once_before_the_checks(repo: Path) -> None:
-    _executable(repo / ".git/hooks/commit-msg", CALLS)
+    executable(repo / ".git/hooks/commit-msg", CALLS)
     done, message = hooks.install_hooks(repo, STAGES)
     assert not done
     assert "--keep commit-msg" in message
-    assert _held(repo).get("pre-commit") is None
+    assert held(repo).get("pre-commit") is None
 
     assert hooks.install_hooks(repo, STAGES, choice=Choice(keep=["commit-msg"]))[0]
     assert hooks.install_hooks(repo, STAGES)[0]
 
-    assert _git(repo, "commit", "-m", "refused").returncode != 0
+    assert git(repo, "commit", "-m", "refused").returncode != 0
     (repo / "person-output").unlink()
-    assert _git(repo, "commit", "-m", "chore: allowed").returncode == 0
+    assert git(repo, "commit", "-m", "chore: allowed").returncode == 0
     assert (repo / "person-output").read_text(encoding="utf-8") == "called"
 
 
 def test_a_backup_of_a_lefthook_launcher_keeps_the_hook_that_a_person_wrote(repo: Path) -> None:
     folder = repo / ".git/hooks"
-    _executable(folder / "commit-msg", PERSON)
+    executable(folder / "commit-msg", PERSON)
     assert hooks.install_hooks(repo, STAGES)[0]
-    _lefthook_run(repo)
+    lefthook_run(repo)
     stub = (folder / "commit-msg").read_bytes()
 
     assert hooks.install_hooks(repo, STAGES, choice=Choice(back_up=STAGES))[0]
 
     assert (folder / BACKUP / "commit-msg").read_bytes() == stub
     assert (folder / "commit-msg.basicly-original").read_bytes() == PERSON
-    done = _git(repo, "commit", "-m", "chore: allowed")
+    done = git(repo, "commit", "-m", "chore: allowed")
     assert done.returncode == 0, done.stdout + done.stderr
     assert (repo / "person-output").is_file()
 
 
 def test_a_backup_moves_a_saved_hook_that_calls_lefthook_too(repo: Path) -> None:
     folder = repo / ".git/hooks"
-    _executable(folder / "commit-msg.basicly-original", CALLS)
-    _executable(folder / "commit-msg", CALLS + b"echo later\n")
+    executable(folder / "commit-msg.basicly-original", CALLS)
+    executable(folder / "commit-msg", CALLS + b"echo later\n")
 
     assert hooks.install_hooks(repo, STAGES, choice=Choice(back_up=["commit-msg"]))[0]
 
     assert (folder / BACKUP / "commit-msg.basicly-original").read_bytes() == CALLS
     assert (folder / BACKUP / "commit-msg").read_bytes() == CALLS + b"echo later\n"
-    assert _git(repo, "commit", "-m", "chore: allowed").returncode == 0
+    assert git(repo, "commit", "-m", "chore: allowed").returncode == 0
     assert not (repo / "person-output").exists()
+
+
+def test_a_name_that_is_given_twice_moves_once(
+    cli_repo: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    folder = cli_repo / ".git/hooks"
+    for stage in EVERY:
+        executable(folder / stage, CALLS)
+    first, *others = EVERY
+
+    code = cli.main(["hooks-build", "--back-up", first, first, "--back-up", *others])
+
+    assert code == 0, capsys.readouterr().err
+    assert cli.main(["hooks-check"]) == 0
+    assert sorted(path.name for path in (folder / BACKUP).iterdir()) == sorted(EVERY)
 
 
 def test_only_a_renamed_launcher_of_basicly_leaves_the_hooks_folder(repo: Path) -> None:
@@ -282,22 +249,22 @@ def test_hooks_check_reads_the_shared_launchers_from_a_linked_worktree(
     repo: Path, tmp_path: Path
 ) -> None:
     assert hooks.install_hooks(repo, STAGES)[0]
-    assert _git(repo, "commit", "-m", "chore: seed").returncode == 0
+    assert git(repo, "commit", "-m", "chore: seed").returncode == 0
     lane = tmp_path / "lane"
-    assert _git(repo, "worktree", "add", "-q", "-b", "lane", str(lane)).returncode == 0
+    assert git(repo, "worktree", "add", "-q", "-b", "lane", str(lane)).returncode == 0
     assert hooks.missing_hook_installations(lane, STAGES) == []
 
-    _executable(repo / ".git/hooks/commit-msg", PERSON)
+    executable(repo / ".git/hooks/commit-msg", PERSON)
 
     assert hooks.missing_hook_installations(lane, STAGES) == ["commit-msg"]
 
 
 @pytest.mark.skipif(shutil.which("sh") is None, reason="the person hook is a shell script")
 def test_a_kept_commit_msg_hook_receives_the_message_file_from_git(repo: Path) -> None:
-    _executable(repo / ".git/hooks/commit-msg", PERSON)
+    executable(repo / ".git/hooks/commit-msg", PERSON)
     assert hooks.install_hooks(repo, STAGES)[0]
 
-    done = _git(repo, "commit", "-m", "chore: allowed")
+    done = git(repo, "commit", "-m", "chore: allowed")
 
     assert done.returncode == 0, done.stdout + done.stderr
     assert (repo / "person-output").read_text(encoding="utf-8").endswith("COMMIT_EDITMSG")
@@ -327,14 +294,14 @@ def test_a_passed_check_runs_again_when_a_git_hook_changes(
     (repo / "a.txt").write_text("a\n", encoding="utf-8")
     (repo / ".gitignore").write_text(".basicly/\n__pycache__/\n", encoding="utf-8")
     assert hooks.install_hooks(repo, STAGES)[0]
-    assert _git(repo, "add", ".").returncode == 0
+    assert git(repo, "add", ".").returncode == 0
     monkeypatch.delenv("CI", raising=False)
     monkeypatch.setenv("BASICLY_SNAPSHOT_TREE", "tree")
     runner = _kit_module("check_runner")
     runs = []
     for replaced in (False, False, True):
         if replaced:
-            _executable(repo / ".git/hooks/commit-msg", PERSON)
+            executable(repo / ".git/hooks/commit-msg", PERSON)
         assert runner.run_checks(repo, "fast") == 0
         runs.append(len(counted.read_text(encoding="utf-8")))
 

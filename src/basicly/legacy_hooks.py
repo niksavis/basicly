@@ -45,7 +45,12 @@ def back_up(path: Path) -> None:
     backup = path.parent / BACKUP
     backup.mkdir(exist_ok=True)
     target = _free_name(backup, path.name)
-    path.rename(target)
+    link = path.readlink() if path.is_symlink() else None
+    if link is None or link.is_absolute():
+        path.rename(target)
+    else:
+        target.symlink_to(Path("..") / link)
+        path.unlink()
     print(f"Moved {path.name} to {BACKUP}/{target.name}")
 
 

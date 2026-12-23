@@ -36,9 +36,17 @@ def calls_lefthook(path: Path, stage: str) -> bool:
 
 def to_back_up(directory: Path, stage: str) -> list[Path]:
     path, saved = directory / stage, directory / f"{stage}.basicly-original"
+    kept = [held for end in KEPT if (held := directory / f"{stage}{end}").is_file()]
     if not path.is_file() or wrote_launcher(path):
-        return []
-    return [path, saved] if calls_lefthook(saved, stage) else [path]
+        return kept
+    return [path, *kept] if calls_lefthook(saved, stage) else [path]
+
+
+def nothing_to_back_up(directory: Path, choice: Choice) -> str | None:
+    empty = [stage for stage in choice.back_up if not to_back_up(directory, stage)]
+    if not empty:
+        return None
+    return f"no hook to back up in {', '.join(empty)}: the basicly launcher keeps no hook there"
 
 
 def refusal(
@@ -53,11 +61,19 @@ def refusal(
     if not open_stages:
         return None
     names = " ".join(open_stages)
+    earlier = [
+        stage
+        for stage in open_stages
+        if calls_lefthook(directory / f"{stage}.basicly-original", stage)
+    ]
+    with_kept = (
+        f" The hook that you kept before moves too in: {', '.join(earlier)}." if earlier else ""
+    )
     return (
         f"these git hooks call Lefthook and basicly did not write them: {', '.join(open_stages)}. "
         "No git hook changed, and the basicly checks of these stages do not run.\n"
         "When Lefthook wrote them, move them to the backup folder. The basicly launcher starts "
-        f"Lefthook itself:\n{command} --back-up {names}\n"
+        f"Lefthook itself.{with_kept}\n{command} --back-up {names}\n"
         "When you wrote them, keep them. Each one then runs before the basicly checks, and a "
         "Lefthook launcher that you keep runs the checks twice:\n"
         f"{command} --keep {names}"
