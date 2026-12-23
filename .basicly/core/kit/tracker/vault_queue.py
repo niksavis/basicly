@@ -41,6 +41,9 @@ WRITER_NAME = "writer.id"
 SHARED_BY = "the next Stop or SessionEnd hook"
 _MAX_RECORD = 200
 KEEP_BYTES = "surrogateescape"
+APPEND_WAIT_S = 0.05
+START_MAX = 80
+_NAMED: set[str] = set()
 
 
 def share_command(url: str) -> str:
@@ -124,18 +127,42 @@ def _event(line: str) -> dict[str, object] | None:
     return value if isinstance(value, dict) else None
 
 
+def _text(queue: Path) -> str:
+    return queue.read_bytes().decode("utf-8", KEEP_BYTES) if queue.exists() else ""
+
+
+def _settled(queue: Path) -> str:
+    text = _text(queue)
+    while (last := text.rpartition("\n")[2]) and _event(last) is None:
+        time.sleep(APPEND_WAIT_S)
+        before, text = text, _text(queue)
+        if text == before:
+            break
+    return text
+
+
+def _name_damage(lines: Sequence[str]) -> None:
+    if not lines:
+        return
+    first = redact.text(lines[0].encode("utf-8", "replace").decode("utf-8"))[:START_MAX]
+    said = (
+        f"tracker: damaged lines in the vault queue, kept and not shared: {len(lines)}, "
+        f"the first begins with {first!a}; write its text again, then remove the line from "
+        f"{QUEUE_NAME} in the vault clone, `status --vault` names its folder"
+    )
+    if said not in _NAMED:
+        _NAMED.add(said)
+        print(said, file=sys.stderr)
+
+
 def rows(queue: Path) -> list[tuple[str, dict[str, object] | None]]:
-    text = queue.read_bytes().decode("utf-8", KEEP_BYTES) if queue.exists() else ""
-    return [(line, _event(line)) for line in text.split("\n")]
+    found = [(line, _event(line)) for line in _settled(queue).split("\n")]
+    _name_damage([line for line, event in found if event is None and line.strip()])
+    return found
 
 
 def pending(queue: Path) -> list[dict[str, object]]:
     return [event for _line, event in rows(queue) if event is not None]
-
-
-def damaged(queue: Path) -> list[str]:
-    whole = (line for line, event in rows(queue)[:-1] if event is None and line.strip())
-    return [redact.text(line.encode("utf-8", "replace").decode("utf-8")) for line in whole]
 
 
 def requeue(clone: Any, lines: Sequence[Mapping[str, object]]) -> int:

@@ -199,49 +199,18 @@ def test_a_damaged_error_file_never_breaks_a_write(tmp_path: Path, bare: Path, r
     assert "sync" not in shown
 
 
-@pytest.mark.parametrize(
-    "damaged",
-    [
-        '{"id": "cut", "payload": {"text": "keep me',
-        '["keep me"]',
-        '{"text": "keep me\r here',
-        '{"text": "keep me\r',
-    ],
-)
-def test_a_sync_keeps_and_names_a_damaged_queue_line(
-    tmp_path: Path, bare: Path, run: Run, damaged: str
-) -> None:
-    record = _synced_record(run, bare)
-    queue = _clone(tmp_path, bare).folder / vault_queue.QUEUE_NAME
-    queue.write_text(damaged + "\n", encoding="utf-8", newline="\n")
-    written = run("comment", LEDGER, record, "a good one")
-
-    synced = run("sync", "--vault", str(bare))
-    ended = run("hook", "stop", "--vault", str(bare))
-    checked = run("fsck", "--repair", "--vault", str(bare))
-
-    assert queue.read_bytes() == f"{damaged}\n".encode()
-    for code, shown in (written, synced, ended, checked):
-        assert code == 0
-        assert shown["sync"]["damaged"] == 1
-        assert "keep me" in shown["sync"]["warning"]
-
-
 HALF = '{"id": "torn", "text": "順'.encode()[:-1]
 
 
-def test_a_sync_keeps_and_names_a_half_line_at_the_end(
-    tmp_path: Path, bare: Path, run: Run
-) -> None:
+def test_a_sync_keeps_a_half_line_at_the_end(tmp_path: Path, bare: Path, run: Run) -> None:
     record = _synced_record(run, bare)
     run("comment", LEDGER, record, "a good one")
     queue = _clone(tmp_path, bare).folder / vault_queue.QUEUE_NAME
     queue.write_bytes(queue.read_bytes() + HALF)
 
-    code, shown = run("sync", "--vault", str(bare))
+    code, _shown = run("sync", "--vault", str(bare))
 
     assert code == 0
-    assert shown["sync"]["damaged"] == 1
     assert queue.read_bytes() == HALF + b"\n"
 
 

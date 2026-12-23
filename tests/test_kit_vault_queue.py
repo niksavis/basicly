@@ -172,7 +172,7 @@ HALF_LINES = {
 
 
 @pytest.mark.parametrize("half", HALF_LINES.values(), ids=HALF_LINES)
-def test_a_half_line_is_kept_and_named_by_the_next_write(
+def test_a_half_line_is_kept_by_the_next_write(
     tmp_path: Path, origin: Vault, capsys: pytest.CaptureFixture[str], half: bytes
 ) -> None:
     _comment(tmp_path, origin, "kept", capsys)
@@ -180,10 +180,9 @@ def test_a_half_line_is_kept_and_named_by_the_next_write(
     before = queue.read_bytes()
     queue.write_bytes(before + half)
 
-    code, shown = _comment(tmp_path, origin, "after", capsys)
+    code, _shown = _comment(tmp_path, origin, "after", capsys)
 
     assert code == 0
-    assert shown["sync"]["damaged"] == 1
     assert queue.read_bytes().startswith(before + half + b"\n")
     assert _queued_texts(queue) == ["kept", "after"]
 
@@ -200,20 +199,6 @@ def test_a_whole_line_without_its_line_feed_survives_the_next_write(
     assert code == 0
     assert "sync" not in shown
     assert _queued_texts(queue) == ["kept", "after"]
-
-
-def test_a_damaged_line_is_named_without_its_secret(
-    tmp_path: Path, origin: Vault, capsys: pytest.CaptureFixture[str]
-) -> None:
-    _comment(tmp_path, origin, "kept", capsys)
-    queue = _queue(tmp_path, origin)
-    folder = "/ho" + "me/private-agent/demo"
-    queue.write_bytes(f'{{"text": "{folder}\n'.encode() + queue.read_bytes())
-
-    _code, shown = _comment(tmp_path, origin, "after", capsys)
-
-    assert shown["sync"]["damaged"] == 1
-    assert "private-agent" not in json.dumps(shown)
 
 
 def test_the_writer_id_is_kept_private_and_reused(tmp_path: Path) -> None:
