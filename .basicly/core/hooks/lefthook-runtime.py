@@ -13,7 +13,7 @@ from pathlib import Path
 from typing import Any
 
 KEEP_GOING = ("pre-commit", "commit-msg")
-OWN_LAUNCHER = b"# basicly Lefthook launcher"
+RUNNING = "BASICLY_RUNNING_HOOKS"
 REFUSED = (
     "commit refused by {count} checks: {names}. Each check above names its fault and repair; "
     "repair all of them, stage the repairs with git add PATH, then run the same git commit again"
@@ -151,22 +151,19 @@ def dispatch() -> int:
     return code
 
 
-def own_launcher(hook: Path) -> bool:
-    try:
-        return OWN_LAUNCHER in hook.read_bytes().splitlines()[:2]
-    except OSError:
-        return False
-
-
 def run_foreign_hook(root: Path, arguments: list[str], raw: bytes | None) -> int:
     foreign = os.environ.get("BASICLY_FOREIGN_HOOK")
-    if not foreign or own_launcher(root / foreign):
+    running = os.environ.get(RUNNING, "").splitlines()
+    called = f"{root.resolve()}\t{(root / (foreign or '')).resolve()}"
+    if not foreign or called in running:
         return 0
+    env = {name: value for name, value in os.environ.items() if name != "BASICLY_FOREIGN_HOOK"}
+    env[RUNNING] = "\n".join([*running, called])
     command = [foreign, *arguments]
     if os.name == "nt":
         command = ["sh", "-c", 'exec "$@"', "basicly-foreign-hook", *command]
     return subprocess.run(  # nosec B603 B607
-        command, cwd=root, input=raw, check=False
+        command, cwd=root, input=raw, env=env, check=False
     ).returncode
 
 

@@ -12,7 +12,7 @@ from typing import Any
 HOOKS = Path(__file__).resolve().parent
 CORE_KEYS = ("core.worktree", "core.bare")
 SNAPSHOT_STAGES = ("pre-commit", "pre-push")
-OWN_LAUNCHER = b"# basicly Lefthook launcher"
+RUNNING = "BASICLY_RUNNING_HOOKS"
 type Published = tuple[ModuleType, Any]
 
 
@@ -92,23 +92,22 @@ def adds_commits(root: Path, refs: str) -> bool:
     return False
 
 
-def own_launcher(hook: Path) -> bool:
-    try:
-        return OWN_LAUNCHER in hook.read_bytes().splitlines()[:2]
-    except OSError:
-        return False
-
-
 def run_foreign_hook(root: Path, arguments: list[str], raw: bytes | None) -> int:
     foreign = os.environ.get("BASICLY_FOREIGN_HOOK")
-    if not foreign or own_launcher(root / foreign):
+    running = os.environ.get(RUNNING, "").splitlines()
+    called = f"{root.resolve()}\t{(root / (foreign or '')).resolve()}"
+    if not foreign or called in running:
         return 0
+    env = {name: value for name, value in os.environ.items() if name != "BASICLY_FOREIGN_HOOK"}
+    env[RUNNING] = "\n".join([*running, called])
     command = [foreign, *arguments]
     if os.name == "nt":
         command = ["sh", "-c", 'exec "$@"', "basicly-foreign-hook", *command]
     sys.stdout.flush()
     sys.stderr.flush()
-    return subprocess.run(command, cwd=root, input=raw, check=False).returncode  # nosec B603
+    return subprocess.run(  # nosec B603
+        command, cwd=root, input=raw, env=env, check=False
+    ).returncode
 
 
 def _module(path: Path, name: str, *, register: bool) -> ModuleType | None:

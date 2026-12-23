@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import importlib.util
 from pathlib import Path
+from typing import Any
 
 import pytest
 
@@ -35,7 +36,8 @@ PRE_COMMIT = (
     f'  PRE_COMMIT_RUNNING_LEGACY=1 "$here/{STAGE}.legacy" "$@"\n'
     "fi\n"
 )
-PERSON = '#!/bin/sh\necho run >> "$PERSON_RUNS"\n'
+PERSON_LINE = 'echo run >> "$PERSON_RUNS"\n'
+PERSON = f"#!/bin/sh\n{PERSON_LINE}"
 
 
 def _write(path: Path, body: str) -> None:
@@ -74,7 +76,7 @@ def _pre_commit_install(repo: Path) -> None:
     _write(hook, PRE_COMMIT)
 
 
-def test_a_renamed_launcher_under_a_new_launcher_runs_the_checks_once(tmp_path: Path) -> None:
+def test_a_renamed_launcher_under_a_new_launcher_ends(tmp_path: Path) -> None:
     repo = _counted(tmp_path)
     _pre_commit_install(repo)
     installed, said = install_hooks(repo, [STAGE], Path(HOOKS))
@@ -83,7 +85,23 @@ def test_a_renamed_launcher_under_a_new_launcher_runs_the_checks_once(tmp_path: 
     code, output = _commit(repo, tmp_path)
 
     assert code == 0, output
-    assert marks(tmp_path) == ["check "]
+    assert marks(tmp_path) == ["check ", "check "]
+
+
+def test_a_line_that_a_person_added_to_a_renamed_launcher_runs_once(tmp_path: Path) -> None:
+    repo = _counted(tmp_path)
+    launcher = repo / ".git/hooks" / STAGE
+    first, marker, rest = launcher.read_text(encoding="utf-8").split("\n", 2)
+    _write(launcher, f"{first}\n{marker}\n{PERSON_LINE}{rest}")
+    _pre_commit_install(repo)
+    installed, said = install_hooks(repo, [STAGE], Path(HOOKS))
+    assert installed, said
+
+    code, output = _commit(repo, tmp_path)
+
+    assert code == 0, output
+    assert _runs(tmp_path / "person-runs") == 1
+    assert "check " in marks(tmp_path)
 
 
 @pytest.mark.parametrize("checks", ["present", "missing"])
@@ -137,20 +155,39 @@ def test_a_legacy_hook_of_a_person_still_runs_once(tmp_path: Path) -> None:
     assert marks(tmp_path) == ["check "]
 
 
-@pytest.mark.parametrize("script", ["git_checks_launch.py", lefthook_config.RUNTIME])
-def test_both_runtimes_know_a_launcher_from_the_hook_of_a_person(
-    tmp_path: Path, script: str
-) -> None:
+def _runtime(script: str) -> Any:
     spec = importlib.util.spec_from_file_location("runtime_under_test", ROOT / HOOKS / script)
     assert spec is not None
     assert spec.loader is not None
     runtime = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(runtime)
-    launcher = tmp_path / "launcher"
-    launcher.write_bytes(lefthook_config.render_git_launcher(STAGE, Path(HOOKS), b""))
-    person = tmp_path / "person"
-    _write(person, f"{PERSON}# runs beside the {lefthook_config.GIT_HOOK_MARKER}\n")
+    return runtime
 
-    assert runtime.own_launcher(launcher)
-    assert not runtime.own_launcher(person)
-    assert not runtime.own_launcher(tmp_path / "absent")
+
+@pytest.mark.parametrize("script", ["git_checks_launch.py", lefthook_config.RUNTIME])
+def test_a_saved_hook_is_left_out_only_when_it_already_runs_for_the_same_checkout(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, script: str
+) -> None:
+    runtime = _runtime(script)
+    runs, notes = tmp_path / "person-runs", tmp_path / "notes"
+    saved = tmp_path / "hooks" / "pre-commit.basicly-original"
+    saved.parent.mkdir()
+    _write(
+        saved, f'{PERSON}echo "$BASICLY_RUNNING_HOOKS" > "$NOTES"\n[ -z "$BASICLY_FOREIGN_HOOK" ]\n'
+    )
+    monkeypatch.setenv("PERSON_RUNS", str(runs))
+    monkeypatch.setenv("NOTES", str(notes))
+    monkeypatch.setenv("BASICLY_FOREIGN_HOOK", str(saved))
+    first, second = tmp_path / "first", tmp_path / "second"
+    first.mkdir()
+    second.mkdir()
+
+    monkeypatch.setenv(runtime.RUNNING, "1")
+    assert runtime.run_foreign_hook(first, [], None) == 0
+    assert _runs(runs) == 1
+
+    monkeypatch.setenv(runtime.RUNNING, notes.read_text(encoding="utf-8"))
+    assert runtime.run_foreign_hook(first, [], None) == 0
+    assert _runs(runs) == 1
+    assert runtime.run_foreign_hook(second, [], None) == 0
+    assert _runs(runs) == 2
