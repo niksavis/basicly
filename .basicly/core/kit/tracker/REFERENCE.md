@@ -183,7 +183,9 @@ note event as the ordinary form, beside its clone. Every
 string in the event is redacted first: credential shapes and absolute paths become
 `<redacted:rule>` markers. The command prints the queued count, the age of the oldest queued
 event and what shares the queue next. Where `CI` or `BASICLY_TRACKER_EPHEMERAL` is set, it asks
-for an immediate share. A queue line torn by a crash is cut back and reported.
+for an immediate share. No write and no sync deletes a queue line that it cannot read, for
+example a line that a crash cut. The line stays in the queue, and each command that reads the
+queue names it on standard error.
 The same text on one record is one note by content identity across sessions; a merged
 native write reports `queued: 0` and `merged: true` with no additional note.
 

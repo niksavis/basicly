@@ -199,6 +199,37 @@ def test_a_damaged_error_file_never_breaks_a_write(tmp_path: Path, bare: Path, r
     assert "sync" not in shown
 
 
+HALF = '{"id": "torn", "text": "順'.encode()[:-1]
+
+
+def test_a_sync_keeps_a_half_line_at_the_end(tmp_path: Path, bare: Path, run: Run) -> None:
+    record = _synced_record(run, bare)
+    run("comment", LEDGER, record, "a good one")
+    queue = _clone(tmp_path, bare).folder / vault_queue.QUEUE_NAME
+    queue.write_bytes(queue.read_bytes() + HALF)
+
+    code, _shown = run("sync", "--vault", str(bare))
+
+    assert code == 0
+    assert queue.read_bytes() == HALF + b"\n"
+
+
+@pytest.mark.parametrize("first", [HALF, b'{"id": "foreign", "writer": "another"}'])
+def test_a_sync_keeps_the_line_before_a_shared_line_without_its_line_feed(
+    tmp_path: Path, bare: Path, run: Run, first: bytes
+) -> None:
+    record = _synced_record(run, bare)
+    run("comment", LEDGER, record, "a good one")
+    queue = _clone(tmp_path, bare).folder / vault_queue.QUEUE_NAME
+    queue.write_bytes(first + b"\n" + queue.read_bytes().removesuffix(b"\n"))
+
+    assert run("sync", "--vault", str(bare))[0] == 0
+    assert run("comment", LEDGER, record, "later")[0] == 0
+
+    assert queue.read_bytes().startswith(first + b"\n")
+    assert len(vault_queue.rows(queue)) == 3
+
+
 def test_a_refused_push_is_kept_for_the_next_write(bare: Path, run: Run) -> None:
     record = _synced_record(run, bare)
     hook = bare / "hooks" / "pre-receive"

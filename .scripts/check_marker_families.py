@@ -177,7 +177,7 @@ def _log_bodies(repo: Path) -> Iterator[tuple[str, str]]:
             return
     for path in sorted(found for glob in _store_globs(repo) for found in repo.glob(glob)):
         store = path.relative_to(repo).as_posix()
-        for line in path.read_text(encoding="utf-8", errors="replace").splitlines():
+        for line in path.read_text(encoding="utf-8", errors="replace").split("\n"):
             if not line.strip():
                 continue
             text = _comment(json.loads(line))

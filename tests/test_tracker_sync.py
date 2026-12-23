@@ -4,14 +4,13 @@ import argparse
 import json
 import time
 from pathlib import Path
-from typing import TYPE_CHECKING, Any
+from typing import Any
+
+import pytest
 
 from basicly import tracker_query
 from tests.test_kit_vault_share import _ids, _machine, _write, bare, vault_clone, vault_queue
 from tests.test_kit_vault_view import WANT, _carry, _push, _read, _record, _view, vault_view
-
-if TYPE_CHECKING:
-    import pytest
 
 __all__ = ["bare", "vault_view"]
 
@@ -186,6 +185,27 @@ def test_tracker_sync_urgent_shares_the_queued_writes_without_a_vault_argument(
     assert report["fetched"] is True
     assert vault_queue.pending(clone.folder / vault_queue.QUEUE_NAME) == []
     assert all(_ids(bare)[event] == 1 for event in queued)
+
+
+@pytest.mark.parametrize("urgent", [True, False])
+def test_tracker_sync_names_a_damaged_queue_line_and_keeps_it(
+    tmp_path: Path,
+    bare: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+    urgent: bool,
+) -> None:
+    _push(tmp_path, bare, "m1", _carry(_record("acme-a1")))
+    _repository(tmp_path, bare, monkeypatch)
+    clone = vault_clone.locate(tmp_path / "state", str(bare))
+    queue = clone.folder / vault_queue.QUEUE_NAME
+    vault_clone.private(clone.folder)
+    queue.write_bytes(b'{"text": "keep me\n')
+
+    assert tracker_query.cmd_sync(argparse.Namespace(urgent=urgent, deadline=10.0)) == 0
+
+    assert "keep me" in capsys.readouterr().err
+    assert queue.read_bytes() == b'{"text": "keep me\n'
 
 
 def test_tracker_sync_without_urgent_only_fetches_and_keeps_the_queue(
