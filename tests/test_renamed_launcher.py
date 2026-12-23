@@ -273,6 +273,33 @@ def test_an_install_repairs_the_commit_that_did_not_end_or_names_the_command(
     assert _runs(tmp_path / "marker") == 2
 
 
+@pytest.mark.skipif(os.name == "nt", reason="Windows has no right to execute a file")
+@pytest.mark.parametrize("name", [f"{STAGE}.basicly-original", f"{STAGE}.basicly-foreign"])
+def test_an_install_keeps_a_hook_when_its_saved_copy_is_not_executable(
+    tmp_path: Path, name: str
+) -> None:
+    repo = _counted(tmp_path)
+    hook = repo / ".git/hooks" / STAGE
+    saved = hook.with_name(name)
+    _write(hook, PERSON)
+    _write(saved, PERSON)
+    saved.chmod(0o644)
+
+    installed, said = install_hooks(repo, [STAGE], Path(HOOKS))
+
+    assert not installed
+    assert "is not executable" in said
+    assert hook.read_text(encoding="utf-8") == PERSON
+    verb, source, target = shlex.split(said.splitlines()[-1])
+    assert (verb, Path(source)) == ("mv", saved)
+    saved.rename(target)
+    installed, said = install_hooks(repo, [STAGE], Path(HOOKS))
+    assert installed, said
+    code, output = _commit(repo, tmp_path)
+    assert code == 0, output
+    assert _runs(tmp_path / "person-runs") == 1
+
+
 def _runtime(script: str) -> Any:
     spec = importlib.util.spec_from_file_location("runtime_under_test", ROOT / HOOKS / script)
     assert spec is not None

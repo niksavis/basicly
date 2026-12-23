@@ -173,7 +173,7 @@ def create(
         notes = _provision_worktree(session, repo_root)
     except (OSError, RuntimeError) as exc:
         raise RuntimeError(
-            f"worktree {name!r} provisioning failed: {exc}. Checkout, branch and session "
+            f"worktree {name!r} provisioning failed: {exc}\nCheckout, branch and session "
             f"are retained; inspect {worktree}, then run `basicly worktree cleanup {name}` "
             "before recreating it. Preserve any work before cleanup."
         ) from exc
