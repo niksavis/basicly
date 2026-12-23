@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import importlib.util
 import os
+import time
 from pathlib import Path
 from types import ModuleType
 
@@ -90,6 +91,24 @@ test_run = true
 [[verify.checks]]
 name = "env-folder"
 command = ["env", "-C", "docs", "make", "sub"]
+modes = ["full"]
+test_run = true
+
+[[verify.checks]]
+name = "gradle"
+command = ["./gradlew", "test"]
+modes = ["full"]
+test_run = true
+
+[[verify.checks]]
+name = "plain-ctest"
+command = ["ctest"]
+modes = ["full"]
+test_run = true
+
+[[verify.checks]]
+name = "dotnet"
+command = ["dotnet", "test"]
 modes = ["full"]
 test_run = true
 
@@ -183,6 +202,13 @@ def _answer(command: str, cwd: Path, tool: str = "Bash") -> str:
         ("uv run --directory docs nox", "folder"),
         ("cd docs && nox", "folder"),
         ("env -C docs make sub", "env-folder"),
+        ("python3 scripts/run_tests.py -sv", "unit-suite"),
+        ("python3 scripts/run_tests.py -n 4 -v", "unit-suite"),
+        ("npx playwright test --reporter=line", "browser"),
+        ("./gradlew test --console=plain", "gradle"),
+        ("make e2e -k -j 8", "e2e"),
+        ("make e2e -j", "e2e"),
+        ("ctest --output-on-failure -j 8", "plain-ctest"),
     ],
 )
 def test_a_full_mode_test_run_of_the_config_is_refused(
@@ -222,6 +248,15 @@ def test_a_full_mode_test_run_of_the_config_is_refused(
         "tox --notest",
         "tox --listenvs",
         "nox",
+        "ctest -N",
+        "ctest --show-only",
+        "dotnet test -t",
+        "./gradlew test -m",
+        "make e2e -q",
+        "make e2e -v",
+        "make e2e -n -j 8",
+        "tox -a",
+        "tox --showconfig",
         "bash -n scripts/test.sh",
         "bash -nv scripts/test.sh",
         "npx playwright test --list",
@@ -261,6 +296,46 @@ def test_a_session_outside_the_project_gets_the_same_answer(
 
 def test_a_path_with_backslashes_is_the_same_script(project: Path) -> None:
     assert "'shell'" in _answer(".\\scripts\\test.sh", project, "PowerShell")
+
+
+@pytest.mark.parametrize(
+    "move", ["Set-Location", "set-location -Path", "sl", "chdir", "Push-Location", "cd"]
+)
+def test_powershell_follows_each_way_to_change_the_folder(
+    project: Path, tmp_path_factory: pytest.TempPathFactory, move: str
+) -> None:
+    outside = tmp_path_factory.mktemp("outside")
+
+    assert "'e2e'" in _answer(f"{move} '{project}'; make e2e", outside, "PowerShell")
+    assert _answer(f"{move} docs; make e2e", project, "PowerShell") == ""
+    assert "'folder'" in _answer(f"{move} docs; nox", project, "PowerShell")
+
+
+@pytest.mark.parametrize(
+    ("part", "count"),
+    [("--a1 ", 40), ("-n4 ", 4000), ("4", 20000)],
+    ids=["long", "short", "digits"],
+)
+def test_many_options_take_little_time(project: Path, part: str, count: int) -> None:
+    command = f"tox -n {part * count}x"
+    before = time.monotonic()
+
+    assert _answer(command, project) == ""
+    assert time.monotonic() - before < 10
+
+
+def test_powershell_comes_back_from_a_folder(project: Path) -> None:
+    command = "Push-Location docs; Pop-Location; make e2e"
+
+    assert "'e2e'" in _answer(command, project, "PowerShell")
+
+
+@pytest.mark.parametrize("modes", ["7", "[[1]]", "[{a = 1}]"])
+def test_a_check_with_wrong_modes_hides_no_later_check(project: Path, modes: str) -> None:
+    wrong = f'[[verify.checks]]\nname = "w"\ncommand = ["w"]\nmodes = {modes}\ntest_run = true\n'
+    (project / "basicly.toml").write_text(wrong + CHECKS, encoding="utf-8")
+
+    assert "'e2e'" in _answer("make e2e", project)
 
 
 def test_the_checks_of_the_local_config_replace_the_others(project: Path) -> None:

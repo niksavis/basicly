@@ -18,15 +18,16 @@ WORKERS = "{workers}"
 LOCAL = "basicly.local.toml"
 PROGRAM_FOLDERS = frozenset({"bin", ".bin", "Scripts"})
 READ_ONLY = re.compile(r"-[a-z]*n[a-z]*")
-END = r"\x00"
-COUNT = r"[\x00=]?(?:\d+|auto)"
-RUNS_NOTHING = r"help|version|list|no-?run|no-?test(?![\w-])|dry-?run|collect-only|just-print"
-OPTIONS = (
-    rf"(?:{END}(?:-n{COUNT}|-(?![hnlV](?:{END}|\Z))(?P<letter>[A-Za-z])(?P=letter)*(?:{COUNT})?"
-    rf"|--(?!{RUNS_NOTHING})[A-Za-z][\w-]*(?:{COUNT})?))*"
-)
+COUNTED = frozenset("jnp")
+LETTERS = frozenset("qsvx")
+OWN_LETTERS = {"make": "ks", "gmake": "ks", "mvn": "q", "mvnw": "q"}
+COUNTS = frozenset({"--jobs", "--maxWorkers", "--max-workers", "--numprocesses", "--parallel"})
+COUNTS |= {"--workers"}
+STYLES = frozenset({"--color", "--colors", "--console", "--headed", "--no-color", "--progress"})
+STYLES |= {"--output-on-failure", "--quiet", "--reporter", "--silent", "--tb", "--verbose"}
 MOVE = re.compile(
-    r"(?<![\w-])(?:cd|pushd|chdir|-C|--directory|--chdir)[\s=]+"
+    r"(?<![\w-])(?:(?i:cd|pushd|chdir|sl|set-location|push-location)|-C|--directory|--chdir)[\s=]+"
+    r"(?i:-(?:literal)?path\s+)?"
     r"(?:\"([^\"]+)\"|'([^']+)'|([^\s'\";&|)]+))"
 )
 FAULTS = (OSError, ValueError, TypeError, AttributeError, LookupError, RecursionError)
@@ -35,7 +36,7 @@ FAULTS = (OSError, ValueError, TypeError, AttributeError, LookupError, Recursion
 class Named(NamedTuple):
     check: str
     folder: Path
-    pattern: re.Pattern[str]
+    words: list[str]
 
 
 def _inner(folder: Path, place: str) -> Path:
@@ -56,25 +57,62 @@ def plain(raw: list[str]) -> list[str]:
     return [name_of(words[0]) if program else posixpath.normpath(words[0]), *words[1:]]
 
 
-def _pattern(words: list[str]) -> re.Pattern[str]:
-    text, index = re.escape(words[0]), 1
+def _count(word: str) -> bool:
+    return word.isdecimal() or word == "auto"
+
+
+def _same(word: str, given: str) -> bool:
+    before, mark, after = word.partition(WORKERS)
+    if not mark:
+        return word == given
+    size = len(before) + len(after)
+    return len(given) > size and given.startswith(before) and given.endswith(after)
+
+
+def _ends(words: list[str], given: list[str]) -> set[int]:
+    places, index = {0}, 0
     while index < len(words):
-        size = (
-            2 if words[index].startswith("-") and words[index + 1 : index + 2] == [WORKERS] else 1
-        )
-        part = "".join(END + re.escape(word) for word in words[index : index + size])
-        part = part.replace(re.escape(WORKERS), r"[^\x00]+")
-        free = words[index] == "--" or WORKERS in words[index + size - 1]
-        text += f"(?:{part})?" if free else part
+        size = 1 + (words[index].startswith("-") and words[index + 1 : index + 2] == [WORKERS])
+        part = words[index : index + size]
+        found = {
+            place + size
+            for place in places
+            if len(given) >= place + size
+            and all(_same(word, other) for word, other in zip(part, given[place:], strict=False))
+        }
+        places = found | places if part == ["--"] or WORKERS in part[-1] else found
         index += size
-    return re.compile(text + OPTIONS)
+    return places
+
+
+def _still_the_run(program: str, options: list[str]) -> bool:
+    letters = OWN_LETTERS.get(program, LETTERS)
+    open_count = ""
+    for word in [*options, ""]:
+        if open_count and _count(word):
+            open_count = ""
+            continue
+        name, equals, value = word.partition("=")
+        if open_count == "-n":
+            return False
+        open_count = ""
+        if not word or name in STYLES or word == "--":
+            continue
+        if name in COUNTS or (word[0] == "-" and word[1:2] in COUNTED):
+            value = value if equals or name in COUNTS else word[2:]
+            if value and not _count(value):
+                return False
+            open_count = "" if value else name
+        elif word[0] != "-" or not word[1:] or not set(word[1:]) <= set(letters):
+            return False
+    return True
 
 
 def _named(name: str, command: list[str], folder: Path) -> Named:
     words = command
     while len(inner := unwrapped(words)) == 1 and inner[0] and isinstance(inner[0], list):
         folder, words = _inner(folder, folder_of(words)), inner[0]
-    return Named(name, folder, _pattern(plain(words)))
+    return Named(name, folder, plain(words))
 
 
 def _read(path: Path, root: Path, before: list[Named]) -> list[Named]:
@@ -86,9 +124,9 @@ def _read(path: Path, root: Path, before: list[Named]) -> list[Named]:
         return before
     found = [] if path.name == LOCAL else before
     for check in checks:
-        if check.get(KEY) is not True or set(check.get("modes") or ()) != {"full"}:
-            continue
         try:
+            if check.get(KEY) is not True or set(check.get("modes") or ()) != {"full"}:
+                continue
             found.append(_named(str(check.get("name")), check["command"], root))
         except FAULTS:
             continue
@@ -121,8 +159,8 @@ def names_a_marked_project(command: str, cwd: Path) -> bool:
 def named_case(words: list[str], cwd: Path) -> str:
     folder = _inner(cwd.absolute(), "")
     checks = [check for check in named_tests(folder) if check.folder == folder]
-    given = "\x00".join(plain(words)) if checks else ""
+    given = plain(words) if checks else []
     for check in checks:
-        if check.pattern.fullmatch(given):
+        if any(_still_the_run(given[0], given[end:]) for end in _ends(check.words, given)):
             return f"the check {check.check!r} of basicly.toml, a test run for full mode"
     return ""

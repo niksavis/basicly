@@ -39,6 +39,8 @@ DEPTH = 3
 STRESS = frozenset({"stress", "stress-ng"})
 NULL = frozenset({"/dev/null", "$null", "NUL"})
 MOVES = frozenset({"cd", "pushd", "popd"})
+STEPS = {"chdir": "cd", "sl": "cd", "set-location": "cd"}
+STEPS |= {"push-location": "pushd", "pop-location": "popd"}
 PARAMETER = re.compile(r"\$(?:\d+|[@*])")
 IDLE = frozenset({":", "true", "false", "[", "[[", "test", "kill", "continue", "$true"})
 WORTH = re.compile(
@@ -256,19 +258,23 @@ def refusal(
     if found := load(memory):
         return found, LOAD_ADVICE
     places: list[tuple[tuple[int, ...], Place]] = [((), place)]
+    gone: Place | None = None
     for command in memory.commands:
         while len(places) > 1 and command.scope[: len(places[-1][0])] != places[-1][0]:
             places.pop()
         place = places[-1][1]
         made = [*command.targets, *written(command.words)]
         place.written.update(place.full(path) for path in made)
+        step = STEPS.get(command.words[0].lower(), command.words[0])
+        if step in MOVES and (gone or step != command.words[0]):
+            gone = (gone or place).moved([step, *command.words[1:]])
         if command.words[0] in MOVES:
             if len(places) > 1 and places[-1][0] == command.scope:
                 places.pop()
             places.append((command.scope, place.moved(command.words)))
             continue
         shown = " ".join(command.words)[:200]
-        if found := named_case(command.words, place.cwd):
+        if found := named_case(command.words, (gone or place).cwd):
             return f"{found}: {shown!r}", ADVICE
         run = test_run(command.words)
         if run and (found := case(run, command, place) or again_case(run, command.words, seen)):

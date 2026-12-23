@@ -91,9 +91,9 @@ test_run = true
 The guard then refuses this command in the folder where the check runs it, and names the check.
 It compares the words of the command with the words of the check, in the same order.
 The start of the command does not change the answer: `python scripts/run_tests.py`, `uv run python scripts/run_tests.py` and `./scripts/run_tests.py` are the same script.
-Options at the end, such as `-v`, `-j 8` or `--workers=4`, do not change the answer either.
+Common options for the output and the number of workers at the end, such as `-v`, `-j 8`, `--workers=4` or `--reporter=line`, do not change the answer either.
 Each other extra word lets the command pass. So one test file after the command passes, and `tox -e lint` passes when the check is only `tox`.
-An option that runs no test, such as `--help` or `--list`, passes too.
+An option that the guard does not know passes too, such as `--help`, `--list` or an option of your own program.
 
 The guard does not guess. It lets the same test run pass when the words have another order or another spelling, or when the command runs in another folder.
 It does not read a variable before the command: `TOXENV=lint tox` is refused when the check is `tox`.
