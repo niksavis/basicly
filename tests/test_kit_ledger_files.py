@@ -107,7 +107,11 @@ def test_a_write_after_a_torn_line_keeps_every_reader_working(ledger: Path, tear
 
 
 @pytest.mark.parametrize("before", [b"\n", b"\n  ", b""], ids=["alone", "spaces", "joined"])
-@pytest.mark.parametrize("after", [b"", b"\0\0", b'{"torn'], ids=["end", "zeros", "fragment"])
+@pytest.mark.parametrize(
+    "after",
+    [b"", b"\0\0", b'{"torn', b'"actor":"te', b"{}"],
+    ids=["end", "zeros", "fragment", "overwritten-fragment", "no-event"],
+)
 def test_the_repair_keeps_each_complete_event_of_the_last_line(
     ledger: Path, before: bytes, after: bytes
 ) -> None:

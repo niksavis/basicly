@@ -607,7 +607,7 @@ python3 .basicly/kit/tracker/cli.py fsck .basicly/ledger
 ```
 
 A write that stops inside a line does not break the ledger. The next write to that file drops
-the incomplete line, keeps every complete event and says so on stderr. An older version left
+the incomplete line, keeps every complete event before it and says so on stderr. An older version left
 such a line in the middle of the file. `fsck` then exits 2 and names the file and the line.
 Delete that line when it holds no complete event, and run the command above again after each deletion.
 

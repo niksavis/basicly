@@ -1173,7 +1173,8 @@ def end_last_line(path: Path) -> None:
     print(
         f"tracker: dropped the last line of {path.name}, because an interrupted write left it "
         f"incomplete ({len(torn)} bytes that begin with {torn[:80].decode('utf-8', 'replace')!a}). "
-        "Every complete event is kept. Run the interrupted command again if its change is missing.",
+        "Every complete event before it is kept. Run the interrupted command again if its "
+        "change is missing.",
         file=sys.stderr,
     )
 
