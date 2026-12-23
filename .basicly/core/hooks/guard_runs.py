@@ -210,7 +210,7 @@ def load(memory: Memory) -> str:
 
 def started(command: Command, memory: Memory, place: Place) -> Memory | None:
     words, name = command.words, name_of(command.words[0])
-    inner = Memory(loops=list(command.loops))
+    inner = Memory(loops=list(command.loops), budget=memory.budget)
     kind, value, _ = python_part(words) if PYTHON.fullmatch(name) else ("", "", [])
     if kind == "code":
         read_program(value, inner)

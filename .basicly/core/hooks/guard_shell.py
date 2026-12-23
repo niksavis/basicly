@@ -27,8 +27,8 @@ def flat(command: str) -> str:
 _HEREDOC = re.compile(r"<<-?\s*\\?(['\"]?)(?P<tag>[A-Za-z_][A-Za-z0-9_]*)\1")
 
 
-SHELL_RUNNERS = frozenset({"bash", "sh", "zsh", "dash"})
-SHELL_VALUE_FLAGS = frozenset({"-o", "+o", "-O", "+O"})
+SHELL_RUNNERS = frozenset({"bash", "sh", "zsh", "dash", "ksh", "mksh", "ash", "fish"})
+SHELL_VALUE_FLAGS = re.compile(r"[-+][A-Za-z]*[oO]|--rcfile|--init-file")
 RUNNER_VALUE_FLAGS = {
     "trun": frozenset({"-d", "-a"}),
     "env": frozenset({"-u", "--unset", "-C", "--chdir"}),
@@ -52,42 +52,39 @@ UNWRAP_DEPTH = 8
 
 
 def shell_runner_inner(arguments: list[str]) -> str | None:
-    index = 0
+    index, asks = 0, False
     while index < len(arguments) and arguments[index][:1] in ("-", "+"):
         option = arguments[index]
-        if option in SHELL_VALUE_FLAGS:
-            index += 2
-            continue
-        if not option.startswith("--") and "c" in option[1:]:
-            return arguments[index + 1] if index + 1 < len(arguments) else None
-        index += 1
-    return None
+        asks = asks or (not option.startswith("--") and "c" in option[1:])
+        index += 2 if SHELL_VALUE_FLAGS.fullmatch(option) else 1
+    return arguments[index] if asks and index < len(arguments) else None
 
 
 def runner_inner(tokens: list[str]) -> str | None:
     while tokens and "=" in tokens[0] and not tokens[0].startswith("-"):
         tokens = tokens[1:]
-    name = Path(tokens[0]).name if tokens else ""
+    name = Path(tokens[0]).name.removesuffix(".exe") if tokens else ""
     if name in SHELL_RUNNERS:
         return shell_runner_inner(tokens[1:])
     if name not in RUNNER_VALUE_FLAGS:
         return None
-    rest = tokens[1:]
-    while rest:
-        head = rest[0]
+    rest, at = tokens, 1
+    while at < len(rest):
+        head = rest[at]
         if name == "env" and head in ("-S", "--split-string"):
-            return " ".join(rest[1:]) or None
+            return " ".join(rest[at + 1 :]) or None
         if name == "env" and head.startswith("--split-string="):
-            return " ".join([head.partition("=")[2], *rest[1:]])
+            return " ".join([head.partition("=")[2], *rest[at + 1 :]])
         if head == "--":
-            rest = rest[1:]
+            at += 1
             break
         if head in RUNNER_VALUE_FLAGS[name]:
-            rest = rest[2:]
+            at += 2
         elif (head.startswith("-") and len(head) > 1) or (name == "env" and "=" in head):
-            rest = rest[1:]
+            at += 1
         else:
             break
+    rest = rest[at:]
     positional = RUNNER_POSITIONALS.get(name)
     if positional and rest and positional.match(rest[0]):
         rest = rest[1:]

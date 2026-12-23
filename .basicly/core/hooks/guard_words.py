@@ -1,24 +1,37 @@
 from __future__ import annotations
 
 import re
+from collections.abc import Sequence
+from functools import lru_cache
 
 from guard_cursor import (
     ARITHMETIC,
     ARRAY,
-    ASSIGNMENT,
     BLOCK_COMMENT,
     ESCAPED_QUOTE,
     EXPANSION,
     HERE_STRING,
     HEREDOC,
-    POWERSHELL_ASSIGNMENT,
+    PLAIN,
+    PLAIN_QUOTED,
     QUOTED_EXPANSION,
     REDIRECT,
     TICK,
     VARIABLE,
     Cursor,
+    decoded,
 )
-from guard_memory import BLOCK_WORDS, KEYWORDS, Command, Document, Loop, Memory
+from guard_memory import (
+    BLOCK_WORDS,
+    KEYWORDS,
+    STEPS,
+    Budget,
+    Command,
+    Document,
+    Loop,
+    Memory,
+    TooMuchTextError,
+)
 from guard_shell import SHELL_RUNNERS
 from guard_wrappers import (
     EVALUATORS,
@@ -97,6 +110,7 @@ class Reader(Cursor):
         for command in self.memory.commands[recorded : recorded + 1]:
             fresh = [*fresh, *self.print_text(command, targets, piped)]
         self.piped += fresh
+        self.memory.budget.spend(len(self.piped) + len(targets))
         for document in self.piped:
             document.runs = document.runs or not SHELL_RUNNERS.isdisjoint(heads)
             document.program = document.program or any(PYTHON.fullmatch(head) for head in heads)
@@ -105,22 +119,6 @@ class Reader(Cursor):
             document.printed = words == ["cat"] and not targets
         self.documents += fresh
         self.piped = self.piped if piped else []
-
-    def after_assignments(self, words: list[str]) -> list[str]:
-        if joined := POWERSHELL_ASSIGNMENT.fullmatch(words[0]) if words else None:
-            words = ["$" + joined[1], "=", *([joined[2]] if joined[2] else []), *words[1:]]
-        if len(words) > 1 and words[0].startswith(("$", "[")) and words[1] in {"=", "+="}:
-            if len(words) == 3:
-                self.memory.learn(words[0].partition("$")[2], words[2])
-            return words[2:]
-        index = 0
-        pairs = [ASSIGNMENT.fullmatch(word) for word in words]
-        while index < len(pairs) and pairs[index]:
-            index += 1
-        for pair in pairs if index == len(pairs) else []:
-            if pair:
-                self.memory.learn(pair[1], pair[2])
-        return words[index:]
 
     def start(self, script: str) -> None:
         name = script.removeprefix("./")
@@ -133,21 +131,7 @@ class Reader(Cursor):
     def child(self, text: str, escape: str = "\\") -> Reader:
         return Reader(text, self.memory, escape)
 
-    def after_keywords(self, words: list[str]) -> list[str]:
-        memory = self.memory
-        after_do, memory.after_do = memory.after_do, memory.after_do and not words
-        if self.escape == TICK and [word.lower() for word in words] == ["do"]:
-            memory.pending = Loop(spins=True, tests_last=True)
-        while words and words[0].lower() in KEYWORDS:
-            if words[0].lower() in {"while", "until"} and not after_do:
-                memory.pending = Loop(spins=True)
-                if self.escape != TICK:
-                    memory.open_loop(memory.pending)
-                    memory.pending = None
-            words = words[1:]
-        return words
-
-    def command(self, words: list[str]) -> None:
+    def command(self, words: list[str], given: Sequence[str] = ()) -> None:
         kept = self.after_keywords(words)
         words = self.after_assignments(kept)
         if not words:
@@ -162,7 +146,8 @@ class Reader(Cursor):
         if words[0] in {"for", "read"}:
             for name in words[1:2] if words[0] == "for" else words[1:]:
                 self.memory.known[name] = None
-        self.memory.record(words, kept[: len(kept) - len(words)])
+        assigned = [*given, *kept[: len(kept) - len(words)]]
+        self.memory.record(words, assigned)
         self.memory.enter(words, self.escape == TICK)
         name = name_of(words[0])
         self.memory.heads.append(name)
@@ -180,7 +165,7 @@ class Reader(Cursor):
                 if isinstance(inner, str):
                     self.child(inner, TICK if same else "\\").read()
                 else:
-                    self.command(inner)
+                    self.command(inner, assigned)
         if name in REPEATING:
             self.memory.close_loop()
 
@@ -218,8 +203,9 @@ class Reader(Cursor):
             return
         match = VARIABLE.match(self.text, self.at)
         if match is None:
-            other = None if quoted else QUOTED_EXPANSION.match(self.text, self.at)
-            other = other or EXPANSION.match(self.text, self.at)
+            braced = self.text.startswith("${", self.at)
+            shapes = (EXPANSION,) if quoted else (QUOTED_EXPANSION, EXPANSION)
+            other = self.near(*shapes) if braced else None
             self.at = other.end() if other else self.at + 1
             argument = other and re.match(r"\$\{[\d@*]", other[0])
             if other and self.escape != TICK and ("$(" in other[0] or TICK in other[0]):
@@ -229,15 +215,19 @@ class Reader(Cursor):
         self.at = match.end()
         name = match[1] or match[2]
         value = self.memory.known.get(name)
-        if value is None or quoted:
-            self.add("$" + name if value is None else value)
+        if value is None:
+            self.memory.budget.spend(len(self.memory.loops))
+            looped = quoted and any(loop.name == name for loop in self.memory.loops)
+            self.add(f"${{{name}}}" if looped else "$" + name)
+        elif quoted:
+            self.add(value)
         else:
             self.pieces(value.split())
 
     def expands(self, quoted: bool) -> bool:
         letter = self.text[self.at]
-        arithmetic = ARITHMETIC.match(self.text, self.at)
-        if arithmetic and (letter == "$" or not quoted):
+        opens = self.text.startswith(("$((",) if quoted else ("$((", "(("), self.at)
+        if arithmetic := self.near(ARITHMETIC) if opens else None:
             self.at = arithmetic.end()
             self.add(UNKNOWN)
         elif self.text.startswith("$(", self.at):
@@ -264,6 +254,9 @@ class Reader(Cursor):
                 self.at += 2
                 if after != "\n":
                     self.add(after if after in {'"', "$", TICK, "\\"} else letter + after)
+            elif run := PLAIN_QUOTED.match(self.text, self.at):
+                self.add(run[0])
+                self.at = run.end()
             elif not self.expands(True):
                 self.add(letter)
                 self.at += 1
@@ -327,6 +320,8 @@ class Reader(Cursor):
         if comment := BLOCK_COMMENT.match(self.text, self.at):
             self.at = comment.end()
             return True
+        if self.text.startswith(("@'", '@"'), self.at):
+            self.memory.budget.spend(len(self.text) - self.at >> 4)
         if string := HERE_STRING.match(self.text, self.at):
             self.at = string.end()
             self.add(string[2])
@@ -362,7 +357,7 @@ class Reader(Cursor):
             self.at += 1
         elif match := ESCAPED_QUOTE.match(self.text, self.at) if self.escape != TICK else None:
             self.at = match.end()
-            self.add(re.sub(r"\\(.)", r"\1", match[1], flags=re.DOTALL))
+            self.add(decoded(match[1]))
         else:
             return False
         return True
@@ -371,6 +366,10 @@ class Reader(Cursor):
         cases, self.cases = self.cases, 0
         while self.at < len(self.text):
             letter = self.text[self.at]
+            if run := PLAIN.match(self.text, self.at):
+                self.add(run[0], True)
+                self.at = run.end()
+                continue
             if letter == stop and self.closes(stop):
                 self.at += 1
                 break
@@ -405,7 +404,18 @@ class Reader(Cursor):
 
 
 def read_commands(command: str, powershell: bool = False) -> Memory:
-    return Reader(command, Memory(), TICK if powershell else "\\").read()
+    memory = Memory(budget=Budget(STEPS))
+    return Reader(command, memory, TICK if powershell else "\\").read()
+
+
+@lru_cache(maxsize=2)
+def read_within(command: str, powershell: bool = False) -> tuple[Memory, bool]:
+    memory = Memory(budget=Budget(STEPS))
+    try:
+        Reader(command, memory, TICK if powershell else "\\").read()
+    except TooMuchTextError:
+        return memory, True
+    return memory, False
 
 
 def simple_commands(command: str, powershell: bool = False) -> list[list[str]]:

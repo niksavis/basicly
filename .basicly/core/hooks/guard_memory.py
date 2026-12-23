@@ -1,8 +1,25 @@
 from __future__ import annotations
 
+import math
 from collections.abc import Iterator, Sequence
 from contextlib import contextmanager
 from dataclasses import dataclass, field
+
+STEPS = 500_000
+
+
+class TooMuchTextError(RuntimeError):
+    pass
+
+
+@dataclass
+class Budget:
+    left: float = math.inf
+
+    def spend(self, steps: int) -> None:
+        self.left -= steps
+        if self.left < 0:
+            raise TooMuchTextError("the text takes too long to read")
 
 
 @dataclass
@@ -71,6 +88,7 @@ class Memory:
     after_do: bool = False
     unclosed: bool = False
     echoed: dict[str, str] = field(default_factory=dict)
+    budget: Budget = field(default_factory=Budget)
 
     @contextmanager
     def apart(self, really: bool = True) -> Iterator[None]:
@@ -84,12 +102,14 @@ class Memory:
         self.known[name] = value if self.known.get(name, value) == value else None
 
     def record(self, words: list[str], assigned: Sequence[str] = ()) -> None:
+        self.budget.spend(len(words) + len(self.scope))
         found = Command(words, tuple(self.loops), scope=self.scope, computed=self.computed)
         found.assigned = list(assigned)
         self.commands.append(found)
         self.note(words)
 
     def note(self, words: list[str]) -> None:
+        self.budget.spend(len(self.loops) + 1)
         for loop in self.loops:
             loop.inner.append(words)
 

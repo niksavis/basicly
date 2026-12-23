@@ -11,7 +11,9 @@ from guard_positions import Position, positions
 from guard_shell import RULES, Outcome, flat, nesting_refusal, refuse
 from guard_wrappers import name_of
 
-DG_GIT_VALUE_FLAGS = frozenset({"-C", "-c", "--git-dir", "--work-tree", "--namespace"})
+DG_GIT_VALUE_FLAGS = frozenset({
+    *("-C", "-c", "--git-dir", "--work-tree", "--namespace", "--attr-source", "--config-env"),
+})
 DG_ALIAS_PREFIX = "alias."
 DG_STASH_READS = frozenset({"list", "show"})
 DG_CLEAN_DRY = re.compile(r"^-[A-Za-z]*n[A-Za-z]*$")
@@ -20,6 +22,7 @@ DG_APPROVAL = re.compile(
 )
 DG_APPROVAL_AGE = timedelta(minutes=60)
 DG_BREAKS = re.compile(r"[\s;&|(){}`$<>]+")
+DG_NEAR = 100
 DG_FORCE = frozenset(RULES["force_push"]["flags"])
 DG_AFTER = (
     " After an approval, name it as a prefix "
@@ -51,6 +54,11 @@ DG_UNCLOSED = (
     "give a long text from a file, for example git commit -F <file>."
 )
 
+DG_LONG = (
+    "it is too long or too deeply nested, so the guard cannot see what runs. Split it into several "
+    "commands, or give a long text from a file, for example git commit -F <file>."
+)
+
 
 def dg_alias_words(value: str) -> list[str]:
     try:
@@ -63,14 +71,15 @@ def dg_alias_words(value: str) -> list[str]:
 
 
 def dg_git_words(tokens: list[str]) -> list[str]:
-    rest = tokens[1:]
+    at = 1
     aliases: dict[str, str] = {}
-    while rest and rest[0].startswith("-"):
-        if rest[0] == "-c" and len(rest) > 1:
-            key, sep, value = rest[1].partition("=")
+    while at < len(tokens) and tokens[at].startswith("-"):
+        if tokens[at] == "-c" and at + 1 < len(tokens):
+            key, sep, value = tokens[at + 1].partition("=")
             if sep and key.lower().startswith(DG_ALIAS_PREFIX):
                 aliases[key[len(DG_ALIAS_PREFIX) :].lower()] = value
-        rest = rest[2:] if rest[0] in DG_GIT_VALUE_FLAGS else rest[1:]
+        at += 2 if tokens[at] in DG_GIT_VALUE_FLAGS else 1
+    rest = tokens[at:]
     value = aliases.get(rest[0].lower()) if rest else None
     return rest if value is None else [*dg_alias_words(value), *rest[1:]]
 
@@ -149,10 +158,22 @@ def dg_discarding(found: Sequence[Position]) -> list[tuple[str, str | None, list
     return discards
 
 
+def dg_unread(command: str) -> str:
+    words = set(DG_BREAKS.split(flat(command).lower()))
+    return next((name for name in (*DG_RULES, "push") if name in words), "")
+
+
+def dg_unseen(command: str, unclosed: bool, cut: bool) -> str:
+    if unclosed and (hidden := dg_hidden(command)):
+        return f"{hidden!r}: {DG_UNCLOSED}"
+    named = dg_unread(command) if cut else ""
+    return f"git and {named!r}: {DG_LONG}" if named else ""
+
+
 def dg_hidden(command: str) -> str:
     words = [word for word in DG_BREAKS.split(flat(command)) if word]
     for index, word in enumerate(words):
-        run = dg_git_words(words[index:]) if name_of(word) == "git" else []
+        run = dg_git_words(words[index : index + DG_NEAR]) if name_of(word) == "git" else []
         if dg_forces(run) or dg_discards(run):
             return " ".join(["git", *run[:3]])
     return ""
@@ -193,7 +214,7 @@ def discard_guard(payload: dict) -> Outcome | None:
         return None
     if nested := nesting_refusal(command):
         return nested
-    held, unclosed = positions(command)
+    held, unclosed, cut = positions(command)
     forced = dg_force_pushing(held)
     found = dg_discarding(held)
     refused = [(segment, words) for segment, approval, words in found if approval is None]
@@ -202,8 +223,8 @@ def discard_guard(payload: dict) -> Outcome | None:
         advice = DG_STASH_ADVICE if words[:1] == ["stash"] else DG_ADVICE
         shown, advice = (forced[0], DG_FORCE_ADVICE) if forced else (shown, advice)
         return refuse(f"discard-guard: refusing {shown!r}: {advice}")
-    if unclosed and not found and (hidden := dg_hidden(command)):
-        return refuse(f"discard-guard: refusing a command that holds {hidden!r}: {DG_UNCLOSED}")
+    if unseen := dg_unseen(command, unclosed and not found, cut):
+        return refuse(f"discard-guard: refusing a command that holds {unseen}")
     cwd = str(payload.get("cwd") or ".")
     for segment, approval, _words in found:
         if approval is not None and not dg_log(cwd, approval, segment):

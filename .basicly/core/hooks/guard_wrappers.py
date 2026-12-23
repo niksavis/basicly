@@ -22,6 +22,7 @@ PREFIXES = {
     "ionice": frozenset({"-c", "-n", "-p", "--class", "--classdata"}),
     "strace": frozenset({"-e", "-o", "-p", "-s", "-u", "-E", "-P"}),
 }
+ASKED = re.compile(r"-[A-Za-z]*c|--command")
 ASKS = frozenset({"su", "runuser", "script", "flock"})
 REPEATERS = {
     "watch": frozenset({"-n", "--interval"}),
@@ -46,10 +47,10 @@ def name_of(word: str) -> str:
 
 
 def after_flags(words: list[str], with_value: frozenset[str]) -> list[str]:
-    rest = words[1:]
-    while rest and rest[0].startswith("-"):
-        rest = rest[2:] if rest[0] in with_value else rest[1:]
-    return rest
+    at = 1
+    while at < len(words) and words[at].startswith("-"):
+        at += 2 if words[at] in with_value else 1
+    return words[at:]
 
 
 REPEATING = frozenset({"xargs", *REPEATERS, *FINDERS})
@@ -121,9 +122,11 @@ def asked(words: list[str]) -> list[list[str] | str]:
     if name_of(words[0]) in POWERSHELLS:
         starts = [index for index, word in enumerate(words) if word.lower().startswith("-c")]
         return [" ".join(words[starts[0] + 1 :])] if starts else []
-    for word, after in pairwise(words[1:]):
-        if word in {"-c", "--command"}:
+    for word, after in pairwise([*words[1:], ""]):
+        if ASKED.fullmatch(word):
             return [after]
+        if word.startswith("--command="):
+            return [word.partition("=")[2]]
     rest = after_flags(words, frozenset({"-w", "-E", "--timeout", "--conflict-exit-code"}))
     return [rest[1:]] if name_of(words[0]) == "flock" and len(rest) > 1 else []
 

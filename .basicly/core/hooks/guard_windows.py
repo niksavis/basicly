@@ -273,7 +273,7 @@ def _head(words: list[str], names: dict[str, str]) -> list[str]:
 
 def _script_of(words: list[str]) -> tuple[str, bool]:
     if Path(words[0]).name in SHELL_RUNNERS or words[0] in ("source", "."):
-        values = {i + 1 for i, word in enumerate(words) if word in SHELL_VALUE_FLAGS}
+        values = {i + 1 for i, word in enumerate(words) if SHELL_VALUE_FLAGS.fullmatch(word)}
         files = [
             word
             for i, word in enumerate(words)
