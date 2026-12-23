@@ -1,1 +1,0 @@
-- A tracker write that stops inside a line, for example on a full disk, no longer breaks later commands. The next write drops the incomplete line, keeps every complete event before it and says so. For a broken line that an older version left, `fsck` names the file, the line and the repair. (basicly-bi81emt.15)
