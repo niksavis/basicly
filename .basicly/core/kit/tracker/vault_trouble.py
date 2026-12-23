@@ -123,15 +123,23 @@ def _keep(clone: Any, step: str, entry: Mapping[str, Any]) -> None:
         _path(clone, step).write_text(text, encoding="utf-8")
 
 
+def _same_entries(held: Mapping[str, Any], ids: tuple[str, ...]) -> bool:
+    before = held.get("ids")
+    if not isinstance(before, list) or not before or not ids:
+        return True
+    return not {str(name) for name in before}.isdisjoint(ids)
+
+
 def failed(clone: Any, step: str, exc: Exception, at: float, push: Sent = NOTHING_SENT) -> None:
     late = isinstance(exc, git_runner.GitTimeoutError)
     kept = STOPPED if step == "push" and late else step
     held = _read(clone, kept)
     text = held["said"] if held and late and step == "fetch" else said(clone, exc)
+    limit = push.limit if late else ""
     entry = {
-        "first": held.get("first", at),
+        "first": held.get("first", at) if _same_entries(held, push.ids) else at,
         "at": at,
-        "said": "; ".join(part for part in (text, push.limit) if part),
+        "said": "; ".join(part for part in (text, limit) if part),
         "ids": list(push.ids),
     }
     _keep(clone, kept, entry)
@@ -234,6 +242,21 @@ def _times(queued: list[dict]) -> list[float]:
     return [line["at"] for line in queued if _is_time(line.get("at"))]
 
 
+def _age(lines: list[dict], now: float) -> float | None:
+    times = _times(lines)
+    return round(max(0.0, now - min(times)), 1) if times else None
+
+
+def _open_question(stopped: Mapping[str, Any], unsure: list[dict], now: float) -> str:
+    if now - stopped["at"] < LATE_AFTER:
+        return UNCONFIRMED
+    count = len(unsure)
+    return (
+        f"a push to the vault is not confirmed since {_moment(stopped['at'], now)}: "
+        f"{count} {'entry' if count == 1 else 'entries'}; run sync to check"
+    )
+
+
 def _open_steps(clone: Any, queued: list[dict]) -> tuple[dict, dict, list[dict], str]:
     errors = {step: held for step in STEPS if (held := _read(clone, step))}
     stopped = _read(clone, STOPPED)
@@ -250,9 +273,8 @@ def _open_steps(clone: Any, queued: list[dict]) -> tuple[dict, dict, list[dict],
 
 def trouble(clone: Any, queued: list[dict], clock: Clock) -> dict[str, object] | None:
     errors, stopped, unsure, earlier = _open_steps(clone, queued)
-    times = _times(queued)
-    oldest = round(max(0.0, clock() - min(times)), 1) if times else None
-    block: dict[str, object] = {"queued": len(queued), "oldest_age_s": oldest}
+    waiting = _age([line for line in queued if line not in unsure], clock())
+    block: dict[str, object] = {"queued": len(queued), "oldest_age_s": _age(queued, clock())}
     if unsure and _fetched(clone) > stopped["at"]:
         said_by_git = [stopped["said"], earlier] if earlier else [stopped["said"]]
         block |= {
@@ -263,9 +285,9 @@ def trouble(clone: Any, queued: list[dict], clock: Clock) -> dict[str, object] |
     elif (
         not errors
         and not (unsure and stopped["at"] > clock())
-        and (oldest is None or oldest < LATE_AFTER)
+        and (waiting is None or waiting < LATE_AFTER)
     ):
-        return {"note": UNCONFIRMED, **block} if unsure else None
+        return {"note": _open_question(stopped, unsure, clock()), **block} if unsure else None
     if errors:
         step = next(iter(errors))
         held = errors[step]
