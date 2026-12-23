@@ -137,7 +137,8 @@ def _stop_a_push(root: Path, fetched: float) -> None:
     (clone / clones.FETCHED_NAME).write_text(f"{fetched}\n", "utf-8")
     trouble = clones.vault_trouble
     stopped = trouble.git_runner.GitTimeoutError("the push did not finish within 2.75 s")
-    trouble.failed(held, "push", stopped, 950.0, "that limit comes from the deadline")
+    sent = trouble.Sent("that limit comes from the deadline", ("q1",))
+    trouble.failed(held, "push", stopped, 950.0, sent)
 
 
 @pytest.mark.parametrize(

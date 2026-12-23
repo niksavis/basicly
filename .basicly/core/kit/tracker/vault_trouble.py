@@ -7,7 +7,7 @@ import sys
 import time
 from collections.abc import Callable, Mapping
 from pathlib import Path
-from typing import Any
+from typing import Any, NamedTuple
 
 _HERE = Path(__file__).resolve().parent
 
@@ -30,7 +30,9 @@ git_runner = _load("git_runner.py", "basicly_tracker_kit_git_runner")
 redact = _load("redact.py", "basicly_tracker_kit_redact")
 
 STEPS = ("fetch", "push")
+STOPPED = "push-stopped"
 LATE_AFTER = 300.0
+EACH_LIMIT = "that is the limit of each git command"
 SAID_MAX = 300
 LOCK_FOLDERS = ("refs", "logs", "reftable")
 TIME_MAX = 1e12
@@ -67,6 +69,21 @@ REPORTS = frozenset({
 
 Clock = Callable[[], float]
 Runner = Callable[..., str]
+
+
+class Sent(NamedTuple):
+    limit: str = ""
+    ids: tuple[str, ...] = ()
+
+
+NOTHING_SENT = Sent()
+
+
+def sent(plan: Any, batch: list) -> Sent:
+    limit = EACH_LIMIT
+    if plan is not None and plan.urgent:
+        limit = f"that limit comes from the {plan.deadline_s:g} s deadline of the share"
+    return Sent(limit, tuple(str(line.get("id")) for line in batch))
 
 
 def said(clone: Any, exc: Exception) -> str:
@@ -106,42 +123,39 @@ def _keep(clone: Any, step: str, entry: Mapping[str, Any]) -> None:
         _path(clone, step).write_text(text, encoding="utf-8")
 
 
-def _unconfirmed_in(held: Mapping[str, Any]) -> dict[str, Any]:
-    found = held if is_unconfirmed(held) else held.get("stopped")
-    return dict(found) if isinstance(found, Mapping) and _is_entry(found) else {}
-
-
-def failed(clone: Any, step: str, exc: Exception, at: float, limit: str = "") -> None:
-    held = _read(clone, step)
-    stopped = isinstance(exc, git_runner.GitTimeoutError)
+def failed(clone: Any, step: str, exc: Exception, at: float, push: Sent = NOTHING_SENT) -> None:
+    late = isinstance(exc, git_runner.GitTimeoutError)
+    kept = STOPPED if step == "push" and late else step
+    held = _read(clone, kept)
+    text = held["said"] if held and late and step == "fetch" else said(clone, exc)
     entry = {
         "first": held.get("first", at),
         "at": at,
-        "said": "; ".join(part for part in (said(clone, exc), limit) if part),
+        "said": "; ".join(part for part in (text, push.limit) if part),
+        "ids": list(push.ids),
     }
-    if step == "push" and stopped:
-        entry["unconfirmed"] = True
-        entry["earlier"] = held.get("earlier", "") if is_unconfirmed(held) else held.get("said", "")
-    elif before := _unconfirmed_in(held):
-        entry["stopped"] = before
-    _keep(clone, step, entry)
+    _keep(clone, kept, entry)
 
 
-def is_unconfirmed(held: Mapping[str, Any]) -> bool:
-    return bool(held.get("unconfirmed"))
-
-
-def settled(clone: Any, landed: bool) -> None:
-    before = _unconfirmed_in(_read(clone, "push"))
-    if landed or not before:
-        passed(clone, "push")
-    else:
-        _keep(clone, "push", before)
+def _still_queued(held: Mapping[str, Any], queued: list[dict]) -> list[dict]:
+    if not held:
+        return []
+    ids = held.get("ids")
+    if isinstance(ids, list) and ids:
+        names = {str(name) for name in ids}
+        return [line for line in queued if str(line.get("id")) in names]
+    return [line for line in queued if _is_time(at := line.get("at")) and at <= held["at"]]
 
 
 def passed(clone: Any, step: str) -> None:
     with contextlib.suppress(OSError):
         _path(clone, step).unlink(missing_ok=True)
+
+
+def push_ended(clone: Any, left: int = 0) -> None:
+    passed(clone, "push")
+    if not left:
+        passed(clone, STOPPED)
 
 
 def fetch_twice(
@@ -216,29 +230,42 @@ def _fetched(clone: Any) -> float:
     return 0.0
 
 
-def trouble(clone: Any, queued: list[dict], clock: Clock) -> dict[str, object] | None:
+def _times(queued: list[dict]) -> list[float]:
+    return [line["at"] for line in queued if _is_time(line.get("at"))]
+
+
+def _open_steps(clone: Any, queued: list[dict]) -> tuple[dict, dict, list[dict], str]:
     errors = {step: held for step in STEPS if (held := _read(clone, step))}
-    times = [
-        at for line in queued if isinstance(at := line.get("at"), (int, float)) and _is_time(at)
-    ]
-    sent = [at for at in times if "push" in errors and at <= errors["push"]["at"]]
-    if not sent:
+    stopped = _read(clone, STOPPED)
+    unsure = _still_queued(stopped, queued)
+    failing = _still_queued(errors.get("push", {}), queued)
+    if not failing:
         errors.pop("push", None)
-    stopped = errors.pop("push") if is_unconfirmed(errors.get("push", {})) else None
-    missing = stopped is not None and _fetched(clone) > stopped["at"]
+        return errors, stopped, unsure, ""
+    replaced = unsure and errors["push"]["at"] <= stopped["at"]
+    if replaced and all(line in unsure for line in failing):
+        return errors, stopped, unsure, errors.pop("push")["said"]
+    return errors, stopped, unsure, ""
+
+
+def trouble(clone: Any, queued: list[dict], clock: Clock) -> dict[str, object] | None:
+    errors, stopped, unsure, earlier = _open_steps(clone, queued)
+    times = _times(queued)
     oldest = round(max(0.0, clock() - min(times)), 1) if times else None
     block: dict[str, object] = {"queued": len(queued), "oldest_age_s": oldest}
-    ahead = stopped is not None and stopped["at"] > clock()
-    if stopped is not None and missing:
+    if unsure and _fetched(clone) > stopped["at"]:
+        said_by_git = [stopped["said"], earlier] if earlier else [stopped["said"]]
         block |= {
-            "missing": len(sent),
-            "since": _moment(min(sent), clock()),
-            "push_said": "; git said before it: ".join(
-                text for text in (stopped["said"], stopped.get("earlier")) if text
-            ),
+            "missing": len(unsure),
+            "since": _moment(min(_times(unsure) or [stopped["at"]]), clock()),
+            "push_said": "; git said before it: ".join(said_by_git),
         }
-    elif not errors and not ahead and (oldest is None or oldest < LATE_AFTER):
-        return None if stopped is None else {"note": UNCONFIRMED, **block}
+    elif (
+        not errors
+        and not (unsure and stopped["at"] > clock())
+        and (oldest is None or oldest < LATE_AFTER)
+    ):
+        return {"note": UNCONFIRMED, **block} if unsure else None
     if errors:
         step = next(iter(errors))
         held = errors[step]

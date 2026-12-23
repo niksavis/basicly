@@ -78,7 +78,7 @@ def _after_refusal(
     raced = fetched["head"] != known and any(text in said for text in HEAD_MOVED)
     if len(landed) < len(batch) and not raced:
         return None
-    trouble.settled(clone, len(landed) == len(batch))
+    trouble.passed(clone, "push")
     report = {"shared": len(landed), "head": fetched["head"], "pending": len(kept)}
     return report if len(landed) == len(batch) else {**report, "outrun": OUTRUN}
 
@@ -130,7 +130,7 @@ def _push_known(clone: Any, state: Path, plan: Any, runner: Runner, known: tuple
     if not batch:
         return vault_share._pending_share(clone, head, 0, waited, 0.0)
     try:
-        limit = left(), vault_share._limit(plan)
+        limit = left(), vault_clone.vault_trouble.sent(plan, batch)
         vault_share._push(clone, commit, _onto(head, runner), limit, plan.wall)
     except git_runner.GitRunnerError as exc:
         if "signature" in str(getattr(exc, "stderr", "")).lower():

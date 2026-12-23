@@ -211,16 +211,7 @@ class _BatchBuilder:
                 return self.build(head, batch, git), batch
 
 
-EACH_LIMIT = "that is the limit of each git command"
-
-
-def _limit(plan: Any) -> str:
-    if not plan.urgent:
-        return EACH_LIMIT
-    return f"that limit comes from the {plan.deadline_s:g} s deadline of the share"
-
-
-def _push(clone: Any, commit: str, runner: Runner, limit: tuple[float, str], wall: Clock) -> None:
+def _push(clone: Any, commit: str, runner: Runner, limit: tuple[float, Any], wall: Clock) -> None:
     vault_clone.protect(clone)
     hooks = clone.bare / "hooks"
     pushed = [
@@ -237,7 +228,7 @@ def _push(clone: Any, commit: str, runner: Runner, limit: tuple[float, str], wal
     except git_runner.GitRunnerError as exc:
         trouble.failed(clone, "push", exc, wall(), limit[1])
         raise
-    trouble.passed(clone, "push")
+    trouble.push_ended(clone)
 
 
 def _budget(plan: Plan, started: float, clock: Callable[[], float]) -> float:
@@ -313,16 +304,17 @@ def _share_head(clone: Any, plan: Plan, runner: Runner, budget: float, *, fresh:
 
 
 def _idle_share(clone: Any, waited: float) -> dict[str, object]:
-    vault_clone.vault_trouble.passed(clone, "push")
+    vault_clone.vault_trouble.push_ended(clone)
     return {"shared": 0, "pending": 0, "lock_wait_s": waited}
 
 
 def _pending_share(clone: Any, head: str, total: int, waited: float, fetch_waits: float) -> dict:
-    vault_clone.vault_trouble.passed(clone, "push")
+    left = len(prune(clone))
+    vault_clone.vault_trouble.push_ended(clone, left)
     return {
         "shared": total,
         "head": head,
-        "pending": len(prune(clone)),
+        "pending": left,
         "lock_wait_s": waited,
         "fetch_lock_wait_s": round(fetch_waits, 3),
     }
@@ -416,7 +408,11 @@ def _share(
                 return _pending_share(clone, head, total, waited, fetch_waits)
             try:
                 _push(
-                    clone, commit, runner, (_budget(plan, started, clock), _limit(plan)), plan.wall
+                    clone,
+                    commit,
+                    runner,
+                    (_budget(plan, started, clock), vault_clone.vault_trouble.sent(plan, batch)),
+                    plan.wall,
                 )
             except git_runner.GitRunnerError as exc:
                 if "signature" in str(getattr(exc, "stderr", "")).lower():

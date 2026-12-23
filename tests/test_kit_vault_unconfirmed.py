@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import functools
 import json
+import time
 from collections.abc import Callable
 from datetime import UTC, datetime
 from pathlib import Path
@@ -70,8 +71,13 @@ def _write(
         return run("comment", LEDGER, record, text)
 
 
+def _kept(clone: Any) -> dict[str, Any]:
+    path = clone.folder / f"{trouble.STOPPED}.error"
+    return json.loads(path.read_text(encoding="utf-8"))
+
+
 def _fetch(clone: Any) -> None:
-    stopped = json.loads((clone.folder / "push.error").read_text(encoding="utf-8"))["at"]
+    stopped = _kept(clone)["at"]
     assert vault_clone.fetch(clone, clock=lambda: stopped + 1.0)["fetched"]
 
 
@@ -131,7 +137,7 @@ def test_the_next_share_takes_the_landed_line_out_of_the_queue(
     assert len(held) == 1
     assert held[0] not in _queue(clone)
     assert _ids(bare)[held[0]] == 1
-    assert not (clone.folder / "push.error").exists()
+    assert not list(clone.folder.glob("push*.error"))
 
 
 @pytest.mark.parametrize("command", ["ready", "hook"])
@@ -178,7 +184,7 @@ def test_the_kept_text_names_the_push_its_seconds_and_the_deadline(
 
     assert code == 0
     assert shown["sync"]["note"] == trouble.UNCONFIRMED
-    kept = json.loads((clone.folder / "push.error").read_text(encoding="utf-8"))
+    kept = _kept(clone)
     assert kept["said"] == (
         "git push did not finish within 0.5 s and was stopped; "
         "that limit comes from the 3 s deadline of the share"
@@ -218,9 +224,9 @@ def test_an_entry_of_an_earlier_day_shows_its_date(
     _due(clone)
     _write(monkeypatch, run, record, _is_lost)
     _fetch(clone)
-    line = {"at": 86_400.0}
+    lines = [{"id": name, "at": 86_400.0} for name in _kept(clone)["ids"] * 2]
 
-    block = trouble.trouble(clone, [line, line], lambda: 4 * 86_400.0)
+    block = trouble.trouble(clone, lines, lambda: 4 * 86_400.0)
 
     assert "not shared since 1970-01-02 00:00 UTC: 2 entries, run sync" in block["warning"]
 
@@ -252,7 +258,7 @@ def test_a_fetch_that_began_before_the_push_ended_proves_nothing(
 ) -> None:
     record, clone = ready
     _write(monkeypatch, run, record, _is_lost)
-    at = json.loads((clone.folder / "push.error").read_text(encoding="utf-8"))["at"]
+    at = _kept(clone)["at"]
     now = [at - 1.0]
 
     def slow(args: list[str], cwd: Path, **options: Any) -> str:
@@ -302,8 +308,118 @@ def test_a_clock_that_moved_back_ends_the_quiet_line(
 ) -> None:
     record, clone = ready
     _write(monkeypatch, run, record, _is_lost)
-    at = json.loads((clone.folder / "push.error").read_text(encoding="utf-8"))["at"]
+    at = _kept(clone)["at"]
 
-    block = trouble.trouble(clone, [{"at": at}], lambda: at - 3600.0)
+    [name] = _kept(clone)["ids"]
+
+    block = trouble.trouble(clone, [{"id": name, "at": at}], lambda: at - 3600.0)
 
     assert "writes not confirmed as shared: 1" in block["warning"]
+
+
+def _refused(_args: list[str], _cwd: Path, **_options: Any) -> str:
+    raise git_runner.GitCommandError("push", 128, "fatal: could not resolve host vault")
+
+
+def test_a_claim_that_is_refused_keeps_the_open_entry(
+    bare: Path, tmp_path: Path, run: Run, ready: tuple[str, Any], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    record, clone = ready
+    _write(monkeypatch, run, record, _is_lost)
+    since = _since(clone)
+    _another_writes(bare)
+    pushes: list[str] = []
+
+    def counted(args: list[str], cwd: Path, **options: Any) -> str:
+        pushes.extend(word for word in args if word == "push")
+        return git_runner.run(args, cwd, **options)
+
+    share = vault_hooks.vault_share
+    plan = share.Plan(
+        time.time, urgent=True, deadline_s=20, fresh=True, stop_when=lambda: bool(pushes)
+    )
+    report = share.share(clone, tmp_path / "state", plan=plan, runner=counted)
+    _fetch(clone)
+
+    assert (report["shared"], report["pending"]) == (0, 1)
+    assert f"not shared since {since}: 1 entry" in run("ready", LEDGER)[1]["sync"]["warning"]
+
+
+def test_an_error_of_git_after_a_stopped_push_hides_no_missing_entry(
+    run: Run, ready: tuple[str, Any], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    record, clone = ready
+    _write(monkeypatch, run, record, _is_lost)
+    since = _since(clone)
+    written = _write(monkeypatch, run, record, _refused, "two")[1]["sync"]["warning"]
+    _fetch(clone)
+
+    warning = run("ready", LEDGER)[1]["sync"]["warning"]
+
+    assert "could not resolve host" in written
+    assert f"not shared since {since}: 1 entry, run sync" in warning
+    assert "could not resolve host" in warning
+
+
+def test_an_entry_of_another_session_is_not_counted_as_sent(
+    run: Run, ready: tuple[str, Any], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    record, clone = ready
+    queue = vault_hooks.vault_queue
+
+    def lands_beside(args: list[str], cwd: Path, **options: Any) -> str:
+        origin = queue.Origin("other", False, time.time)
+        state = Path(clone.folder).parents[1]
+        queue.write(clone, [queue.comment(record, "other session")], state=state, origin=origin)
+        return _lands(args, cwd, **options)
+
+    _write(monkeypatch, run, record, lands_beside)
+    _fetch(clone)
+    shown = run("ready", LEDGER)[1]
+
+    assert len(set(_queue(clone)) - vault_clone.valid_ids(clone)) == 1
+    assert "sync" not in shown
+
+
+@pytest.mark.parametrize("ids", [5, "x", {"a": 1}, [], None])
+def test_a_damaged_list_of_entries_counts_by_time(
+    run: Run, ready: tuple[str, Any], monkeypatch: pytest.MonkeyPatch, ids: object
+) -> None:
+    record, clone = ready
+    _write(monkeypatch, run, record, _is_lost)
+    held = {**_kept(clone), "ids": ids}
+    (clone.folder / f"{trouble.STOPPED}.error").write_text(json.dumps(held), encoding="utf-8")
+
+    assert run("ready", LEDGER)[1]["sync"]["note"] == trouble.UNCONFIRMED
+
+
+def test_an_error_whose_entries_were_shared_later_is_not_named_again(
+    run: Run, ready: tuple[str, Any], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    record, clone = ready
+    _write(monkeypatch, run, record, _refused)
+    _write(monkeypatch, run, record, _lands, "two")
+    _fetch(clone)
+    shared = run("ready", LEDGER)[1]
+    _write(monkeypatch, run, record, _is_lost, "three")
+    _fetch(clone)
+
+    warning = run("ready", LEDGER)[1]["sync"]["warning"]
+
+    assert "sync" not in shared
+    assert "1 entry, run sync" in warning
+    assert "could not resolve host" not in warning
+
+
+def test_a_push_that_landed_ends_the_open_entry_before_the_next_fetch(
+    run: Run, ready: tuple[str, Any], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    record, clone = ready
+    _write(monkeypatch, run, record, _is_lost)
+    _fetch(clone)
+    monkeypatch.setattr(vault_clone, "settle", lambda *_args, **_options: {})
+
+    shown = _write(monkeypatch, run, record, _real, "two")[1]
+
+    assert len(_queue(clone)) == 2
+    assert "sync" not in shown
