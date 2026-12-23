@@ -134,7 +134,9 @@ def dg_approval_of(tokens: list[str], now: datetime) -> str | None:
     return None
 
 
-def dg_discarding(command: str, now: datetime | None = None) -> list[tuple[str, str | None]]:
+def dg_discarding(
+    command: str, now: datetime | None = None
+) -> list[tuple[str, str | None, list[str]]]:
     found = []
     moment = now or datetime.now(UTC)
     for segment in split_pipeline_segments(strip_heredocs(command)):
@@ -143,8 +145,9 @@ def dg_discarding(command: str, now: datetime | None = None) -> list[tuple[str, 
         while tokens and DG_ASSIGNMENT.match(tokens[0]):
             assigned.append(tokens[0])
             tokens = tokens[1:]
-        if tokens and Path(tokens[0]).name == "git" and dg_discards(dg_git_words(tokens)):
-            found.append((segment.strip(), dg_approval_of(assigned, moment)))
+        words = dg_git_words(tokens) if tokens and Path(tokens[0]).name == "git" else []
+        if dg_discards(words):
+            found.append((segment.strip(), dg_approval_of(assigned, moment), words))
     return found
 
 
@@ -164,12 +167,9 @@ def dg_log(cwd: str, approval: str, command: str) -> bool:
     return False
 
 
-def dg_advice(segment: str) -> str:
-    tokens = segment_tokens(segment)
-    while DG_ASSIGNMENT.match(tokens[0]):
-        tokens = tokens[1:]
-    words = dg_git_words(tokens)
-    kept = words[0] == "stash" and not DG_STASH_DELETES.intersection(words[1:2])
+def dg_advice(words: list[str]) -> str:
+    named = [word for word in words if word.strip()][:2]
+    kept = named[:1] == ["stash"] and not DG_STASH_DELETES.intersection(named)
     return DG_STASH_ADVICE if kept else DG_ADVICE
 
 
@@ -194,14 +194,14 @@ def discard_guard(payload: dict) -> Outcome | None:
         return nested
     forced = dg_force_pushing(command)
     found = dg_discarding(command)
-    refused = [segment for segment, approval in found if approval is None]
+    refused = [(segment, words) for segment, approval, words in found if approval is None]
     if forced or refused:
         shown, advice = (
-            (forced[0], DG_FORCE_ADVICE) if forced else (refused[0], dg_advice(refused[0]))
+            (forced[0], DG_FORCE_ADVICE) if forced else (refused[0][0], dg_advice(refused[0][1]))
         )
         return refuse(f"discard-guard: refusing {shown!r}: {advice}")
     cwd = str(payload.get("cwd") or ".")
-    for segment, approval in found:
+    for segment, approval, _words in found:
         if approval is not None and not dg_log(cwd, approval, segment):
             return refuse("discard-guard: cannot log the approval; no .basicly folder")
     return None

@@ -35,6 +35,8 @@ def _refusal(command: str) -> str:
         "git -C x stash apply",
         "BASICLY_APPROVAL=basicly-abc@2020-01-01T00:00Z git stash",
         "git -c alias.x=stash x",
+        "git -C my\\ dir stash -m\\ ",
+        "git -C x\\ -C stash -m\\ ",
     ],
 )
 def test_a_stash_is_refused_with_its_true_reason(command: str) -> None:
@@ -44,7 +46,16 @@ def test_a_stash_is_refused_with_its_true_reason(command: str) -> None:
     assert DISCARDS not in refusal
 
 
-@pytest.mark.parametrize("command", ["git stash drop", "git stash clear", "git reset --hard"])
+@pytest.mark.parametrize(
+    "command",
+    [
+        "git stash drop",
+        "git stash \\\n drop",
+        "git stash clear",
+        "git reset --hard",
+        "git -C x\\ -C clean -fd -e\\ ",
+    ],
+)
 def test_a_command_that_deletes_work_says_so(command: str) -> None:
     refusal = _refusal(command)
 
