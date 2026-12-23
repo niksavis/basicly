@@ -21,7 +21,8 @@ from guard_shell import (
 DG_GIT_VALUE_FLAGS = frozenset({"-C", "-c", "--git-dir", "--work-tree", "--namespace"})
 DG_ALIAS_PREFIX = "alias."
 DG_STASH_READS = frozenset({"list", "show"})
-DG_STASH_DELETES = frozenset({"drop", "clear"})
+DG_REDIRECT = re.compile(r"(?<!\d)(?:\d*|&)[<>]+&?\s*[^\s<>&()]*")
+DG_STASH_DELETES = re.compile(r"stash\s+(?:drop|clear)\b")
 DG_CLEAN_DRY = re.compile(r"^-[A-Za-z]*n[A-Za-z]*$")
 DG_APPROVAL = re.compile(
     r"^BASICLY_APPROVAL=([a-z][a-z0-9]*-[a-z0-9.]+)@(\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(?::\d{2})?Z)$"
@@ -168,8 +169,8 @@ def dg_log(cwd: str, approval: str, command: str) -> bool:
 
 
 def dg_advice(words: list[str]) -> str:
-    named = [word for word in words if word.strip()][:2]
-    kept = named[:1] == ["stash"] and not DG_STASH_DELETES.intersection(named)
+    named = DG_REDIRECT.sub(" ", " ".join(words))
+    kept = words[0] == "stash" and not DG_STASH_DELETES.match(named)
     return DG_STASH_ADVICE if kept else DG_ADVICE
 
 
