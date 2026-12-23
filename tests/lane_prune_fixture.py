@@ -56,15 +56,16 @@ class Repo:
 def make_repo(tmp_path: Path) -> Repo:
     origin = tmp_path / "origin.git"
     git(tmp_path, "init", "-q", "--bare", "-b", "main", str(origin))
+    git(origin, "config", "maintenance.auto", "false")
     main = tmp_path / "proj"
-    git(tmp_path, "clone", "-q", str(origin), str(main))
+    git(tmp_path, "clone", "-q", "-c", "maintenance.auto=false", str(origin), str(main))
     (main / "README.md").write_text("x\n", encoding="utf-8")
     git(main, "add", ".")
     git(main, "commit", "-q", "-m", "start")
     git(main, "push", "-q", "-u", "origin", "main")
     git(main, "remote", "set-head", "origin", "main")
     other = tmp_path / "other"
-    git(tmp_path, "clone", "-q", str(origin), str(other))
+    git(tmp_path, "clone", "-q", "-c", "maintenance.auto=false", str(origin), str(other))
     return Repo(tmp_path, origin, main, other)
 
 
