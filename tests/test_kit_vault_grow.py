@@ -142,7 +142,7 @@ def test_a_damaged_state_file_or_view_leads_to_a_whole_build(tmp_path: Path, bar
 
     def without_a_field() -> None:
         held = json.loads(note.read_text(encoding="utf-8"))
-        del held["lines"]
+        del held["known"]
         note.write_text(json.dumps(held), encoding="utf-8")
 
     damages = [
@@ -157,9 +157,9 @@ def test_a_damaged_state_file_or_view_leads_to_a_whole_build(tmp_path: Path, bar
             for name, value in (
                 ("key", "another kit"),
                 ("shape", "another view"),
-                ("lines", "3"),
-                ("lines", None),
-                ("lines", -1),
+                ("known", "3"),
+                ("known", None),
+                ("known", -1),
                 ("pending", None),
                 ("pending", [["acme-a1"]]),
                 ("real_end", "x"),
@@ -240,24 +240,41 @@ def test_a_line_id_that_another_record_already_used_is_shown_as_a_whole_build_sh
     assert _read_whole(clone) == shown
 
 
-def test_a_line_that_holds_lost_lines_of_others_does_not_lead_to_a_whole_build(
-    tmp_path: Path, bare: Path, monkeypatch: pytest.MonkeyPatch
+def test_a_second_line_with_a_known_line_id_does_not_hide_its_event_later(
+    tmp_path: Path, bare: Path
 ) -> None:
     _push(tmp_path, bare, "m1", _carry([*_record("acme-a1"), *_record("acme-b2")]))
-    clone, state = _machine(tmp_path, bare, "writer")
-    _read(clone)
+    clone, _state = _machine(tmp_path, bare, "writer")
     log = clone.folder / vault_view.vault_clone.EVENTS_NAME
-    lost = [json.loads(line) for line in log.read_text(encoding="utf-8").splitlines()]
-    _write(clone, state, [{"kind": "requeue", "payload": {"events": lost}}])
-    _share(clone, state)
     _read(clone)
-    seen = _numbered(monkeypatch)
+    line = {"id": "l1", "writer": "w1", "session": "s1", "at": 1.5}
+    late = _status("acme-a1", "blocked", 4)[0]
+    for known in ({**_status("acme-a1", "closed", 3)[0], **line}, {**late, **line}):
+        with log.open("a", encoding="utf-8") as lines:
+            lines.write(json.dumps(known, sort_keys=True) + "\n")
+    assert b'"blocked"' not in _read(clone)[0]
 
-    _write(clone, state, _status("acme-a1", "closed", 3))
+    with log.open("a", encoding="utf-8") as lines:
+        lines.write(json.dumps({**late, **line, "id": "l2"}, sort_keys=True) + "\n")
     shown = _read(clone)
 
-    assert seen == [{"acme-a1"}]
+    assert b'"blocked"' in shown[0]
     assert _read_whole(clone) == shown
+
+
+def test_the_first_read_after_an_unfinished_fetch_shows_the_repaired_lines(
+    tmp_path: Path, bare: Path
+) -> None:
+    _push(tmp_path, bare, "m1", _carry([*_record("acme-a1"), *_record("acme-b2")]))
+    clone, _state = _machine(tmp_path, bare, "writer")
+    full = _read(clone)
+    log = clone.folder / vault_view.vault_clone.EVENTS_NAME
+    log.write_bytes(b"".join(log.read_bytes().splitlines(keepends=True)[:-1]))
+    assert _read(clone) != full
+
+    (clone.folder / vault_view.vault_clone.COVERS_NAME).unlink()
+
+    assert _read(clone) == full
 
 
 def test_a_known_vault_line_that_changed_leads_to_a_whole_build(tmp_path: Path, bare: Path) -> None:

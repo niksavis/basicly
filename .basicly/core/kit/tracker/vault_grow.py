@@ -3,7 +3,6 @@ from __future__ import annotations
 import hashlib
 import importlib.util
 import json
-import re
 import sys
 from collections.abc import Callable, Iterable, Mapping, Sequence
 from dataclasses import dataclass
@@ -30,10 +29,19 @@ vault_view = _load("vault_view")
 events = vault_view.events
 STATE_NAME = "pending-state.json"
 TEXTS = ("key", "shape", "digest")
-NUMBERS = ("lines", "published_end", "real_end", "size")
-RECORD = re.compile(rb'"record"\s*:\s*("(?:[^"\\]|\\.)*")')
-IDENTIFIER = re.compile(rb'"id"\s*:\s*("(?:[^"\\]|\\.)*")')
-COMMENT_LINE = b'"kind": "comment"'
+NUMBERS = ("known", "published_end", "real_end", "size")
+FIELDS = frozenset({"at", "id", "kind", "record", "session", "writer"})
+PLAIN_KINDS: Mapping[object, frozenset[str]] = {
+    vault_view.LEDGER_KIND: frozenset({
+        vault_view.LEDGER_FIELD,
+        "migration-template",
+        "migration-template-id",
+    }),
+    "claim": frozenset({"payload"}),
+    "take": frozenset({"payload"}),
+    "unassign": frozenset({"payload"}),
+    "miss": frozenset({"payload"}),
+}
 
 Projection = Callable[[Any, Any, Any], tuple]
 
@@ -42,7 +50,7 @@ Projection = Callable[[Any, Any, Any], tuple]
 class Source:
     want: Any
     shape: str
-    lines: Sequence[bytes]
+    raw: bytes
     pending: Sequence[Mapping[str, object]]
     projection: Projection
 
@@ -53,22 +61,52 @@ class Built:
     published_end: int
     real_end: int
     unshared: set[str]
+    plain: bool
 
 
-def scoped(raw: bytes, want: Any) -> list[bytes]:
-    lines = [line for line in raw.split(b"\n") if line.strip()]
-    if want.all_projects:
-        return lines
-    mark = f'"{want.prefix}{vault_view.ids.PREFIX_SEP}'.encode()
-    return [line for line in lines if mark in line or COMMENT_LINE in line]
+def _lines(raw: bytes) -> list[bytes]:
+    return [line for line in raw.split(b"\n") if line.strip()]
 
 
-def _names(line: Mapping[str, object]) -> set[str]:
+def _id_in(line: bytes) -> bytes:
+    return line.partition(b'"id": "')[2].partition(b'"')[0]
+
+
+def _record_in(line: bytes) -> bytes:
+    return line.rpartition(b'"record": "')[2].partition(b'"')[0]
+
+
+def is_plain(line: Mapping[str, object]) -> bool:
+    kind, name, record = line.get("kind"), line.get("id"), line.get("record")
+    if not (isinstance(kind, str) and isinstance(name, str) and isinstance(record, str)):
+        return False
+    if kind not in PLAIN_KINDS or not FIELDS <= line.keys() <= FIELDS | PLAIN_KINDS[kind]:
+        return False
+    if not name or not name.isascii() or not vault_view.ids.is_record_id(record):
+        return False
+    if kind != vault_view.LEDGER_KIND:
+        return True
     body = line.get(vault_view.LEDGER_FIELD)
-    names = {str(line.get("record"))}
-    if line.get("kind") == vault_view.LEDGER_KIND and isinstance(body, dict):
-        names.add(str(body.get("record")))
-    return names
+    return (
+        isinstance(body, dict)
+        and body.get("record") == record
+        and str(body.get("id")).startswith(f"{record}#{events.EVENT_FAMILY}-")
+    )
+
+
+def _all_plain(raws: Sequence[bytes], lines: Sequence[Mapping[str, object]]) -> bool:
+    return all(
+        isinstance(line, dict)
+        and is_plain(line)
+        and _id_in(raw) == str(line["id"]).encode()
+        and _record_in(raw) == str(line["record"]).encode()
+        for raw, line in zip(raws, lines, strict=True)
+    )
+
+
+def _all_apart(raws: Iterable[bytes], pending: Iterable[Mapping[str, object]]) -> bool:
+    found = [*map(_id_in, raws), *(str(line["id"]).encode() for line in pending)]
+    return len(found) == len(set(found))
 
 
 def _encoded(shown: Iterable[Any]) -> bytes:
@@ -82,8 +120,8 @@ def _distinct(lines: Iterable[dict]) -> list[dict]:
     return list(found.values())
 
 
-def _parts(lines: Iterable[dict], source: Source) -> tuple[list, list, list, set[str]]:
-    want, published = source.want, _distinct(lines)
+def _parts(published: Sequence[dict], source: Source) -> tuple[list, list, list, set[str]]:
+    want = source.want
     combined, held, unshared = source.projection(published, source.pending, want)
     found = vault_view.carried(combined, want)
     shared = {event.id for event in vault_view.carried(published, want)}
@@ -95,37 +133,39 @@ def _parts(lines: Iterable[dict], source: Source) -> tuple[list, list, list, set
 
 
 def _joined(
-    first: bytes, waiting: Sequence[Any], holders: dict[str, bytes], unshared: Any
+    first: bytes, waiting: Sequence[Any], holders: dict[str, bytes], unshared: Any, plain: bool
 ) -> Built:
     real = first + _encoded(waiting)
     ends = b"".join(holders[record] for record in sorted(holders))
-    return Built(real + ends, len(first), len(real), unshared)
+    return Built(real + ends, len(first), len(real), unshared, plain)
 
 
 def whole(source: Source) -> Built:
-    first, waiting, holders, unshared = _parts(map(json.loads, source.lines), source)
-    return _joined(
-        _encoded(first), waiting, {event.record: _encoded([event]) for event in holders}, unshared
+    raws = _lines(source.raw)
+    lines = [json.loads(raw) for raw in raws]
+    plain = (
+        _all_plain(raws, lines)
+        and all(map(is_plain, source.pending))
+        and _all_apart(raws, source.pending)
     )
-
-
-def _digest(lines: Iterable[bytes]) -> str:
-    digest = hashlib.sha256()
-    for line in lines:
-        digest.update(line + b"\n")
-    return digest.hexdigest()
+    if plain and not source.want.all_projects:
+        mine = source.want.prefix + vault_view.ids.PREFIX_SEP
+        lines = [line for line in lines if line["record"].startswith(mine)]
+    first, waiting, holders, unshared = _parts(_distinct(lines), source)
+    ends = {event.record: _encoded([event]) for event in holders}
+    return _joined(_encoded(first), waiting, ends, unshared, plain)
 
 
 def state_of(source: Source, built: Built, key: str) -> str:
     held = {
         "key": key,
         "shape": source.shape,
-        "lines": len(source.lines),
-        "digest": _digest(source.lines),
+        "known": len(source.raw),
+        "digest": hashlib.sha256(source.raw).hexdigest(),
         "published_end": built.published_end,
         "real_end": built.real_end,
         "size": len(built.data),
-        "pending": sorted(set().union(*map(_names, source.pending))),
+        "pending": sorted({str(line["record"]) for line in source.pending}),
     }
     return json.dumps(held, sort_keys=True) + "\n"
 
@@ -139,7 +179,7 @@ def _is_state(held: object) -> bool:
         and all(type(held.get(name)) is int for name in NUMBERS)
         and isinstance(pending, list)
         and all(type(name) is str for name in pending)
-        and held["lines"] >= 0
+        and held["known"] >= 0
         and 0 <= held["published_end"] <= held["real_end"] <= held["size"]
     )
 
@@ -151,41 +191,10 @@ def _state(folder: Path, key: str, source: Source) -> dict[str, Any] | None:
         return None
     if not _is_state(held) or (held["key"], held["shape"]) != (key, source.shape):
         return None
-    count = held["lines"]
-    if count > len(source.lines) or _digest(source.lines[:count]) != held["digest"]:
+    known = source.raw[: held["known"]]
+    if len(known) != held["known"] or (known and not known.endswith(b"\n")):
         return None
-    return held
-
-
-def _marks(names: Iterable[object]) -> set[bytes]:
-    return {json.dumps(name).encode("ascii") for name in names}
-
-
-def _ids(line: Mapping[str, object]) -> set[object]:
-    body = line.get(vault_view.LEDGER_FIELD)
-    return {line.get("id"), body.get("id") if isinstance(body, dict) else None}
-
-
-def _repeats_an_id(lines: Iterable[bytes], wanted: set[object]) -> bool:
-    marks = _marks(wanted)
-    return any(
-        not marks.isdisjoint(IDENTIFIER.findall(line)) and _ids(json.loads(line)) & wanted
-        for line in lines
-    )
-
-
-def _split(lines: Iterable[bytes], touched: set[str]) -> tuple[list[dict], list[bytes]]:
-    marks = _marks(touched)
-    mine: list[dict] = []
-    others: list[bytes] = []
-    for line in lines:
-        if not marks.isdisjoint(RECORD.findall(line)):
-            parsed = json.loads(line)
-            if _names(parsed) & touched:
-                mine.append(parsed)
-                continue
-        others.append(line)
-    return mine, others
+    return held if hashlib.sha256(known).hexdigest() == held["digest"] else None
 
 
 def _stored(folder: Path, size: int) -> bytes | None:
@@ -201,26 +210,22 @@ def grown(folder: Path, key: str, source: Source) -> Built | None:
     data = None if held is None else _stored(folder, held["size"])
     if held is None or data is None:
         return None
-    tail = [json.loads(line) for line in source.lines[held["lines"] :]]
-    touched = {*held["pending"]}.union(*map(_names, tail), *map(_names, source.pending))
-    before, others = _split(source.lines[: held["lines"]], touched)
-    mine = [*before, *tail, *source.pending]
-    if any(len(_names(line)) > 1 for line in mine):
+    known, new = _lines(source.raw[: held["known"]]), _lines(source.raw[held["known"] :])
+    tail = [json.loads(raw) for raw in new]
+    if not _all_plain(new, tail) or not all(map(is_plain, source.pending)):
         return None
+    if not _all_apart([*known, *new], source.pending):
+        return None
+    touched = {*held["pending"], *(str(line["record"]) for line in (*tail, *source.pending))}
+    marks = {record.encode() for record in touched}
+    before = [json.loads(raw) for raw in known if _record_in(raw) in marks]
     first, waiting, holders, unshared = _parts([*before, *tail], source)
-    used = set().union(*map(_ids, mine), (event.id for event in holders)) - {None}
-    if _repeats_an_id(others, used):
-        return None
     old = {event.id for event in vault_view.carried(before, source.want)}
-    published = data[: held["published_end"]]
-    fresh = [event for event in first if event.id not in old]
+    fresh = _encoded(event for event in first if event.id not in old)
     ends = {}
-    for line in data[held["real_end"] :].splitlines(keepends=True):
-        end = json.loads(line)
-        if end["record"] in touched:
-            continue
-        if end["id"] in used:
-            return None
-        ends[str(end["record"])] = line
+    for raw in data[held["real_end"] :].splitlines(keepends=True):
+        record = json.loads(raw)["record"]
+        if record not in touched:
+            ends[record] = raw
     ends.update({event.record: _encoded([event]) for event in holders})
-    return _joined(published + _encoded(fresh), waiting, ends, unshared)
+    return _joined(data[: held["published_end"]] + fresh, waiting, ends, unshared, True)

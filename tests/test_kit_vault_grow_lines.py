@@ -7,12 +7,14 @@ from typing import Any
 import pytest
 
 from tests.test_kit_vault_grow import (
+    WANT,
     _read,
     _read_whole,
     _status,
     _write,
     bare,
     vault_grow,
+    vault_pending,
     vault_queue,
     vault_view,
 )
@@ -74,12 +76,19 @@ FORMS: dict[str, dict[str, Any]] = {
     "line id of another line": _ledger(_event(A), id="held-b2"),
 }
 
-WHOLE = {
-    "ledger that names two records",
-    "ledger with no record on the line",
-    "ledger id of another record",
-    "ledger id of another holder line",
-    "line id of another line",
+SHORT = {
+    "claim",
+    "claim of a held record",
+    "take",
+    "unassign",
+    "unassign to a person",
+    "miss",
+    "ledger",
+    "ledger with other letters",
+    "ledger of a new record",
+    "ledger of another project",
+    "ledger id used twice",
+    "ledger id of the holder line",
 }
 
 
@@ -110,9 +119,88 @@ def test_each_form_of_a_line_in_each_place_is_shown_as_a_whole_build_shows_it(
     _place(clone, CLAIMED, KNOWN)
     if where != KNOWN:
         _read(clone)
+    short.clear()
     _place(clone, FORMS[form], where)
     assert _read(clone) == _read_whole(clone)
     for record in (A, B):
         _write(clone, state, _status(record, "closed", 5))
         assert _read(clone) == _read_whole(clone)
-    assert all(short) or form in WHOLE
+    assert {*short} == {form in SHORT}
+
+
+PLAIN = {"id": "l9", "writer": "w1", "session": "s1", "at": 9.5, **_ledger(_event(A))}
+LATE_CLAIM = {**PLAIN, "kind": "claim", "payload": {"name": "ann"}}
+del LATE_CLAIM["ledger"]
+ESCAPE = bytes([92]) + b"u00"
+
+
+def _text(line: dict[str, object]) -> bytes:
+    return json.dumps(line, sort_keys=True).encode()
+
+
+def _without(name: str) -> dict[str, object]:
+    return {key: value for key, value in PLAIN.items() if key != name}
+
+
+ONE_POINT: dict[str, bytes] = {
+    "a field more": _text({**PLAIN, "fold": True}),
+    "a payload on a ledger line": _text({**PLAIN, "payload": {}}),
+    "a ledger body on a claim": _text({**LATE_CLAIM, "ledger": _event(A)}),
+    "another kind": _text({**LATE_CLAIM, "kind": "status"}),
+    "a kind that is no text": _text({**PLAIN, "kind": ["ledger"]}),
+    **{f"no {name}": _text(_without(name)) for name in sorted(PLAIN)},
+    "an id that is no text": _text({**PLAIN, "id": ["l9"]}),
+    "an empty id": _text({**PLAIN, "id": ""}),
+    "an id with other letters": json.dumps(
+        {**PLAIN, "id": chr(0xE4)}, sort_keys=True, ensure_ascii=False
+    ).encode(),
+    "a record that is no text": _text({**LATE_CLAIM, "record": 5}),
+    "a record that is no record id": _text({**LATE_CLAIM, "record": "acme a1"}),
+    "a body that is no object": _text({**PLAIN, "ledger": [A]}),
+    "a body of another record": _text({**PLAIN, "ledger": {**_event(A), "record": B}}),
+    "an event id of another record": _text({**PLAIN, "ledger": _event(A, id=f"{B}#ev-0123456789")}),
+    "an event id without its record": _text({**PLAIN, "ledger": _event(A, id="ev-0123456789")}),
+    "a known line id": _text({**PLAIN, "id": "l1"}),
+}
+ONE_TEXT = {
+    "an escaped letter in the id": _text(PLAIN).replace(b'"l9"', b'"' + ESCAPE + b'6c9"'),
+    "an escaped letter in the record": ESCAPE.join([b"", b"61cme"]).join(
+        _text(PLAIN).rsplit(b"acme", 1)
+    ),
+    "no spaces": json.dumps(PLAIN, sort_keys=True, separators=(",", ":")).encode(),
+    "another order": json.dumps({"ledger": PLAIN["ledger"], **PLAIN}).encode(),
+}
+
+
+def _source(known: list[bytes], waiting: list[bytes]) -> Any:
+    raw = b"".join(line + b"\n" for line in known)
+    pending = [json.loads(line) for line in waiting]
+    return vault_grow.Source(WANT, "shape", raw, pending, vault_pending.projection)
+
+
+def _short_way(folder: Path, before: Any, after: Any) -> bool:
+    built = vault_grow.whole(before)
+    assert built.plain
+    (folder / vault_view.events.INITIAL_LOG_NAME).write_bytes(built.data)
+    (folder / vault_grow.STATE_NAME).write_text(vault_grow.state_of(before, built, "k"), "utf-8")
+    return vault_grow.grown(folder, "k", after) is not None
+
+
+@pytest.mark.parametrize("form", [*ONE_POINT, *ONE_TEXT])
+def test_a_line_that_leaves_the_closed_list_in_one_point_takes_the_long_way(
+    tmp_path: Path, form: str
+) -> None:
+    drafts = _carry([*_record(A), *_record(B)])
+    line = {"writer": "w1", "session": "s1", "at": 1.5}
+    known = [_text({**line, "id": f"l{at}", **draft}) for at, draft in enumerate(drafts)]
+    odd = {**ONE_POINT, **ONE_TEXT}[form]
+    before = _source(known, [])
+    assert _short_way(
+        tmp_path, before, _source([*known, _text(PLAIN)], [_text({**LATE_CLAIM, "id": "l10"})])
+    )
+
+    assert not _short_way(tmp_path, before, _source([*known, odd], []))
+    assert not vault_grow.whole(_source([*known, odd], [])).plain
+    if form in ONE_POINT:
+        assert not _short_way(tmp_path, before, _source(known, [odd]))
+        assert not vault_grow.whole(_source(known, [odd])).plain

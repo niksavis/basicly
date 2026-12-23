@@ -113,21 +113,23 @@ def present(clone: Any, want: Any, *, clock: Callable[[], float], wait: bool = T
     marker = folder / KEY_NAME
 
     key, raw, pending = _current(clone, shape)
-    if not vault_view.settled_head(clone) or _bytes(marker) != key.encode():
+    ready = bool(vault_view.settled_head(clone)) and _bytes(marker) == key.encode()
+    if not ready:
         vault_view.ready_clone(clone)
     with events.LedgerLock(folder, timeout_s=vault_view.VIEW_LOCK_WAIT_S):
-        if _bytes(marker) != key.encode():
+        if not ready or _bytes(marker) != key.encode():
             key, raw, pending = _current(clone, shape)
         before = _bytes(marker).decode("utf-8")
         if before == key:
             return folder
-        source = vault_grow.Source(want, shape, vault_grow.scoped(raw, want), pending, projection)
+        source = vault_grow.Source(want, shape, raw, pending, projection)
         built = vault_grow.grown(folder, before, source) or vault_grow.whole(source)
         state = folder / vault_grow.STATE_NAME
         state.unlink(missing_ok=True)
         _write(folder, built, template)
         vault_view.vault_clone.durable(marker, key)
-        vault_view.vault_clone.durable(state, vault_grow.state_of(source, built, key))
+        if built.plain:
+            vault_view.vault_clone.durable(state, vault_grow.state_of(source, built, key))
     return folder
 
 
