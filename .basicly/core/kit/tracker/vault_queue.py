@@ -111,7 +111,8 @@ def _cut_torn(queue: Path) -> dict[str, object] | None:
 
 
 def _append(queue: Path, lines: Sequence[Mapping[str, object]]) -> None:
-    text = "".join(json.dumps(line, sort_keys=True, ensure_ascii=False) + "\n" for line in lines)
+    encoded = (json.dumps(line, sort_keys=True, ensure_ascii=False) for line in lines)
+    text = "".join(events.ledger_files.one_line(line) + "\n" for line in encoded)
     with queue.open("ab") as stream:
         stream.write(text.encode("utf-8"))
         stream.flush()
@@ -123,7 +124,7 @@ def pending(queue: Path) -> list[dict[str, object]]:
     if not queue.exists():
         return []
     found = []
-    for line in queue.read_text(encoding="utf-8").splitlines():
+    for line in events.ledger_files.lines(queue.read_text(encoding="utf-8")):
         try:
             value = json.loads(line)
         except ValueError:

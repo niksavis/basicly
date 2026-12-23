@@ -366,7 +366,9 @@ kit's command line sets it from the environment: `agent:<name>` from `BR_AGENT_N
 
 ### 4.4 Concurrency and resilience
 
-One lock serializes the writers of a ledger. Events are appended as plain lines. A snapshot
+One lock serializes the writers of a ledger. Events are appended as plain lines. Only the line
+feed ends a line. The writer escapes the characters 0085, 2028 and 2029 hex, because an older
+reader ends a line there too. A snapshot
 is published by a write to a temporary file and an atomic rename. Contention is reported as
 **retryable**, so a caller waits and tries again instead of failing a gate.
 

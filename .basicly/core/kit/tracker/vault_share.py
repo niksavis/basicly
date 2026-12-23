@@ -76,7 +76,8 @@ class Plan:
 
 
 def _text(lines: Sequence[Mapping[str, object]]) -> str:
-    return "".join(json.dumps(line, sort_keys=True, ensure_ascii=False) + "\n" for line in lines)
+    encoded = (json.dumps(line, sort_keys=True, ensure_ascii=False) for line in lines)
+    return "".join(events.ledger_files.one_line(line) + "\n" for line in encoded)
 
 
 def prune(clone: Any) -> list[dict[str, object]]:

@@ -1,0 +1,1 @@
+- A comment, title or description with a line separator or a paragraph separator, as some pasted text holds, is now stored and read as one event. Before, the comment was lost without an error in vault mode, and it made a ledger unreadable in ledger mode. A ledger that already holds such a line is readable again. (basicly-i1scsvf)

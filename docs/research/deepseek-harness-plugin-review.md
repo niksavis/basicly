@@ -48,7 +48,7 @@ The deepseek-harness citations below are relative to the base URL. "Old" means a
 | A11 | Turn, step and round loop | architecture.md:83-114 | refuse | basicly is not a session runtime, and the headless loop is being removed | basicly-gtb19bg.30.2 |
 | A12 | What the model sees is logged | architecture.md:130 | refuse | Already disposed: a fact that is not written down does not survive the session | basicly-gtb19bg.28 |
 | A13 | An event is required on read unless marked ignorable | architecture.md:128; session-format-status.md:20-24 | adapt | Tracker design v8 proposes a fold flag on holder and status kinds, so an old tool refuses them | basicly-3ghjmmg |
-| A14 | Projection as registered folds over events | architecture.md:132 | adopt | Already built: the tracker state is a fold over the event log (`fold`, `.basicly/core/kit/tracker/events.py:700`) | basicly-gtb19bg.28 |
+| A14 | Projection as registered folds over events | architecture.md:132 | adopt | Already built: the tracker state is a fold over the event log (`fold`, `.basicly/core/kit/tracker/events.py:699`) | basicly-gtb19bg.28 |
 | A15 | A seam is a definition, a provider and a consumer | architecture.md:138 | adapt | A completeness check on the plugin map | basicly-gtb19bg.29.5 |
 | A16 | Agent scope with shadowing and restriction | glossary.md:13-21 | refuse | basicly filters per target instead, through `applies_to` | basicly-gtb19bg.28 |
 | A17 | A table of where new behaviour goes | architecture.md:144-169 | adapt | A map of where a new plugin capability goes | basicly-gtb19bg.29 |

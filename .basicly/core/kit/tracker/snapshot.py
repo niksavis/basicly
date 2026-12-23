@@ -217,7 +217,7 @@ def read_snapshot(path: Path | str) -> Snapshot | None:
 
 
 def _parse_snapshot(file_path: Path, text: str) -> Snapshot:
-    lines = [line for line in text.splitlines() if line.strip()]
+    lines = [line for line in events.ledger_files.lines(text) if line.strip()]
     if not lines:
         raise SnapshotError(f"{file_path.name} has no header line")
     header = Header.from_dict(_object_from_line(lines[0], file_path, 1))
