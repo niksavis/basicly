@@ -53,7 +53,7 @@ print(json.dumps(sorted({Path(f).name for f in files if f and Path(f).parent == 
 
 
 def _line(record: str, name: str, **extra: object) -> dict[str, object]:
-    return {"id": name, "record": record, "kind": "ledger", **extra}
+    return {"id": f"{name:0>32}", "record": record, "kind": "ledger", **extra}
 
 
 def _raw(lines: list[dict[str, object]]) -> bytes:
@@ -231,6 +231,28 @@ ODD: dict[str, bytes] = {
         {"a": {"id": "y"}, **_line("acme-a1", "1", **OTHER)},
     ]),
     "no id": _raw([{"record": "acme-a1", **NAMED}]),
+    "the number of a line without an id": _raw([
+        {"record": "acme-b1"},
+        {**_line("acme-a1", "", **HELD), "id": "0"},
+    ]),
+    "an empty id behind the number of its line": _raw([
+        {**_line("acme-b1", ""), "id": "1"},
+        {**_line("acme-a1", "", **HELD), "id": ""},
+    ]),
+    "a number as the id before": _raw([
+        {**_line("acme-b1", ""), "id": int("1" * 32)},
+        {**_line("acme-a1", "", **HELD), "id": "1" * 32},
+    ]),
+    "a truth value as the id before": _raw([
+        {**_line("acme-b1", ""), "id": True},
+        {**_line("acme-a1", "", **HELD), "id": "True"},
+    ]),
+    "two spaces before the record": _raw([_line("acme-a1", "1", **HELD)]).replace(
+        b'"record": ', b'"record":  '
+    ),
+    "a tab before the record": _raw([_line("acme-a1", "1", **HELD)]).replace(
+        b'"record": ', b'"record":\t'
+    ),
     "no id but one inside": _raw([{"a": {"id": "x"}, "record": "acme-a1", **NAMED}]),
     "escaped letter": _raw([_line("acme-a1", "1", **NAMED)]).replace(
         b"migration", bytes([92]) + b"u006digration"

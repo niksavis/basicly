@@ -30,7 +30,8 @@ redact = _load("redact")
 FIELD = "migration-template"
 IDENTITY = "migration-template-id"
 _WORD = FIELD.encode()
-_RECORD = b'"record": '
+_RECORD = b'"record": "'
+_ID = re.compile("[0-9a-f]{32}")
 _NAMED = re.compile(rb'"migration-template-id": ("[0-9a-f]{64}")')
 _ESCAPED = re.compile(rb"\\u00[2-7]")
 
@@ -41,16 +42,16 @@ class VaultTemplateError(ValueError):
 
 def _once(raw: bytes, event: object) -> bool:
     held = event.get("id") if isinstance(event, dict) else None
-    if not isinstance(held, str) or not held.isascii():
+    if not isinstance(held, str) or not _ID.fullmatch(held):
         return False
-    return raw.count(json.dumps(held).encode()) == 1
+    return raw.count(held.encode()) == 1
 
 
 def lines_of(raw: bytes, prefix: str) -> list[dict[str, object]] | None:
     lines = [line for line in raw.split(b"\n") if line.strip()]
     if _ESCAPED.search(raw):
         return None
-    mark, bare = (_RECORD + f'"{prefix}{end}'.encode() for end in ("-", '"'))
+    mark, bare = (_RECORD + f"{prefix}{end}".encode() for end in ("-", '"'))
     found: list[dict[str, object]] = []
     seen: set[bytes] = set()
     for line in lines:
