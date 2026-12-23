@@ -545,6 +545,35 @@ are included with `sharing: pending`; `vault_head` still names the published bas
 The existing `--status`, `--query` and `--limit` filters also apply. A repository without
 vault configuration refuses `--all-projects` and names `.basicly-tracker.toml`.
 
+### search
+
+Find records by their words. It reads titles, fields, comments and artifacts of open and
+closed records, in every project of the vault unless you name one.
+
+```sh
+python3 .basicly/kit/tracker/cli.py search .basicly/ledger launcher replaced
+python3 .basicly/kit/tracker/cli.py search .basicly/ledger '"the launcher was replaced"'
+python3 .basicly/kit/tracker/cli.py search .basicly/ledger launcher --project acme
+```
+
+- A record matches when it holds every word, in any order. A phrase in double quotes stays whole.
+- Capitals, line breaks and extra spaces do not matter. A word also matches inside a longer word.
+- When no record matches, the search drops plural endings and punctuation and tries once more.
+  `instead` then names the words that it used. `try` names a shorter form when hits are few.
+- The answer has at most ten `hits`, the best first. Each hit has `id`, `title`, `state`,
+  `date`, the `line` with the words, its `time`, and `in`, the field or comment that holds it.
+  `more` counts the rest. A match in a current title or field stands before one in a comment.
+- `searched` names the projects and the number of records that were read. `nothing` says that
+  no record matched, with exit 0. A log that cannot be read is an error with exit 1.
+- Changes of this machine that are not shared yet are found and carry `sharing: pending`.
+- The search does not fetch. `age` says when the view is old; `sync` refreshes it.
+- Long encoded data in an artifact is not searched.
+- A Codex or Copilot session searches its own project only. This keeps projects apart by
+  habit. It is not access control, because the session can read the same files.
+
+The time grows with the log of the vault. A log of 58 MB took 0.2 s for two ordinary words and
+0.4 s for a very common word. A log of 580 MB took 1.5 s and 3.9 s.
+
 ## Shape
 
 ### dor

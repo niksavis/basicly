@@ -65,6 +65,7 @@ python3 .basicly/core/kit/tracker/cli.py ready .basicly/ledger
 python3 .basicly/core/kit/tracker/cli.py show .basicly/ledger <id>
 python3 .basicly/core/kit/tracker/cli.py list .basicly/ledger --status open --summary --limit 20
 python3 .basicly/core/kit/tracker/cli.py list .basicly/ledger --summary --query "<words>"
+python3 .basicly/core/kit/tracker/cli.py search .basicly/ledger <words>   # all projects, with the line that matched
 python3 .basicly/core/kit/tracker/cli.py fields .basicly/ledger      # each field, its role and its reader
 ```
 
