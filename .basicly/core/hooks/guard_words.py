@@ -5,7 +5,6 @@ from collections.abc import Sequence
 from functools import lru_cache
 
 from guard_cursor import (
-    ARITHMETIC,
     ARRAY,
     BLOCK_COMMENT,
     DEFAULT,
@@ -231,8 +230,8 @@ class Reader(Cursor):
     def expands(self, quoted: bool) -> bool:
         letter = self.text[self.at]
         opens = self.text.startswith(("$((",) if quoted else ("$((", "(("), self.at)
-        if arithmetic := self.near(ARITHMETIC) if opens else None:
-            self.at = arithmetic.end()
+        if end := self.arithmetic() if opens else 0:
+            self.at = end
             self.add(UNKNOWN)
         elif self.text.startswith("$(", self.at):
             self.at += 2

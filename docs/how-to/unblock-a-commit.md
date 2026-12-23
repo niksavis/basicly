@@ -111,6 +111,40 @@ Add `--fix` to apply each check's declared `fix_command` (formatters and other
 lossless mechanical repairs) before the checks run. See
 [wire up the verify gate](wire-up-the-verify-gate.md).
 
+## `discard-guard: refusing`
+
+The hook of the agent refuses a git command that discards work and a force push. The message
+names the command and what to run in its place. When the person approved the command, the message
+shows how to write the approval.
+
+The guard reads each place where the shell runs a command: loops, conditions, functions,
+substitutions, and what stands behind `sudo`, `env`, `timeout`, `xargs` or `find -exec`. It reads
+a quoted text as code only behind the programs in this list:
+
+- the shells `bash`, `sh`, `zsh`, `dash`, `ksh`, `mksh`, `ash`, `fish`, `powershell` and `pwsh`
+  with `-c`, also when they stand behind an unknown program, as in `docker exec box bash -c TEXT`
+- `su`, `runuser`, `script`, `flock` and `sg` with `-c`, `cmd` with `/c`, `npx` and `npm` with
+  `-c` or `--call`
+- `ssh`, `wsl`, `watch`, `parallel`, `eval`, `iex`, `trap`, `env`, `timeout`, `nice`, `nohup`,
+  `stdbuf`, `taskset`, `xargs` and `trun`
+- the texts that git itself runs: an alias with `!`, `submodule foreach`, `rebase --exec` and
+  `bisect run`
+
+Behind another program a quoted text is not code. `gh pr close 5 -c "git stash is refused"` passes.
+So the guard does not see these commands:
+
+- a command for `tmux`, `screen`, `nix-shell --run`, `python3 -c` or another program outside the list
+- a here document for a shell behind another program, as in `ssh box bash <<E`
+- `source` of a text that another command makes, shell aliases, brace expansion and
+  `echo WORDS | xargs git`
+- a program name that a command makes, as in `G="$(which git)"; $G stash`
+
+A git command in separate words behind an unknown program is refused: `acme run git stash`. Put the
+words in quotes when they are only text.
+
+A very long or deeply nested text is refused only when it holds git and the name of a discarding
+subcommand. Split it into several commands.
+
 ## The commit is fine but the landing refuses
 
 ```text

@@ -9,21 +9,18 @@ from typing import TYPE_CHECKING, NamedTuple
 
 from guard_memory import STEPS, Budget, Memory, TooMuchTextError
 from guard_shell import (
-    RUNNER_VALUE_FLAGS,
     SHELL_RUNNERS,
     segment_tokens,
     split_pipeline_segments,
     strip_heredocs,
 )
 from guard_words import Reader, read_within
-from guard_wrappers import FINDERS, PREFIXES, PYTHON, UNKNOWN, after_flags, name_of, unwrapped
+from guard_wrappers import FINDERS, UNKNOWN, after_flags, name_of, unwrapped
 
 if TYPE_CHECKING:
     from guard_memory import Command
 
 ASSIGNMENT = re.compile(r"^[A-Za-z_]\w*=")
-BUILTINS = frozenset({"exec", "command", "builtin", "coproc", "noglob", "nocorrect"})
-RUNNERS = (SHELL_RUNNERS | frozenset(RUNNER_VALUE_FLAGS) | frozenset(PREFIXES)) - BUILTINS
 PRINTS = frozenset({
     *("echo", "printf", "print", "say", "logger", "notify-send", "ls", "cat", "mkdir", "touch"),
     *("rg", "ripgrep", "grep", "egrep", "fgrep", "zgrep", "ag", "ack", "which", "type", "man"),
@@ -35,16 +32,12 @@ TEXTERS = frozenset({
     *("rg", "ripgrep", "grep", "egrep", "fgrep", "zgrep", "ag", "ack"),
 })
 TESTS = frozenset({"[[", "for", UNKNOWN})
-SENDERS = frozenset({"ssh", "tmux", "screen", "wsl"})
-TEXT_FLAGS = frozenset({"-c", "/c", "--command"})
+SENDERS = frozenset({"ssh", "wsl"})
+TAKERS = frozenset({"cmd", "sg", "npx", "npm"})
+TEXT_FLAGS = frozenset({"-c", "/c", "--call"})
 NAMED = re.compile(r"\$\{?(\w+)")
 DEPTH = 4
 TRIES = 4
-
-
-class Inner(NamedTuple):
-    text: list[str] | str
-    guess: bool = True
 
 
 class Position(NamedTuple):
@@ -77,34 +70,27 @@ def git_texts(words: list[str]) -> list[str]:
     return found
 
 
-def runs(words: list[str]) -> bool:
-    after = next((word for word in words[1:] if not word.startswith("-")), "")
-    return name_of(words[0]) in SHELL_RUNNERS or " " not in after
-
-
-def behind(words: list[str], guess: bool = True) -> Iterator[Inner]:
+def behind(words: list[str]) -> Iterator[list[str] | str]:
     name = name_of(words[0])
     if name == "git":
-        yield from (Inner(text) for text in git_texts(words))
+        yield from git_texts(words)
     for index, (word, after) in enumerate(pairwise(words)) if name in TESTS else []:
         if word in {"]]", UNKNOWN} and after == "do":
-            yield Inner(shlex.join(words[index + 2 :]))
-    if name == "git" or name in PRINTS | FINDERS or not guess:
+            yield shlex.join(words[index + 2 :])
+    if name == "git" or name in PRINTS | FINDERS:
         return
     ends = [index for index, word in enumerate(words) if index and name_of(word) in TEXTERS]
     words = words[: ends[0]] if ends else words
-    flagged = name not in SHELL_RUNNERS and not PYTHON.fullmatch(name)
-    for word, after in pairwise(words[1:]) if flagged else []:
-        if word.lower() in TEXT_FLAGS and " " in after:
-            yield Inner(after, False)
-    yield from (Inner(word) for word in words[1:] if name in SENDERS and " " in word)
-    later = [index for index, word in enumerate(words) if index and name_of(word) in RUNNERS]
-    for index in later[:TRIES] if name not in RUNNERS | BUILTINS | {"eval"} else []:
-        if runs(words[index:]):
-            yield Inner(shlex.join(words[index:]))
+    for word, after in pairwise(words[1:]) if name in TAKERS else []:
+        if word.lower() in TEXT_FLAGS:
+            yield after
+    yield from (word for word in words[1:] if name in SENDERS and " " in word)
+    shells = [index for index, word in enumerate(words) if index and name_of(word) in SHELL_RUNNERS]
+    for index in shells[:TRIES] if name not in {"eval", *SHELL_RUNNERS} else []:
+        yield shlex.join(words[index:])
     for index, word in enumerate(words):
         if index and name_of(word) == "git":
-            yield Inner(words[index:])
+            yield words[index:]
 
 
 def variants(command: Command) -> Iterator[list[str]]:
@@ -123,7 +109,7 @@ def variants(command: Command) -> Iterator[list[str]]:
             yield words
 
 
-def read_positions(memory: Memory, depth: int = DEPTH, guess: bool = True) -> Iterator[Position]:
+def read_positions(memory: Memory, depth: int = DEPTH) -> Iterator[Position]:
     budget = memory.budget
     for command in memory.commands:
         budget.spend(len(command.loops))
@@ -132,14 +118,13 @@ def read_positions(memory: Memory, depth: int = DEPTH, guess: bool = True) -> It
             shown = " ".join(words)[:200]
             yield Position(words, command.assigned, shown)
             filled = unwrapped(words) if words is not command.words else []
-            for inner, open_guess in chain(behind(words, guess), map(Inner, filled)):
+            for inner in chain(behind(words), filled):
                 budget.spend(len(inner))
                 if isinstance(inner, list):
                     yield Position(inner, [], shown)
                 elif depth:
                     held = Reader(inner, Memory(budget=budget)).read()
-                    yield from read_positions(held, depth - 1, guess and open_guess)
-                    memory.unclosed = memory.unclosed or held.unclosed
+                    yield from read_positions(held, depth - 1)
 
 
 @lru_cache(maxsize=2)

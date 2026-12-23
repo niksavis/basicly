@@ -16,8 +16,8 @@ ARRAY = re.compile(r"\$\{(\w+)\[[@*]\]\}")
 EXPANSION = re.compile(r"\$\{[^}]*\}")
 DEFAULT = re.compile(r"\$\{\w+:?[-=]([\w./+-]+)\}")
 QUOTED_EXPANSION = re.compile(r"\$\{(?:[^}'\"\\]|\\.|'[^']*'|\"[^\"]*\")*\}", re.DOTALL)
-ARITHMETIC = re.compile(
-    r"\$?\(\((?:(?![A-Za-z_]\w*[ \t]+-?[A-Za-z_./])[\w\s$+*/%<>=!&|^~?:;,()\[\]{}#.-])*?\)\)"
+NUMBERS = re.compile(
+    r"[A-Za-z_]\w*+(?![ \t]+-?[A-Za-z_./])|[0-9]\w*+|[\s$+*/%<>=!&|^~?:;,(\[\]{}#.-]++|\)"
 )
 ESCAPED_QUOTE = re.compile(r"\$'((?:[^'\\]|\\.)*)'?", re.DOTALL)
 HEREDOC = re.compile(r"<<-?[ \t]*(?:'([^'\n]*)'|\"([^\"\n]*)\"|(\\?)([^\s'\"<>|;&()]+))")
@@ -31,7 +31,6 @@ CODE = re.compile(
 )
 LETTERS = {"n": "\n", "t": "\t", "r": "\r", "a": "\a", "b": "\b", "f": "\f", "v": "\v", "e": "\x1b"}
 WINDOW = 2000
-MISS = WINDOW // 20
 TICK = chr(96)
 
 
@@ -80,8 +79,19 @@ class Cursor:
         for pattern in patterns:
             if match := pattern.match(self.text, self.at, self.at + WINDOW):
                 return match
-        self.memory.budget.spend(MISS)
+            self.memory.budget.spend(min(WINDOW, len(self.text) - self.at))
         return None
+
+    def arithmetic(self) -> int:
+        at = self.text.index("((", self.at) + 2
+        stop = self.at + WINDOW
+        while not self.text.startswith("))", at):
+            step = NUMBERS.match(self.text, at, stop)
+            if step is None:
+                return 0
+            self.memory.budget.spend(step.end() - at)
+            at = step.end()
+        return at + 2
 
     def body(self, tag: str) -> str:
         lines = []

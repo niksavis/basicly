@@ -1,10 +1,12 @@
 from __future__ import annotations
 
 import importlib
+import re
 import shlex
 import sys
 import time
 from pathlib import Path
+from typing import Any
 
 import pytest
 
@@ -262,7 +264,14 @@ def test_the_other_guards_refuse_at_the_same_positions(check_id: str, form: str)
         "script -qc 'git reset --hard' log",
         "su me -lc 'git reset --hard'",
         "su --command='git reset --hard' me",
-        "acme -c 'cd x; git reset --hard'",
+        "cmd /c 'cd x; git reset --hard'",
+        "cmd.exe /d /c 'git reset --hard'",
+        "sg docker -c 'git reset --hard'",
+        "npx -c 'git reset --hard'",
+        "npm exec -c 'cd x; git reset --hard'",
+        "wsl -d box 'git reset --hard'",
+        "acme bash -c 'cd x; git reset --hard'",
+        "docker exec box env A=1 sh -c 'git reset --hard'",
         "for c in 'git reset --hard'; do $c; done",
         "for c in 'git reset --hard'; do bash -c \"$c\"; done",
         "for c in " + "x " * 40 + "reset; do git $c --hard; done",
@@ -331,6 +340,13 @@ def test_a_discard_that_other_text_hides_is_refused(command: str) -> None:
         'gh pr edit 5 --add-label exec --body "run git stash"',
         'gh issue create --label time --body "run git stash"',
         'acme comment abc --kind command "git stash is refused"',
+        'acme comment abc --kind timeout 5 "git stash is refused"',
+        'gh pr close 684 -c "Split; git push --force is refused"',
+        'gh pr close 684 -c "It\'s split; git push --force is refused"',
+        'gh issue close 5 --comment "Closed; git reset --hard is refused"',
+        'claude -c "Read the diff; git stash is refused"',
+        'acme --command "cd x; git reset --hard"',
+        'tmux send-keys -t box "Do not run git stash" Enter',
     ],
 )
 def test_a_prompt_that_names_a_discard_passes(command: str) -> None:
@@ -374,7 +390,7 @@ def test_an_unknown_error_in_an_open_check_still_runs_the_closed_checks() -> Non
 def _nested_loops(depth: int, text: str) -> str:
     for name in "abcdefgh"[:depth]:
         items = " ".join(f"w{number}" for number in range(32))
-        text = f"for {name} in {items}; do acme ${name} -c {shlex.quote(text)}; done"
+        text = f"for {name} in {items}; do acme ${name} bash -c {shlex.quote(text)}; done"
     return text
 
 
@@ -394,6 +410,7 @@ SLOW = {
     "open loops": "".join(f"for a{n} in b; do git status; " for n in range(1500)),
     "git words": "acme " + "git " * 20000,
     "pipes": "echo a|" * 20000 + "cat",
+    "open brackets": ("(" * 400 + "a" * 1500 + "''" + ")" * 400 + "; ") * 12,
 }
 
 
@@ -418,6 +435,28 @@ def test_a_text_that_is_too_long_to_read_is_refused_only_with_a_discard_in_it() 
     assert refused.code == 2
     assert "too long or too deeply nested" in refused.err
     assert _judge("discard-guard", _nested_loops(5, "git status")).code == 0
+
+
+def test_each_step_through_open_brackets_counts_in_the_budget(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    cursor, memory, words = map(
+        importlib.import_module, ("guard_cursor", "guard_memory", "guard_words")
+    )
+    text = "git reset --hard; " + SLOW["open brackets"]
+    steps = []
+
+    class Counted:
+        def match(self, *place: Any) -> re.Match[str] | None:
+            steps.append(1)
+            return numbers.match(*place)
+
+    numbers = cursor.NUMBERS
+    monkeypatch.setattr(cursor, "NUMBERS", Counted())
+
+    assert len(text) == 27_666
+    assert words.read_within.__wrapped__(text)[1]
+    assert 0 < len(steps) <= memory.STEPS
 
 
 def test_a_store_at_the_end_of_a_text_that_is_too_long_is_refused() -> None:
