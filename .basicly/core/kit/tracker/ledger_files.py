@@ -6,6 +6,15 @@ from pathlib import Path
 LOG_GLOB = "events-*.jsonl"
 PENDING_GLOB = "pending-*.jsonl"
 INITIAL_LOG_NAME = "events-0001.jsonl"
+SPLITTING = {code: f"\\u{code:04x}" for code in (0x85, 0x2028, 0x2029)}
+
+
+def one_line(encoded: str) -> str:
+    return encoded if encoded.isascii() else encoded.translate(SPLITTING)
+
+
+def lines(text: str) -> list[str]:
+    return text.removesuffix("\n").split("\n") if text else []
 
 
 def log_paths(directory: Path | str) -> list[Path]:

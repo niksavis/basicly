@@ -76,7 +76,8 @@ class Plan:
 
 
 def _text(lines: Sequence[Mapping[str, object]]) -> str:
-    return "".join(json.dumps(line, sort_keys=True, ensure_ascii=False) + "\n" for line in lines)
+    encoded = (json.dumps(line, sort_keys=True, ensure_ascii=False) for line in lines)
+    return "".join(events.ledger_files.one_line(line) + "\n" for line in encoded)
 
 
 def prune(clone: Any) -> list[dict[str, object]]:
@@ -84,11 +85,17 @@ def prune(clone: Any) -> list[dict[str, object]]:
     queue = clone.folder / vault_queue.QUEUE_NAME
     valid = vault_clone.valid_ids(clone)
     with events.LedgerLock(clone.folder):
-        lines = vault_queue.pending(queue)
-        keep = [line for line in lines if str(line.get("id")) not in valid]
-        if len(keep) != len(lines):
-            vault_clone.durable(queue, _text(keep))
-    return keep
+        vault_queue.end_last_line(queue)
+        rows = vault_queue.rows(queue)
+        keep = [
+            (line, event)
+            for line, event in rows
+            if event is None or str(event.get("id")) not in valid
+        ]
+        if len(keep) != len(rows):
+            left = "\n".join(line for line, _event in keep)
+            vault_clone.durable(queue, left, errors=vault_queue.KEEP_BYTES)
+    return [event for _line, event in keep if event is not None]
 
 
 def _segment(git: Runner, head: str, writer: str, *, incoming: int = 0) -> tuple:

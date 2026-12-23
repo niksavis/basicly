@@ -323,6 +323,12 @@ def cmd_sync(args: argparse.Namespace) -> int:
         )
         return 1
     view, clone, _config = reach
+    queue = owned_store.packaged_kit(VAULT_SHARE_KIT_MODULE).vault_queue
+    queue.rows(clone.folder / queue.QUEUE_NAME)
+    return _sync(args, view, clone)
+
+
+def _sync(args: argparse.Namespace, view: Any, clone: Any) -> int:
     shared: dict[str, object] = {}
     if getattr(args, "urgent", False):
         try:

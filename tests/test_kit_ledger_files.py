@@ -87,11 +87,19 @@ def _torn(whole: bytes, tear: str) -> bytes:
     return whole[: len(whole) // 2] + b"\0" * 64
 
 
+@pytest.mark.parametrize("name", [events.INITIAL_LOG_NAME, "pending-lane-one.jsonl"])
 @pytest.mark.parametrize("tear", ["inside-the-json", "inside-a-character", "zero-filled"])
-def test_a_write_after_a_torn_line_keeps_every_reader_working(ledger: Path, tear: str) -> None:
-    log = ledger / events.INITIAL_LOG_NAME
+def test_a_write_after_a_torn_line_keeps_every_reader_working(
+    ledger: Path, tear: str, name: str
+) -> None:
+    log = ledger / name
+    if log == events.pending_path(ledger, "lane-one"):
+        (ledger.parent / ".git").mkdir()
+        (ledger.parent / ".git/HEAD").write_text("ref: refs/heads/lane-one\n", encoding="utf-8")
+        _note(ledger, "in the shard", writer="lane-one")
+    kept = _texts(ledger)
     before = log.read_bytes()
-    _note(ledger, "torn 順")
+    events.append(ledger, [events.Draft(RECORD, events.KIND_NOTE, {"text": "torn 順"})])
     log.write_bytes(before + _torn(log.read_bytes()[len(before) :], tear))
     assert _exit_codes(ledger) == dict.fromkeys(READERS, 0)
 
@@ -100,7 +108,7 @@ def test_a_write_after_a_torn_line_keeps_every_reader_working(ledger: Path, tear
 
     assert (first.returncode, second.returncode) == (0, 0), first.stdout + second.stdout
     assert log.read_bytes().startswith(before)
-    assert _texts(ledger) == ["complete", "after the tear", "one more"]
+    assert _texts(ledger) == [*kept, "after the tear", "one more"]
     assert _exit_codes(ledger) == dict.fromkeys(READERS, 0)
     assert log.name in first.stderr
     assert second.stderr == ""

@@ -677,7 +677,7 @@ def _validated_scrub_events(contents: Mapping[Path, str], events: Any) -> dict[s
     identities: dict[str, str] = {}
     paths: dict[str, Path] = {}
     for path, raw in contents.items():
-        for line in raw.splitlines():
+        for line in events.ledger_files.lines(raw):
             if not line.strip():
                 continue
             parsed = events.from_json(line)
@@ -751,12 +751,12 @@ def scrub_ledger(
         planned: list[tuple[Path, str]] = []
         for path, raw in contents.items():
             lines: list[str] = []
-            for line in raw.splitlines():
+            for line in events.ledger_files.lines(raw):
                 event = json.loads(line) if line.strip() else None
                 if event is None or scrubbed[event["id"]] == event:
                     lines.append(line)
                     continue
-                lines.append(_dump_record(scrubbed[event["id"]]))
+                lines.append(events.ledger_files.one_line(_dump_record(scrubbed[event["id"]])))
                 changed += 1
             text = "\n".join(lines) + ("\n" if raw.endswith("\n") else "")
             if text != raw:
