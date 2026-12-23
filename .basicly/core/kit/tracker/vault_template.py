@@ -3,6 +3,7 @@ from __future__ import annotations
 import hashlib
 import importlib.util
 import json
+import re
 import sys
 from collections.abc import Callable, Mapping, Sequence
 from pathlib import Path
@@ -28,10 +29,42 @@ templates = _load("templates")
 redact = _load("redact")
 FIELD = "migration-template"
 IDENTITY = "migration-template-id"
+_WORD = FIELD.encode()
+_RECORD = b'"record": '
+_NAMED = re.compile(rb'"migration-template-id": ("[0-9a-f]{64}")')
+_ESCAPED = re.compile(rb"\\u00[2-7]")
 
 
 class VaultTemplateError(ValueError):
     pass
+
+
+def lines_of(raw: bytes, prefix: str) -> list[dict[str, object]] | None:
+    lines = [line for line in raw.split(b"\n") if line.strip()]
+    ids = {line.partition(b'"id": "')[2].partition(b'"')[0] for line in lines}
+    if len(ids) != len(lines) or b"" in ids or _ESCAPED.search(raw):
+        return None
+    mark = _RECORD + f'"{prefix}-'.encode()
+    found: list[dict[str, object]] = []
+    seen: set[bytes] = set()
+    for line in lines:
+        if _WORD not in line:
+            continue
+        if _RECORD not in line:
+            return None
+        if mark not in line:
+            continue
+        named = _NAMED.search(line) if line.count(_WORD) == 1 else None
+        if named is not None and named[1] in seen:
+            continue
+        event = json.loads(line)
+        found.append(event)
+        if named is None or not isinstance(event, dict):
+            continue
+        ours = str(event.get("record")).partition("-")[0] == prefix
+        if ours and json.dumps(event.get(IDENTITY)).encode() == named[1]:
+            seen.add(named[1])
+    return found
 
 
 def identity(template: Mapping[str, object]) -> str:

@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import argparse
+import gc
 import importlib.util
 import json
 import os
@@ -11,6 +12,7 @@ from pathlib import Path
 from typing import Any
 
 _STARTED = time.monotonic()
+GC_EVERY = 1_000_000
 _HERE = Path(__file__).resolve().parent
 
 
@@ -407,4 +409,5 @@ def main(argv: Sequence[str] | None = None, *, redact: Callable[[str], str] | No
 
 
 if __name__ == "__main__":
+    gc.set_threshold(GC_EVERY)
     sys.exit(main())

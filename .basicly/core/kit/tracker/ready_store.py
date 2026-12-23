@@ -4,7 +4,7 @@ import hashlib
 import importlib.util
 import json
 import sys
-from collections.abc import Callable
+from collections.abc import Callable, Iterable
 from pathlib import Path
 from typing import Any
 
@@ -31,18 +31,52 @@ vault_clone = _load("vault_clone.py", "basicly_tracker_kit_vault_clone")
 
 STORE_NAME = "ready.json"
 STORE_FORMAT = "1"
+VIEW_FILES = (
+    "events.py",
+    "git_runner.py",
+    "ids.py",
+    "ledger_files.py",
+    "locking.py",
+    "ready_store.py",
+    "redact.py",
+    "snapshot.py",
+    "templates.py",
+    "vault_clone.py",
+    "vault_config.py",
+    "vault_fold.py",
+    "vault_grow.py",
+    "vault_pending.py",
+    "vault_personal.py",
+    "vault_queue.py",
+    "vault_shapes.py",
+    "vault_template.py",
+    "vault_trouble.py",
+    "vault_view.py",
+)
 _CODE: list[str] = []
+_VIEW_CODE: list[str] = []
 
 Result = dict[str, Any]
 
 
+def _hashed(paths: Iterable[Path]) -> str:
+    digest = hashlib.sha256()
+    for path in paths:
+        held = path.read_bytes() if path.is_file() else b"missing"
+        digest.update(path.name.encode("utf-8") + b"\0" + held + b"\0")
+    return digest.hexdigest()
+
+
 def code_key() -> str:
     if not _CODE:
-        digest = hashlib.sha256()
-        for path in sorted(_HERE.glob("*.py")):
-            digest.update(path.name.encode("utf-8") + b"\0" + path.read_bytes() + b"\0")
-        _CODE.append(digest.hexdigest())
+        _CODE.append(_hashed(sorted(_HERE.glob("*.py"))))
     return _CODE[0]
+
+
+def view_key() -> str:
+    if not _VIEW_CODE:
+        _VIEW_CODE.append(_hashed(_HERE / name for name in VIEW_FILES))
+    return _VIEW_CODE[0]
 
 
 def base(marker: Path) -> str:
