@@ -20,12 +20,16 @@ def ledger_paths(directory: Path | str) -> list[Path]:
     return log_paths(directory) + pending_paths(directory)
 
 
-def torn_tail(data: bytes) -> bytes:
-    tail = data[max(data.rfind(b"\n"), data.rfind(b"\r")) + 1 :]
-    text = tail.decode("utf-8", errors="surrogateescape")
-    try:
-        end = json.JSONDecoder().raw_decode(text)[1]
-    except ValueError:
-        end = 0
-    rest = text[end:]
-    return rest.encode("utf-8", errors="surrogateescape") if rest.strip() else b""
+def last_line(data: bytes) -> tuple[int, bytes, bytes]:
+    begin = max(data.rfind(b"\n"), data.rfind(b"\r")) + 1
+    rest = data[begin:].decode("utf-8", errors="surrogateescape")
+    decoder = json.JSONDecoder()
+    kept = ""
+    while rest := rest.lstrip():
+        try:
+            end = decoder.raw_decode(rest)[1]
+        except ValueError:
+            break
+        kept += rest[:end] + "\n"
+        rest = rest[end:]
+    return begin, *(part.encode("utf-8", errors="surrogateescape") for part in (kept, rest))

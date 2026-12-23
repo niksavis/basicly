@@ -872,8 +872,10 @@ def file_stamp(path: Path) -> Stamp | None:
 
 
 def _decoded(data: bytes) -> str:
-    whole = data if data.endswith(b"\n") else data.removesuffix(ledger_files.torn_tail(data))
-    return whole.decode("utf-8").replace("\r\n", "\n").replace("\r", "\n")
+    if not data.endswith(b"\n"):
+        begin, kept, _torn = ledger_files.last_line(data)
+        data = data[:begin] + kept
+    return data.decode("utf-8").replace("\r\n", "\n").replace("\r", "\n")
 
 
 class StampedFiles:
@@ -1160,13 +1162,11 @@ def _stops_inside_a_line(path: Path) -> bool:
 def end_last_line(path: Path) -> None:
     if not _stops_inside_a_line(path):
         return
-    data = path.read_bytes()
-    torn = ledger_files.torn_tail(data)
-    kept = data.removesuffix(torn)
+    begin, kept, torn = ledger_files.last_line(path.read_bytes())
     with path.open("r+b") as stream:
-        stream.truncate(len(kept))
-        stream.seek(0, os.SEEK_END)
-        stream.write(b"" if not kept or kept.endswith(b"\n") else b"\n")
+        stream.seek(begin)
+        stream.write(kept)
+        stream.truncate()
     if not torn:
         return
     print(

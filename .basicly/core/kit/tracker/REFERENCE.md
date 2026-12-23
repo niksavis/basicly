@@ -609,7 +609,7 @@ python3 .basicly/kit/tracker/cli.py fsck .basicly/ledger
 A write that stops inside a line does not break the ledger. The next write to that file drops
 the incomplete line, keeps every complete event and says so on stderr. An older version left
 such a line in the middle of the file. `fsck` then exits 2 and names the file and the line.
-Delete that line when it holds no complete event, and run `fsck` again after each deletion.
+Delete that line when it holds no complete event, and run the command above again after each deletion.
 
 With `--vault`, `fsck` reports the vault clone instead: the head, `refs/basicly/seen`, every
 retracted ref and whether it is repaired, every quarantined commit with its rule, and the queue

@@ -106,10 +106,16 @@ def test_a_write_after_a_torn_line_keeps_every_reader_working(ledger: Path, tear
     assert second.stderr == ""
 
 
-def test_the_repair_keeps_a_complete_event_before_other_bytes(ledger: Path) -> None:
+@pytest.mark.parametrize("before", [b"\n", b"\n  ", b""], ids=["alone", "spaces", "joined"])
+@pytest.mark.parametrize("after", [b"", b"\0\0", b'{"torn'], ids=["end", "zeros", "fragment"])
+def test_the_repair_keeps_each_complete_event_of_the_last_line(
+    ledger: Path, before: bytes, after: bytes
+) -> None:
     log = ledger / events.INITIAL_LOG_NAME
     whole = log.read_bytes()
-    log.write_bytes(whole.removesuffix(b"\n") + b"\0\0")
+    first, last = whole.splitlines()
+    log.write_bytes(first + before + last + after)
+    assert _texts(ledger) == ["complete"]
 
     _note(ledger, "next")
 
@@ -171,6 +177,7 @@ def test_fsck_names_the_step_that_repairs_a_broken_inner_line(ledger: Path) -> N
 
     [found] = json.loads(_command("fsck", str(ledger)).stdout)["findings"]
     assert f"delete line 2 of {log.as_posix()}" in found["detail"]
+    assert f"`fsck {ledger.as_posix()}`" in found["detail"]
 
     log.write_text("".join(lines), encoding="utf-8")
     assert _exit_codes(ledger) == dict.fromkeys(READERS, 0)

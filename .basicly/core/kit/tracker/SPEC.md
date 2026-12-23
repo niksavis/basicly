@@ -371,9 +371,8 @@ is published by a write to a temporary file and an atomic rename. Contention is 
 **retryable**, so a caller waits and tries again instead of failing a gate.
 
 - **Torn line.** Before an append, the writer checks that the last byte is a newline. If it is
-  not, and the last line is complete JSON, the writer adds the newline and keeps the event. If
-  the last line is not complete JSON, the writer cuts the fragment off and
-  says so once on stderr. `compact` does the same for each shard. Until then the fold skips the
+  not, the writer keeps each complete JSON value of the last line on a line of its own. It cuts
+  off the rest and says so once on stderr. `compact` does the same for each shard. Until then the fold skips the
   fragment, silently. `fsck` quarantines any other unparseable line by line number and names
   the step that repairs it. No command edits such a line.
 - **The lock is the guarantee, not `O_APPEND`.** POSIX makes each `write()` call atomic on a
