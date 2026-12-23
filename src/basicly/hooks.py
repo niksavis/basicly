@@ -20,6 +20,7 @@ from .lefthook_config import (
     hook_dispatch,
 )
 from .legacy_hooks import (
+    BACKUP,
     back_up,
     back_up_leftovers,
     foreign_git_hook,
@@ -194,6 +195,38 @@ def replaced_hook_installations(repo_root: Path, stages: list[str]) -> list[str]
     return [stage for stage in missing if (directory / stage).is_file()]
 
 
+def _launcher_was_installed(directory: Path, stages: list[str]) -> bool:
+    kept = [f"{stage}.basicly-{kind}" for stage in stages for kind in ("original", "foreign")]
+    if any((directory / name).exists() for name in kept):
+        return True
+    held = [directory / f"{stage}{end}" for stage in stages for end in ("", ".old")]
+    held += [path for stage in stages for path in (directory / BACKUP).glob(f"{stage}*")]
+    return any(path.is_file() and HOOK_MARKER.encode() in path.read_bytes() for path in held)
+
+
+def launcher_report(repo_root: Path, stages: list[str]) -> tuple[bool, str]:
+    named = missing_hook_installations(repo_root, stages)
+    if not named:
+        return False, ""
+    if os.environ.get("CI"):
+        replaced = replaced_hook_installations(repo_root, stages)
+        installed = _launcher_was_installed(_git_hooks_dir(repo_root), stages)
+        fails = bool(replaced) and installed
+        named = replaced if fails else named
+    else:
+        fails = (repo_root / ".git").exists()
+    if not fails:
+        return False, (
+            f"Note: git hooks are not installed for stages: {', '.join(named)}. "
+            "Run `basicly hooks-build` to activate them locally."
+        )
+    return True, (
+        f"No basicly launcher in the git hooks {', '.join(named)}. The basicly checks of these "
+        "stages do not run. Run `basicly hooks-build`; it keeps a hook that you wrote and runs "
+        "it together with the checks."
+    )
+
+
 def _over_basicly_launcher(path: Path) -> bool:
     saved = path.with_name(f"{path.name}.basicly-original")
     renamed = path.with_name(f"{path.name}.old")
@@ -288,13 +321,14 @@ def install_hooks(
         lefthook_binary.sync_binary(repo_root)
     except ValueError as exc:
         return False, str(exc)
+    note = lefthook_config.private_config_note(repo_root, writes)
     for path in [path for path, _content, _mode in writes if _over_basicly_launcher(path)]:
         back_up(path)
     for path, content, mode in writes:
         write_if_changed(path, content)
         path.chmod(mode & 0o777)
     back_up_leftovers(_git_hooks_dir(repo_root))
-    return True, "repository-local Lefthook hooks installed"
+    return True, f"repository-local Lefthook hooks installed{note}"
 
 
 def uninstall_hooks(repo_root: Path, stages: list[str]) -> tuple[bool, str]:

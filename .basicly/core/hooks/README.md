@@ -122,7 +122,8 @@ The guard has a limit: a program that starts the `.exe` by itself, such as a Pyt
 `basicly hooks-build` projects and activates the hooks. `basicly hooks-check`
 checks the shared configuration, scripts, binary and native projections. Existing
 Git hooks are chained and restored on uninstall. `basicly hooks-check` fails and
-names each installed Git hook that is not the basicly launcher. A plain
+names each Git hook that is not the basicly launcher. In CI, where the environment
+variable `CI` is set, a clone that never had a launcher passes with a note. A plain
 `lefthook run` or `lefthook install` replaces the launchers; run
 `basicly hooks-build`, or `basicly hooks-build --repair` when it refuses because a
 kept hook is next to the replaced launcher. Consumer Lefthook jobs and

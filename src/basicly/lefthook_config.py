@@ -322,3 +322,20 @@ def unstaged_hook_remedy(root: Path) -> str | None:
         f"git add {listed_names}\n"
         f'git commit -m "chore: install basicly" -m "Record: none" -- {listed_names}'
     )
+
+
+def private_config_note(repo_root: Path, writes: list[tuple[Path, bytes, int]]) -> str:
+    if not any(
+        path.is_file() and lefthook_launcher(path.name, path.read_bytes())
+        for path, _content, _mode in writes
+    ):
+        return ""
+    names = [f"{start}lefthook-local.*" for start in ("", ".", ".config/")]
+    listed = checkout.git(["ls-files", "--others", "--", *names], cwd=repo_root, check=False)
+    private = ", ".join(line for line in listed.stdout.split("\n") if line)
+    return (
+        f"; the pre-commit and pre-push hooks run tracked files only and no longer read {private}: "
+        "move its jobs for these stages to lefthook.yml"
+        if private
+        else ""
+    )

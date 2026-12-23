@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import re
 from pathlib import Path
 
 import yaml
@@ -29,10 +30,36 @@ def foreign_git_hook(stage: str, content: bytes) -> bytes:
     return b"".join(kept)
 
 
+_IDLE = r"(?:#[^\n]*|[ \t]*)\n"
+_PLACES = r"(?:dir|osArch|cpuArch)=[^\n]+\n"
+_BEFORE = "|".join((
+    _IDLE,
+    _PLACES,
+    r'if \[ "\$LEFTHOOK_VERBOSE" = "1" -o "\$LEFTHOOK_VERBOSE" = "true" \]; then\n\s*set -x\nfi\n',
+    r'if \[ "\$LEFTHOOK" = "0" \]; then\n\s*exit 0\nfi\n',
+    r"if \[ -t 1 \] ; then\n\s*exec < /dev/tty[^\n]*\nfi\n",
+    r"set -a\n",
+    r"\[ -f (?P<rc>[^\n]+) \] && \. (?P=rc)\n",
+))
+_WITHIN = "|".join((
+    r"(?:then|else|fi|exit 1)\n",
+    r'echo "[^"\n]*"\n',
+    _PLACES,
+    r'(?:el)?if test -n "(?P<path>[^"\n]+)"\n\s*then\n\s*"?(?P=path)"? "\$@"\n',
+    r'(?:el)?if test -f "[^"\n]+"\n',
+    r"(?:el)?if [^\n;&|]*(?:-h|lefthook|command -v \w+) >/dev/null 2>&1\n",
+    r"[^\n;&|]*lefthook[^\n;&|]*\$@\"?\n",
+))
+_LAUNCHER = re.compile(
+    rf"(?>{_BEFORE})*+call_lefthook\(\)\n\{{\n(?>[ \t]*+(?:{_WITHIN}|\n))*+\}}\n(?>{_IDLE})*+"
+    r'call_lefthook (?:run "(?P<stage>[\w-]+)" "\$@"|"run (?P<older>[\w-]+) \$@")\s*'
+)
+
+
 def lefthook_launcher(stage: str, content: bytes) -> bool:
-    body = foreign_git_hook(stage, content).rstrip()
-    call = f'call_lefthook run "{stage}" "$@"'.encode()
-    return b"\ncall_lefthook()" in body and body.endswith(b"\n" + call)
+    text = foreign_git_hook(stage, content).decode("utf-8", "replace").replace("\r\n", "\n")
+    match = _LAUNCHER.fullmatch(text)
+    return match is not None and stage in {match["stage"], match["older"]}
 
 
 BACKUP = "basicly-backup"

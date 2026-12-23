@@ -287,13 +287,28 @@ either way.
 ## Lefthook after a clone
 
 Lefthook is installed at `.basicly/bin/lefthook` (`lefthook.exe` on Windows).
-The directory is ignored, so a fresh checkout restores the packaged runtime
-before checking hook configuration:
+The directory is ignored, and Git copies no hooks into a clone. Set up both in a
+fresh clone on your machine:
+
+```sh
+basicly hooks-build
+basicly hooks-check
+```
+
+`hooks-check` fails on your machine while a Git hook is not the basicly launcher,
+because the checks of that hook do not run. `hooks-build` keeps a hook that you
+wrote and runs it together with the checks.
+
+A CI job makes no commits, so it needs only the runtime:
 
 ```sh
 basicly hooks-build --runtime-only
 basicly hooks-check
 ```
+
+In CI, where the environment variable `CI` is set, a clone that never had a
+launcher passes with a note. A launcher that another program replaced fails there
+too.
 
 Use the repository's pinned basicly invocation if `basicly` is not on `PATH`:
 
@@ -311,9 +326,9 @@ to run these repair commands. A missing runtime prints the repair steps, and the
 installed agent instructions tell the agent to run them and retry. Keep the hooks
 enabled: after setup, generated-file edits remain refused.
 
-The first command installs only the pinned executable and MIT license from the
-basicly package. It preserves hook configuration and does not activate Git hooks.
-The second command checks configuration without rewriting it. Install adds this
+With `--runtime-only`, `hooks-build` installs only the pinned executable and MIT
+license from the basicly package. It preserves hook configuration and does not
+activate Git hooks. `hooks-check` rewrites nothing. Install adds the CI
 setup to the standard scaffolded hook-check command during an upgrade, retaining
 consumer steps and backing up the previous workflow. Custom CI commands should
 add the same runtime setup before `hooks-check`.

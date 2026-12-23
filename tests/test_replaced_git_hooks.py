@@ -106,15 +106,134 @@ def test_hooks_check_passes_when_the_launcher_runs_a_hook_that_a_person_keeps(
     assert cli.main(["hooks-check"]) == 1
 
 
-def test_hooks_check_only_notes_a_checkout_that_has_no_git_hook(
-    cli_repo: Path, capsys: pytest.CaptureFixture[str]
+@pytest.mark.parametrize("own", [None, PERSON], ids=["no-hook", "own-hook"])
+@pytest.mark.parametrize("ci", ["", "true"], ids=["local", "ci"])
+def test_a_clone_that_never_had_a_launcher_fails_outside_ci_only(
+    cli_repo: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+    own: bytes | None,
+    ci: str,
 ) -> None:
+    code = 0 if ci else 1
+    monkeypatch.setenv("CI", ci)
     assert cli.main(["hooks-build", "--runtime-only"]) == 0
-    assert not (cli_repo / ".git/hooks/pre-commit").exists()
+    if own is not None:
+        _executable(cli_repo / ".git/hooks/pre-push", own)
+    capsys.readouterr()
 
-    assert cli.main(["hooks-check"]) == 0
+    assert cli.main(["hooks-check"]) == code
 
-    assert "git hooks are not installed for stages" in capsys.readouterr().err
+    shown = capsys.readouterr().err
+    assert "post-merge, post-commit, pre-commit, commit-msg, pre-push" in shown
+    assert "Run `basicly hooks-build`" in shown
+    assert ("Note: " in shown) == (code == 0)
+
+
+def test_hooks_check_names_one_deleted_launcher_outside_ci(
+    cli_repo: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    monkeypatch.delenv("CI", raising=False)
+    assert cli.main(["hooks-build"]) == 0
+    (cli_repo / ".git/hooks/pre-push").unlink()
+    capsys.readouterr()
+
+    assert cli.main(["hooks-check"]) == 1
+
+    assert "in the git hooks pre-push. " in capsys.readouterr().err
+
+
+def test_hooks_check_names_one_replaced_launcher_in_ci(
+    cli_repo: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    monkeypatch.setenv("CI", "true")
+    assert cli.main(["hooks-build"]) == 0
+    _executable(cli_repo / ".git/hooks/pre-push", PERSON)
+    capsys.readouterr()
+
+    assert cli.main(["hooks-check"]) == 1
+
+    assert "in the git hooks pre-push. " in capsys.readouterr().err
+
+
+@pytest.mark.parametrize("local", ["lefthook-local.yml", ".lefthook-local.yml"])
+def test_hooks_build_names_a_private_lefthook_file_that_stops_to_run(
+    repo: Path, local: str
+) -> None:
+    (repo / ".gitignore").write_text(f"{local}\n", encoding="utf-8")
+    (repo / local).write_text("output: false\n", encoding="utf-8")
+    _lefthook_run(repo)
+
+    first = hooks.install_hooks(repo, STAGES)
+    second = hooks.install_hooks(repo, STAGES)
+
+    assert first[0] and second[0]
+    assert f"no longer read {local}: " in first[1]
+    assert local not in second[1]
+
+
+def _own_line(stub: bytes, place: str) -> bytes:
+    call = b"\ncall_lefthook run"
+    inside = b"\ncall_lefthook()\n{\n"
+    return {
+        "start": lambda: stub.replace(b"#!/bin/sh\n", b"#!/bin/sh\nmake lint\n", 1),
+        "function": lambda: stub.replace(inside, inside + b"  make lint\n", 1),
+        "call": lambda: stub.replace(call, b"\nmake lint" + call, 1),
+        "end": lambda: stub + b"\nmake lint\n",
+    }[place]()
+
+
+@pytest.mark.parametrize("place", ["start", "function", "call", "end"])
+def test_a_lefthook_launcher_with_a_line_of_a_person_stays_a_hook_of_the_person(
+    repo: Path, place: str
+) -> None:
+    _lefthook_run(repo)
+    hook = repo / ".git/hooks/commit-msg"
+    own = _own_line(hook.read_bytes(), place)
+    assert own.count(b"make lint") == 1
+    _executable(hook, own)
+
+    assert hooks.install_hooks(repo, STAGES)[0]
+
+    assert b"BASICLY_FOREIGN_HOOK" in hook.read_bytes()
+    assert (repo / ".git/hooks/commit-msg.basicly-original").read_bytes() == own
+
+
+OLD_LAUNCHER = b"""#!/bin/sh
+
+if [ "$LEFTHOOK" = "0" ]; then
+  exit 0
+fi
+
+set -a
+[ -f ~/.lefthookrc ] && . ~/.lefthookrc
+
+call_lefthook()
+{
+  dir="$(git rev-parse --show-toplevel)"
+
+  if lefthook -h >/dev/null 2>&1
+  then
+    eval lefthook $@
+  elif test -f "$dir/node_modules/lefthook/bin/index.js"
+  then
+    eval "\\"$dir/node_modules/lefthook/bin/index.js\\" $@"
+  elif npx @evilmartians/lefthook -h >/dev/null 2>&1
+  then
+    npx @evilmartians/lefthook $@
+  else
+    echo "Can't find lefthook in PATH"
+  fi
+}
+
+call_lefthook "run commit-msg $@"
+"""
+
+
+def test_the_launcher_of_an_older_lefthook_is_known_for_its_own_stage_only() -> None:
+    assert lefthook_launcher("commit-msg", OLD_LAUNCHER)
+    assert not lefthook_launcher("pre-commit", OLD_LAUNCHER)
+    assert not lefthook_launcher("commit-msg", OLD_LAUNCHER.replace(b"set -a", b"make lint"))
 
 
 def test_hooks_check_reads_the_shared_launchers_from_a_linked_worktree(

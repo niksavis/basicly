@@ -142,10 +142,10 @@ from .hooks import (
     hook_installation_writes,
     hook_stages,
     install_hooks,
+    launcher_report,
     load_hook_specs,
     missing_hook_installations,
     remove_managed_hooks,
-    replaced_hook_installations,
     selected_hook_specs,
     sync_hooks,
 )
@@ -2382,29 +2382,16 @@ def cmd_hooks_check(_args: argparse.Namespace) -> int:
     mismatches = _hook_mismatches(repo_root)
 
     stages = hook_stages(selected_hook_specs(load_hook_specs(), selection))
-    replaced = replaced_hook_installations(repo_root, stages)
-    if replaced:
-        print(
-            f"Not the basicly launcher: git hooks {', '.join(replaced)}. The basicly checks of "
-            "these stages do not run. Run `basicly hooks-build`; it keeps a hook that you wrote "
-            "and runs it together with the checks.",
-            file=sys.stderr,
-        )
+    refused, launchers = launcher_report(repo_root, stages)
+    if launchers:
+        print(launchers, file=sys.stderr)
     stale = _report_mismatches(
         mismatches,
         repo_root,
         stale_message=_hooks_stale_message(mismatches, repo_root / _core_hooks_dir(paths)),
     )
-    if stale or replaced:
+    if stale or refused:
         return 1
-
-    missing = missing_hook_installations(repo_root, stages)
-    if missing:
-        remedy = "Run `basicly hooks-build` to activate them locally."
-        print(
-            f"Note: git hooks are not installed for stages: {', '.join(missing)}. {remedy}",
-            file=sys.stderr,
-        )
 
     if shutil.which("uv") is None:
         print(
