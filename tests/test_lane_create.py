@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import os
+import shlex
 import subprocess
 from datetime import UTC, datetime
 from pathlib import Path
@@ -10,6 +11,7 @@ import pytest
 from basicly import cli, lane_meta, lane_owner, owned_store, tracker, worktree
 from tests import flipped_tracker
 
+REAL_HOOK_INSTALL = worktree.install_worktree_hooks
 NOW = datetime(2026, 12, 11, 8, 0, tzinfo=UTC)
 CLEAN = {key: value for key, value in os.environ.items() if not key.startswith("GIT_")}
 
@@ -65,6 +67,25 @@ def test_cli_worktree_create_list_cleanup(repo: Path, monkeypatch: pytest.Monkey
 
     assert cli.main(["worktree", "cleanup", "cli-a"]) == 0
     assert worktree.load_session("cli-a", repo) is None
+
+
+def test_a_refused_hook_install_prints_its_command_on_a_line_of_its_own(
+    repo: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    hooks = repo / ".git/hooks"
+    hooks.mkdir(exist_ok=True)
+    (hooks / "pre-commit").write_text("#!/bin/sh\n", encoding="utf-8")
+    saved = hooks / "pre-commit.basicly-original"
+    saved.write_text("#!/bin/sh\nexit 1\n", encoding="utf-8")
+    monkeypatch.setattr(worktree, "install_worktree_hooks", REAL_HOOK_INSTALL)
+    monkeypatch.chdir(repo)
+
+    assert cli.main(["worktree", "create", "held", "--record", "app-1"]) != 0
+
+    lines = capsys.readouterr().err.splitlines()
+    command = next(line for line in lines if line.startswith("mv "))
+    moved = saved.with_name(f"{saved.name}.1")
+    assert [Path(word) for word in shlex.split(command)[1:]] == [saved, moved]
 
 
 def test_cli_worktree_enforces_concurrency_cap(repo: Path, monkeypatch: pytest.MonkeyPatch) -> None:

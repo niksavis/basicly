@@ -87,6 +87,7 @@ def execution_environment(
         "UV_RUN_RECURSION_DEPTH",
         "LEFTHOOK",
         "BASICLY_FOREIGN_HOOK",
+        "BASICLY_RUNNING_HOOKS",
         "BASICLY_SECRET_EXCLUDE",
         "BASICLY_FOLD_COMMAND",
         "GIT_EXEC_PATH",
