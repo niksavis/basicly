@@ -571,7 +571,7 @@ def test_an_append_after_a_torn_line_starts_a_new_line(tmp_path: Path) -> None:
     )
 
     parsed, quarantined = events.read_events(tmp_path)
-    assert [item.line for item in quarantined] == ['{"id":"basicly-aa11#ev-abcdef0123","reco']
+    assert quarantined == []
     assert parsed[-1].payload["text"] == "after the tear"
     assert len(parsed) == len(_lifecycle()) + 1
 
