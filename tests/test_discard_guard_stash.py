@@ -9,6 +9,7 @@ import pytest
 
 GUARD = Path(__file__).resolve().parent.parent / ".basicly" / "core" / "hooks" / "guard.py"
 SHARED = "all worktrees of a repository share one list of stashes"
+DELETES = "a drop or a clear deletes entries"
 DISCARDS = "this discards uncommitted work"
 
 
@@ -40,18 +41,6 @@ def _refusal(command: str) -> str:
         "git stash push -m drop",
         "git stash >drop",
         "git stash & rm drop",
-    ],
-)
-def test_a_stash_is_refused_with_its_true_reason(command: str) -> None:
-    refusal = _refusal(command)
-
-    assert SHARED in refusal
-    assert DISCARDS not in refusal
-
-
-@pytest.mark.parametrize(
-    "command",
-    [
         "git stash drop",
         "git stash \\\n drop",
         "git stash clear",
@@ -63,11 +52,26 @@ def test_a_stash_is_refused_with_its_true_reason(command: str) -> None:
         "git stash drop>/dev/null",
         "git stash 2>/dev/null drop",
         "git stash 2> /dev/null clear",
+        'git stash 2>"o p" drop',
+        'x="$(git stash "clear")"',
+    ],
+)
+def test_a_stash_is_refused_with_its_true_reason(command: str) -> None:
+    refusal = _refusal(command)
+
+    assert SHARED in refusal
+    assert DELETES in refusal
+    assert DISCARDS not in refusal
+
+
+@pytest.mark.parametrize(
+    "command",
+    [
         "git reset --hard",
         "git -C x\\ -C clean -fd -e\\ ",
     ],
 )
-def test_a_command_that_deletes_work_says_so(command: str) -> None:
+def test_another_command_that_discards_work_says_so(command: str) -> None:
     refusal = _refusal(command)
 
     assert DISCARDS in refusal

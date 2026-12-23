@@ -21,8 +21,6 @@ from guard_shell import (
 DG_GIT_VALUE_FLAGS = frozenset({"-C", "-c", "--git-dir", "--work-tree", "--namespace"})
 DG_ALIAS_PREFIX = "alias."
 DG_STASH_READS = frozenset({"list", "show"})
-DG_REDIRECT = re.compile(r"(?<!\d)(?:\d*|&)[<>]+&?\s*[^\s<>&()]*")
-DG_STASH_DELETES = re.compile(r"stash\s+(?:drop|clear)\b")
 DG_CLEAN_DRY = re.compile(r"^-[A-Za-z]*n[A-Za-z]*$")
 DG_APPROVAL = re.compile(
     r"^BASICLY_APPROVAL=([a-z][a-z0-9]*-[a-z0-9.]+)@(\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(?::\d{2})?Z)$"
@@ -43,8 +41,8 @@ DG_ADVICE = (
 )
 DG_STASH_ADVICE = (
     "all worktrees of a repository share one list of stashes, so a pop or an apply can take the "
-    "entry of another session. This is an ask-first item. To keep unfinished work, commit it on "
-    "your own branch, or ask the Orchestrator." + DG_AFTER
+    "entry of another session, and a drop or a clear deletes entries. This is an ask-first item. "
+    "To keep unfinished work, commit it on your own branch, or ask the Orchestrator." + DG_AFTER
 )
 DG_FORCE_ADVICE = (
     "a force-push rewrites a pushed branch and stays with the owner; no approval prefix "
@@ -168,12 +166,6 @@ def dg_log(cwd: str, approval: str, command: str) -> bool:
     return False
 
 
-def dg_advice(words: list[str]) -> str:
-    named = DG_REDIRECT.sub(" ", " ".join(words))
-    kept = words[0] == "stash" and not DG_STASH_DELETES.match(named)
-    return DG_STASH_ADVICE if kept else DG_ADVICE
-
-
 def dg_command(payload: dict) -> str | None:
     if str(payload.get("tool_name", "")).lower() != "bash":
         return None
@@ -197,9 +189,9 @@ def discard_guard(payload: dict) -> Outcome | None:
     found = dg_discarding(command)
     refused = [(segment, words) for segment, approval, words in found if approval is None]
     if forced or refused:
-        shown, advice = (
-            (forced[0], DG_FORCE_ADVICE) if forced else (refused[0][0], dg_advice(refused[0][1]))
-        )
+        shown, words = refused[0] if refused else ("", [])
+        advice = DG_STASH_ADVICE if words[:1] == ["stash"] else DG_ADVICE
+        shown, advice = (forced[0], DG_FORCE_ADVICE) if forced else (shown, advice)
         return refuse(f"discard-guard: refusing {shown!r}: {advice}")
     cwd = str(payload.get("cwd") or ".")
     for segment, approval, _words in found:
