@@ -119,19 +119,26 @@ def _append(queue: Path, lines: Sequence[Mapping[str, object]]) -> None:
         os.fsync(stream.fileno())
 
 
-def pending(queue: Path) -> list[dict[str, object]]:
+def _event(line: str) -> dict[str, object] | None:
+    try:
+        value = json.loads(line)
+    except ValueError:
+        return None
+    return value if isinstance(value, dict) else None
 
-    if not queue.exists():
-        return []
-    found = []
-    for line in events.ledger_files.lines(queue.read_text(encoding="utf-8")):
-        try:
-            value = json.loads(line)
-        except ValueError:
-            continue
-        if isinstance(value, dict):
-            found.append(value)
-    return found
+
+def rows(queue: Path) -> list[tuple[str, dict[str, object] | None]]:
+    text = queue.read_text(encoding="utf-8") if queue.exists() else ""
+    return [(line, _event(line)) for line in text.split("\n")]
+
+
+def pending(queue: Path) -> list[dict[str, object]]:
+    return [event for _line, event in rows(queue) if event is not None]
+
+
+def damaged(queue: Path) -> list[str]:
+    whole = rows(queue)[:-1]
+    return [redact.text(line) for line, event in whole if event is None and line.strip()]
 
 
 def requeue(clone: Any, lines: Sequence[Mapping[str, object]]) -> int:

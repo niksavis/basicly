@@ -137,7 +137,7 @@ changed on both sides. That breaks requirement 1 in §4.3.
   and reports the unavailable cache on stderr. It never serves a stale snapshot instead.
   Explicit refresh and rebuild commands still require write access; other I/O errors fail.
 - The first line of the snapshot is a header. It carries the id of the last folded event,
-  the event count, the log line count and the snapshot format version, which is 2.
+  the event count, the log line count and the snapshot format version, which is 4.
 - A snapshot is stale when its line count, last event or format version differs from the
   log. So a crash between an append and a rename cannot serve old state.
 - A reader refuses a snapshot whose format version is newer than its own, and folds the log

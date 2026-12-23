@@ -40,7 +40,7 @@ CHECKPOINT_GLOB = CHECKPOINT_PREFIX + "*" + _LOG_SUFFIX
 
 DERIVED_PATTERNS = (SNAPSHOT_NAME, CHECKPOINT_GLOB)
 
-SNAPSHOT_VERSION = 3
+SNAPSHOT_VERSION = 4
 
 PERIOD_PATTERN = re.compile(r"^[0-9]{4,}[a-z0-9]*$")
 
@@ -754,7 +754,8 @@ def main(argv: Sequence[str] | None = None) -> int:
 
 
 def _dumps(obj: Mapping[str, object]) -> str:
-    return json.dumps(obj, sort_keys=True, separators=(",", ":"), ensure_ascii=False)
+    encoded = json.dumps(obj, sort_keys=True, separators=(",", ":"), ensure_ascii=False)
+    return events.ledger_files.one_line(encoded)
 
 
 def _object_from_line(line: str, path: Path, number: int) -> Mapping[str, object]:

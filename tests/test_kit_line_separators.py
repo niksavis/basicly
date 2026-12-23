@@ -58,21 +58,19 @@ def test_a_comment_with_a_line_separator_stays_one_event(ledger: Path, separator
 
 
 @pytest.mark.parametrize("separator", SEPARATORS, ids=_named)
-def test_a_stored_line_with_a_raw_separator_is_read_as_one_event(
-    ledger: Path, separator: str
+def test_a_line_of_an_older_writer_is_read_as_one_event(
+    ledger: Path, separator: str, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     text = f"one{separator}two"
-    events.append(
-        ledger, [events.Draft(RECORD, events.KIND_NOTE, {"text": "TEXT"})], actor="test", writer=""
-    )
-    log = ledger / events.INITIAL_LOG_NAME
-    encoded = json.dumps(text, ensure_ascii=False)
-    log.write_text(
-        log.read_text(encoding="utf-8").replace('"TEXT"', encoded), encoding="utf-8", newline="\n"
-    )
+    drafts = [events.Draft(RECORD, events.KIND_NOTE, {"text": text})]
+    with monkeypatch.context() as older:
+        older.setattr(events.ledger_files, "one_line", lambda encoded: encoded)
+        events.append(ledger, drafts, actor="test", writer="")
+    stored = (ledger / events.INITIAL_LOG_NAME).read_text(encoding="utf-8")
+    assert json.dumps(text, ensure_ascii=False) in stored
 
     assert _notes(ledger) == [text]
-    assert {**_codes(ledger), "fsck": 0} == dict.fromkeys(READERS, 0)
+    assert _codes(ledger) == dict.fromkeys(READERS, 0)
 
 
 @pytest.mark.parametrize("vault", [False, True], ids=["ledger", "vault"])

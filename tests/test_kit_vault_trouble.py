@@ -199,6 +199,38 @@ def test_a_damaged_error_file_never_breaks_a_write(tmp_path: Path, bare: Path, r
     assert "sync" not in shown
 
 
+@pytest.mark.parametrize("damaged", ['{"id": "cut", "payload": {"text": "keep me', '["keep me"]'])
+def test_a_sync_keeps_and_names_a_damaged_queue_line(
+    tmp_path: Path, bare: Path, run: Run, damaged: str
+) -> None:
+    record = _synced_record(run, bare)
+    queue = _clone(tmp_path, bare).folder / vault_queue.QUEUE_NAME
+    queue.write_text(damaged + "\n", encoding="utf-8", newline="\n")
+    written = run("comment", LEDGER, record, "a good one")
+
+    synced = run("sync", "--vault", str(bare))
+
+    assert queue.read_text(encoding="utf-8") == damaged + "\n"
+    for code, shown in (written, synced):
+        assert code == 0
+        assert shown["sync"]["damaged"] == 1
+        assert "keep me" in shown["sync"]["warning"]
+
+
+def test_a_sync_leaves_a_torn_queue_line_to_the_next_write(
+    tmp_path: Path, bare: Path, run: Run
+) -> None:
+    record = _synced_record(run, bare)
+    run("comment", LEDGER, record, "a good one")
+    queue = _clone(tmp_path, bare).folder / vault_queue.QUEUE_NAME
+    with queue.open("a", encoding="utf-8", newline="\n") as stream:
+        stream.write('{"id": "torn')
+
+    assert run("sync", "--vault", str(bare))[0] == 0
+
+    assert queue.read_text(encoding="utf-8") == '{"id": "torn'
+
+
 def test_a_refused_push_is_kept_for_the_next_write(bare: Path, run: Run) -> None:
     record = _synced_record(run, bare)
     hook = bare / "hooks" / "pre-receive"

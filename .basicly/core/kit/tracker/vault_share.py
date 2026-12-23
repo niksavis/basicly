@@ -85,11 +85,15 @@ def prune(clone: Any) -> list[dict[str, object]]:
     queue = clone.folder / vault_queue.QUEUE_NAME
     valid = vault_clone.valid_ids(clone)
     with events.LedgerLock(clone.folder):
-        lines = vault_queue.pending(queue)
-        keep = [line for line in lines if str(line.get("id")) not in valid]
-        if len(keep) != len(lines):
-            vault_clone.durable(queue, _text(keep))
-    return keep
+        rows = vault_queue.rows(queue)
+        keep = [
+            (line, event)
+            for line, event in rows
+            if event is None or str(event.get("id")) not in valid
+        ]
+        if len(keep) != len(rows):
+            vault_clone.durable(queue, "\n".join(line for line, _event in keep))
+    return [event for _line, event in keep if event is not None]
 
 
 def _segment(git: Runner, head: str, writer: str, *, incoming: int = 0) -> tuple:

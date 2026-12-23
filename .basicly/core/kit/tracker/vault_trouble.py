@@ -4,7 +4,7 @@ import contextlib
 import importlib.util
 import json
 import sys
-from collections.abc import Callable, Mapping
+from collections.abc import Callable, Mapping, Sequence
 from pathlib import Path
 from typing import Any
 
@@ -34,7 +34,8 @@ SAID_MAX = 300
 LOCK_FOLDERS = ("refs", "logs", "reftable")
 TIME_MAX = 1e12
 COMPOSED = frozenset({"start", "finish"})
-SHOWN = ("queued", "oldest_age_s", "failing_for_s")
+SHOWN = ("queued", "oldest_age_s", "failing_for_s", "damaged")
+START_MAX = 80
 REPORTS = frozenset({
     "apply-sheet",
     "assign",
@@ -161,10 +162,18 @@ def _warning(block: Mapping[str, Any]) -> str:
             f"writes not confirmed as shared: {block['queued']}, "
             f"the oldest is {_span(block['oldest_age_s'])} old; run sync"
         )
+    if block.get("damaged"):
+        parts.append(
+            f"damaged lines in the vault queue, kept and not shared: {block['damaged']}, "
+            f"the first begins with {block['damaged_start']!r}; write its text again, then remove "
+            "the line from queue.jsonl in the vault clone, status names its folder"
+        )
     return "; ".join(parts)
 
 
-def trouble(clone: Any, queued: list[dict], clock: Clock) -> dict[str, object] | None:
+def trouble(
+    clone: Any, queued: list[dict], clock: Clock, damaged: Sequence[str] = ()
+) -> dict[str, object] | None:
     errors = {step: held for step in STEPS if (held := _read(clone, step))}
     times = [
         at for line in queued if isinstance(at := line.get("at"), (int, float)) and _is_time(at)
@@ -172,7 +181,7 @@ def trouble(clone: Any, queued: list[dict], clock: Clock) -> dict[str, object] |
     if "push" in errors and not any(at <= errors["push"]["at"] for at in times):
         del errors["push"]
     oldest = round(max(0.0, clock() - min(times)), 1) if times else None
-    if not errors and (oldest is None or oldest < LATE_AFTER):
+    if not errors and not damaged and (oldest is None or oldest < LATE_AFTER):
         return None
     block: dict[str, object] = {"queued": len(queued), "oldest_age_s": oldest}
     if errors:
@@ -185,6 +194,8 @@ def trouble(clone: Any, queued: list[dict], clock: Clock) -> dict[str, object] |
             "failing_for_s": round(max(0.0, clock() - held["first"]), 1),
             "locks": locks(clone, clock),
         }
+    if damaged:
+        block |= {"damaged": len(damaged), "damaged_start": damaged[0][:START_MAX]}
     return {"warning": _warning(block), **block}
 
 
@@ -205,9 +216,10 @@ def attach(args: Any, report: dict[str, Any], vault_cli: Any) -> dict[str, Any]:
         if clone is not None and clone.folder.is_dir():
             queue = vault_cli.vault_queue
             valid = vault_cli.vault_clone.valid_ids(clone)
-            lines = queue.pending(clone.folder / queue.QUEUE_NAME)
+            path = clone.folder / queue.QUEUE_NAME
+            lines = queue.pending(path)
             waiting = [line for line in lines if str(line.get("id")) not in valid]
-            block = trouble(clone, waiting, clock)
+            block = trouble(clone, waiting, clock, queue.damaged(path))
     if block is None:
         return report
     kept = {key: block[key] for key in SHOWN if key in block}
