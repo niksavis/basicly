@@ -148,7 +148,7 @@ def _name_damage(lines: Sequence[str]) -> None:
     said = (
         f"tracker: damaged lines in the vault queue, kept and not shared: {len(lines)}, "
         f"the first begins with {first!a}; write its text again, then remove the line from "
-        f"{QUEUE_NAME} in the vault clone, `status --vault` names its folder"
+        f"{QUEUE_NAME} in the vault clone, `status --vault URL` names its folder"
     )
     if said not in _NAMED:
         _NAMED.add(said)
