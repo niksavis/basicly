@@ -1,0 +1,160 @@
+from __future__ import annotations
+
+import json
+import shutil
+import time
+from pathlib import Path
+from typing import Any
+
+import pytest
+
+from tests.test_kit_vault_share import _share
+from tests.test_kit_vault_view import (
+    WANT,
+    _carry,
+    _ev,
+    _load,
+    _machine,
+    _push,
+    _record,
+    bare,
+    vault_queue,
+    vault_view,
+)
+
+vault_grow = _load("basicly_tracker_kit_vault_grow", "vault_grow.py")
+vault_pending = _load("basicly_tracker_kit_vault_pending", "vault_pending.py")
+__all__ = ["bare"]
+EVERY = vault_view.Want("acme", all_projects=True)
+CLAIM = {"kind": "claim", "record": "acme-a1", "payload": {"name": "ann"}}
+UNASSIGN = {"kind": "unassign", "record": "acme-a1", "payload": {}}
+
+
+def _numbered(monkeypatch: pytest.MonkeyPatch) -> list[set[str]]:
+    seen: list[set[str]] = []
+    real = vault_view.renumbered
+
+    def noting(found: Any, holders: Any) -> Any:
+        seen.append({event.record for event in found})
+        return real(found, holders)
+
+    monkeypatch.setattr(vault_view, "renumbered", noting)
+    return seen
+
+
+def _status(record: str, status: str, seq: int) -> list[dict[str, object]]:
+    return _carry([_ev(record, "status", {"status": status}, seq)])
+
+
+def _write(clone: Any, state: Path, drafts: list[dict[str, object]], session: str = "s1") -> None:
+    origin = vault_queue.Origin(session, False, time.time)
+    vault_queue.write(clone, drafts, state=state, origin=origin)
+
+
+def _files(folder: Path) -> tuple[bytes, bytes]:
+    return (
+        (folder / vault_view.events.INITIAL_LOG_NAME).read_bytes(),
+        (folder / vault_pending.PENDING_NAME).read_bytes(),
+    )
+
+
+def _read(clone: Any, want: Any = WANT) -> tuple[bytes, bytes]:
+    return _files(vault_pending.present(clone, want, clock=time.time))
+
+
+def _read_whole(clone: Any, want: Any = WANT) -> tuple[bytes, bytes]:
+    folder = vault_pending.present(clone, want, clock=time.time)
+    aside = folder.with_name("aside")
+    folder.rename(aside)
+    shown = _read(clone, want)
+    shutil.rmtree(folder)
+    aside.rename(folder)
+    return shown
+
+
+def test_one_write_and_its_share_number_only_the_written_record(
+    tmp_path: Path, bare: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    seeded = [*_record("acme-a1"), *_record("acme-b2"), *_record("acme-c3")]
+    _push(tmp_path, bare, "m1", _carry(seeded))
+    clone, state = _machine(tmp_path, bare, "writer")
+    _read(clone)
+    seen = _numbered(monkeypatch)
+
+    _write(clone, state, _status("acme-a1", "closed", 3))
+    _read(clone)
+    assert seen == [{"acme-a1"}]
+
+    _share(clone, state)
+    _read(clone)
+    assert seen == [{"acme-a1"}, {"acme-a1"}]
+
+    _read(clone)
+    assert len(seen) == 2
+
+
+@pytest.mark.parametrize("want", [WANT, EVERY], ids=["one project", "all projects"])
+def test_the_view_after_each_step_equals_a_view_built_from_nothing(
+    tmp_path: Path, bare: Path, want: Any
+) -> None:
+    _push(tmp_path, bare, "m1", _carry([*_record("acme-a1"), *_record("acme-b2")]))
+    clone, state = _machine(tmp_path, bare, "writer")
+    _read(clone, want)
+
+    def same() -> None:
+        shown = _read(clone, want)
+        assert _read_whole(clone, want) == shown
+
+    steps: list[list[dict[str, object]]] = [
+        [CLAIM],
+        _status("acme-a1", "in_progress", 3),
+        _carry(_record("acme-c3")),
+        [UNASSIGN],
+        _status("acme-b2", "closed", 3),
+        _carry(_record("other-a1")),
+    ]
+    for drafts in steps:
+        _write(clone, state, drafts)
+        same()
+    _push(tmp_path, bare, "m2", [*_status("acme-c3", "closed", 3), *_carry(_record("acme-d4"))])
+    _share(clone, state)
+    same()
+    _write(clone, state, [CLAIM, *_status("acme-d4", "blocked", 3)])
+    same()
+
+
+def test_a_damaged_state_file_or_view_leads_to_a_whole_build(tmp_path: Path, bare: Path) -> None:
+    _push(tmp_path, bare, "m1", _carry([*_record("acme-a1"), *_record("acme-b2")]))
+    clone, state = _machine(tmp_path, bare, "writer")
+    folder = vault_pending.present(clone, WANT, clock=time.time)
+    note = folder / vault_grow.STATE_NAME
+    log = folder / vault_view.events.INITIAL_LOG_NAME
+
+    def cut_log() -> None:
+        log.write_bytes(log.read_bytes()[:-20])
+
+    damages = [
+        lambda: note.write_text("{", encoding="utf-8"),
+        lambda: note.write_text("[]", encoding="utf-8"),
+        note.unlink,
+        cut_log,
+    ]
+    for seq, damage in enumerate(damages, start=3):
+        damage()
+        _write(clone, state, _status("acme-a1", "closed" if seq % 2 else "open", seq))
+        shown = _read(clone)
+        assert _read_whole(clone) == shown
+        assert json.loads(shown[1]) == ["acme-a1"]
+
+
+def test_a_repeated_event_id_on_another_record_is_shown_once(tmp_path: Path, bare: Path) -> None:
+    first = _record("acme-a1")
+    _push(tmp_path, bare, "m1", _carry([*first, *_record("acme-b2")]))
+    clone, state = _machine(tmp_path, bare, "writer")
+    _read(clone)
+
+    _write(clone, state, _carry([{**first[1], "record": "acme-b2"}]))
+    shown = _read(clone)
+
+    assert shown[0].count(str(first[1]["id"]).encode()) == 1
+    assert _read_whole(clone) == shown
