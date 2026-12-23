@@ -265,10 +265,12 @@ def test_the_longest_start_stays_within_1000_characters(repo: Path, capsys) -> N
     status = GS.place(repo).clone / GS.STATUS_NAME
     failed = {"at": "2026-12-11T17:00:00+00:00", "ok": False, "reason": "x" * GS.REASON_CAP}
     status.write_text(json.dumps(failed), "utf-8")
+    _stop_a_push(repo, 960.0)
 
     shown = "\n".join(_start(repo, capsys))
 
     assert len(shown) <= 1000
+    assert "not shared since 00:15 UTC: 1 entry, run sync" in shown
     assert f"commit subject: type(scope): subject ({rows[0]['record']})" in shown
 
 

@@ -254,7 +254,8 @@ def orientation(found: Place | None, spawn: Spawn, clock: Callable[[], float]) -
     return [
         *ready_lines(answer, fresh),
         *take_lines(answer, found.root),
-        *([failure] if failure else [*share_lines(found.clone, clock), POINTER]),
+        *share_lines(found.clone, clock),
+        failure or POINTER,
     ]
 
 
