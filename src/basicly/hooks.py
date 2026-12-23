@@ -1,6 +1,8 @@
 from __future__ import annotations
 
+import itertools
 import os
+import shlex
 import shutil
 import subprocess
 from collections.abc import Callable
@@ -182,6 +184,26 @@ def missing_hook_installations(repo_root: Path, stages: list[str]) -> list[str]:
     ]
 
 
+def _refuse_unlike_saved(saved: Path, body: bytes, stage: str) -> None:
+    if not saved.exists():
+        return
+    same = saved.read_bytes() == body
+    if same and os.access(saved, os.X_OK):
+        return
+    found = (
+        "is not executable, so git checks cannot start it. "
+        if same
+        else "holds another hook, and that hook will not run any more after the move. "
+    )
+    names = (saved.with_name(f"{saved.name}.{number}") for number in itertools.count(1))
+    moved = next(name for name in names if not name.exists())
+    raise ValueError(
+        f"cannot save the {stage} hook: {saved.name} already exists and {found}"
+        "Move it with the command below, then run the same basicly command again:\n"
+        f"mv {shlex.quote(str(saved))} {shlex.quote(str(moved))}"
+    )
+
+
 def _hook_installation_plan(
     repo_root: Path, stages: list[str], core_hooks_dir: Path
 ) -> list[tuple[Path, bytes, int]]:
@@ -193,10 +215,10 @@ def _hook_installation_plan(
         foreign = directory / f"{stage}.basicly-foreign"
         current = path.read_bytes() if path.exists() else b""
         managed = HOOK_MARKER.encode() in current
-        if path.exists() and saved.exists() and not managed:
-            raise ValueError(f"{saved.name} already exists; resolve the hook conflict first")
-        if foreign.exists() and not managed:
-            raise ValueError(f"{foreign.name} already exists; resolve the hook conflict first")
+        if path.exists() and not managed:
+            _refuse_unlike_saved(saved, current, stage)
+        if not managed:
+            _refuse_unlike_saved(foreign, foreign_git_hook(stage, current), stage)
         saved_body = saved.read_bytes() if saved.exists() else current if not managed else b""
         cleaned = foreign_git_hook(stage, saved_body)
         mode = (
