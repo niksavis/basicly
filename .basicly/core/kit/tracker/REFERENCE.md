@@ -572,7 +572,8 @@ python3 .basicly/kit/tracker/cli.py search .basicly/ledger launcher --project ac
   habit. It is not access control, because the session can read the same files.
 
 The time grows with the log of the vault. On one Linux machine a log of 58 MB took 0.26 s for two
-ordinary words and 0.60 s for a very common word. A log of 580 MB took 1.8 s and 4.8 s.
+ordinary words and 0.50 to 0.60 s for a very common word. A log of 580 MB took 1.8 s and 4.1 to
+4.8 s.
 
 ## Shape
 
