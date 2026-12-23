@@ -35,8 +35,10 @@ APPEND_WAIT_S = 0.05
 _CODES = (223, 304, 329, 383, 496, 894, *range(7830, 7835), 7838, 8175, 8490, *range(64256, 64263))
 ALTERED = "".join(map(chr, _CODES))
 _ODD = re.compile(rb"\\u(?:" + "|".join(f"{code:04x}" for code in _CODES).encode() + rb")")
-_END = re.compile(rb'"record": "([^"\\]+)", "session": [^\n]*\n')
+_END = re.compile(rb'"record": "([^"\\]+)", "session": "[^"\\\n]*", "writer": "[^"\\\n]*"\}\n')
 _GONE = b'"kind": "' + events.KIND_TOMBSTONE.encode() + b'"'
+_MADE = b'"kind": "' + events.KIND_CREATED.encode() + b'"'
+_NEVER = tuple(bytes([code]) for code in range(32) if code != ord("\n"))
 _ESCAPE = b"\\u"
 _RUN = re.compile(r"[!-~]+")
 _ASCII_LAST = 126
@@ -77,8 +79,22 @@ class Scan:
     owners: list[bytes] = field(default_factory=list)
     ends: list[int] = field(default_factory=list)
     gone: set[bytes] = field(default_factory=set)
+    made: set[bytes] = field(default_factory=set)
     odd: dict[bytes, set[int]] = field(default_factory=dict)
     holding: list[dict[bytes, set[int]]] = field(default_factory=list)
+
+
+def removes(line: Mapping[str, Any]) -> bool:
+    body = line.get("ledger")
+    return isinstance(body, dict) and body.get("kind") == events.KIND_TOMBSTONE
+
+
+def _lines(data: bytes, mark: bytes, ends: Sequence[int]) -> Iterator[int]:
+    at = data.find(mark)
+    while at >= 0:
+        line = bisect_right(ends, at)
+        yield line
+        at = data.find(mark, ends[line])
 
 
 class Log:
@@ -117,6 +133,8 @@ class Log:
 
     def _block(self, data: bytes, base: int, needles: Sequence[Needle]) -> None:
         scan, first = self.scan, len(self.scan.owners)
+        if any(code in data for code in _NEVER):
+            raise DamagedLogError(f"{self.name} holds a control byte that no tracker writes")
         ends: list[int] = []
         for found in _END.finditer(data):
             scan.owners.append(found[1])
@@ -130,10 +148,12 @@ class Log:
         for found in _ODD.finditer(low):
             line = bisect_right(ends, found.start()) + first
             scan.odd.setdefault(scan.owners[line], set()).add(line)
-        at = low.find(_GONE)
-        while at >= 0:
-            scan.gone.add(scan.owners[bisect_right(ends, at) + first])
-            at = low.find(_GONE, at + 1)
+        for line in _lines(low, _MADE, ends):
+            scan.made.add(scan.owners[line + first])
+        for line in _lines(low, _GONE, ends):
+            begin = ends[line - 1] if line else 0
+            if removes(self._parsed(data[begin : ends[line]], line + first)):
+                scan.gone.add(scan.owners[line + first])
         for wanted, holding in zip(needles, scan.holding, strict=True):
             at = low.find(wanted.text)
             while at >= 0:

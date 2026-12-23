@@ -26,8 +26,8 @@ def _hit_line(hit: Mapping[str, Any]) -> str:
     )
 
 
-def cmd_search(args: argparse.Namespace) -> int:
-    args.directory = owned_store.ledger_dir(Path.cwd())
+def cmd_search(args: argparse.Namespace, ledger: Path) -> int:
+    args.directory = ledger
     search = owned_store.packaged_kit("search")
     try:
         _code, report = search.run(args, time.time)

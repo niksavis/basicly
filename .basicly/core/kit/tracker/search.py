@@ -114,8 +114,18 @@ class _Vault:
         scan = self.log.read([search_log.needle(term) for term in self.wanted])
         if len(scan.owners) < known:
             raise search_log.DamagedLogError(f"{clone.EVENTS_NAME} lacks lines that it held")
-        held = {owner.decode() for owner in set(scan.owners) - scan.gone if owner}
-        return held | self.queued.keys()
+        every = self.view.Want("", all_projects=True)
+        unsure = [owner.decode() for owner in set(scan.owners) - scan.gone - scan.made if owner]
+        held = {owner.decode() for owner in scan.made - scan.gone if owner}
+        if unsure:
+            found = self.log.lines_of(dict.fromkeys(unsure))
+            held |= {record for record, lines in found.items() if self.view.carried(lines, every)}
+        for record, lines in self.queued.items():
+            if any(map(search_log.removes, lines)) or record.encode() in scan.gone:
+                held.discard(record)
+            elif self.view.carried(lines, every):
+                held.add(record)
+        return held
 
     def _once(self, record: str, lines: Sequence[dict[str, Any]]) -> list[dict[str, Any]]:
         every: dict[str, dict[str, Any]] = {}
@@ -166,6 +176,8 @@ class _Vault:
         for record, lines in self.log.lines_of(dict.fromkeys(records)).items():
             whole = self._once(record, lines)
             carried = self.view.carried(whole, self.view.Want("", all_projects=True))
+            if not carried:
+                continue
             if any(event.record != record for event in carried):
                 raise events.LedgerError(f"a line of {record} holds an event of another record")
             one = search_match.match(record, _said(carried), self.wanted, exact=True)
@@ -198,7 +210,9 @@ class _Vault:
             exact: dict[str, tuple[Any, dict[str, Any]]] = {}
             count = len(waiting)
             top: list[Any] = []
-            while waiting and (len(top) < SHOWN or waiting[0].rank >= top[-1].rank):
+            while waiting and (
+                len(top) < SHOWN or search_match.best_first([top[-1], waiting[0]])[0] is waiting[0]
+            ):
                 batch, waiting = waiting[:SHOWN], waiting[SHOWN:]
                 right = self._exact([one.record for one in batch])
                 count -= len(batch) - len(right)
@@ -303,6 +317,19 @@ def _state_root(environ: Mapping[str, str]) -> Path:
 
 def run(
     args: argparse.Namespace, clock: Callable[[], float], given: Mapping[str, str] | None = None
+) -> tuple[int, dict[str, Any]]:
+    try:
+        return _run(args, clock, given)
+    except OSError as error:
+        named = Path(str(error.filename)).name if error.filename else "a file of the tracker"
+        raise events.LedgerError(
+            f"the search could not read {named} ({error.strerror}), so it gives no answer; "
+            "check that this user may read the tracker files, then search again"
+        ) from error
+
+
+def _run(
+    args: argparse.Namespace, clock: Callable[[], float], given: Mapping[str, str] | None
 ) -> tuple[int, dict[str, Any]]:
     environ = _load("commands").environment() if given is None else given
     ledger = _load("git_layout").shared_ledger(args.directory)

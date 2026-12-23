@@ -38,7 +38,7 @@ REMARKS = {
 OLD, REMARK, CURRENT, TITLE = range(4)
 _ENCODED = re.compile(r"[A-Za-z0-9+/=]{200,}")
 _WORD = re.compile(r"[^\W_]+")
-_PLURAL = re.compile(r"^(\w{2,}?)(?:ies|(?<=ch|sh|ss)es|(?<=\w[^s])s)$")
+_PLURAL = re.compile(r"^(\w{2,}?)(?:ies|(?<=ch|sh|ss|\wx)es|(?<=\w[^s])s)$")
 _TERM = re.compile(r'"([^"]+)"(?=\s|$)|(\S+)')
 
 
@@ -145,7 +145,7 @@ def match(
             old = stands >= CURRENT and last.get(name, index) != index
             place = OLD if old else stands
             titled = titled or (place == TITLE and len(here) == len(wanted))
-            whole = not exact or all(_whole(term, plain) for term in here)
+            whole = all(_whole(term, plain) for term in here)
             rank = (len(here), place, whole, said.ts)
             if rank > best:
                 best = rank

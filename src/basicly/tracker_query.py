@@ -105,6 +105,10 @@ def cmd_ready(args: argparse.Namespace) -> int:
     return 0
 
 
+def cmd_search(args: argparse.Namespace) -> int:
+    return tracker_search.cmd_search(args, owned_store.ledger_dir(Path.cwd()))
+
+
 def cmd_blocked(args: argparse.Namespace) -> int:
     report = blocked_report(Path.cwd())
     if getattr(args, "json", False):
@@ -348,7 +352,7 @@ def _sync(args: argparse.Namespace, view: Any, clone: Any) -> int:
 
 HANDLERS: dict[str, Callable[[argparse.Namespace], int]] = {
     "ready": cmd_ready,
-    "search": tracker_search.cmd_search,
+    "search": cmd_search,
     "blocked": cmd_blocked,
     "stats": cmd_stats,
     "show": cmd_show,

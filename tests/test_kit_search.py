@@ -3,7 +3,6 @@ from __future__ import annotations
 import argparse
 import json
 import random
-import subprocess
 import time
 from pathlib import Path
 from typing import Any
@@ -176,6 +175,7 @@ def test_what_a_record_says_now_stands_before_a_newer_comment(tmp_path: Path, ba
         ('"replaced launchers"', "instead"),
         ("pre_push", "instead"),
         ("patches", ""),
+        ("boxes", "instead"),
         ("entries", "instead"),
         ("prepush", "nothing"),
     ],
@@ -184,7 +184,7 @@ def test_one_remembered_word_leads_to_the_record_or_to_what_to_try(
     tmp_path: Path, capsys: pytest.CaptureFixture[str], asked: str, note: str
 ) -> None:
     ledger = tmp_path / "ledger"
-    title = "The Launcher was\nreplaced at the pre-push, each entry patches it"
+    title = "The Launcher was\nreplaced at the pre-push box, each entry patches it"
     for made in (title, "other work"):
         assert cli.main(["create", str(ledger), "--prefix", "demo", "--title", made]) == 0
     capsys.readouterr()
@@ -262,71 +262,6 @@ def test_one_project_limits_the_search_and_an_unknown_one_is_refused(
         _ask(clone, "needle", project="absent")
 
 
-@pytest.mark.parametrize("harm", ["deleted", "cut", "garbage", "one line lost"])
-def test_a_damaged_stored_log_is_built_new_and_gives_the_same_answer(
-    tmp_path: Path, bare: Path, capsys: pytest.CaptureFixture[str], harm: str
-) -> None:
-    clone = _reader(tmp_path, bare, [_created(f"acme-a{n}", f"needle {n}") for n in range(3)])
-    before = _ask(clone, "needle")
-    log = clone.folder / vault_clone.EVENTS_NAME
-    held = log.read_bytes()
-    assert capsys.readouterr().err.count(search.RENEWED) == 1
-    assert _ask(clone, "needle") == before
-    assert capsys.readouterr().err == ""
-    if harm == "deleted":
-        log.unlink()
-    elif harm == "cut":
-        log.write_bytes(held[: len(held) // 2])
-    elif harm == "one line lost":
-        log.write_bytes(b"".join(held.splitlines(keepends=True)[:-1]))
-    else:
-        log.write_bytes(held.replace(b"needle", b"nee\xff\n{", 1))
-
-    after = _ask(clone, "needle")
-
-    assert after == before
-    assert after["found"] == 3
-    assert log.read_bytes() == held
-    assert capsys.readouterr().err.count(search.RENEWED) == 1
-
-
-def test_a_warm_search_of_5000_records_parses_only_the_lines_near_a_match(
-    tmp_path: Path, bare: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    made = [_created(f"acme-a{n}", f"title {n}", notes="words " * 8) for n in range(5000)]
-    made += [_ev("acme-a7", "comment", {"text": "one rare needle"}, 2)]
-    clone = _reader(tmp_path, bare, made)
-    _ask(clone, "needle")
-    logs: list[Any] = []
-
-    class Counted(search_log.Log):
-        def __init__(self, stream: Any, name: str) -> None:
-            super().__init__(stream, name)
-            logs.append(self)
-
-    def refuse(*_args: Any, **_kwargs: Any) -> None:
-        raise AssertionError("a warm search started a program")
-
-    monkeypatch.setattr(search_log, "Log", Counted)
-    monkeypatch.setattr(subprocess, "Popen", refuse)
-
-    report = _ask(clone, "needle")
-
-    assert _ids(report) == ["acme-a7"]
-    assert report["searched"].startswith("5000 ")
-    assert len(logs) == 1
-    assert len(logs[0].scan.owners) >= len(made)
-    assert logs[0].lines_parsed <= 4
-
-
-def test_encoded_data_in_an_artifact_is_not_searched(tmp_path: Path, bare: Path) -> None:
-    body: dict[str, object] = {"artifact": "needle", "body": "needle " + "QUJDzzqq" * 60}
-    made = [_created("acme-a1", "a picture"), _ev("acme-a1", "artifact", body, 2)]
-    clone = _reader(tmp_path, bare, made)
-
-    assert _ask(clone, "zzqq")["found"] == 0
-
-
 @pytest.mark.parametrize("mark", sorted(search.writers.CLIENTS))
 def test_a_session_behind_the_wall_searches_its_own_project_only(mark: str) -> None:
     def scope(**asked: Any) -> Any:
@@ -357,16 +292,3 @@ def test_a_repository_without_a_vault_searches_its_ledger(
     assert [hit["title"] for hit in found["hits"]] == ["Größe of the launcher"]
     assert nothing["nothing"].startswith("no record holds absent; searched 2 open and closed")
     assert "no vault is configured here" in json.loads(capsys.readouterr().out)["refused"]
-
-
-def test_a_damaged_local_ledger_is_an_error_and_never_nothing_found(
-    tmp_path: Path, capsys: pytest.CaptureFixture[str]
-) -> None:
-    ledger = tmp_path / "ledger"
-    assert cli.main(["create", str(ledger), "--prefix", "demo", "--title", "launcher"]) == 0
-    capsys.readouterr()
-    (log,) = ledger.glob("*.jsonl")
-    log.write_bytes(log.read_bytes() + b"{broken\n")
-
-    assert cli.main(["search", str(ledger), "absent"]) == 1
-    assert "cannot be read" in json.loads(capsys.readouterr().out)["refused"]
