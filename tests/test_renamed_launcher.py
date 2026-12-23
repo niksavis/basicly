@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import importlib.util
 import os
+import shlex
 from pathlib import Path
 from typing import Any
 
@@ -177,17 +178,16 @@ def _use_checks(repo: Path, checks: str) -> None:
             (repo / HOOKS / name).unlink()
     if checks != "older":
         return
-    for name in ("git_checks_launch.py", lefthook_config.RUNTIME):
-        script = repo / HOOKS / name
-        body = script.read_text(encoding="utf-8")
-        for new, old in (
-            (lefthook_config.HOOK_NOTE, "NO_NOTE"),
-            ("not foreign or here in running.split()", "not foreign"),
-            ("env=env, ", ""),
-        ):
-            assert new in body
-            body = body.replace(new, old)
-        script.write_text(body, encoding="utf-8")
+    script = repo / HOOKS / "git_checks_launch.py"
+    body = script.read_text(encoding="utf-8")
+    for new, old in (
+        (lefthook_config.HOOK_NOTE, "NO_NOTE"),
+        ("if here in running.split()", "if not foreign"),
+        ("env=env, ", ""),
+    ):
+        assert new in body
+        body = body.replace(new, old)
+    script.write_text(body, encoding="utf-8")
 
 
 def _set_up(repo: Path, launcher: str, first: str, monkeypatch: pytest.MonkeyPatch) -> None:
@@ -200,7 +200,7 @@ def _set_up(repo: Path, launcher: str, first: str, monkeypatch: pytest.MonkeyPat
     elif FIRST[first]:
         _write(hook, FIRST[first])
     if launcher == "person-legacy":
-        _write(hook, PERSON)
+        _write(hook, f"{PERSON}# it replaces the {lefthook_config.GIT_HOOK_MARKER}\n")
         _pre_commit_install(repo)
     _build(repo, monkeypatch, older="older" in launcher)
     if "edited" in launcher:
@@ -209,7 +209,8 @@ def _set_up(repo: Path, launcher: str, first: str, monkeypatch: pytest.MonkeyPat
     if launcher.startswith("re"):
         _pre_commit_install(repo)
     if launcher.startswith("rebuilt"):
-        hook.with_name(f"{STAGE}.basicly-original").unlink(missing_ok=True)
+        if first != "pre-commit":
+            hook.with_name(f"{STAGE}.basicly-original").unlink(missing_ok=True)
         _build(repo, monkeypatch, older=False)
     if launcher.startswith("again"):
         _pre_commit_install(repo)
@@ -247,6 +248,29 @@ def test_each_state_of_launcher_checks_and_saved_hook(
             found[launcher, column] = counts + "!" * bool(code) + told
     assert expected
     assert found == expected
+
+
+@pytest.mark.parametrize("first", ["pre-commit", "calls"])
+def test_an_install_repairs_the_commit_that_did_not_end_or_names_the_command(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, first: str
+) -> None:
+    repo = _counted(tmp_path)
+    _set_up(repo, "renamed-older", first, monkeypatch)
+    saved = repo / ".git/hooks" / f"{STAGE}.basicly-original"
+
+    if first == "calls":
+        _write(saved.with_name(f"{saved.name}.1"), PERSON)
+        installed, said = install_hooks(repo, [STAGE], Path(HOOKS))
+        assert not installed
+        verb, source, target = shlex.split(said.splitlines()[-1])
+        assert (verb, Path(source), Path(target).exists()) == ("mv", saved, False)
+        saved.rename(target)
+        assert Path(target).read_text(encoding="utf-8") == CALLS_LEGACY
+    _build(repo, monkeypatch, older=False)
+
+    code, output = _commit(repo, tmp_path)
+    assert code == 0, output
+    assert _runs(tmp_path / "marker") == 2
 
 
 def _runtime(script: str) -> Any:
@@ -291,7 +315,7 @@ def test_a_saved_hook_is_left_out_only_when_the_same_stage_runs_in_the_same_chec
     monkeypatch.setenv("PERSON_RUNS", str(runs))
     monkeypatch.setenv("NOTES", str(notes))
     monkeypatch.setenv("BASICLY_FOREIGN_HOOK", str(saved))
-    monkeypatch.setenv(runtime.RUNNING, SET)
+    monkeypatch.setenv(lefthook_config.HOOK_NOTE, SET)
     first, second = tmp_path / f"fi{chr(0x2028)}r st", tmp_path / "second"
     first.mkdir()
     second.mkdir()
@@ -306,5 +330,12 @@ def test_a_saved_hook_is_left_out_only_when_the_same_stage_runs_in_the_same_chec
     ):
         assert runtime.run_foreign_hook(root, stage, [], None) == 0
         assert _runs(runs) == count, (root.name, stage)
-        monkeypatch.setenv(runtime.RUNNING, notes.read_text(encoding="utf-8").strip())
+        monkeypatch.setenv(lefthook_config.HOOK_NOTE, notes.read_text(encoding="utf-8").strip())
     assert set(SET.split()) < set(notes.read_text(encoding="utf-8").split())
+
+    run_git(tmp_path, "init", "--quiet", "--bare", "other.git")
+    monkeypatch.setenv("GIT_DIR", str(tmp_path / "other.git"))
+    for _ in range(2):
+        assert runtime.run_foreign_hook(first, "pre-commit", [], None) == 0
+        assert _runs(runs) == 4
+        monkeypatch.setenv(lefthook_config.HOOK_NOTE, notes.read_text(encoding="utf-8").strip())

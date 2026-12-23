@@ -95,9 +95,15 @@ def adds_commits(root: Path, refs: str) -> bool:
 
 def run_foreign_hook(root: Path, stage: str, arguments: list[str], raw: bytes | None) -> int:
     foreign = os.environ.get("BASICLY_FOREIGN_HOOK")
-    here = f"checks-{stage}-{hashlib.sha256(os.fsencode(root.resolve())).hexdigest()}"
+    if not foreign:
+        return 0
+    folder = subprocess.run(  # nosec B603 B607
+        ["git", "rev-parse", "--absolute-git-dir"], cwd=root, capture_output=True, check=False
+    ).stdout
+    checkout = hashlib.sha256(os.fsencode(root.resolve()) + b"\0" + folder).hexdigest()
+    here = f"checks-{stage}-{checkout}"
     running = os.environ.get(RUNNING, "")
-    if not foreign or here in running.split():
+    if here in running.split():
         return 0
     env = os.environ | {"BASICLY_FOREIGN_HOOK": "", RUNNING: f"{running} {here}"}
     env.pop("PRE_COMMIT_RUNNING_LEGACY", None)

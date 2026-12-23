@@ -1,1 +1,1 @@
-- `git commit` no longer hangs after `pre-commit install` renamed a git hook launcher of basicly to `<stage>.legacy`: the launcher does not start itself again. Upgrade with `basicly install`.
+- `git commit` no longer hangs after `pre-commit install` renamed a git hook launcher of basicly to `<stage>.legacy`: the launcher does not start itself again. Upgrade with `basicly install`. When a saved hook with other content is in the way, the install names the command that moves it.

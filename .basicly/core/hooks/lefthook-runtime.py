@@ -1,7 +1,6 @@
 from __future__ import annotations
 
 import base64
-import hashlib
 import importlib.util
 import json
 import os
@@ -14,7 +13,6 @@ from pathlib import Path
 from typing import Any
 
 KEEP_GOING = ("pre-commit", "commit-msg")
-RUNNING = "BASICLY_RUNNING_HOOKS"
 REFUSED = (
     "commit refused by {count} checks: {names}. Each check above names its fault and repair; "
     "repair all of them, stage the repairs with git add PATH, then run the same git commit again"
@@ -153,19 +151,9 @@ def dispatch() -> int:
 
 
 def run_foreign_hook(root: Path, stage: str, arguments: list[str], raw: bytes | None) -> int:
-    foreign = os.environ.get("BASICLY_FOREIGN_HOOK")
-    here = f"checks-{stage}-{hashlib.sha256(os.fsencode(root.resolve())).hexdigest()}"
-    running = os.environ.get(RUNNING, "")
-    if not foreign or here in running.split():
+    if not os.environ.get("BASICLY_FOREIGN_HOOK"):
         return 0
-    env = os.environ | {"BASICLY_FOREIGN_HOOK": "", RUNNING: f"{running} {here}"}
-    env.pop("PRE_COMMIT_RUNNING_LEGACY", None)
-    command = [foreign, *arguments]
-    if os.name == "nt":
-        command = ["sh", "-c", 'exec "$@"', "basicly-foreign-hook", *command]
-    return subprocess.run(  # nosec B603 B607
-        command, cwd=root, input=raw, env=env, check=False
-    ).returncode
+    return runtime_module("git_checks_launch").run_foreign_hook(root, stage, arguments, raw)
 
 
 def adds_commits(root: Path, refs: str) -> bool:

@@ -315,7 +315,8 @@ def render_git_launcher(stage: str, core_hooks_dir: Path, saved_body: bytes) -> 
     if saved_body:
         lines.extend([
             f'if [ -n "$basicly_saved" ] && ! grep -q {HOOK_NOTE} "{launch}" 2>/dev/null &&',
-            f'  grep -q "{GIT_HOOK_MARKER}" "$basicly_saved" 2>/dev/null &&',
+            '  sed -n 2p "$basicly_saved" 2>/dev/null |',
+            f'  grep -q -x -F "# {GIT_HOOK_MARKER}" &&',
             f'  ! grep -q {HOOK_NOTE} "$basicly_saved"; then',
             f'  echo "basicly hook: $basicly_saved did not run. {OLD_LAUNCHER}" >&2',
             "  basicly_saved=",
