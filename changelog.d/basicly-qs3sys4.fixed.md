@@ -1,1 +1,0 @@
-- The refusal of a `git stash` command now names the true reason: all worktrees of a repository share one list of stashes, so a pop can take the entry of another session, and a drop or a clear deletes entries. The guard refuses the same commands as before. (basicly-qs3sys4)

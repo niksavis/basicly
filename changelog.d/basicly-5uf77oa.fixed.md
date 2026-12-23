@@ -1,1 +1,0 @@
-- When a helper agent inside an orchestrator session compacts its context, the brief of the session now stays valid. Before, `orch decide`, `approve`, `send`, `report` and `start` refused until `orch brief` ran again. A compaction of the session itself still voids the brief. (basicly-5uf77oa)
