@@ -141,14 +141,14 @@ def _settled(queue: Path) -> str:
     return text
 
 
-def _name_damage(lines: Sequence[str]) -> None:
-    if not lines:
+def _name_damage(queue: Path, lines: Sequence[str]) -> None:
+    if not lines or sys.stderr is None:
         return
     first = redact.text(lines[0].encode("utf-8", "replace").decode("utf-8"))[:START_MAX]
     said = (
         f"tracker: damaged lines in the vault queue, kept and not shared: {len(lines)}, "
-        f"the first begins with {first!a}; write its text again, then remove the line from "
-        f"{QUEUE_NAME} in the vault clone, `status --vault URL` names its folder"
+        f"the first begins with {first!a}; write its text again, then remove the line "
+        f"from {queue}"
     )
     if said not in _NAMED:
         _NAMED.add(said)
@@ -157,7 +157,7 @@ def _name_damage(lines: Sequence[str]) -> None:
 
 def rows(queue: Path) -> list[tuple[str, dict[str, object] | None]]:
     found = [(line, _event(line)) for line in _settled(queue).split("\n")]
-    _name_damage([line for line, event in found if event is None and line.strip()])
+    _name_damage(queue, [line for line, event in found if event is None and line.strip()])
     return found
 
 

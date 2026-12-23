@@ -123,8 +123,21 @@ def test_the_damage_report_hides_a_secret_and_control_characters(
 
     said = capsys.readouterr().err
     assert "damaged lines in the vault queue" in said
+    assert f"remove the line from {queue}" in said
     assert "private-agent" not in said
     assert chr(27) not in said
+
+
+def test_the_damage_report_never_goes_to_the_output_of_the_command(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    queue = tmp_path / vault_queue.QUEUE_NAME
+    queue.write_bytes(CUT + b"\n")
+    monkeypatch.setattr(vault_queue.sys, "stderr", None)
+
+    vault_queue.pending(queue)
+
+    assert capsys.readouterr().out == ""
 
 
 def test_a_later_damaged_line_is_named_too(
