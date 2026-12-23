@@ -324,6 +324,22 @@ def unstaged_hook_remedy(root: Path) -> str | None:
     )
 
 
+def kept_launcher_note(writes: list[tuple[Path, bytes, int]], replaced: list[Path]) -> str:
+    kept = [
+        path.name
+        for path, _content, _mode in writes
+        if path not in replaced
+        and path.is_file()
+        and lefthook_launcher(path.name, path.read_bytes())
+    ]
+    return (
+        f"; the Lefthook launcher of {', '.join(kept)} no longer runs, because the basicly "
+        "launcher starts Lefthook itself; it is kept as <hook>.basicly-original"
+        if kept
+        else ""
+    )
+
+
 def private_config_note(repo_root: Path, writes: list[tuple[Path, bytes, int]]) -> str:
     if not any(
         path.is_file() and lefthook_launcher(path.name, path.read_bytes())

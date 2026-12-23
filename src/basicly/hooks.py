@@ -8,7 +8,7 @@ from pathlib import Path
 
 import yaml
 
-from . import lefthook_binary, lefthook_config
+from . import checkout, lefthook_binary, lefthook_config
 from .catalog import bundled_catalog_root, iter_catalog_files
 from .lefthook_config import (
     CLAUDE_MANAGER,
@@ -173,9 +173,10 @@ def _git_hooks_dir(repo_root: Path) -> Path:
     if not rel:
         return repo_root / ".git" / "hooks"
     path = Path(rel)
-    return path if path.is_absolute() else repo_root / path
+    return path if path.is_absolute() else checkout.hooks_owner(repo_root) / path
 
 
+INSTALLED = "repository-local Lefthook hooks installed"
 HOOK_MARKER = lefthook_config.GIT_HOOK_MARKER
 
 
@@ -321,14 +322,21 @@ def install_hooks(
         lefthook_binary.sync_binary(repo_root)
     except ValueError as exc:
         return False, str(exc)
-    note = lefthook_config.private_config_note(repo_root, writes)
-    for path in [path for path, _content, _mode in writes if _over_basicly_launcher(path)]:
+    replaced = [path for path, _content, _mode in writes if _over_basicly_launcher(path)]
+    note = lefthook_config.kept_launcher_note(writes, replaced)
+    note += lefthook_config.private_config_note(repo_root, writes)
+    for path in replaced:
         back_up(path)
     for path, content, mode in writes:
         write_if_changed(path, content)
         path.chmod(mode & 0o777)
     back_up_leftovers(_git_hooks_dir(repo_root))
-    return True, f"repository-local Lefthook hooks installed{note}"
+    return True, f"{INSTALLED}{note}"
+
+
+def activation_note(message: str) -> str:
+    note = message.removeprefix(INSTALLED).lstrip("; ")
+    return f"\nNote: {note}." if note else ""
 
 
 def uninstall_hooks(repo_root: Path, stages: list[str]) -> tuple[bool, str]:

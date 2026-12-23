@@ -308,7 +308,8 @@ basicly hooks-check
 
 In CI, where the environment variable `CI` is set, a clone that never had a
 launcher passes with a note. A launcher that another program replaced fails there
-too.
+too, as long as the Git hooks folder still holds a kept or renamed hook file of
+basicly.
 
 Use the repository's pinned basicly invocation if `basicly` is not on `PATH`:
 

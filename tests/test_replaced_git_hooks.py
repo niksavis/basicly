@@ -199,6 +199,53 @@ def test_a_lefthook_launcher_with_a_line_of_a_person_stays_a_hook_of_the_person(
     assert (repo / ".git/hooks/commit-msg.basicly-original").read_bytes() == own
 
 
+FOLDER = b'dir="$(git rev-parse --show-toplevel)"'
+MISSING = b'echo "Can\'t find lefthook in PATH"'
+
+
+@pytest.mark.parametrize(
+    ("line", "own"),
+    [
+        (FOLDER, FOLDER + b"; make lint"),
+        (FOLDER, b"dir=. make lint"),
+        (b'    go tool lefthook "$@"', b'    ./tools/lefthook-with-lint.sh "$@"'),
+        (b'    go tool lefthook "$@"', b'    make lefthook "$@"'),
+        (b"elif go tool lefthook -h", b"elif make lint lefthook -h"),
+        (MISSING, b'echo "$(npm test)"'),
+        (MISSING, b'echo "my own text"'),
+        (b"call_lefthook()", b"[ -f a;make ] && . a;make\ncall_lefthook()"),
+    ],
+)
+def test_a_changed_line_of_a_lefthook_launcher_makes_it_a_hook_of_the_person(
+    repo: Path, line: bytes, own: bytes
+) -> None:
+    _lefthook_run(repo)
+    stub = (repo / ".git/hooks/commit-msg").read_bytes()
+    assert lefthook_launcher("commit-msg", stub)
+    assert line in stub
+
+    assert not lefthook_launcher("commit-msg", stub.replace(line, own, 1))
+
+
+def test_hooks_build_prints_what_no_longer_runs(
+    cli_repo: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    assert cli.main(["hooks-build", "--no-install"]) == 0
+    (cli_repo / ".gitignore").write_text("lefthook-local.yml\n", encoding="utf-8")
+    (cli_repo / "lefthook-local.yml").write_text("output: false\n", encoding="utf-8")
+    _lefthook_run(cli_repo)
+    capsys.readouterr()
+
+    assert cli.main(["hooks-build"]) == 0
+
+    shown = capsys.readouterr().out
+    assert "Note: the Lefthook launcher of " in shown
+    assert "pre-push no longer runs" in shown
+    assert "no longer read lefthook-local.yml: " in shown
+    assert cli.main(["hooks-build"]) == 0
+    assert "Note: " not in capsys.readouterr().out
+
+
 OLD_LAUNCHER = b"""#!/bin/sh
 
 if [ "$LEFTHOOK" = "0" ]; then
@@ -352,9 +399,9 @@ def test_a_kept_commit_msg_hook_receives_the_message_file_from_git(repo: Path) -
     assert (repo / "person-output").read_text(encoding="utf-8").endswith("COMMIT_EDITMSG")
 
 
-def _runner() -> ModuleType:
-    source = Path(__file__).resolve().parents[1] / CORE_HOOKS / "check_runner.py"
-    spec = importlib.util.spec_from_file_location("replaced_hooks_check_runner", source)
+def _kit_module(name: str) -> ModuleType:
+    source = Path(__file__).resolve().parents[1] / CORE_HOOKS / f"{name}.py"
+    spec = importlib.util.spec_from_file_location(f"replaced_hooks_{name}", source)
     assert spec is not None and spec.loader is not None
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
@@ -379,7 +426,7 @@ def test_a_passed_check_runs_again_when_a_git_hook_changes(
     assert _git(repo, "add", ".").returncode == 0
     monkeypatch.delenv("CI", raising=False)
     monkeypatch.setenv("BASICLY_SNAPSHOT_TREE", "tree")
-    runner = _runner()
+    runner = _kit_module("check_runner")
     runs = []
     for replaced in (False, False, True):
         if replaced:

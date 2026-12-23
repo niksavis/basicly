@@ -134,6 +134,7 @@ from .entry import line_buffer_stdout as _line_buffer_stdout
 from .entry import tolerate_narrow_consoles as _tolerate_narrow_consoles
 from .hooks import (
     AGENT_HOOK_HOSTS,
+    activation_note,
     agent_hook_surface_present,
     check_hooks,
     claude_hook_specs,
@@ -2294,7 +2295,7 @@ def cmd_hooks_build(_args: argparse.Namespace) -> int:
 
     ok, message = install_hooks(repo_root, stages, _core_hooks_dir(paths), repair=repair)
     if ok:
-        print(f"Activated git hooks for stages: {', '.join(stages)}.")
+        print(f"Activated git hooks for stages: {', '.join(stages)}.{activation_note(message)}")
     else:
         print(f"Could not auto-activate git hooks: {message}", file=sys.stderr)
         if repair:

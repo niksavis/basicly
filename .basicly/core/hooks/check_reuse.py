@@ -42,15 +42,24 @@ def pushed_range(root: Path, refs: str) -> str | None:
     return hashlib.sha256("\n".join(sorted(spans)).encode()).hexdigest()
 
 
+def hooks_owner(root: Path) -> Path:
+    named = os.environ.get("BASICLY_CHECKOUT")
+    if not named or not Path(named).is_dir():
+        return root
+    held = _git(root, "rev-parse", "--absolute-git-dir")
+    same = held and held == _git(Path(named), "rev-parse", "--absolute-git-dir")
+    return Path(named) if same else root
+
+
 def git_hooks_digest(root: Path) -> str | None:
     found = _git(root, "rev-parse", "--git-path", "hooks")
     if not found or not found.strip():
         return None
     digest = hashlib.sha256()
     try:
-        for path in sorted((root / found.strip()).glob("*")):
+        for path in sorted((hooks_owner(root) / found.strip()).glob("*")):
             if path.is_file() and path.suffix != ".sample":
-                digest.update(f"{path.name}\0".encode())
+                digest.update(os.fsencode(path.name) + b"\0")
                 digest.update(hashlib.sha256(path.read_bytes()).digest())
     except OSError:
         return None
