@@ -323,6 +323,12 @@ def _state(repo: Repo) -> tuple[str, ...]:
     )
 
 
+def test_the_lane_fixture_starts_no_background_maintenance(tmp_path: Path) -> None:
+    repo = make_repo(tmp_path)
+    for folder in (repo.origin, repo.main, repo.other):
+        assert git(folder, "config", "--local", "maintenance.auto") == "false"
+
+
 def test_a_dry_run_writes_nothing(tmp_path: Path) -> None:
     repo = make_repo(tmp_path)
     _lane(repo, "r1", "app-12")

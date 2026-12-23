@@ -6,6 +6,22 @@ to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## v0.81.1 - 2026-12-23
+
+Delta: v0.81.0..v0.81.1
+
+This release repairs a commit that never ends. After `pre-commit install` ran in a repository that has the git hooks of basicly, `git commit` could hang, or fail each time (basicly-miqteh0). To repair such a repository, stop the commit with Ctrl-C, upgrade basicly and run `basicly install` there. When a saved hook is in the way, the install changes nothing and prints a complete `mv` command. Run that command, then run `basicly install` again. When the repository keeps its own checks in `.pre-commit-config.yaml`, the commit works again, but `basicly install` still ends with exit code 1 and names the migration to `lefthook.yml`. With this release you can run `pre-commit install` again without a hang. The checks can then run two times in one commit. With a shared vault, the first tracker command after a write is faster (basicly-bk49rb3). This release is tested on Linux, WSL included. Windows and macOS are not tested.
+
+### Fixed
+
+- With a shared vault, the first tracker command after a write is faster: the tracker now adds the changed records to its stored view, and it no longer builds a second view that nothing reads. Before, it built the whole view again from all vault events after each write and each share. (basicly-bk49rb3)
+
+- `git commit` no longer hangs after `pre-commit install` renamed a git hook launcher of basicly to `<stage>.legacy`. Upgrade with `basicly install`. When a saved hook is in the way, the install names the command that moves it. With your own checks in `.pre-commit-config.yaml`, the hang is gone too, but the install still ends with exit code 1 and names the migration. (basicly-miqteh0)
+
+### Platform checks
+
+- macOS not declared in .github/workflows/compatibility.yml
+
 ## v0.81.0 - 2026-12-23
 
 Delta: v0.80.0..v0.81.0
