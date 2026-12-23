@@ -17,9 +17,9 @@ KEEP = 400
 
 def _git(root: Path, *args: str) -> str | None:
     done = subprocess.run(  # nosec B603 B607
-        ["git", *args], cwd=root, capture_output=True, text=True, encoding="utf-8", check=False
+        ["git", *args], cwd=root, capture_output=True, check=False
     )
-    return done.stdout if done.returncode == 0 else None
+    return os.fsdecode(done.stdout) if done.returncode == 0 else None
 
 
 def _unset(sha: str) -> bool:

@@ -168,7 +168,7 @@ def _remove(ctx: Context, item: Item) -> str:
     lane_lock.release_missing(ctx.main, path, item.branch)
     git(["worktree", "prune"], cwd=ctx.main, check=False)
     if (ctx.main / "lefthook.yml").exists():
-        worktree.install_worktree_hooks(ctx.main)
+        worktree.refresh_hooks(ctx.main)
     return ""
 
 

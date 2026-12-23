@@ -1,7 +1,9 @@
 from __future__ import annotations
 
+import functools
 import os
 import subprocess
+import time
 from pathlib import Path
 from typing import Any
 
@@ -12,6 +14,8 @@ from tests.test_kit_vault_share import _ids, bare
 from tests.test_kit_vault_trouble import Run, _synced_record, run
 
 __all__ = ["_environment", "bare", "run"]
+
+git_runner = cli.vault_cli.vault_hooks.git_runner
 
 
 def _git(folder: Path, *argv: str) -> str:
@@ -129,12 +133,47 @@ def test_a_vault_that_cannot_store_the_push_warns_at_each_write(
     assert len(_queue(clone)) == 2
 
 
+class _SlowGit:
+    def __init__(self, slow: str) -> None:
+        self.now = 0.0
+        self.slow = slow
+        self.started: list[str] = []
+        self.fetch_limits: list[float] = []
+
+    def clock(self) -> float:
+        return self.now
+
+    def __call__(self, args: list[str], cwd: Path, **options: Any) -> str:
+        verb = next((word for word in ("fetch", "push") if word in args), "")
+        self.started += [verb] * bool(verb)
+        if verb == "fetch":
+            self.fetch_limits.append(options["timeout"])
+        if verb == "fetch" == self.slow:
+            self.now += 60.0
+            raise git_runner.GitTimeoutError("fetch timed out")
+        options["timeout"] = git_runner.DEFAULT_TIMEOUT
+        try:
+            return git_runner.run(args, cwd, **options)
+        finally:
+            self.now += 60.0 * (verb == self.slow)
+
+
+def _slow(monkeypatch: pytest.MonkeyPatch, verb: str) -> _SlowGit:
+    git = _SlowGit(verb)
+    first_push = cli.vault_cli.vault_hooks.vault_first_push
+    assert first_push.share.__kwdefaults__["clock"] is time.monotonic
+    slowed = functools.partial(first_push.share, runner=git, clock=git.clock)
+    monkeypatch.setattr(first_push, "share", slowed)
+    return git
+
+
 def _outrun_by_another_clone(
     tmp_path: Path, bare: Path, run: Run, record: str, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     with monkeypatch.context() as other:
         other.setenv("BASICLY_TRACKER_STATE", str(tmp_path / "other"))
         assert run("sync", "--vault", str(bare))[0] == 0
+        _slow(other, "none")
         assert run("comment", LEDGER, record, "faster")[0] == 0
 
 
@@ -156,24 +195,34 @@ def test_a_clone_with_no_right_to_push_warns_also_while_another_clone_writes(
     assert len(_queue(clone)) == 1
 
 
-def test_an_outrun_write_starts_no_second_fetch_when_its_time_is_over(
+@pytest.fixture
+def outrun(
     tmp_path: Path,
     bare: Path,
     run: Run,
     ready: tuple[str, Any],
     monkeypatch: pytest.MonkeyPatch,
+) -> tuple[str, Any]:
+    _outrun_by_another_clone(tmp_path, bare, run, ready[0], monkeypatch)
+    return ready
+
+
+@pytest.mark.parametrize(("slow", "started"), [("fetch", ["push", "fetch"]), ("push", ["push"])])
+def test_an_outrun_write_starts_no_further_fetch_when_its_time_is_over(
+    run: Run,
+    outrun: tuple[str, Any],
+    monkeypatch: pytest.MonkeyPatch,
+    slow: str,
+    started: list[str],
 ) -> None:
-    record, clone = ready
-    _outrun_by_another_clone(tmp_path, bare, run, record, monkeypatch)
-    tried = tmp_path / "tried"
-    slow = f"echo x >>'{tried.as_posix()}'; sleep 60; git-upload-pack"
-    _git(clone.bare, "config", "remote.origin.uploadpack", slow)
-    monkeypatch.setattr(cli.vault_cli.vault_hooks, "HOOK_DEADLINE", 2.0)
+    record, clone = outrun
+    git = _slow(monkeypatch, slow)
 
     code, shown = run("comment", LEDGER, record, "one")
 
     assert code == 0
-    assert tried.read_text(encoding="utf-8").split() == ["x"]
+    assert git.started == started
+    assert git.fetch_limits == [cli.vault_cli.vault_hooks.HOOK_DEADLINE] * started.count("fetch")
     assert "writes not confirmed as shared: 1" in shown["sync"]["warning"]
     assert len(_queue(clone)) == 1
 

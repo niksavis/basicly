@@ -23,14 +23,14 @@ Save the script first. Then you can see a download failure and pass arguments:
 ```sh
 installer=$(mktemp)
 curl -fsSL https://niksavis.github.io/basicly/install.sh -o "$installer"
-sh "$installer" --ref v0.80.0
+sh "$installer" --ref v0.81.1
 rm -f "$installer"
 ```
 
 ```powershell
 $installer = Join-Path ([IO.Path]::GetTempPath()) (([guid]::NewGuid().ToString()) + '.ps1')
 Invoke-WebRequest https://niksavis.github.io/basicly/install.ps1 -OutFile $installer -ErrorAction Stop
-& ([scriptblock]::Create((Get-Content -Raw $installer))) -Ref v0.80.0
+& ([scriptblock]::Create((Get-Content -Raw $installer))) -Ref v0.81.1
 ```
 
 Leave out `--ref` or `-Ref` to install the latest release. The PowerShell form runs the
@@ -39,7 +39,7 @@ saved script as a script block, so a restrictive execution policy does not block
 ### The release wheel, with uv already installed
 
 ```sh
-uvx --python '>=3.14' --from https://github.com/niksavis/basicly/releases/download/v0.80.0/basicly-0.80.0-py3-none-any.whl basicly install
+uvx --python '>=3.14' --from https://github.com/niksavis/basicly/releases/download/v0.81.1/basicly-0.81.1-py3-none-any.whl basicly install
 ```
 
 ### Offline
@@ -49,7 +49,7 @@ Run the same `uvx` command once on that machine while it is online, so uv caches
 Python dependencies. Then run it offline:
 
 ```sh
-uvx --offline --python '>=3.14' --from ./basicly-0.80.0-py3-none-any.whl basicly install
+uvx --offline --python '>=3.14' --from ./basicly-0.81.1-py3-none-any.whl basicly install
 ```
 
 The package carries the pinned Lefthook binaries for each platform. Install writes only
@@ -164,7 +164,7 @@ There is no `update` command. **Re-running install *is* the upgrade** — it is
 idempotent and converges the repo onto whatever version you pin:
 
 ```sh
-uvx --from https://github.com/niksavis/basicly/releases/download/v0.80.0/basicly-0.80.0-py3-none-any.whl basicly install
+uvx --from https://github.com/niksavis/basicly/releases/download/v0.81.1/basicly-0.81.1-py3-none-any.whl basicly install
 ```
 
 `uvx` is one of three ways to reach the same verb, not the command itself:
@@ -268,7 +268,7 @@ version to keep in step across a team.
 ## Uninstall
 
 ```sh
-uvx --from https://github.com/niksavis/basicly/releases/download/v0.80.0/basicly-0.80.0-py3-none-any.whl basicly uninstall
+uvx --from https://github.com/niksavis/basicly/releases/download/v0.81.1/basicly-0.81.1-py3-none-any.whl basicly uninstall
 ```
 
 This removes everything basicly manages — the managed core, install state,
@@ -287,35 +287,19 @@ either way.
 ## Lefthook after a clone
 
 Lefthook is installed at `.basicly/bin/lefthook` (`lefthook.exe` on Windows).
-The directory is ignored, and Git copies no hooks into a clone. Set up both in a
-fresh clone on your machine:
-
-```sh
-basicly hooks-build
-basicly hooks-check
-```
-
-`hooks-check` fails on your machine while a Git hook is not the basicly launcher,
-because the checks of that hook do not run. `hooks-build` keeps a hook that you
-wrote and runs it together with the checks.
-
-A CI job makes no commits, so it needs only the runtime:
+The directory is ignored, so a fresh checkout restores the packaged runtime
+before checking hook configuration:
 
 ```sh
 basicly hooks-build --runtime-only
 basicly hooks-check
 ```
 
-In CI, where the environment variable `CI` is set, a clone that never had a
-launcher passes with a note. A launcher that another program replaced fails there
-too, as long as the Git hooks folder still holds a kept or renamed hook file of
-basicly.
-
 Use the repository's pinned basicly invocation if `basicly` is not on `PATH`:
 
 ```sh
-uvx --from https://github.com/niksavis/basicly/releases/download/v0.80.0/basicly-0.80.0-py3-none-any.whl basicly hooks-build --runtime-only
-uvx --from https://github.com/niksavis/basicly/releases/download/v0.80.0/basicly-0.80.0-py3-none-any.whl basicly hooks-check
+uvx --from https://github.com/niksavis/basicly/releases/download/v0.81.1/basicly-0.81.1-py3-none-any.whl basicly hooks-build --runtime-only
+uvx --from https://github.com/niksavis/basicly/releases/download/v0.81.1/basicly-0.81.1-py3-none-any.whl basicly hooks-check
 ```
 
 In a basicly source checkout, use `uv run basicly` instead. Prepare the Lefthook
@@ -327,9 +311,39 @@ to run these repair commands. A missing runtime prints the repair steps, and the
 installed agent instructions tell the agent to run them and retry. Keep the hooks
 enabled: after setup, generated-file edits remain refused.
 
-With `--runtime-only`, `hooks-build` installs only the pinned executable and MIT
-license from the basicly package. It preserves hook configuration and does not
-activate Git hooks. `hooks-check` rewrites nothing. Install adds the CI
+### When Lefthook replaced the git hooks
+
+A plain `lefthook run` or `lefthook install` writes its own launchers over those of
+basicly. The basicly checks then do not run, and `basicly hooks-check` fails and names
+the hooks. `basicly hooks-build` does not move a file that it did not write. It changes
+nothing, exits 1 and prints both commands. For one hook they are:
+
+```sh
+basicly hooks-build --back-up pre-commit
+basicly hooks-build --keep pre-commit
+```
+
+- `--back-up` is right when Lefthook wrote the hook. The file moves to
+  `basicly-backup` in the hooks folder. The basicly launcher starts Lefthook itself,
+  so the jobs in `lefthook.yml` still run.
+- `--keep` is right when you wrote the hook. It runs before the basicly checks. A Lefthook
+  launcher that you keep runs the checks twice.
+
+A repository that used Lefthook before basicly gets this question once per clone.
+`basicly install` writes all other files, asks the same question and exits 1.
+
+`hooks-build` finds the word `lefthook` outside a comment line. It does not find a hook
+that starts Lefthook through another script. It keeps such a hook and runs it.
+
+`basicly worktree create` and `basicly worktree cleanup` leave the git hooks as they are
+when another version of basicly installed the repository. They print both versions and the
+command that repairs the difference.
+
+### What the runtime command changes
+
+The first command installs only the pinned executable and MIT license from the
+basicly package. It preserves hook configuration and does not activate Git hooks.
+The second command checks configuration without rewriting it. Install adds this
 setup to the standard scaffolded hook-check command during an upgrade, retaining
 consumer steps and backing up the previous workflow. Custom CI commands should
 add the same runtime setup before `hooks-check`.

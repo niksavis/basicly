@@ -368,3 +368,22 @@ def test_a_url_whose_user_part_can_carry_a_token_is_refused(template: str) -> No
         runner.remote_url(value)
 
     assert token not in str(caught.value)
+
+
+@pytest.mark.skipif(sys.platform == "win32", reason="process groups are POSIX; Windows kills git")
+def test_a_timeout_names_the_command_behind_the_settings_of_git(tmp_path: Path) -> None:
+    with pytest.raises(
+        runner.GitTimeoutError, match=r"git ls-remote did not finish within 0\.12 s"
+    ):
+        runner.run(
+            [
+                "-c",
+                "gc.auto=0",
+                "ls-remote",
+                runner.END_OF_OPTIONS,
+                "ssh://git@example.invalid/a.git",
+            ],
+            tmp_path,
+            timeout=0.1234,
+            env={"GIT_SSH_COMMAND": "exec sleep 30 #"},
+        )

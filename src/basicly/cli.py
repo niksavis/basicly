@@ -41,6 +41,7 @@ from . import (
     decompose,
     dispatch_brief,
     fleet,
+    git_launchers,
     grant_spend,
     install_lane,
     installed_files,
@@ -134,7 +135,6 @@ from .entry import line_buffer_stdout as _line_buffer_stdout
 from .entry import tolerate_narrow_consoles as _tolerate_narrow_consoles
 from .hooks import (
     AGENT_HOOK_HOSTS,
-    activation_note,
     agent_hook_surface_present,
     check_hooks,
     claude_hook_specs,
@@ -143,6 +143,7 @@ from .hooks import (
     hook_installation_writes,
     hook_stages,
     install_hooks,
+    launcher_refusal,
     launcher_report,
     load_hook_specs,
     missing_hook_installations,
@@ -1759,9 +1760,9 @@ def _preflight_install(
             )
             if not reason.startswith(UNMANAGED_REASON_PREFIX)
         )
-    destinations.extend(
-        hook_installation_writes(repo_root, hook_stages(specs), _core_hooks_dir(paths))
-    )
+    stages = hook_stages(specs)
+    if not launcher_refusal(repo_root, stages):
+        destinations.extend(hook_installation_writes(repo_root, stages, _core_hooks_dir(paths)))
     command = shlex.join(["basicly", *sys.argv[1:]])
     write_preflight.require_writable(destinations, command=command)
 
@@ -1841,6 +1842,9 @@ def _install(args: argparse.Namespace) -> int:
             catalog_profile.record(repo_root, profile)
         print(f"{'Would record' if dry_run else 'Recorded'} profile in {CONFIG_FILE}: {profile}")
 
+    refused = launcher_refusal(
+        repo_root, hook_stages(selected_hook_specs(load_hook_specs(), selection))
+    )
     steps: list[tuple[str, Any, argparse.Namespace]] = [
         ("build", cmd_build, argparse.Namespace(target=None, verify=False, report_stale=False)),
         (
@@ -1850,7 +1854,7 @@ def _install(args: argparse.Namespace) -> int:
         ),
         ("styles-build", cmd_styles_build, argparse.Namespace(roots=None)),
         ("agents-build", cmd_agents_build, argparse.Namespace()),
-        ("hooks-build", cmd_hooks_build, argparse.Namespace(no_install=False)),
+        ("hooks-build", cmd_hooks_build, argparse.Namespace(no_install=bool(refused))),
         ("tier-hook", cmd_tier_hook, argparse.Namespace()),
         ("tracker-hook", cmd_tracker_hook, argparse.Namespace()),
         (
@@ -1869,14 +1873,20 @@ def _install(args: argparse.Namespace) -> int:
             return rc
     _write_markdown_config(repo_root, paths, create=unconfigured, dry_run=False)
     _report_markdown_ignores(repo_root, paths)
+    return _report_installed(repo_root, refused)
 
-    ui.say(
-        "\nbasicly install complete: repo converged. Re-run the same command to upgrade.",
-        style="ok",
-    )
+
+def _report_installed(repo_root: Path, refused: str | None) -> int:
+    if not refused:
+        ui.say(
+            "\nbasicly install complete: repo converged. Re-run the same command to upgrade.",
+            style="ok",
+        )
     for remedy in filter(None, (path_remedy(), lefthook_config.unstaged_hook_remedy(repo_root))):
         ui.say(remedy, style="warn")
-    return 0
+    if refused:
+        print(f"basicly install: all files are written, but {refused}", file=sys.stderr)
+    return int(bool(refused))
 
 
 def _dry_run_counterparts() -> dict[str, tuple[str, Any, argparse.Namespace]]:
@@ -2238,23 +2248,27 @@ def _core_hooks_dir(paths: ProjectPaths) -> Path:
 
 def cmd_hooks_build(_args: argparse.Namespace) -> int:
     repo_root = _repo_root()
-    repair = getattr(_args, "repair", False)
-    if repair and (_args.no_install or _args.runtime_only):
-        print(
-            "--repair activates the git hooks, so it needs neither --no-install nor "
-            "--runtime-only; run `basicly hooks-build --repair`",
-            file=sys.stderr,
-        )
+    selection = load_technology_selection(repo_root)
+    stages = hook_stages(selected_hook_specs(load_hook_specs(), selection))
+    runtime_only = getattr(_args, "runtime_only", False)
+    installs = not runtime_only and not getattr(_args, "no_install", False)
+    choice = git_launchers.Choice(
+        getattr(_args, "back_up", None) or (), getattr(_args, "keep", None) or ()
+    )
+    if wrong := git_launchers.wrong_choice(choice, stages, installs):
+        print(wrong, file=sys.stderr)
         return 2
-    if getattr(_args, "runtime_only", False):
+    if runtime_only:
         result = lefthook_binary.sync_binary(repo_root)
         _report_sync(result, repo_root, noun="runtime files", label="Lefthook runtime")
         return 0
     paths = load_project_paths(repo_root)
-    selection = load_technology_selection(repo_root)
-    stages = hook_stages(selected_hook_specs(load_hook_specs(), selection))
-    if not getattr(_args, "no_install", False):
-        hook_installation_writes(repo_root, stages, _core_hooks_dir(paths), repair=repair)
+    if installs:
+        try:
+            hook_installation_writes(repo_root, stages, _core_hooks_dir(paths), choice)
+        except ValueError as exc:
+            print(f"Nothing changed: {exc}", file=sys.stderr)
+            return 1
     config_path = repo_root / "lefthook.yml"
     config_existed = config_path.exists()
     result = sync_hooks(repo_root, _core_hooks_dir(paths), selection)
@@ -2293,13 +2307,11 @@ def cmd_hooks_build(_args: argparse.Namespace) -> int:
         print("Skipped activation (--no-install). Run `basicly hooks-build` to activate.")
         return 0
 
-    ok, message = install_hooks(repo_root, stages, _core_hooks_dir(paths), repair=repair)
+    ok, message = install_hooks(repo_root, stages, _core_hooks_dir(paths), choice)
     if ok:
-        print(f"Activated git hooks for stages: {', '.join(stages)}.{activation_note(message)}")
+        print(f"Activated git hooks for stages: {', '.join(stages)}.")
     else:
         print(f"Could not auto-activate git hooks: {message}", file=sys.stderr)
-        if repair:
-            return 1
     ledger = repo_root / owned_store.LEDGER_DIR
     if not any(ledger.glob(glob) for glob in ("events-*.jsonl", "pending-*.jsonl")):
         print(
@@ -2383,7 +2395,7 @@ def cmd_hooks_check(_args: argparse.Namespace) -> int:
     mismatches = _hook_mismatches(repo_root)
 
     stages = hook_stages(selected_hook_specs(load_hook_specs(), selection))
-    refused, launchers = launcher_report(repo_root, stages)
+    active, launchers = launcher_report(repo_root, stages)
     if launchers:
         print(launchers, file=sys.stderr)
     stale = _report_mismatches(
@@ -2391,7 +2403,7 @@ def cmd_hooks_check(_args: argparse.Namespace) -> int:
         repo_root,
         stale_message=_hooks_stale_message(mismatches, repo_root / _core_hooks_dir(paths)),
     )
-    if stale or refused:
+    if stale or not active:
         return 1
 
     if shutil.which("uv") is None:
@@ -5396,14 +5408,13 @@ def _build_parser() -> argparse.ArgumentParser:
         action="store_true",
         help="Restore only the bundled executable and license; preserve hook configuration",
     )
-    hooks_build_parser.add_argument(
-        "--repair",
-        action="store_true",
-        help="Put the basicly launcher back where Lefthook replaced it; keep your own hooks",
-    )
+    for flag, help_text in (
+        ("--back-up", "Move these git hooks to the backup folder; the launcher replaces them"),
+        ("--keep", "Keep these git hooks; the launcher runs them with the basicly checks"),
+    ):
+        hooks_build_parser.add_argument(flag, nargs="+", metavar="HOOK", help=help_text)
     subparsers.add_parser(
-        "hooks-check",
-        help="Check that projected hooks are up to date and no Git hook replaced the launcher",
+        "hooks-check", help="Check that projected hooks and git hook launchers are in place"
     )
 
     for command, help_text in (

@@ -44,6 +44,7 @@ layers =
     verify_execution | verify_hook_lint | verify_parallel | verify_shard
     invest
     worktree
+    lane_hooks
     config
     pytest_inputs
     pytest_dependencies
@@ -76,7 +77,7 @@ layers =
     worktree_preservation | remote_branches
     lane_lock
     worktree_contents | lane_fork | lane_deps | lane_meta | cleanup_registry
-    verify_log | install_lane | installed_files
+    verify_log | install_lane | installed_files | git_launchers
     lefthook_config | lefthook_binary
     lefthook_artifacts | removal_log
     automode_trust | base_lock | macos_gate | catalog_routing | catalog_source | catalog_profile | checkout | copilot_tools | dropin | integrity | lane_owner | needs_input | plan_record | legacy_hooks | projection | read_cost | redact | review | roles | scaffolds | schema | session | tracker_usage | tree_schema | ui | usage | verify_artifact | verify_cache | write_preflight
