@@ -32,6 +32,8 @@ class Command:
     targets: list[str] = field(default_factory=list)
     scope: tuple[int, ...] = ()
     computed: bool = False
+    assigned: list[str] = field(default_factory=list)
+    sources: list[str] = field(default_factory=list)
 
 
 KEYWORDS = frozenset({
@@ -67,6 +69,8 @@ class Memory:
     scopes: int = 0
     computed: bool = False
     after_do: bool = False
+    unclosed: bool = False
+    echoed: dict[str, str] = field(default_factory=dict)
 
     @contextmanager
     def apart(self, really: bool = True) -> Iterator[None]:
@@ -79,8 +83,9 @@ class Memory:
     def learn(self, name: str, value: str | None) -> None:
         self.known[name] = value if self.known.get(name, value) == value else None
 
-    def record(self, words: list[str]) -> None:
+    def record(self, words: list[str], assigned: Sequence[str] = ()) -> None:
         found = Command(words, tuple(self.loops), scope=self.scope, computed=self.computed)
+        found.assigned = list(assigned)
         self.commands.append(found)
         self.note(words)
 

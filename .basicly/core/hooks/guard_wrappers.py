@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import re
+from itertools import pairwise
 
 from guard_shell import runner_inner
 
@@ -13,7 +14,15 @@ PREFIXES = {
     "sudo": frozenset({"-u", "-g", "-h", "-p", "-C", "-D", "-R", "-T", "-U", "-r", "-t"}),
     "time": frozenset({"-f", "-o"}),
     "setsid": frozenset[str](),
+    "coproc": frozenset[str](),
+    "builtin": frozenset[str](),
+    "noglob": frozenset[str](),
+    "nocorrect": frozenset[str](),
+    "doas": frozenset({"-u", "-C"}),
+    "ionice": frozenset({"-c", "-n", "-p", "--class", "--classdata"}),
+    "strace": frozenset({"-e", "-o", "-p", "-s", "-u", "-E", "-P"}),
 }
+ASKS = frozenset({"su", "runuser", "script", "flock"})
 REPEATERS = {
     "watch": frozenset({"-n", "--interval"}),
     "parallel": frozenset({"-j", "--jobs", "-N", "-n", "-a", "--colsep", "--delay", "--joblog"}),
@@ -108,10 +117,23 @@ def folder_of(words: list[str]) -> str:
     return ""
 
 
+def asked(words: list[str]) -> list[list[str] | str]:
+    if name_of(words[0]) in POWERSHELLS:
+        starts = [index for index, word in enumerate(words) if word.lower().startswith("-c")]
+        return [" ".join(words[starts[0] + 1 :])] if starts else []
+    for word, after in pairwise(words[1:]):
+        if word in {"-c", "--command"}:
+            return [after]
+    rest = after_flags(words, frozenset({"-w", "-E", "--timeout", "--conflict-exit-code"}))
+    return [rest[1:]] if name_of(words[0]) == "flock" and len(rest) > 1 else []
+
+
 def unwrapped(words: list[str]) -> list[list[str] | str]:
     name = name_of(words[0])
     if name in LAUNCHERS or name in PREFIXES:
         return [launched(words) if name in LAUNCHERS else after_flags(words, PREFIXES[name])]
+    if name in ASKS or name in POWERSHELLS:
+        return asked(words)
     if name in EVALUATORS or name == "trap":
         return [" ".join(words[1:2] if name == "trap" else words[1:])]
     if name in REPEATERS:
@@ -120,9 +142,6 @@ def unwrapped(words: list[str]) -> list[list[str] | str]:
         return [" ".join(rest[: ends[0]] if ends else rest).replace("{}", UNKNOWN)]
     if name in FINDERS:
         return list(executed(words))
-    if name in POWERSHELLS:
-        starts = [index for index, word in enumerate(words) if word.lower().startswith("-c")]
-        return [" ".join(words[starts[0] + 1 :])] if starts else []
     asks = name == "command" and words[1:2] in (["-v"], ["-V"])
     inner = None if asks else runner_inner(marked(words) if name == "xargs" else words)
     return [inner] if inner else []

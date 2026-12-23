@@ -23,6 +23,7 @@ from guard_git import discard_guard, discard_guard_could_fire
 from guard_github import DELETE_CHECK
 from guard_paths import credential_read_guard, protect_generated, protect_generated_could_fire
 from guard_redaction import token_redaction
+from guard_reply import closed_refusal, combine_output
 from guard_scripts import script_check
 from guard_shell import Outcome
 from guard_start import start
@@ -69,6 +70,7 @@ class Check(NamedTuple):
     tools: tuple[str, ...]
     run: Callable[[dict], Outcome | None]
     could_fire: Callable[[dict], bool] | None = None
+    closed: bool = False
 
 
 PRE_CHECKS: tuple[Check, ...] = (
@@ -82,12 +84,21 @@ PRE_CHECKS: tuple[Check, ...] = (
     Check("lefthook-guard", ("Bash",), lefthook_guard, lefthook_guard_could_fire),
     Check("bare-var-guard", ("Bash",), bare_var_guard),
     Check("rg-replace-guard", ("Bash",), rg_replace_guard),
-    Check("discard-guard", ("Bash",), discard_guard, discard_guard_could_fire),
-    Check("credential-read-guard", ("Bash", "PowerShell", "Read", "Grep"), credential_read_guard),
+    Check("discard-guard", ("Bash",), discard_guard, discard_guard_could_fire, closed=True),
     Check(
-        "local-test-guard", ("Bash", "PowerShell"), local_test_guard, local_test_guard_could_fire
+        "credential-read-guard",
+        ("Bash", "PowerShell", "Read", "Grep"),
+        credential_read_guard,
+        closed=True,
     ),
-    Check(*DELETE_CHECK),
+    Check(
+        "local-test-guard",
+        ("Bash", "PowerShell"),
+        local_test_guard,
+        local_test_guard_could_fire,
+        closed=True,
+    ),
+    Check(*DELETE_CHECK, closed=True),
     Check("windows-program-guard", ("Bash",), windows_guard, windows_could_fire),
     Check("step-nudge", ("Edit", "Write", "MultiEdit", "NotebookEdit"), before_write),
 )
@@ -145,51 +156,28 @@ def record_failure(payload: dict, check_id: str, error: Exception) -> None:
         return
 
 
-def combine_output(outputs: list[str]) -> str:
-    nonempty = [out for out in outputs if out.strip()]
-    if len(nonempty) < 2:
-        return "".join(nonempty)
-    merged: dict = {}
-    for out in nonempty:
-        value = json.loads(out)
-        if not isinstance(value, dict):
-            raise ValueError("agent hook response must be a JSON object")
-        for key, item in value.items():
-            if key == "hookSpecificOutput":
-                target = merged.setdefault(key, {})
-                for name, data in item.items():
-                    if name == "additionalContext" and name in target:
-                        target[name] += "\n" + data
-                    elif name in target and target[name] != data:
-                        raise ValueError(f"conflicting agent hook response: {name}")
-                    else:
-                        target[name] = data
-            elif key == "additionalContext" and key in merged:
-                merged[key] += "\n" + item
-            elif key in merged and merged[key] != item:
-                raise ValueError(f"conflicting agent hook response: {key}")
-            else:
-                merged[key] = item
-    return json.dumps(merged) + "\n"
-
-
 def evaluate(checks: tuple[Check, ...], payload: dict) -> Outcome:
     tool = str(payload.get("tool_name", ""))
     code, outs, errs = 0, [], []
+    unnamed: Exception | None = None
     for check in checks:
         if tool not in check.tools or (code == 2 and check.check_id in CLAUDE_ONLY):
             continue
         try:
             fires = check.could_fire is None or check.could_fire(payload)
             outcome = check.run(payload) if fires else None
-        except CRASHES as error:
+        except Exception as error:  # noqa: BLE001 - an unknown error must refuse, not pass
             errs.append(f"guard: {check.check_id} failed: {type(error).__name__}\n")
             record_failure(payload, check.check_id, error)
-            continue
+            outcome = closed_refusal(check.check_id, error) if check.closed else None
+            if outcome is None and not isinstance(error, CRASHES):
+                unnamed = unnamed or error
         if outcome is not None:
             code = code or outcome.code
             outs.append(outcome.out)
             errs.append(outcome.err)
+    if unnamed is not None and code != 2:
+        raise unnamed
     try:
         out = combine_output(outs)
     except ValueError:

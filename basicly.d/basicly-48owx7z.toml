@@ -1,0 +1,4 @@
+# The guard turns any error of a safety check into a refusal. A list of error types missed two
+# of them before, so this one handler catches every type.
+[ratchet.noqa_debt.frozen]
+BLE001 = 1

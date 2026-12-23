@@ -388,8 +388,10 @@ def test_crash_of_a_check_is_reported_logged_and_later_checks_still_run(
     code = guard.main(["claude", "pre" if table == "PRE_CHECKS" else "post"])
 
     expected = f"guard: {check_id} failed: RuntimeError\n"
+    if checks[index].closed:
+        expected += guard.closed_refusal(check_id, RuntimeError("boom")).err
     assert capsys.readouterr().err == expected + "".join(f"{c.check_id} ran\n" for c in later)
-    assert code == (2 if later else 0)
+    assert code == (2 if later or checks[index].closed else 0)
     stamp, name, kind = log.read_text(encoding="utf-8").splitlines()[0].split(" ")
     assert (name, kind) == (check_id, "RuntimeError")
     assert datetime.fromisoformat(stamp).tzinfo is not None

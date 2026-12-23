@@ -3,20 +3,13 @@ from __future__ import annotations
 import json
 import re
 import shlex
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
-from guard_shell import (
-    RULES,
-    Outcome,
-    flat,
-    nesting_refusal,
-    refuse,
-    segment_tokens,
-    split_pipeline_segments,
-    strip_heredocs,
-)
+from guard_positions import Position, positions
+from guard_shell import RULES, Outcome, flat, nesting_refusal, refuse
+from guard_wrappers import name_of
 
 DG_GIT_VALUE_FLAGS = frozenset({"-C", "-c", "--git-dir", "--work-tree", "--namespace"})
 DG_ALIAS_PREFIX = "alias."
@@ -26,7 +19,7 @@ DG_APPROVAL = re.compile(
     r"^BASICLY_APPROVAL=([a-z][a-z0-9]*-[a-z0-9.]+)@(\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(?::\d{2})?Z)$"
 )
 DG_APPROVAL_AGE = timedelta(minutes=60)
-DG_ASSIGNMENT = re.compile(r"^[A-Za-z_]\w*=")
+DG_BREAKS = re.compile(r"[\s;&|(){}`$<>]+")
 DG_FORCE = frozenset(RULES["force_push"]["flags"])
 DG_AFTER = (
     " After an approval, name it as a prefix "
@@ -50,6 +43,12 @@ DG_FORCE_ADVICE = (
     "request from it. "
     "The owner runs a force-push himself, outside an agent session, in his own terminal "
     "or with ! <command> in his window."
+)
+
+
+DG_UNCLOSED = (
+    "a quote or a bracket in it is not closed, so the guard cannot see what runs. Close it, or "
+    "give a long text from a file, for example git commit -F <file>."
 )
 
 
@@ -105,15 +104,12 @@ def dg_forces(words: list[str]) -> bool:
     )
 
 
-def dg_force_pushing(command: str) -> list[str]:
-    found = []
-    for segment in split_pipeline_segments(strip_heredocs(command)):
-        tokens = segment_tokens(segment)
-        while tokens and DG_ASSIGNMENT.match(tokens[0]):
-            tokens = tokens[1:]
-        if tokens and Path(tokens[0]).name == "git" and dg_forces(dg_git_words(tokens)):
-            found.append(segment.strip())
-    return found
+def dg_run(position: Position) -> list[str]:
+    return dg_git_words(position.words) if name_of(position.words[0]) == "git" else []
+
+
+def dg_force_pushing(found: Sequence[Position]) -> list[str]:
+    return [position.shown for position in found if dg_forces(dg_run(position))]
 
 
 def dg_discards(words: list[str]) -> bool:
@@ -127,27 +123,39 @@ def dg_approval_of(tokens: list[str], now: datetime) -> str | None:
         if match is None:
             continue
         stamp = match[2] if match[2].count(":") == 2 else match[2].replace("Z", ":00Z")
-        given = datetime.fromisoformat(stamp)
+        try:
+            given = datetime.fromisoformat(stamp)
+        except ValueError:
+            continue
         if timedelta(minutes=-5) <= now - given <= DG_APPROVAL_AGE:
             return f"{match[1]}@{match[2]}"
     return None
 
 
-def dg_discarding(
-    command: str, now: datetime | None = None
-) -> list[tuple[str, str | None, list[str]]]:
-    found = []
-    moment = now or datetime.now(UTC)
-    for segment in split_pipeline_segments(strip_heredocs(command)):
-        tokens = segment_tokens(segment)
-        assigned = []
-        while tokens and DG_ASSIGNMENT.match(tokens[0]):
-            assigned.append(tokens[0])
-            tokens = tokens[1:]
-        words = dg_git_words(tokens) if tokens and Path(tokens[0]).name == "git" else []
-        if dg_discards(words):
-            found.append((segment.strip(), dg_approval_of(assigned, moment), words))
-    return found
+def dg_discarding(found: Sequence[Position]) -> list[tuple[str, str | None, list[str]]]:
+    moment = datetime.now(UTC)
+    discards = []
+    logged = set()
+    for position in found:
+        words = dg_run(position)
+        if not dg_discards(words):
+            continue
+        approval = dg_approval_of(position.assigned, moment)
+        if position.added and (approval, words[0]) in logged:
+            continue
+        if approval is not None:
+            logged.add((approval, words[0]))
+        discards.append((position.shown, approval, words))
+    return discards
+
+
+def dg_hidden(command: str) -> str:
+    words = [word for word in DG_BREAKS.split(flat(command)) if word]
+    for index, word in enumerate(words):
+        run = dg_git_words(words[index:]) if name_of(word) == "git" else []
+        if dg_forces(run) or dg_discards(run):
+            return " ".join(["git", *run[:3]])
+    return ""
 
 
 def dg_log(cwd: str, approval: str, command: str) -> bool:
@@ -176,7 +184,7 @@ def dg_command(payload: dict) -> str | None:
 
 def discard_guard_could_fire(payload: dict) -> bool:
     command = dg_command(payload)
-    return command is not None and "git" in flat(command)
+    return command is not None and "git" in flat(command.replace("\\\n", "")).lower()
 
 
 def discard_guard(payload: dict) -> Outcome | None:
@@ -185,14 +193,17 @@ def discard_guard(payload: dict) -> Outcome | None:
         return None
     if nested := nesting_refusal(command):
         return nested
-    forced = dg_force_pushing(command)
-    found = dg_discarding(command)
+    held, unclosed = positions(command)
+    forced = dg_force_pushing(held)
+    found = dg_discarding(held)
     refused = [(segment, words) for segment, approval, words in found if approval is None]
     if forced or refused:
         shown, words = refused[0] if refused else ("", [])
         advice = DG_STASH_ADVICE if words[:1] == ["stash"] else DG_ADVICE
         shown, advice = (forced[0], DG_FORCE_ADVICE) if forced else (shown, advice)
         return refuse(f"discard-guard: refusing {shown!r}: {advice}")
+    if unclosed and not found and (hidden := dg_hidden(command)):
+        return refuse(f"discard-guard: refusing a command that holds {hidden!r}: {DG_UNCLOSED}")
     cwd = str(payload.get("cwd") or ".")
     for segment, approval, _words in found:
         if approval is not None and not dg_log(cwd, approval, segment):

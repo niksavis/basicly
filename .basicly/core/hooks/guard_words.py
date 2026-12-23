@@ -2,7 +2,23 @@ from __future__ import annotations
 
 import re
 
-from guard_memory import BLOCK_WORDS, KEYWORDS, Document, Loop, Memory
+from guard_cursor import (
+    ARITHMETIC,
+    ARRAY,
+    ASSIGNMENT,
+    BLOCK_COMMENT,
+    ESCAPED_QUOTE,
+    EXPANSION,
+    HERE_STRING,
+    HEREDOC,
+    POWERSHELL_ASSIGNMENT,
+    QUOTED_EXPANSION,
+    REDIRECT,
+    TICK,
+    VARIABLE,
+    Cursor,
+)
+from guard_memory import BLOCK_WORDS, KEYWORDS, Command, Document, Loop, Memory
 from guard_shell import SHELL_RUNNERS
 from guard_wrappers import (
     EVALUATORS,
@@ -10,55 +26,21 @@ from guard_wrappers import (
     PYTHON,
     REPEATING,
     UNKNOWN,
+    after_flags,
     folder_of,
     name_of,
     script_of,
     unwrapped,
 )
 
-ASSIGNMENT = re.compile(r"([A-Za-z_]\w*)=(.*)", re.DOTALL)
-POWERSHELL_ASSIGNMENT = re.compile(r"\$([A-Za-z_]\w*)=(.*)", re.DOTALL)
-VARIABLE = re.compile(r"\$(?:\{(\w+)\}|(\w+))")
-ARRAY = re.compile(r"\$\{(\w+)\[[@*]\]\}")
-EXPANSION = re.compile(r"\$\{[^}]*\}")
-QUOTED_EXPANSION = re.compile(r"\$\{(?:[^}'\"\\]|\\.|'[^']*'|\"[^\"]*\")*\}", re.DOTALL)
-ARITHMETIC = re.compile(
-    r"\$?\(\((?:(?![A-Za-z_]\w*[ \t]+-?[A-Za-z_./])[\w\s$+*/%<>=!&|^~?:;,()\[\]{}#.-])*?\)\)"
+PRINTERS = frozenset({"echo", "printf", "print"})
+STATE = (
+    *("words", "word", "bare", "dropping", "targets", "sources", "fresh", "piped", "collected"),
+    "braces",
 )
-ESCAPED_QUOTE = re.compile(r"\$'((?:[^'\\]|\\.)*)'?", re.DOTALL)
-HEREDOC = re.compile(r"<<-?[ \t]*(?:'([^'\n]*)'|\"([^\"\n]*)\"|(\\?)([^\s'\"<>|;&()]+))")
-HERE_STRING = re.compile(r"@(['\"])[ \t]*\n(.*?)\n\1@", re.DOTALL)
-BLOCK_COMMENT = re.compile(r"<#.*?(?:#>|\Z)", re.DOTALL)
-REDIRECT = re.compile(r"&?[<>]{1,2}[&|]?")
-TICK = chr(96)
-STATE = ("words", "word", "bare", "dropping", "targets", "fresh", "piped", "collected", "braces")
 
 
-class Reader:
-    def __init__(self, text: str, memory: Memory, escape: str = "\\") -> None:
-        self.text = text.replace("\r\n", "\n")
-        self.memory = memory
-        self.escape = escape
-        self.at = 0
-        self.documents: list[Document] = []
-        self.printed: str | None = None
-        self.clear()
-
-    def clear(self) -> None:
-        self.words: list[str] = []
-        self.word: str | None = None
-        self.bare = True
-        self.dropping = ""
-        self.targets: list[str] = []
-        self.fresh: list[Document] = []
-        self.piped: list[Document] = []
-        self.collected: list[str] | None = None
-        self.braces = 0
-
-    def add(self, text: str, bare: bool = False) -> None:
-        self.word = (self.word or "") + text
-        self.bare = self.bare and bare
-
+class Reader(Cursor):
     def end_word(self) -> None:
         word, bare = self.word, self.bare
         self.word, self.bare = None, True
@@ -69,19 +51,39 @@ class Reader:
         elif self.dropping:
             kept = ">" in self.dropping and self.dropping[0] != "2"
             self.targets += [word.removeprefix("./")] if kept else []
+            self.sources += [word] if self.dropping == "<" else []
         elif bare and word in {"{", "}"}:
             self.end_command()
         else:
             closes = word == "done" and not self.words and self.collected is None
             if bare and closes and self.escape != TICK:
                 self.memory.close_loop()
+            if bare and word in {"case", "esac"} and self.starts():
+                self.cases = self.cases + 1 if word == "case" else max(self.cases - 1, 0)
             self.words.append(word)
         self.dropping = ""
 
+    def starts(self) -> bool:
+        shell = self.escape != TICK and self.collected is None
+        return shell and all(word in KEYWORDS for word in self.words)
+
+    def closes(self, stop: str) -> bool:
+        ends = self.word == "esac" and self.bare and self.starts()
+        return stop != ")" or not self.cases or (self.cases == 1 and ends)
+
+    def print_text(self, command: Command, targets: list[str], piped: bool) -> list[Document]:
+        if name_of(command.words[0]) not in PRINTERS or self.escape == TICK:
+            return []
+        text = " ".join(after_flags(command.words, frozenset())).replace("\\n", "\n")
+        for target in targets:
+            self.memory.echoed[target] = f"{self.memory.echoed.get(target, '')}\n{text}"
+        return [Document("", True, text)] if piped and text else []
+
     def end_command(self, piped: bool = False) -> None:
         self.end_word()
-        words, targets, fresh = self.words, self.targets, self.fresh
-        self.words, self.targets, self.fresh, self.dropping = [], [], [], ""
+        words, targets, fresh, sources = self.words, self.targets, self.fresh, self.sources
+        self.words, self.targets, self.fresh, self.sources = [], [], [], []
+        self.dropping = ""
         if self.collected is not None:
             self.collected += words
             return
@@ -91,6 +93,9 @@ class Reader:
         targets += words[1:] if words[:1] == ["tee"] else []
         for command in self.memory.commands[recorded:]:
             command.targets = [*command.targets, *targets]
+            command.sources = [*command.sources, *sources]
+        for command in self.memory.commands[recorded : recorded + 1]:
+            fresh = [*fresh, *self.print_text(command, targets, piped)]
         self.piped += fresh
         for document in self.piped:
             document.runs = document.runs or not SHELL_RUNNERS.isdisjoint(heads)
@@ -120,9 +125,10 @@ class Reader:
     def start(self, script: str) -> None:
         name = script.removeprefix("./")
         self.memory.started.add(name)
-        if text := self.memory.files.pop(name, ""):
-            with self.memory.apart():
-                self.child(text).read()
+        for held in (self.memory.files, self.memory.echoed):
+            if text := held.pop(name, ""):
+                with self.memory.apart():
+                    self.child(text).read()
 
     def child(self, text: str, escape: str = "\\") -> Reader:
         return Reader(text, self.memory, escape)
@@ -156,7 +162,7 @@ class Reader:
         if words[0] in {"for", "read"}:
             for name in words[1:2] if words[0] == "for" else words[1:]:
                 self.memory.known[name] = None
-        self.memory.record(words)
+        self.memory.record(words, kept[: len(kept) - len(words)])
         self.memory.enter(words, self.escape == TICK)
         name = name_of(words[0])
         self.memory.heads.append(name)
@@ -216,6 +222,8 @@ class Reader:
             other = other or EXPANSION.match(self.text, self.at)
             self.at = other.end() if other else self.at + 1
             argument = other and re.match(r"\$\{[\d@*]", other[0])
+            if other and self.escape != TICK and ("$(" in other[0] or TICK in other[0]):
+                self.child(other[0][2:].removesuffix("}")).quoted("")
             self.add("$@" if argument else UNKNOWN if other else "$")
             return
         self.at = match.end()
@@ -259,18 +267,7 @@ class Reader:
             elif not self.expands(True):
                 self.add(letter)
                 self.at += 1
-
-    def body(self, tag: str) -> str:
-        lines = []
-        while self.at < len(self.text):
-            end = self.text.find("\n", self.at)
-            end = len(self.text) if end < 0 else end
-            line = self.text[self.at : end]
-            self.at = end + 1
-            if line.lstrip("\t") == tag:
-                break
-            lines.append(line)
-        return "\n".join(lines)
+        self.memory.unclosed = self.memory.unclosed or bool(stop)
 
     def end_line(self) -> None:
         documents, self.documents = self.documents, []
@@ -354,6 +351,7 @@ class Reader:
     def plain_quote(self, letter: str) -> bool:
         if letter == "'":
             end = self.text.find("'", self.at + 1)
+            self.memory.unclosed = self.memory.unclosed or end < 0
             end = len(self.text) if end < 0 else end
             self.add(self.text[self.at + 1 : end])
             self.at = end + 1
@@ -369,14 +367,11 @@ class Reader:
             return False
         return True
 
-    def comment(self, stop: str) -> None:
-        ends = [self.text.find(mark, self.at) for mark in ("\n", stop if stop == TICK else "\n")]
-        self.at = min([end for end in ends if end >= 0], default=len(self.text))
-
     def read_until(self, stop: str) -> None:
+        cases, self.cases = self.cases, 0
         while self.at < len(self.text):
             letter = self.text[self.at]
-            if letter == stop:
+            if letter == stop and self.closes(stop):
                 self.at += 1
                 break
             if letter == self.escape:
@@ -398,7 +393,10 @@ class Reader:
             ):
                 self.add(letter, True)
                 self.at += 1
+        else:
+            self.memory.unclosed = self.memory.unclosed or bool(stop)
         self.end_command()
+        self.cases = cases
 
     def read(self) -> Memory:
         self.read_until("")

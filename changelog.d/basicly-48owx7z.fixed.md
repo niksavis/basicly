@@ -1,0 +1,1 @@
+- The hook guard now refuses a git command that discards work, and a force push, wherever the shell can run it: in a loop, a condition, a function, a substitution, behind `sudo`, `xargs` or `timeout`, and in a text for `bash -c`. The credential, local test and GitHub delete guards read the same places. (basicly-48owx7z)

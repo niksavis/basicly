@@ -1,0 +1,1 @@
+- An approval with an impossible date or time no longer lets a git command that discards work pass. An unknown error in the discard, credential, local test or GitHub delete guard now refuses the command and gives the reason. (basicly-wphnlni)
