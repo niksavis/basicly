@@ -39,27 +39,35 @@ class VaultTemplateError(ValueError):
     pass
 
 
+def _once(raw: bytes, event: object) -> bool:
+    held = event.get("id") if isinstance(event, dict) else None
+    if not isinstance(held, str) or not held.isascii():
+        return False
+    return raw.count(json.dumps(held).encode()) == 1
+
+
 def lines_of(raw: bytes, prefix: str) -> list[dict[str, object]] | None:
     lines = [line for line in raw.split(b"\n") if line.strip()]
-    ids = {line.partition(b'"id": "')[2].partition(b'"')[0] for line in lines}
-    if len(ids) != len(lines) or b"" in ids or _ESCAPED.search(raw):
+    if _ESCAPED.search(raw):
         return None
-    mark = _RECORD + f'"{prefix}-'.encode()
+    mark, bare = (_RECORD + f'"{prefix}{end}'.encode() for end in ("-", '"'))
     found: list[dict[str, object]] = []
     seen: set[bytes] = set()
     for line in lines:
         if _WORD not in line:
             continue
-        if _RECORD not in line:
+        if line.count(_RECORD) != line.count(b'"record"'):
             return None
-        if mark not in line:
+        if mark not in line and bare not in line:
             continue
         named = _NAMED.search(line) if line.count(_WORD) == 1 else None
         if named is not None and named[1] in seen:
             continue
         event = json.loads(line)
+        if not _once(raw, event):
+            return None
         found.append(event)
-        if named is None or not isinstance(event, dict):
+        if named is None:
             continue
         ours = str(event.get("record")).partition("-")[0] == prefix
         if ours and json.dumps(event.get(IDENTITY)).encode() == named[1]:

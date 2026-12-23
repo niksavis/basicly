@@ -6,6 +6,7 @@ import subprocess
 import sys
 import time
 from pathlib import Path
+from types import SimpleNamespace
 from typing import Any
 
 import pytest
@@ -190,6 +191,11 @@ CASES: dict[str, list[dict[str, object]]] = {
     "of another project": [_line("other-a1", "1", **HELD)],
     "nested only": [_line("acme-a1", "1", ledger=NAMED), _line("acme-a1", "2", **NAMED)],
     "a number for a name": [_line("acme-a1", "1", **{vault_template.IDENTITY: 5})],
+    "held by a record named as the prefix": [_line("acme", "1", **HELD)],
+    "held by a record with a record inside": [
+        {"a": {"record": "other-a1"}, **_line("acme-a1", "1", **HELD)},
+        _line("acme-a1", "2", **NAMED),
+    ],
 }
 
 
@@ -216,19 +222,76 @@ def test_the_short_read_of_the_template_reads_one_line_for_each_name(
     assert len(read) == 2
 
 
+STAMP = "2026-11-12T00:00:01Z"
+OTHER: dict[str, object] = {vault_template.IDENTITY: "0" * 64}
 ODD: dict[str, bytes] = {
-    "one id twice": _raw([_line("acme-a1", "1"), _line("acme-a1", "1")]),
-    "no id": b'{"record": "acme-a1"}',
+    "one id twice": _raw([_line("acme-a1", "1", **HELD), _line("acme-a1", "1", **OTHER)]),
+    "one id twice behind other ids inside": _raw([
+        {"a": {"id": "x"}, **_line("acme-a1", "1", **HELD)},
+        {"a": {"id": "y"}, **_line("acme-a1", "1", **OTHER)},
+    ]),
+    "no id": _raw([{"record": "acme-a1", **NAMED}]),
+    "no id but one inside": _raw([{"a": {"id": "x"}, "record": "acme-a1", **NAMED}]),
     "escaped letter": _raw([_line("acme-a1", "1", **NAMED)]).replace(
         b"migration", bytes([92]) + b"u006digration"
     ),
     "other spaces": _raw([_line("acme-a1", "1", **NAMED)]).replace(b'"record": ', b'"record":'),
+    "other spaces behind a record inside": _raw([_line("acme-a1", "1", **NAMED)]).replace(
+        b'"record": ', b'"a": {"record": "other-a1"}, "record":'
+    ),
 }
 
 
-@pytest.mark.parametrize("case", ODD)
-def test_the_short_read_of_the_template_leaves_an_odd_log_to_the_whole_read(case: str) -> None:
-    assert vault_template.lines_of(ODD[case], "acme") is None
+def _log(folder: Path, raw: bytes) -> SimpleNamespace:
+    (folder / vault_view.vault_clone.EVENTS_NAME).write_bytes(raw)
+    return SimpleNamespace(folder=folder)
+
+
+@pytest.mark.parametrize("raw", [*map(_raw, CASES.values()), *ODD.values()])
+def test_the_template_of_a_log_is_what_its_whole_read_says(tmp_path: Path, raw: bytes) -> None:
+    clone = _log(tmp_path, raw)
+    try:
+        found = vault_view._carried_template(clone, "acme")
+    except vault_template.VaultTemplateError as error:
+        found = str(error)
+
+    assert found == _said(vault_view.vault_clone.valid_events(clone))
+
+
+def test_the_template_of_a_sound_log_needs_no_whole_read(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    clone = _log(tmp_path, _raw(CASES["held once and named twice"]))
+    whole: list[object] = []
+    monkeypatch.setattr(vault_view.vault_clone, "valid_events", lambda one: whole.append(one) or [])
+
+    assert vault_view._carried_template(clone, "acme") == TEMPLATE
+    assert whole == []
+
+
+def test_cited_comments_are_sorted_once_and_only_those_of_their_record(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    process = scheduler.process
+    talk = process.conversation
+    found = [
+        events.Event(f"ev-{n}", f"acme-a{n % 5}", n + 1, "comment", "t", STAMP, {"text": "ok"})
+        for n in range(20)
+    ]
+    sorts: list[int] = []
+    monkeypatch.setattr(
+        talk.events, "canonical_order", lambda own: sorts.append(len(own)) or list(own)
+    )
+
+    assert talk.fault(found, "acme-a0", [1, 6, 11]) == ""
+    assert sorts == [4]
+
+    given: list[int] = []
+    monkeypatch.setattr(process, "_saved", lambda *_args: {"conversation": [1]})
+    monkeypatch.setattr(process, "_current", lambda *_args: True)
+    monkeypatch.setattr(talk, "fault", lambda own, *_args: given.append(len(own)) or "")
+    process.readiness_many(found, {"acme-a0": {"type": "feature"}})
+    assert given == [4]
 
 
 def test_the_order_of_work_computes_nothing_for_a_closed_or_deleted_record(
