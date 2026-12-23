@@ -293,6 +293,10 @@ def test_a_warm_view_reads_no_event_file_until_its_bytes_change(
     monkeypatch.setattr(
         vault_view.vault_clone, "valid_events", lambda c: parsed.append(1) or real(c)
     )
+    short = vault_view.vault_template.lines_of
+    monkeypatch.setattr(
+        vault_view.vault_template, "lines_of", lambda *a: parsed.append(1) or short(*a)
+    )
 
     vault_view.present(reader, WANT, clock=time.time)
     assert parsed == []

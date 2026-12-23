@@ -109,7 +109,7 @@ def carried(vault_events: Iterable[Mapping[str, object]], want: Want) -> list[An
         if line.get("kind") != LEDGER_KIND or not isinstance(body, dict):
             continue
         try:
-            event = events.from_json(json.dumps(body))
+            event = events.from_raw(body)
             events.accumulate(events.Totals(), event.kind, event.payload)
         except events.InvalidEventError:
             continue
@@ -118,6 +118,22 @@ def carried(vault_events: Iterable[Mapping[str, object]], want: Want) -> list[An
         seen.add(event.id)
         found.append(event)
     return found
+
+
+def only_pending(
+    published: Iterable[Mapping[str, object]], pending: Iterable[Mapping[str, object]], want: Want
+) -> list[Any]:
+    waiting = carried(pending, want)
+    names = {event.id for event in waiting}
+    near = [
+        line
+        for line in (published if names else ())
+        if isinstance(body := line.get(LEDGER_FIELD), dict)
+        and isinstance(body.get("id"), str)
+        and body["id"] in names
+    ]
+    known = {event.id for event in carried(near, want)}
+    return [event for event in waiting if event.id not in known]
 
 
 def _since(holder: Sequence[object] | None) -> str:
@@ -172,12 +188,10 @@ TEMPLATE_CACHE = "template-cache.json"
 
 
 def _carried_template(clone: Any, prefix: str) -> Any:
-    digest = hashlib.sha256(f"{ready_store.code_key()}\0{prefix}\0".encode())
     path = clone.folder / vault_clone.EVENTS_NAME
-    if path.is_file():
-        with path.open("rb") as stream:
-            for chunk in iter(lambda: stream.read(1 << 20), b""):
-                digest.update(chunk)
+    raw = path.read_bytes() if path.is_file() else b""
+    digest = hashlib.sha256(f"{ready_store.view_key()}\0{prefix}\0".encode())
+    digest.update(raw)
     key = digest.hexdigest()
     cache = clone.folder / TEMPLATE_CACHE
     try:
@@ -186,7 +200,9 @@ def _carried_template(clone: Any, prefix: str) -> Any:
         held = None
     if isinstance(held, dict) and held.get("key") == key:
         return held.get("template")
-    found = vault_template.carried(vault_clone.valid_events(clone), prefix)
+    lines = vault_template.lines_of(raw, prefix)
+    lines = vault_clone.valid_events(clone) if lines is None else lines
+    found = vault_template.carried(lines, prefix)
     vault_clone.durable(cache, json.dumps({"key": key, "template": found}, sort_keys=True))
     return found
 
@@ -286,7 +302,7 @@ def sync(clone: Any, *, clock: Callable[[], float], runner: Runner = git_runner.
 def _key(clone: Any, template: Mapping[str, object]) -> str:
     head = settled_head(clone)
     shape = json.dumps(template, sort_keys=True)
-    return f"{VIEW_FORMAT} {ready_store.code_key()} {head} {shape}\n" if head else ""
+    return f"{VIEW_FORMAT} {ready_store.view_key()} {head} {shape}\n" if head else ""
 
 
 @contextlib.contextmanager

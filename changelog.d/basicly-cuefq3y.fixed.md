@@ -1,0 +1,1 @@
+- The first tracker command after an update is faster: an update rebuilds the stored list only when it changes a file that builds that list. A whole rebuild takes less than half of the time and says so in one line, and a read after a write is a third faster.
