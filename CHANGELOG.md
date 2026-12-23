@@ -6,6 +6,10 @@ to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+Every user of a shared vault must upgrade. A comment, title or description can now hold a line separator that some pasted text brings, and an older version refuses to list a vault with such a text (basicly-i1scsvf). A tracker write that stops inside a line, for example on a full disk, no longer breaks later commands (basicly-bi81emt.15). The brief of an orchestrator session stays valid when a helper agent compacts its context (basicly-5uf77oa). The Overseer agent ends its session when the seat hook refuses it (basicly-0ude5d3). The refusal of `git stash` names the true reason (basicly-qs3sys4). This release is tested on Linux, WSL included. Windows and macOS are not tested.
+
+Known fault, the repair is planned for v0.81.1: `git commit` can hang, or fail each time, after `pre-commit install` ran in a repository that has the git hooks of basicly (basicly-miqteh0). Stop the commit with Ctrl-C and open the folder that `git rev-parse --git-path hooks` prints. When `pre-commit.legacy` there holds the line `# basicly Lefthook launcher`, run `mv pre-commit.legacy pre-commit` in that folder. The checks of basicly then run again, and a hook that basicly saved before stays in `pre-commit.basicly-original`. Do not run `pre-commit install` there again before the repair is installed.
+
 ## v0.80.0 - 2026-12-22
 
 Delta: v0.79.0..v0.80.0
