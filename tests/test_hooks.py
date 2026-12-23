@@ -348,7 +348,7 @@ def test_missing_hook_installations_detects_uninstalled_and_unmanaged(tmp_path: 
     subprocess.run(["git", "init", "-q"], cwd=tmp_path, check=True)  # nosec B603 B607
     hooks_dir = tmp_path / ".git" / "hooks"
     (hooks_dir / "pre-commit").write_text(
-        "#!/usr/bin/env bash\n# basicly Lefthook launcher\n", encoding="utf-8"
+        "#!/bin/sh\n# basicly Lefthook launcher\n", encoding="utf-8"
     )
     (hooks_dir / "pre-push").write_text("#!/bin/sh\necho hi\n", encoding="utf-8")
 
@@ -366,7 +366,9 @@ def test_missing_hook_installations_degrades_when_git_is_absent(
     monkeypatch.setattr(hooks_module.subprocess, "run", _no_git)
     hooks_dir = tmp_path / ".git" / "hooks"
     hooks_dir.mkdir(parents=True)
-    (hooks_dir / "pre-commit").write_text("# basicly Lefthook launcher\n", encoding="utf-8")
+    (hooks_dir / "pre-commit").write_text(
+        "#!/bin/sh\n# basicly Lefthook launcher\n", encoding="utf-8"
+    )
 
     assert missing_hook_installations(tmp_path, ["pre-commit", "pre-push"]) == ["pre-push"]
 

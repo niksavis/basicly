@@ -6,7 +6,7 @@ from pathlib import Path
 
 import pytest
 
-from basicly import lefthook_binary, own_cleanup_run, tracker, worktree
+from basicly import lane_hooks, lefthook_binary, own_cleanup_run, tracker, worktree
 from basicly.checkout import git
 from tests.own_cleanup_fixture import (
     ENV,
@@ -42,6 +42,19 @@ def test_deletes_a_patch_equivalent_lane_and_lists_its_last_commit(main, ledger,
     assert not path.exists() and not branch_exists(main, "lane")
     assert worktree.load_session("lane", main) is None
     assert f"branch harness/lane at {head}" in ledger.comments[0]
+
+
+@pytest.mark.usefixtures("ledger")
+def test_a_cleanup_prints_that_another_version_left_the_hooks(main, tmp_path, monkeypatch, capsys):
+    _path, head = make_lane(main, "lane")
+    land(main, head)
+    (main / "lefthook.yml").write_text("extends: []\n", encoding="utf-8")
+    said = f"{lane_hooks.LEFT}; installed by 99.0.0"
+    monkeypatch.setattr(lane_hooks, "left_alone", lambda *_: said)
+
+    cleanup(main, tmp_path / "home")
+
+    assert said in capsys.readouterr().out
 
 
 def test_discard_bundles_and_names_it_before_deleting(main, ledger, tmp_path, monkeypatch):

@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import json
 import re
+import sys
 from dataclasses import asdict, dataclass
 from datetime import UTC, datetime
 from pathlib import Path
@@ -9,6 +10,7 @@ from pathlib import Path
 from . import (
     checkout,
     lane_fork,
+    lane_hooks,
     lane_lock,
     lane_meta,
     lefthook_artifacts,
@@ -94,10 +96,20 @@ def install_worktree_hooks(worktree: Path) -> str:
     stages = hook_stages(load_hook_specs())
     if not stages:
         return "hooks: none defined"
+    if note := lane_hooks.left_alone(worktree, stages):
+        return note
     ok, message = install_hooks(worktree, stages, load_project_paths(worktree).core_root / "hooks")
     if not ok:
         raise RuntimeError(f"worktree hooks could not be installed: {message}")
     return f"hooks: {', '.join(stages)} — {message}"
+
+
+def refresh_hooks(main: Path) -> str:
+    try:
+        return install_worktree_hooks(main)
+    except RuntimeError as exc:
+        print(f"warning: {exc}", file=sys.stderr)
+        return "hooks: not refreshed"
 
 
 def validate_worktree_name(name: str) -> None:
@@ -164,6 +176,7 @@ def create(
         raise SystemExit(f"worktree path already exists: {worktree}")
     if load_session(name, repo_root) is not None:
         raise SystemExit(f"a worktree named {name!r} already exists; clean it up first")
+    lane_hooks.refuse_conflict(main_checkout(repo_root), hook_stages(load_hook_specs()))
     start, base_head, left_out = lane_fork.fork_point(name, base, repo_root)
     worktree.parent.mkdir(parents=True, exist_ok=True)
     _add_with_meta(repo_root, worktree, branch, start, meta)
@@ -428,7 +441,7 @@ def cleanup(
     git(["worktree", "prune"], cwd=main, check=False)
 
     if (main / "lefthook.yml").exists():
-        print(f"  {install_worktree_hooks(main)}")
+        print(f"  {refresh_hooks(main)}")
 
     record = load_session(name, main)
     kept = (

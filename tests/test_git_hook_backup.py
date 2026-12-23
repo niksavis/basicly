@@ -43,21 +43,27 @@ def _executable(path: Path, body: bytes, mode: int = 0o755) -> None:
     path.chmod(mode)
 
 
-def test_backup_moves_the_unread_old_leftovers_and_prints_each_name(
+def _launcher(stage: str) -> bytes:
+    return lefthook_config.render_git_launcher(stage, Path(HOOKS), b"")
+
+
+def test_backup_moves_the_renamed_launchers_and_prints_each_name(
     tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
     repo = _repository(tmp_path / "repo")
     directory = _hooks_dir(repo)
-    _executable(directory / "pre-commit.old", b"#!/bin/sh\necho old pre-commit\n")
-    _executable(directory / "post-merge.old", b"#!/bin/sh\necho old post-merge\n")
+    _executable(directory / "pre-commit.old", _launcher("pre-commit"))
+    _executable(directory / "post-merge.old", _launcher("post-merge"))
+    _executable(directory / "commit-msg.old", PERSON)
 
     assert install_hooks(repo, ["pre-commit"])[0]
 
     printed = capsys.readouterr().out
     backup = directory / BACKUP
     assert sorted(path.name for path in backup.iterdir()) == ["post-merge.old", "pre-commit.old"]
-    assert (backup / "pre-commit.old").read_bytes() == b"#!/bin/sh\necho old pre-commit\n"
-    assert not list(directory.glob("*.old"))
+    assert (backup / "pre-commit.old").read_bytes() == _launcher("pre-commit")
+    assert (directory / "commit-msg.old").read_bytes() == PERSON
+    assert "commit-msg.old" not in printed
     assert f"Moved post-merge.old to {BACKUP}/post-merge.old" in printed
     assert f"Moved pre-commit.old to {BACKUP}/pre-commit.old" in printed
 
@@ -90,13 +96,13 @@ def test_backup_never_overwrites_an_earlier_backup_of_the_same_name(
     backup.mkdir()
     (backup / "pre-commit.old").write_bytes(b"earlier\n")
     (backup / "pre-commit.old.1").write_bytes(b"earlier again\n")
-    _executable(directory / "pre-commit.old", b"later\n")
+    _executable(directory / "pre-commit.old", _launcher("pre-commit"))
 
     assert install_hooks(repo, ["pre-commit"])[0]
 
     assert (backup / "pre-commit.old").read_bytes() == b"earlier\n"
     assert (backup / "pre-commit.old.1").read_bytes() == b"earlier again\n"
-    assert (backup / "pre-commit.old.2").read_bytes() == b"later\n"
+    assert (backup / "pre-commit.old.2").read_bytes() == _launcher("pre-commit")
     assert not (directory / "pre-commit.old").exists()
     assert f"Moved pre-commit.old to {BACKUP}/pre-commit.old.2" in capsys.readouterr().out
 
@@ -105,14 +111,14 @@ def test_backup_a_second_install_moves_and_prints_nothing(
     tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
     repo = _repository(tmp_path / "repo")
-    _executable(_hooks_dir(repo) / "pre-commit.old", b"old\n")
+    _executable(_hooks_dir(repo) / "pre-commit.old", _launcher("pre-commit"))
     assert install_hooks(repo, ["pre-commit"])[0]
     capsys.readouterr()
 
     assert install_hooks(repo, ["pre-commit"])[0]
 
     assert "Moved" not in capsys.readouterr().out
-    assert (_hooks_dir(repo) / BACKUP / "pre-commit.old").read_bytes() == b"old\n"
+    assert (_hooks_dir(repo) / BACKUP / "pre-commit.old").read_bytes() == _launcher("pre-commit")
 
 
 @pytest.mark.parametrize("stage", ["pre-commit", "commit-msg", "post-merge"])

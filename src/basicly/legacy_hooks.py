@@ -30,7 +30,6 @@ def foreign_git_hook(stage: str, content: bytes) -> bytes:
 
 
 BACKUP = "basicly-backup"
-UNREAD_LEFTOVERS = ("*.old",)
 
 
 def _free_name(backup: Path, name: str) -> Path:
@@ -42,18 +41,17 @@ def _free_name(backup: Path, name: str) -> Path:
     return target
 
 
-def back_up_leftovers(directory: Path) -> list[Path]:
-    leftovers = sorted(
-        path for pattern in UNREAD_LEFTOVERS for path in directory.glob(pattern) if path.is_file()
-    )
-    moved: list[Path] = []
-    for leftover in leftovers:
-        (directory / BACKUP).mkdir(exist_ok=True)
-        target = _free_name(directory / BACKUP, leftover.name)
-        leftover.rename(target)
-        print(f"Moved {leftover.name} to {BACKUP}/{target.name}")
-        moved.append(target)
-    return moved
+def back_up(path: Path) -> None:
+    backup = path.parent / BACKUP
+    backup.mkdir(exist_ok=True)
+    target = _free_name(backup, path.name)
+    link = path.readlink() if path.is_symlink() else None
+    if link is None or link.is_absolute():
+        path.rename(target)
+    else:
+        target.symlink_to(Path("..") / link)
+        path.unlink()
+    print(f"Moved {path.name} to {BACKUP}/{target.name}")
 
 
 def parse_config(path: Path, text: str) -> dict:

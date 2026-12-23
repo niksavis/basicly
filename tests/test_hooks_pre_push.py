@@ -184,7 +184,7 @@ def test_a_pre_push_hook_without_the_guard_reads_as_not_installed(tmp_path: Path
 
     assert hooks.missing_hook_installations(tmp_path, ["pre-push"]) == ["pre-push"]
 
-    hook_file.write_text(f"# {hooks.HOOK_MARKER}\n", encoding="utf-8")
+    hook_file.write_text(f"#!/bin/sh\n# {lefthook_config.GIT_HOOK_MARKER}\n", encoding="utf-8")
     assert hooks.missing_hook_installations(tmp_path, ["pre-push"]) == []
 
 
