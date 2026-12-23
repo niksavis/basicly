@@ -85,6 +85,7 @@ def prune(clone: Any) -> list[dict[str, object]]:
     queue = clone.folder / vault_queue.QUEUE_NAME
     valid = vault_clone.valid_ids(clone)
     with events.LedgerLock(clone.folder):
+        vault_queue.end_last_line(queue)
         rows = vault_queue.rows(queue)
         keep = [
             (line, event)
@@ -92,7 +93,8 @@ def prune(clone: Any) -> list[dict[str, object]]:
             if event is None or str(event.get("id")) not in valid
         ]
         if len(keep) != len(rows):
-            vault_clone.durable(queue, "\n".join(line for line, _event in keep))
+            left = "\n".join(line for line, _event in keep)
+            vault_clone.durable(queue, left, errors=vault_queue.KEEP_BYTES)
     return [event for _line, event in keep if event is not None]
 
 

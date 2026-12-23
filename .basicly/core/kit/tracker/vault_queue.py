@@ -40,6 +40,7 @@ QUEUE_NAME = "queue.jsonl"
 WRITER_NAME = "writer.id"
 SHARED_BY = "the next Stop or SessionEnd hook"
 _MAX_RECORD = 200
+KEEP_BYTES = "surrogateescape"
 
 
 def share_command(url: str) -> str:
@@ -89,25 +90,20 @@ def comment(record: str, body: str) -> dict[str, object]:
     return {"kind": "comment", "record": record, "payload": {"text": body}}
 
 
-def _cut_torn(queue: Path) -> dict[str, object] | None:
+def end_last_line(queue: Path) -> None:
 
     if not queue.exists():
-        return None
-    with queue.open("rb") as stream:
-        stream.seek(0, os.SEEK_END)
-        if stream.tell() == 0:
-            return None
+        return
+    with queue.open("r+b") as stream:
+        if stream.seek(0, os.SEEK_END) == 0:
+            return
         stream.seek(-1, os.SEEK_END)
         if stream.read(1) == b"\n":
-            return None
-    data = queue.read_bytes()
-    keep = data.rfind(b"\n") + 1
-    lost = data[keep:].decode("utf-8", errors="replace")
-    with queue.open("r+b") as stream:
-        stream.truncate(keep)
+            return
+        stream.seek(0, os.SEEK_END)
+        stream.write(b"\n")
         stream.flush()
         os.fsync(stream.fileno())
-    return {"bytes": len(data) - keep, "start": redact.text(lost[:80])}
 
 
 def _append(queue: Path, lines: Sequence[Mapping[str, object]]) -> None:
@@ -121,6 +117,7 @@ def _append(queue: Path, lines: Sequence[Mapping[str, object]]) -> None:
 
 def _event(line: str) -> dict[str, object] | None:
     try:
+        line.encode("utf-8")
         value = json.loads(line)
     except ValueError:
         return None
@@ -128,7 +125,7 @@ def _event(line: str) -> dict[str, object] | None:
 
 
 def rows(queue: Path) -> list[tuple[str, dict[str, object] | None]]:
-    text = queue.read_text(encoding="utf-8") if queue.exists() else ""
+    text = queue.read_text(encoding="utf-8", errors=KEEP_BYTES) if queue.exists() else ""
     return [(line, _event(line)) for line in text.split("\n")]
 
 
@@ -137,8 +134,8 @@ def pending(queue: Path) -> list[dict[str, object]]:
 
 
 def damaged(queue: Path) -> list[str]:
-    whole = rows(queue)[:-1]
-    return [redact.text(line) for line, event in whole if event is None and line.strip()]
+    whole = (line for line, event in rows(queue)[:-1] if event is None and line.strip())
+    return [redact.text(line.encode("utf-8", "replace").decode("utf-8")) for line in whole]
 
 
 def requeue(clone: Any, lines: Sequence[Mapping[str, object]]) -> int:
@@ -146,7 +143,7 @@ def requeue(clone: Any, lines: Sequence[Mapping[str, object]]) -> int:
     vault_clone.private(clone.folder)
     queue = clone.folder / QUEUE_NAME
     with events.LedgerLock(clone.folder):
-        _cut_torn(queue)
+        end_last_line(queue)
         held = {str(line.get("id")) for line in pending(queue)}
         fresh = [line for line in lines if str(line.get("id")) not in held]
         _append(queue, fresh)
@@ -257,7 +254,7 @@ def write(
     asked = time.monotonic()
     with events.LedgerLock(clone.folder):
         waited = time.monotonic() - asked
-        torn = _cut_torn(queue)
+        end_last_line(queue)
         _append(queue, lines)
     waiting = pending(queue)
     times = [at for line in waiting if isinstance(at := line.get("at"), (int, float))]
@@ -269,6 +266,5 @@ def write(
         "share": "immediate"
         if origin.immediate
         else f"{SHARED_BY}, or `{share_command(clone.url)}`",
-        "torn": torn,
         "lock_wait_s": round(waited, 3),
     }

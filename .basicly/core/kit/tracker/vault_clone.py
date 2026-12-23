@@ -186,11 +186,11 @@ def ref(clone: Clone, name: str, runner: Runner, timeout: float) -> str:
         return ""
 
 
-def durable(path: Path, text: str, *, append: bool = False) -> None:
+def durable(path: Path, text: str, *, append: bool = False, errors: str = "strict") -> None:
 
     target = path if append else events.temporary_beside(path)
     try:
-        with target.open("a" if append else "w", encoding="utf-8") as stream:
+        with target.open("a" if append else "w", encoding="utf-8", errors=errors) as stream:
             stream.write(text)
             stream.flush()
             os.fsync(stream.fileno())
