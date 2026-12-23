@@ -185,7 +185,7 @@ def test_the_kept_text_names_the_push_its_seconds_and_the_deadline(
     )
 
 
-def test_an_error_of_git_warns_before_and_after_a_stopped_push(
+def test_an_error_of_git_warns_until_a_later_push_is_stopped(
     run: Run, ready: tuple[str, Any], monkeypatch: pytest.MonkeyPatch
 ) -> None:
     record, clone = ready
@@ -197,12 +197,14 @@ def test_an_error_of_git_warns_before_and_after_a_stopped_push(
         _write(monkeypatch, run, record, push, f"write {at}")[1] for at, push in enumerate(pushes)
     ]
 
-    assert ["note" in one["sync"] for one in shown] == [True, False, False]
+    assert ["note" in one["sync"] for one in shown] == [True, False, True]
     assert ["no write access" in one["sync"].get("warning", "") for one in shown] == [
         False,
         True,
-        True,
+        False,
     ]
+    _fetch(clone)
+    assert "git said before it: no write access" in run("ready", LEDGER)[1]["sync"]["warning"]
 
 
 def _real(args: list[str], cwd: Path, **options: Any) -> str:
@@ -221,3 +223,87 @@ def test_an_entry_of_an_earlier_day_shows_its_date(
     block = trouble.trouble(clone, [line, line], lambda: 4 * 86_400.0)
 
     assert "not shared since 1970-01-02 00:00 UTC: 2 entries, run sync" in block["warning"]
+
+
+def test_the_next_share_names_the_lost_entry_when_another_clone_wrote_first(
+    bare: Path, run: Run, ready: tuple[str, Any], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    record, clone = ready
+    _write(monkeypatch, run, record, _is_lost)
+    since = _since(clone)
+    _another_writes(bare)
+
+    code, shown = run("comment", LEDGER, record, "two")
+
+    assert code == 0
+    assert f"not shared since {since}: 1 entry, run sync" in shown["sync"]["warning"]
+    assert len(_queue(clone)) == 2
+
+
+def _another_writes(bare: Path) -> None:
+    who = ("-c", "user.name=Other", "-c", "user.email=other@example.test")
+    tree = _git(bare, "rev-parse", "refs/heads/main^{tree}").strip()
+    argv = ("commit-tree", tree, "-p", "refs/heads/main", "-m", "another clone")
+    _git(bare, "update-ref", "refs/heads/main", _git(bare, *who, *argv).strip())
+
+
+def test_a_fetch_that_began_before_the_push_ended_proves_nothing(
+    run: Run, ready: tuple[str, Any], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    record, clone = ready
+    _write(monkeypatch, run, record, _is_lost)
+    at = json.loads((clone.folder / "push.error").read_text(encoding="utf-8"))["at"]
+    now = [at - 1.0]
+
+    def slow(args: list[str], cwd: Path, **options: Any) -> str:
+        said = git_runner.run(args, cwd, **options)
+        now[0] += 5.0 if args[0] == "fetch" else 0.0
+        return said
+
+    vault_clone.fetch(clone, runner=slow, clock=lambda: now[0])
+
+    assert run("ready", LEDGER)[1]["sync"]["note"] == trouble.UNCONFIRMED
+
+
+def test_the_time_of_a_fetch_is_kept_only_after_its_entries(
+    run: Run, ready: tuple[str, Any], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    record, clone = ready
+    _write(monkeypatch, run, record, _lands)
+    before = (clone.folder / "fetched").read_text(encoding="utf-8")
+
+    def breaks(*_args: Any) -> dict[str, object]:
+        raise git_runner.GitTimeoutError("stopped")
+
+    with monkeypatch.context() as broken:
+        broken.setattr(vault_clone, "_advance", breaks)
+        with pytest.raises(git_runner.GitTimeoutError):
+            vault_clone.fetch(clone, clock=lambda: 9e9)
+
+    assert (clone.folder / "fetched").read_text(encoding="utf-8") == before
+
+
+def test_the_missing_entry_stands_before_the_error_of_a_later_fetch(
+    run: Run, ready: tuple[str, Any], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    record, clone = ready
+    _write(monkeypatch, run, record, _is_lost)
+    _fetch(clone)
+    trouble.failed(clone, "fetch", ValueError("no network"), 9e9)
+
+    warning = run("ready", LEDGER)[1]["sync"]["warning"]
+
+    assert warning.startswith(f"not shared since {_since(clone)}: 1 entry, run sync")
+    assert "no network" in warning
+
+
+def test_a_clock_that_moved_back_ends_the_quiet_line(
+    run: Run, ready: tuple[str, Any], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    record, clone = ready
+    _write(monkeypatch, run, record, _is_lost)
+    at = json.loads((clone.folder / "push.error").read_text(encoding="utf-8"))["at"]
+
+    block = trouble.trouble(clone, [{"at": at}], lambda: at - 3600.0)
+
+    assert "writes not confirmed as shared: 1" in block["warning"]

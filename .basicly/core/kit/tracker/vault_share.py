@@ -211,9 +211,12 @@ class _BatchBuilder:
                 return self.build(head, batch, git), batch
 
 
+EACH_LIMIT = "that is the limit of each git command"
+
+
 def _limit(plan: Any) -> str:
     if not plan.urgent:
-        return "that is the limit of each git command"
+        return EACH_LIMIT
     return f"that limit comes from the {plan.deadline_s:g} s deadline of the share"
 
 

@@ -78,7 +78,7 @@ def _after_refusal(
     raced = fetched["head"] != known and any(text in said for text in HEAD_MOVED)
     if len(landed) < len(batch) and not raced:
         return None
-    trouble.passed(clone, "push")
+    trouble.settled(clone, len(landed) == len(batch))
     report = {"shared": len(landed), "head": fetched["head"], "pending": len(kept)}
     return report if len(landed) == len(batch) else {**report, "outrun": OUTRUN}
 

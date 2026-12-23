@@ -158,6 +158,14 @@ def test_the_start_names_a_push_that_is_not_confirmed(
     assert shown[-2:] == [said, GS.POINTER]
 
 
+def test_the_start_names_a_missing_entry_without_a_stored_ready_list(repo: Path, capsys) -> None:
+    _stop_a_push(repo, 960.0)
+
+    shown = _start(repo, capsys)
+
+    assert shown[-1] == "tracker: not shared since 00:15 UTC: 1 entry, run sync"
+
+
 def test_a_running_refresh_blocks_a_second_one_until_its_lock_is_stale(repo: Path) -> None:
     found = GS.place(repo)
     spawn = Spawned()

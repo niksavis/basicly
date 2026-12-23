@@ -250,7 +250,8 @@ def orientation(found: Place | None, spawn: Spawn, clock: Callable[[], float]) -
         start_refresh(found, spawn, clock)
     failure = refresh_failure(found.clone)
     if answer is None:
-        return [failure or (NOT_STORED if has_status(found.clone) else f"tracker: {BOOTSTRAP}")]
+        first = failure or (NOT_STORED if has_status(found.clone) else f"tracker: {BOOTSTRAP}")
+        return [first, *share_lines(found.clone, clock)]
     return [
         *ready_lines(answer, fresh),
         *take_lines(answer, found.root),

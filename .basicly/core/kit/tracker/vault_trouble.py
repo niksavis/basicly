@@ -87,32 +87,56 @@ def _is_time(value: object) -> bool:
 def _read(clone: Any, step: str) -> dict[str, Any]:
     with contextlib.suppress(OSError, ValueError):
         held = json.loads(_path(clone, step).read_text(encoding="utf-8"))
-        if (
-            isinstance(held, dict)
-            and isinstance(held.get("said"), str)
-            and _is_time(held.get("first"))
-            and _is_time(held.get("at"))
-        ):
-            return held
+        return held if _is_entry(held) else {}
     return {}
+
+
+def _is_entry(held: object) -> bool:
+    return (
+        isinstance(held, dict)
+        and isinstance(held.get("said"), str)
+        and _is_time(held.get("first"))
+        and _is_time(held.get("at"))
+    )
+
+
+def _keep(clone: Any, step: str, entry: Mapping[str, Any]) -> None:
+    with contextlib.suppress(OSError):
+        text = json.dumps(entry, sort_keys=True) + "\n"
+        _path(clone, step).write_text(text, encoding="utf-8")
+
+
+def _unconfirmed_in(held: Mapping[str, Any]) -> dict[str, Any]:
+    found = held if is_unconfirmed(held) else held.get("stopped")
+    return dict(found) if isinstance(found, Mapping) and _is_entry(found) else {}
 
 
 def failed(clone: Any, step: str, exc: Exception, at: float, limit: str = "") -> None:
     held = _read(clone, step)
     stopped = isinstance(exc, git_runner.GitTimeoutError)
-    refused = bool(held) and not held.get("unconfirmed")
     entry = {
         "first": held.get("first", at),
         "at": at,
-        "said": held["said"]
-        if refused and stopped
-        else "; ".join(part for part in (said(clone, exc), limit) if part),
+        "said": "; ".join(part for part in (said(clone, exc), limit) if part),
     }
-    if step == "push" and stopped and not refused:
+    if step == "push" and stopped:
         entry["unconfirmed"] = True
-    target = _path(clone, step)
-    with contextlib.suppress(OSError):
-        target.write_text(json.dumps(entry, sort_keys=True) + "\n", encoding="utf-8")
+        entry["earlier"] = held.get("earlier", "") if is_unconfirmed(held) else held.get("said", "")
+    elif before := _unconfirmed_in(held):
+        entry["stopped"] = before
+    _keep(clone, step, entry)
+
+
+def is_unconfirmed(held: Mapping[str, Any]) -> bool:
+    return bool(held.get("unconfirmed"))
+
+
+def settled(clone: Any, landed: bool) -> None:
+    before = _unconfirmed_in(_read(clone, "push"))
+    if landed or not before:
+        passed(clone, "push")
+    else:
+        _keep(clone, "push", before)
 
 
 def passed(clone: Any, step: str) -> None:
@@ -162,6 +186,12 @@ def _moment(at: float, now: float) -> str:
 
 def _warning(block: Mapping[str, Any]) -> str:
     parts = []
+    if block.get("missing"):
+        count = block["missing"]
+        parts.append(
+            f"not shared since {block['since']}: {count} {'entry' if count == 1 else 'entries'}, "
+            f"run sync; the last push: {block['push_said']}"
+        )
     if block.get("git_said"):
         parts.append(
             f"the last git {block['step']} of the vault failed "
@@ -172,13 +202,7 @@ def _warning(block: Mapping[str, Any]) -> str:
         "remove it only when no git process uses that clone, status names its folder"
         for lock in block.get("locks", [])
     ]
-    if block.get("missing"):
-        count = block["missing"]
-        parts.append(
-            f"not shared since {block['since']}: {count} {'entry' if count == 1 else 'entries'}, "
-            f"run sync; the last push: {block['push_said']}"
-        )
-    elif block.get("queued"):
+    if block.get("queued") and not block.get("missing"):
         parts.append(
             f"writes not confirmed as shared: {block['queued']}, "
             f"the oldest is {_span(block['oldest_age_s'])} old; run sync"
@@ -200,17 +224,20 @@ def trouble(clone: Any, queued: list[dict], clock: Clock) -> dict[str, object] |
     sent = [at for at in times if "push" in errors and at <= errors["push"]["at"]]
     if not sent:
         errors.pop("push", None)
-    stopped = errors.pop("push") if errors.get("push", {}).get("unconfirmed") else None
+    stopped = errors.pop("push") if is_unconfirmed(errors.get("push", {})) else None
     missing = stopped is not None and _fetched(clone) > stopped["at"]
     oldest = round(max(0.0, clock() - min(times)), 1) if times else None
     block: dict[str, object] = {"queued": len(queued), "oldest_age_s": oldest}
+    ahead = stopped is not None and stopped["at"] > clock()
     if stopped is not None and missing:
         block |= {
             "missing": len(sent),
             "since": _moment(min(sent), clock()),
-            "push_said": stopped["said"],
+            "push_said": "; git said before it: ".join(
+                text for text in (stopped["said"], stopped.get("earlier")) if text
+            ),
         }
-    elif not errors and (oldest is None or oldest < LATE_AFTER):
+    elif not errors and not ahead and (oldest is None or oldest < LATE_AFTER):
         return None if stopped is None else {"note": UNCONFIRMED, **block}
     if errors:
         step = next(iter(errors))
