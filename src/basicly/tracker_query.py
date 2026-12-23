@@ -81,8 +81,9 @@ def cmd_ready(args: argparse.Namespace) -> int:
     except ValueError as error:
         ui.fail(str(error))
         return 1
-    if note := owned_store.view_age_note(Path.cwd()):
-        print(note, file=sys.stderr)
+    for note in (owned_store.share_note(Path.cwd()), owned_store.view_age_note(Path.cwd())):
+        if note:
+            print(note, file=sys.stderr)
     if getattr(args, "json", False):
         _report(report)
         return 0
