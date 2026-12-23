@@ -3,6 +3,7 @@ from __future__ import annotations
 import hashlib
 import importlib.util
 import json
+import re
 import sys
 from collections.abc import Callable, Iterable, Mapping, Sequence
 from dataclasses import dataclass
@@ -28,7 +29,9 @@ def _load(name: str) -> Any:
 vault_view = _load("vault_view")
 events = vault_view.events
 STATE_NAME = "pending-state.json"
-MANY = 40
+FIELDS = {"key", "shape", "lines", "digest", "published_end", "real_end", "size", "pending"}
+RECORD = re.compile(rb'"record"\s*:\s*("(?:[^"\\]|\\.)*")')
+IDENTIFIER = re.compile(rb'"id"\s*:\s*("(?:[^"\\]|\\.)*")')
 COMMENT_LINE = b'"kind": "comment"'
 
 Projection = Callable[[Any, Any, Any], tuple]
@@ -131,7 +134,9 @@ def _state(folder: Path, key: str, source: Source) -> dict[str, Any] | None:
         held = json.loads((folder / STATE_NAME).read_text(encoding="utf-8"))
     except OSError, ValueError:
         return None
-    if not isinstance(held, dict) or (held.get("key"), held.get("shape")) != (key, source.shape):
+    if not isinstance(held, dict) or not held.keys() >= FIELDS:
+        return None
+    if (held["key"], held["shape"]) != (key, source.shape):
         return None
     count = held["lines"]
     if count > len(source.lines) or _digest(source.lines[:count]) != held["digest"]:
@@ -139,32 +144,54 @@ def _state(folder: Path, key: str, source: Source) -> dict[str, Any] | None:
     return held
 
 
-def _repeated(new: Sequence[Any], old: set[str], data: bytes) -> bool:
-    return any(
-        event.id not in old and f'"id":{json.dumps(event.id)}'.encode() in data for event in new
-    )
+def _marks(names: Iterable[object]) -> set[bytes]:
+    return {json.dumps(name).encode("ascii") for name in names}
+
+
+def _ids(line: Mapping[str, object]) -> set[object]:
+    body = line.get(vault_view.LEDGER_FIELD)
+    return {line.get("id"), body.get("id") if isinstance(body, dict) else None}
+
+
+def _split(lines: Iterable[bytes], touched: set[str]) -> tuple[list[dict], set[bytes]]:
+    marks = _marks(touched)
+    mine: list[dict] = []
+    others: set[bytes] = set()
+    for line in lines:
+        if not marks.isdisjoint(RECORD.findall(line)):
+            parsed = json.loads(line)
+            if _names(parsed) & touched:
+                mine.append(parsed)
+                continue
+        others.update(IDENTIFIER.findall(line))
+    return mine, others
+
+
+def _stored(folder: Path, size: int) -> bytes | None:
+    try:
+        data = (folder / events.INITIAL_LOG_NAME).read_bytes()
+    except OSError:
+        return None
+    return data if len(data) == size else None
 
 
 def grown(folder: Path, key: str, source: Source) -> Built | None:
     held = _state(folder, key, source)
-    if held is None:
+    data = None if held is None else _stored(folder, held["size"])
+    if held is None or data is None:
         return None
     tail = [json.loads(line) for line in source.lines[held["lines"] :]]
     touched = {*held["pending"]}.union(*map(_names, tail), *map(_names, source.pending))
-    data = (folder / events.INITIAL_LOG_NAME).read_bytes()
-    if max(len(touched), len(tail), len(source.pending)) > MANY or len(data) != held["size"]:
+    before, others = _split(source.lines[: held["lines"]], touched)
+    mine = [*before, *tail, *source.pending]
+    if any(len(_names(line)) > 1 for line in mine):
         return None
-    marks = [json.dumps(record).encode("ascii") for record in touched]
-    near = [line for line in source.lines[: held["lines"]] if any(mark in line for mark in marks)]
-    before = [line for line in map(json.loads, near) if _names(line) & touched]
-    if any(len(_names(line)) > 1 for line in (*before, *tail, *source.pending)):
+    if not others.isdisjoint(_marks(set().union(*map(_ids, mine)))):
         return None
     first, waiting, holders, unshared = _parts([*before, *tail], source)
     old = {event.id for event in vault_view.carried(before, source.want)}
     published = data[: held["published_end"]]
     fresh = [event for event in first if event.id not in old]
-    if _repeated([*fresh, *waiting], old, published):
-        return None
     ends = {}
     for line in data[held["real_end"] :].splitlines(keepends=True):
         record = str(json.loads(line)["record"])

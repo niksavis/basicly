@@ -133,7 +133,14 @@ def test_a_damaged_state_file_or_view_leads_to_a_whole_build(tmp_path: Path, bar
     def cut_log() -> None:
         log.write_bytes(log.read_bytes()[:-20])
 
+    def without_a_field() -> None:
+        held = json.loads(note.read_text(encoding="utf-8"))
+        del held["lines"]
+        note.write_text(json.dumps(held), encoding="utf-8")
+
     damages = [
+        without_a_field,
+        log.unlink,
         lambda: note.write_text("{", encoding="utf-8"),
         lambda: note.write_text("[]", encoding="utf-8"),
         note.unlink,
@@ -157,4 +164,55 @@ def test_a_repeated_event_id_on_another_record_is_shown_once(tmp_path: Path, bar
     shown = _read(clone)
 
     assert shown[0].count(str(first[1]["id"]).encode()) == 1
+    assert _read_whole(clone) == shown
+
+
+def test_many_waiting_lines_do_not_lead_to_a_whole_build(
+    tmp_path: Path, bare: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    _push(tmp_path, bare, "m1", _carry([*_record("acme-a1"), *_record("acme-b2")]))
+    clone, state = _machine(tmp_path, bare, "writer")
+    _read(clone)
+    for seq in range(3, 63):
+        _write(clone, state, _status("acme-a1", "closed" if seq % 2 else "open", seq))
+    _write(clone, state, _carry(_record("other-z1")))
+    _read(clone)
+    seen = _numbered(monkeypatch)
+
+    _write(clone, state, _status("acme-a1", "closed", 63))
+    shown = _read(clone)
+
+    assert seen == [{"acme-a1"}]
+    assert _read_whole(clone) == shown
+
+
+def test_an_event_id_that_two_records_already_share_does_not_change_the_numbers(
+    tmp_path: Path, bare: Path
+) -> None:
+    first, second = _record("acme-a1"), _record("acme-b2")
+    twice = {**first[1], "record": "acme-b2"}
+    _push(tmp_path, bare, "m1", _carry([*first, *second, twice]))
+    clone, state = _machine(tmp_path, bare, "writer")
+    _read(clone)
+
+    _write(clone, state, _status("acme-b2", "closed", 3))
+    shown = _read(clone)
+
+    assert _read_whole(clone) == shown
+
+
+def test_a_line_id_that_another_record_already_used_is_shown_as_a_whole_build_shows_it(
+    tmp_path: Path, bare: Path
+) -> None:
+    _push(tmp_path, bare, "m1", _carry([*_record("acme-a1"), *_record("acme-b2")]))
+    clone, _state = _machine(tmp_path, bare, "writer")
+    _read(clone)
+    log = clone.folder / vault_view.vault_clone.EVENTS_NAME
+    used = json.loads(log.read_text(encoding="utf-8").splitlines()[0])
+    later = {**_status("acme-b2", "closed", 3)[0], "id": used["id"]}
+    with log.open("a", encoding="utf-8") as lines:
+        lines.write(json.dumps(later) + "\n")
+
+    shown = _read(clone)
+
     assert _read_whole(clone) == shown
