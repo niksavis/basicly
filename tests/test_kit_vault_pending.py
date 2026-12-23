@@ -66,7 +66,7 @@ def test_a_kit_change_rebuilds_both_views_and_an_unchanged_kit_reuses_them(
     kit = tmp_path / "kit"
     shutil.copytree(Path(str(vault_pending.__file__)).parent, kit)
     monkeypatch.setattr(store, "_HERE", kit)
-    monkeypatch.setattr(store, "_CODE", [])
+    monkeypatch.setattr(store, "_VIEW_CODE", [])
     _push(tmp_path, bare, "m1", _carry(_record("acme-a1")))
     reader, _state = _machine(tmp_path, bare, "reader")
     vault_view = vault_pending.vault_view
@@ -81,7 +81,7 @@ def test_a_kit_change_rebuilds_both_views_and_an_unchanged_kit_reuses_them(
 
     with (kit / "vault_view.py").open("a", encoding="utf-8") as stream:
         stream.write("\n")
-    store._CODE.clear()
+    store._VIEW_CODE.clear()
     vault_pending.present(reader, WANT, clock=time.time)
     assert calls == [1]
     vault_view.present(reader, WANT, clock=time.time)

@@ -31,6 +31,8 @@ events = vault_view.events
 KEY_NAME = "pending.key"
 PENDING_NAME = "pending-records.json"
 LEGACY_RECORD = "basicly-pvdo68d"
+SLOW_FROM = 4_000_000
+SLOW_LINE = "tracker: the stored list is built new once, this takes a few seconds"
 
 
 def projection(published: Any, pending: Any, want: Any) -> tuple:
@@ -50,11 +52,8 @@ def projection(published: Any, pending: Any, want: Any) -> tuple:
             f"{len(legacy)} legacy vault comments are not shown; "
             f"see {LEGACY_RECORD} for legacy projection"
         )
-    carried = vault_view.carried(published, want)
-    published_ids = {event.id for event in carried}
     published_wrappers = {str(line.get("id", "")) for line in published}
-    waiting = vault_view.carried(pending, want)
-    unshared = {event.record for event in waiting if event.id not in published_ids}
+    unshared = {event.record for event in vault_view.only_pending(published, pending, want)}
     unshared.update(
         str(line["record"])
         for line in pending
@@ -77,7 +76,7 @@ def projection(published: Any, pending: Any, want: Any) -> tuple:
 
 
 def _shape(template: Any) -> str:
-    return f"{vault_view.ready_store.code_key()}\0{json.dumps(template, sort_keys=True)}"
+    return f"{vault_view.ready_store.view_key()}\0{json.dumps(template, sort_keys=True)}"
 
 
 def _bytes(path: Path) -> bytes:
@@ -105,6 +104,12 @@ def _current(clone: Any, shape: str) -> tuple[str, bytes, list[dict[str, object]
     return digest.hexdigest(), raw, pending
 
 
+def _whole(source: Any) -> Any:
+    if len(source.raw) >= SLOW_FROM and sys.stderr is not None:
+        print(SLOW_LINE, file=sys.stderr, flush=True)
+    return vault_grow.whole(source)
+
+
 def present(clone: Any, want: Any, *, clock: Callable[[], float], wait: bool = True) -> Path:
     template = vault_view.template_of(clone, want, clock=clock, wait=wait)
     shape = _shape(template)
@@ -124,7 +129,7 @@ def present(clone: Any, want: Any, *, clock: Callable[[], float], wait: bool = T
             return folder
         source = vault_grow.Source(want, shape, raw, pending, projection)
         with vault_view.named_errors(clone):
-            built = vault_grow.grown(folder, before, source) or vault_grow.whole(source)
+            built = vault_grow.grown(folder, before, source) or _whole(source)
         state = folder / vault_grow.STATE_NAME
         state.unlink(missing_ok=True)
         _write(folder, built, template)
