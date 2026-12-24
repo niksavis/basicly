@@ -92,6 +92,8 @@ class Limited:
         self.found.fail(f"stopped: {said if late else 'a check ended the guard'}", True)
 
     def in_child(self, work: Work) -> None:
+        if sys.platform == "win32":
+            return
         report, tell = os.pipe()
         alive, life = os.pipe()
         self.child = os.fork()
