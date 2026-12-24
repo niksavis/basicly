@@ -17,8 +17,6 @@ from guard_shell import (
     split_pipeline_segments,
     strip_heredocs,
 )
-from guard_words import simple_commands
-from guard_wrappers import name_of
 
 DG_GIT_VALUE_FLAGS = frozenset({"-C", "-c", "--git-dir", "--work-tree", "--namespace"})
 DG_ALIAS_PREFIX = "alias."
@@ -91,17 +89,6 @@ DG_TESTS: dict[str, Callable[[list[str]], bool]] = {
     "clean": lambda args: not any(arg == "--dry-run" or DG_CLEAN_DRY.match(arg) for arg in args),
 }
 DG_RULES = {name: DG_TESTS[name] for name in RULES["discard"]["subcommands"]}
-DG_WORTH = re.compile("|".join(["push", *DG_RULES]))
-DG_FAULTS = (ValueError, TypeError, AttributeError, LookupError, RuntimeError)
-DG_ALONE = (
-    " An approval counts only for a git command that stands on its own, outside a loop, "
-    "a condition and brackets."
-)
-DG_UNREAD = (
-    "discard-guard: refusing a command that the guard cannot read to its end, with git and a "
-    "word such as push or reset in it. Split it into several commands, or give a long text "
-    "from a file."
-)
 
 
 def dg_forces(words: list[str]) -> bool:
@@ -214,26 +201,3 @@ def discard_guard(payload: dict) -> Outcome | None:
         if approval is not None and not dg_log(cwd, approval, segment):
             return refuse("discard-guard: cannot log the approval; no .basicly folder")
     return None
-
-
-def nested_discard_could_fire(payload: dict) -> bool:
-    text = flat((dg_command(payload) or "").replace("\\\n", ""))
-    return "git" in text and bool(DG_WORTH.search(text))
-
-
-def nested_discard_guard(payload: dict) -> Outcome | None:
-    command = dg_command(payload) or ""
-    try:
-        read = simple_commands(command)
-        found = [(words, dg_git_words(words)) for words in read if name_of(words[0]) == "git"]
-        forced = [shown for shown, words in found if dg_forces(words)]
-        discards = [(shown, words) for shown, words in found if dg_discards(words)]
-    except DG_FAULTS:
-        return refuse(DG_UNREAD)
-    if forced:
-        return refuse(f"discard-guard: refusing {' '.join(forced[0])!r}: {DG_FORCE_ADVICE}")
-    if len(discards) <= len(dg_discarding(command)):
-        return None
-    shown, words = discards[-1]
-    advice = DG_STASH_ADVICE if words[0] == "stash" else DG_ADVICE
-    return refuse(f"discard-guard: refusing {' '.join(shown)!r}: {advice}{DG_ALONE}")

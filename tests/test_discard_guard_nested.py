@@ -2,6 +2,8 @@ from __future__ import annotations
 
 import importlib.util
 import os
+import sys
+import time
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from types import ModuleType
@@ -159,15 +161,42 @@ def test_a_command_that_the_reader_cannot_finish_is_refused(folder: Path) -> Non
     assert _ask("(" * 5000 + "git status", folder)[0] == 0
 
 
+@pytest.mark.parametrize(("limit", "value"), [("SECONDS", -1), ("LETTERS", 3)])
+def test_a_command_that_costs_too_much_to_read_is_refused(
+    folder: Path, monkeypatch: pytest.MonkeyPatch, limit: str, value: int
+) -> None:
+    monkeypatch.setattr(sys.modules["guard_nested"], limit, value)
+
+    for command in ("echo a; git push", "bash -c 'git push'"):
+        code, text = _ask(command, folder)
+        assert code == 2
+        assert "Split it into several commands" in text
+    assert _ask("ls; git status", folder) == (0, "")
+
+
+@pytest.mark.parametrize(
+    "command",
+    [
+        "v0=aaaaaaaa; " + "".join(f'v{n + 1}="$v{n}$v{n}"; ' for n in range(60)),
+        "a=(x); " + "a=(${a[@]} ${a[@]}); " * 60,
+        "a=(''); " + 'a=("${a[@]}" "${a[@]}"); ' * 60,
+        "((" * 3000,
+    ],
+    ids=["words", "items", "empty-items", "brackets"],
+)
+def test_a_text_that_grows_without_end_is_refused_in_time(folder: Path, command: str) -> None:
+    before = time.monotonic()
+
+    assert "Split it into several commands" in _ask(command + "git push", folder)[1]
+    assert _ask(command + RESET, folder)[0] == 2
+    assert time.monotonic() - before < 60
+
+
 def test_the_added_reading_runs_only_when_nothing_else_refuses(
     folder: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    asked: list[dict] = []
-    checks = tuple(
-        check._replace(run=asked.append, could_fire=None) if check.last else check
-        for check in guard.PRE_CHECKS
-    )
-    monkeypatch.setattr(guard, "PRE_CHECKS", checks)
+    asked: list[object] = []
+    monkeypatch.setattr(guard, "nested", lambda *given: asked.append(given) or 0)
 
     assert _ask("cat ~/.codex/auth.json; (git stash)", folder)[0] == 2
     assert _ask(RESET, folder)[0] == 2
@@ -176,7 +205,26 @@ def test_the_added_reading_runs_only_when_nothing_else_refuses(
     assert len(asked) == 1
 
 
-def test_every_agent_runs_the_added_reading_last() -> None:
+@pytest.mark.parametrize("error", [MemoryError, RecursionError, KeyError, OSError])
+def test_a_fault_in_the_added_reading_refuses(
+    folder: Path, monkeypatch: pytest.MonkeyPatch, error: type[Exception]
+) -> None:
+    def fault(_command: str) -> str:
+        raise error
+
+    monkeypatch.setattr(sys.modules["guard_nested"], "nested_refusal", fault)
+
+    assert _ask("(git stash)", folder)[0] == 2
+    assert "Split it" in _ask("ls; git push", folder)[1]
+
+
+def test_every_agent_has_the_added_reading(folder: Path) -> None:
+    payload = {
+        "tool_name": "Bash",
+        "tool_input": {"command": "(git stash)"},
+        "cwd": str(folder),
+    }
     for checks in (guard.PRE_CHECKS, guard.CODEX_PRE_CHECKS, guard.COPILOT_PRE_CHECKS):
-        assert [check.last for check in checks] == [False] * (len(checks) - 1) + [True]
-        assert checks[-1].check_id == "discard-guard"
+        assert guard.evaluate(checks, payload).code == 2
+    other = tuple(check for check in guard.PRE_CHECKS if check.check_id != "discard-guard")
+    assert guard.evaluate(other, payload).code == 0

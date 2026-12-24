@@ -19,13 +19,9 @@ from guard_commands import (
     pkill_self_match,
     rg_replace_guard,
 )
-from guard_git import (
-    discard_guard,
-    discard_guard_could_fire,
-    nested_discard_could_fire,
-    nested_discard_guard,
-)
+from guard_git import discard_guard, discard_guard_could_fire
 from guard_github import DELETE_CHECK
+from guard_nested import nested
 from guard_paths import credential_read_guard, protect_generated, protect_generated_could_fire
 from guard_redaction import token_redaction
 from guard_scripts import script_check
@@ -55,8 +51,7 @@ USAGE = (
     "guard.py copilot pre, guard.py --fixtures codex|copilot, or guard.py --bench [--limit-ms N] "
     "[--firing-limit-ms N] [--runs N]"
 )
-CODEX_TOOLS = {"Bash": "Bash", "Edit": "apply_patch", "Write": "apply_patch"}
-CODEX_TOOLS["NotebookEdit"] = "apply_patch"
+CODEX_TOOLS = {"Bash": "Bash"} | dict.fromkeys(DEFAULT_WRITE_TOOLS, "apply_patch")
 CODEX_FIELDS = {
     "hook_event_name": "PreToolUse",
     "model": "fixture",
@@ -74,7 +69,6 @@ class Check(NamedTuple):
     tools: tuple[str, ...]
     run: Callable[[dict], Outcome | None]
     could_fire: Callable[[dict], bool] | None = None
-    last: bool = False
 
 
 PRE_CHECKS: tuple[Check, ...] = (
@@ -96,7 +90,6 @@ PRE_CHECKS: tuple[Check, ...] = (
     Check(*DELETE_CHECK),
     Check("windows-program-guard", ("Bash",), windows_guard, windows_could_fire),
     Check("step-nudge", ("Edit", "Write", "MultiEdit", "NotebookEdit"), before_write),
-    Check("discard-guard", ("Bash",), nested_discard_guard, nested_discard_could_fire, True),
 )
 CLAUDE_ONLY = frozenset({"step-nudge", "step-record"})
 POST_CHECKS: tuple[Check, ...] = (
@@ -184,8 +177,7 @@ def evaluate(checks: tuple[Check, ...], payload: dict) -> Outcome:
     tool = str(payload.get("tool_name", ""))
     code, outs, errs = 0, [], []
     for check in checks:
-        skipped = check.last or check.check_id in CLAUDE_ONLY
-        if tool not in check.tools or (code == 2 and skipped):
+        if tool not in check.tools or (code == 2 and check.check_id in CLAUDE_ONLY):
             continue
         try:
             fires = check.could_fire is None or check.could_fire(payload)
@@ -194,10 +186,11 @@ def evaluate(checks: tuple[Check, ...], payload: dict) -> Outcome:
             errs.append(f"guard: {check.check_id} failed: {type(error).__name__}\n")
             record_failure(payload, check.check_id, error)
             continue
-        if outcome is not None:
+        if outcome:
             code = code or outcome.code
             outs.append(outcome.out)
             errs.append(outcome.err)
+    code = code or nested(checks, payload, errs)
     try:
         out = combine_output(outs)
     except ValueError:
