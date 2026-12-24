@@ -13,13 +13,14 @@ from typing import NamedTuple
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import guard_copilot
-from guard_budget import ADVICE, BUDGET, LateError, fault, limited
+from guard_budget import BUDGET, fault, limited
 from guard_commands import (
     lefthook_guard,
     lefthook_guard_could_fire,
     pkill_self_match,
     rg_replace_guard,
 )
+from guard_found import Found, Reply
 from guard_git import discard_guard, discard_guard_could_fire
 from guard_github import DELETE_CHECK
 from guard_paths import credential_read_guard, protect_generated, protect_generated_could_fire
@@ -140,40 +141,30 @@ def record_failure(payload: dict, check_id: str, error: Exception) -> None:
         return
 
 
-def evaluate(checks: tuple[Check, ...], payload: dict) -> Outcome:
+def same(outcome: Outcome) -> Outcome:
+    return outcome
+
+
+def evaluate(checks: tuple[Check, ...], payload: dict, reply: Reply = same) -> Outcome:
     tool = str(payload.get("tool_name", ""))
     before = checks not in (POST_CHECKS, FAILURE_CHECKS)
-    code, outs, errs, stopped = 0, [], [], False
-    try:
-        with limited(before):
-            for check in checks:
-                if tool not in check.tools or (code == 2 and check.check_id in CLAUDE_ONLY):
-                    continue
-                try:
-                    BUDGET.refill(before)
-                    fires = check.could_fire is None or check.could_fire(payload)
-                    outcome = check.run(payload) if fires else None
-                except LateError:
-                    raise
-                except CRASHES as error:
-                    errs.append(f"guard: {check.check_id} failed: {fault(error)}\n")
-                    record_failure(payload, check.check_id, error)
-                    known = tool not in COMMAND_TOOLS and isinstance(error, PASSED)
-                    stopped = stopped or (before and not known)
-                    continue
-                if outcome is not None:
-                    code = code or outcome.code
-                    outs.append(outcome.out)
-                    errs.append(outcome.err)
-    except LateError as error:
-        errs.append(f"guard: stopped: {error}\n")
-        stopped = True
-    try:
-        out = combine_output(outs)
-    except ValueError:
-        out = "".join(outs)
-    errs.append(ADVICE * (stopped and code != 2))
-    return Outcome(2 if stopped else code, out, "".join(errs))
+    found = Found()
+    with limited(lambda: found.leave(reply), before):
+        for check in checks:
+            if tool not in check.tools or (found.code == 2 and check.check_id in CLAUDE_ONLY):
+                continue
+            try:
+                BUDGET.refill(before)
+                fires = check.could_fire is None or check.could_fire(payload)
+                outcome = check.run(payload) if fires else None
+            except CRASHES as error:
+                known = tool not in COMMAND_TOOLS and isinstance(error, PASSED)
+                found.fail(f"{check.check_id} failed: {fault(error)}", before and not known)
+                record_failure(payload, check.check_id, error)
+                continue
+            if outcome is not None:
+                found.add(outcome)
+    return found.outcome()
 
 
 def read_payload() -> dict | None:
@@ -191,13 +182,11 @@ def codex_reply(outcome: Outcome) -> Outcome:
     return Outcome(2, "", outcome.err if outcome.err.strip() else CODEX_REFUSED)
 
 
-def dispatch(
-    checks: tuple[Check, ...], reply: Callable[[Outcome], Outcome] = lambda outcome: outcome
-) -> int:
+def dispatch(checks: tuple[Check, ...], reply: Reply = same) -> int:
     payload = read_payload()
     if payload is None:
         return 0
-    code, out, err = reply(evaluate(checks, payload))
+    code, out, err = reply(evaluate(checks, payload, reply))
     if code == 2 and checks is PRE_CHECKS:
         try:
             note_refusal(payload)
@@ -394,7 +383,8 @@ def replay_codex() -> int:
 
 
 def copilot_pre(payload: dict) -> Outcome:
-    return guard_copilot.reply(evaluate(COPILOT_PRE_CHECKS, guard_copilot.claude_payload(payload)))
+    asked = guard_copilot.claude_payload(payload)
+    return guard_copilot.reply(evaluate(COPILOT_PRE_CHECKS, asked, guard_copilot.reply))
 
 
 def copilot() -> int:

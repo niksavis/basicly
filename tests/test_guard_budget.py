@@ -169,44 +169,88 @@ def test_a_check_that_fails_after_the_tool_ran_refuses_nothing(
     assert guard.evaluate(guard.POST_CHECKS, _bash("ls")).code == 0
 
 
-def test_the_time_of_all_checks_together_is_limited(monkeypatch: pytest.MonkeyPatch) -> None:
-    def forever(_payload: dict) -> None:
-        while True:
-            pass
+LATE = """
+import contextlib, io, json, sys, time
+sys.path.insert(0, sys.argv[1])
+import guard, guard_budget
+agent, way = sys.argv[2:]
+guard_budget.SECONDS = 0.3
 
-    monkeypatch.setattr(guard_budget, "SECONDS", 0.3)
-    checks = tuple(check._replace(run=forever, could_fire=None) for check in guard.PRE_CHECKS)
-    begin = time.monotonic()
+def say(payload):
+    return guard.Outcome(2, "", "first: refused\\n")
 
-    done = guard.evaluate(checks, _bash("ls"))
+def forever(payload):
+    while True:
+        try:
+            time.sleep(5)
+        except Exception:
+            continue
 
-    assert done.code == 2
-    assert "seconds" in done.err
-    assert time.monotonic() - begin < 5
+def quiet(payload):
+    with contextlib.redirect_stderr(io.StringIO()), contextlib.redirect_stdout(io.StringIO()):
+        forever(payload)
+
+first, *others = [check for check in guard.PRE_CHECKS if "Bash" in check.tools]
+table = [first._replace(run=say, could_fire=None)] if way != "alone" else []
+table += [check._replace(run=quiet, could_fire=None) for check in others]
+if way == "watchdog":
+    sys.platform = "win32"
+guard.PRE_CHECKS = guard.CODEX_PRE_CHECKS = guard.COPILOT_PRE_CHECKS = tuple(table)
+sys.exit(guard.main([agent, "pre"]))
+"""
 
 
-def test_the_watchdog_refuses_where_no_timer_signal_exists() -> None:
-    code = (
-        "import signal, sys\n"
-        "del signal.setitimer\n"
-        f"sys.path.insert(0, {str(HOOKS)!r})\n"
-        "import guard_budget\n"
-        "guard_budget.SECONDS = 0.3\n"
-        "with guard_budget.limited():\n"
-        "    while True: pass\n"
-    )
+@pytest.mark.parametrize("way", ["timer", "watchdog", "alone"])
+@pytest.mark.parametrize("agent", ["claude", "codex", "copilot"])
+def test_at_the_end_of_the_time_each_agent_gets_all_refusals_found(agent: str, way: str) -> None:
+    payload = {
+        **_bash("ls"),
+        "toolName": "bash",
+        "toolArgs": {"command": "ls"},
+    }
     done = subprocess.run(
-        [sys.executable, "-c", code], capture_output=True, text=True, timeout=30, check=False
+        [sys.executable, "-B", "-c", LATE, str(HOOKS), agent, way],
+        input=json.dumps(payload),
+        capture_output=True,
+        text=True,
+        timeout=30,
+        check=False,
     )
+
+    if agent == "copilot":
+        decision = json.loads(done.stdout)
+        assert (done.returncode, decision["permissionDecision"]) == (0, "deny")
+        said = decision["permissionDecisionReason"]
+    else:
+        assert (done.returncode, done.stdout) == (2, "")
+        said = done.stderr
+    assert "stopped: the checks need more than 0.3 seconds" in said
+    assert ("first: refused" in said) == (way != "alone")
+    assert ("Split the command" in said) == (way == "alone")
+
+
+@needs_limits
+def test_a_refusal_that_cannot_be_written_still_ends_with_2() -> None:
+    read, write = os.pipe()
+    os.close(read)
+    with os.fdopen(write, "w") as closed:
+        done = subprocess.run(
+            [sys.executable, "-B", "-c", LATE, str(HOOKS), "copilot", "timer"],
+            input=json.dumps({"toolName": "bash", "toolArgs": {"command": "ls"}}),
+            stdout=closed,
+            stderr=closed,
+            text=True,
+            timeout=30,
+            check=False,
+        )
 
     assert done.returncode == 2
-    assert "seconds" in done.stderr
 
 
 def test_the_budget_ends_with_the_run(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(guard_budget, "LETTERS", 100)
     longer = "echo " + "a" * 200
-    with guard_budget.limited():
+    with guard_budget.limited(lambda: None):
         guard_budget.BUDGET.refill()
         with pytest.raises(guard_budget.BudgetError):
             guard_words.simple_commands(longer)

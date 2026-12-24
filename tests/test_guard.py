@@ -389,7 +389,7 @@ def test_crash_of_a_check_is_reported_logged_and_later_checks_still_run(
 
     expected = f"guard: {check_id} failed: RuntimeError\n"
     refuses = table == "PRE_CHECKS" and tool == "Bash"
-    advice = guard.ADVICE if refuses and not later else ""
+    advice = sys.modules["guard_budget"].ADVICE if refuses and not later else ""
     ran = "".join(f"{c.check_id} ran\n" for c in later)
     assert capsys.readouterr().err == expected + ran + advice
     assert code == (2 if later or refuses else 0)
