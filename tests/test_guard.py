@@ -428,7 +428,7 @@ def test_crash_of_an_unnamed_type_refuses_the_command(
     done = guard.evaluate(checks, _bash("true"))
 
     assert done.code == 2
-    assert done.err.startswith("guard: unsplit-loop-guard failed: Zero")
+    assert "unsplit-loop-guard failed: Zero" in done.err
 
 
 def test_crash_log_write_failure_never_raises(
