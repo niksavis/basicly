@@ -170,43 +170,83 @@ def test_a_check_that_fails_after_the_tool_ran_refuses_nothing(
 
 
 LATE = """
-import contextlib, io, json, sys, time
+import json, os, resource, signal, subprocess, sys, time
 sys.path.insert(0, sys.argv[1])
-import guard, guard_budget
+import guard, guard_budget, guard_limit
 agent, way = sys.argv[2:]
-guard_budget.SECONDS = 0.3
+guard_budget.SECONDS = 0.5 if way != "alive" else 20
 
 def say(payload):
     return guard.Outcome(2, "", "first: refused\\n")
 
-def forever(payload):
+def wait(payload):
     while True:
         try:
             time.sleep(5)
-        except Exception:
+        except BaseException:
             continue
 
-def quiet(payload):
-    with contextlib.redirect_stderr(io.StringIO()), contextlib.redirect_stdout(io.StringIO()):
-        forever(payload)
+def deep(payload):
+    try:
+        return deep(payload)
+    except RecursionError:
+        time.sleep(0.01)
+        return deep(payload)
 
-first, *others = [check for check in guard.PRE_CHECKS if "Bash" in check.tools]
-table = [first._replace(run=say, could_fire=None)] if way != "alone" else []
-table += [check._replace(run=quiet, could_fire=None) for check in others]
-if way == "watchdog":
+def killed(payload):
+    os.kill(os.getpid(), signal.SIGKILL)
+
+def quits(payload):
+    os._exit(0)
+
+def leaves(payload):
+    raise SystemExit(0)
+
+def cut(payload):
+    whole = guard_limit.put
+
+    def short(stream, text):
+        whole(stream, text[:-1] if "end" in text else text)
+
+    guard_limit.put = short
+
+def memory(payload):
+    resource.setrlimit(resource.RLIMIT_AS, (300_000_000, 300_000_000))
+    held = []
+    while True:
+        held.append(bytearray(10_000_000))
+
+def alive(payload):
+    with open(payload["cwd"] + "/child", "w") as file:
+        file.write(f"{os.getpid()} {subprocess.Popen(['sleep', '15']).pid}")
+    os.replace(payload["cwd"] + "/child", payload["cwd"] + "/pid")
+    wait(payload)
+
+if way == "real":
+    sys.exit(guard.main([agent, "pre"]))
+if way == "thread":
     sys.platform = "win32"
+if way == "fork":
+    def refused():
+        raise BlockingIOError
+    os.fork = refused
+does = {"thread": wait, "alone": wait, "time": wait, "fork": wait}.get(way) or globals()[way]
+first, second, *_ = [check for check in guard.PRE_CHECKS if "Bash" in check.tools]
+table = [] if way == "alone" else [first._replace(run=say, could_fire=None)]
+table += [second._replace(run=does, could_fire=None)]
 guard.note_refusal = lambda payload: open(payload["cwd"] + "/noted", "w").close()
 for name in ("PRE_CHECKS", "CODEX_PRE_CHECKS", "COPILOT_PRE_CHECKS"):
     setattr(guard, name, tuple(table))
 sys.exit(guard.main([agent, "pre"]))
 """
-
-
 LOG = Path(".basicly") / "usage" / "guard-failures.log"
+TIME = "the checks need more than 0.5 seconds"
+ENDED = "a check ended the guard"
 
 
-def _late(agent: str, way: str, cwd: Path) -> subprocess.CompletedProcess[str]:
-    payload = {**_bash("ls"), "toolName": "bash", "toolArgs": {"command": "ls"}, "cwd": str(cwd)}
+def _late(agent: str, way: str, cwd: Path, command: str = "ls") -> subprocess.CompletedProcess[str]:
+    held = {"command": command}
+    payload = {**_bash(command), "toolName": "bash", "toolArgs": held, "cwd": str(cwd)}
     return subprocess.run(
         [sys.executable, "-B", "-c", LATE, str(HOOKS), agent, way],
         input=json.dumps(payload),
@@ -217,10 +257,18 @@ def _late(agent: str, way: str, cwd: Path) -> subprocess.CompletedProcess[str]:
     )
 
 
-@pytest.mark.parametrize("way", ["timer", "watchdog", "alone"])
+@needs_limits
+@pytest.mark.parametrize(
+    ("way", "reason"),
+    [
+        *(("time", TIME), ("alone", TIME), ("deep", TIME), ("thread", TIME)),
+        *(("killed", ENDED), ("quits", ENDED), ("leaves", ENDED), ("cut", ENDED)),
+        *(("fork", ENDED), ("memory", "failed: MemoryError")),
+    ],
+)
 @pytest.mark.parametrize("agent", ["claude", "codex", "copilot"])
-def test_at_the_end_of_the_time_each_agent_gets_all_refusals_found(
-    agent: str, way: str, tmp_path: Path
+def test_every_end_without_the_last_word_is_a_refusal_with_all_that_was_found(
+    agent: str, way: str, reason: str, tmp_path: Path
 ) -> None:
     (tmp_path / ".basicly").mkdir()
     done = _late(agent, way, tmp_path)
@@ -232,15 +280,69 @@ def test_at_the_end_of_the_time_each_agent_gets_all_refusals_found(
     else:
         assert (done.returncode, done.stdout) == (2, "")
         said = done.stderr
-    assert "stopped: the checks need more than 0.3 seconds" in said
-    assert ("first: refused" in said) == (way != "alone")
-    assert ("Split the command" in said) == (way == "alone")
-    _stamp, check_id, kind = (tmp_path / LOG).read_text(encoding="utf-8").split()
-    assert (check_id, kind) == ("pipe-status-guard", "TimeoutError")
+    nothing = way in {"alone", "fork"}
+    assert reason in said
+    assert ("first: refused" in said) == (not nothing)
+    assert ("Split the command" in said) == nothing
+    assert "Traceback" not in done.stderr
+    kind = (tmp_path / LOG).read_text(encoding="utf-8").split()[-1]
+    assert kind == {TIME: "TimeoutError", ENDED: "ChildProcessError"}.get(reason, "MemoryError")
     assert (tmp_path / "noted").exists() == (agent == "claude")
 
 
-@pytest.mark.parametrize("way", ["timer", "watchdog"])
+def _at_the_stack_limit(signs: int, calls: int) -> str:
+    held = "x=" + "[" * 14 + "0," * 6000 + "]" * 14
+    loops = "- " * signs + "f(" * calls + "[0 " + "for a in x " * 3000 + "]" + ")" * calls
+    run = "import subprocess\nsubprocess.run(['pytest'])"
+    return f"python3 - <<'EOF'\n{held}\n{loops}\n{run}\nEOF\n"
+
+
+@needs_limits
+@pytest.mark.parametrize("nesting", [(320, 0), (319, 1), (318, 2), (321, 0), (320, 1)])
+@pytest.mark.parametrize("again", [1, 2])
+@pytest.mark.parametrize("agent", ["claude", "codex", "copilot"])
+def test_a_check_at_the_stack_limit_cannot_take_the_refusal_away(
+    agent: str, again: int, nesting: tuple[int, int], tmp_path: Path
+) -> None:
+    done = _late(agent, "real", tmp_path, _at_the_stack_limit(*nesting))
+
+    assert done.returncode == 2 or '"deny"' in done.stdout, (again, done)
+    assert "guard" in done.stderr + done.stdout
+
+
+def _runs(pid: int) -> bool:
+    shown = subprocess.run(
+        ["ps", "-o", "stat=", "-p", str(pid)], capture_output=True, text=True, check=False
+    )
+    return shown.stdout.strip() not in {"", "Z"} and not shown.stdout.startswith("Z")
+
+
+@needs_limits
+def test_the_child_ends_when_the_host_ends_the_guard(tmp_path: Path) -> None:
+    payload = {**_bash("ls"), "cwd": str(tmp_path)}
+    host = subprocess.Popen(
+        [sys.executable, "-B", "-c", LATE, str(HOOKS), "claude", "alive"],
+        stdin=subprocess.PIPE,
+        text=True,
+    )
+    assert host.stdin is not None
+    host.stdin.write(json.dumps(payload))
+    host.stdin.close()
+    end = time.monotonic() + 20
+    while not (tmp_path / "pid").exists() and time.monotonic() < end:
+        time.sleep(0.02)
+    children = [int(pid) for pid in (tmp_path / "pid").read_text(encoding="utf-8").split()]
+    assert all(map(_runs, children))
+
+    host.kill()
+    host.wait()
+
+    while any(map(_runs, children)) and time.monotonic() < end - 10:
+        time.sleep(0.02)
+    assert not any(map(_runs, children))
+
+
+@pytest.mark.parametrize("way", ["time", "thread"])
 def test_a_log_that_hangs_cannot_hold_the_refusal_back(way: str, tmp_path: Path) -> None:
     if sys.platform == "win32":
         pytest.skip("no named pipe that blocks on open")
@@ -260,7 +362,7 @@ def test_a_refusal_that_cannot_be_written_still_ends_with_2(tmp_path: Path) -> N
     os.close(read)
     with os.fdopen(write, "w") as closed:
         done = subprocess.run(
-            [sys.executable, "-B", "-c", LATE, str(HOOKS), "copilot", "timer"],
+            [sys.executable, "-B", "-c", LATE, str(HOOKS), "copilot", "time"],
             input=json.dumps({
                 "toolName": "bash",
                 "toolArgs": {"command": "ls"},
@@ -279,10 +381,8 @@ def test_a_refusal_that_cannot_be_written_still_ends_with_2(tmp_path: Path) -> N
 def test_the_budget_ends_with_the_run(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(guard_budget, "LETTERS", 100)
     longer = "echo " + "a" * 200
-    with guard_budget.limited(lambda: None):
-        guard_budget.BUDGET.refill()
-        with pytest.raises(guard_budget.BudgetError):
-            guard_words.simple_commands(longer)
+    failed = guard.evaluate(guard.PRE_CHECKS, _bash("test a; " + longer))
+    assert "more than 100 letters" in failed.err
 
     assert guard_words.simple_commands(longer)[0][0] == "echo"
 
