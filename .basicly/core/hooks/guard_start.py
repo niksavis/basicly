@@ -77,6 +77,10 @@ def place(start: Path) -> Place | None:
 
 def stored(view: Path) -> tuple[dict | None, bool]:
     store = kit("ready_store")
+    own = store.base(view / VIEW_KEY)
+    mine = store.answers(view / store.STORE_NAME, own).get(own, {}).get(ASKED) if own else None
+    if isinstance(mine, dict):
+        return mine, True
     try:
         held = json.loads((view / store.STORE_NAME).read_text(encoding="utf-8"))
     except OSError, ValueError:
@@ -85,7 +89,7 @@ def stored(view: Path) -> tuple[dict | None, bool]:
     answer = entries.get(ASKED) if isinstance(entries, dict) else None
     if not isinstance(answer, dict):
         return None, False
-    return answer, held.get("base") == store.base(view / VIEW_KEY)
+    return answer, False
 
 
 def ready_lines(answer: dict, fresh: bool) -> list[str]:

@@ -90,7 +90,7 @@ def base(marker: Path) -> str:
     return f"{STORE_FORMAT} {code_key()} {view}" if view else ""
 
 
-def _held(store: Path, base: str) -> dict[str, dict[str, Result]]:
+def answers(store: Path, base: str) -> dict[str, dict[str, Result]]:
     try:
         held = json.loads(store.read_text(encoding="utf-8"))
     except OSError, ValueError:
@@ -117,14 +117,14 @@ def stored(ledger: Path, marker_name: str, asked: object, compute: Callable[[], 
         return compute()
     wanted = json.dumps(asked, sort_keys=True)
     store = ledger / STORE_NAME
-    hit = _held(store, held_base).get(held_base, {}).get(wanted)
+    hit = answers(store, held_base).get(held_base, {}).get(wanted)
     if isinstance(hit, dict):
         return hit
     result = compute()
     try:
         with events.LedgerLock(ledger):
             if base(marker) == held_base:
-                others = _held(store, held_base)
+                others = answers(store, held_base)
                 entries = {**others.pop(held_base, {}), wanted: result}
                 kept = dict(list(others.items())[:OTHERS])
                 text = json.dumps({"base": held_base, "entries": entries, "others": kept})

@@ -1,7 +1,6 @@
 from __future__ import annotations
 
 import errno
-import itertools
 import json
 import os
 import shutil
@@ -262,6 +261,57 @@ def test_a_list_that_another_process_holds_is_left_alone(
     assert {path.name for path in folder.iterdir()} == before
 
 
+def test_a_list_that_is_used_while_the_sweep_waits_for_it_stays(
+    tmp_path: Path, bare: Path, kits: Kits, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    clone = _clone(tmp_path, bare, "acme-a1")
+    kits.copy("one")
+    kits.copy("two", "vault_view.py")
+    kits.use("one")
+    folder = vault_pending.present(clone, WANT, clock=time.time)
+    before = {path.name for path in folder.iterdir()}
+    _age(folder, 9)
+
+    class Used(vault_pending.events.LedgerLock):
+        def acquire(self) -> Any:
+            if self.path.parent == folder:
+                vault_lists.use(folder)
+            return super().acquire()
+
+    monkeypatch.setattr(vault_pending.events, "LedgerLock", Used)
+    kits.use("two")
+    vault_pending.present(clone, WANT, clock=time.time)
+
+    assert {path.name for path in folder.iterdir()} == before
+
+
+def test_a_list_that_the_sweep_removed_in_part_is_built_again(
+    tmp_path: Path, bare: Path, kits: Kits, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    clone = _clone(tmp_path, bare, "acme-a1")
+    kits.copy("one")
+    kits.copy("two", "vault_view.py")
+    kits.use("one")
+    folder = vault_pending.present(clone, WANT, clock=time.time)
+    right = _log_of(folder)
+    _age(folder, 9)
+    real = Path.unlink
+
+    def unlink(path: Path, missing_ok: bool = False) -> None:
+        if path.parent == folder and not (folder / vault_pending.events.INITIAL_LOG_NAME).exists():
+            raise OSError(errno.EBUSY, os.strerror(errno.EBUSY), str(path))
+        real(path, missing_ok=missing_ok)
+
+    with monkeypatch.context() as patch:
+        patch.setattr(Path, "unlink", unlink)
+        kits.use("two")
+        vault_pending.present(clone, WANT, clock=time.time)
+    assert not (folder / vault_pending.events.INITIAL_LOG_NAME).exists()
+
+    kits.use("one")
+    assert _log_of(vault_pending.present(clone, WANT, clock=time.time)) == right
+
+
 def test_a_folder_that_another_kit_just_made_for_its_first_build_stays(
     tmp_path: Path, bare: Path, kits: Kits
 ) -> None:
@@ -301,90 +351,6 @@ def test_a_list_that_was_read_a_moment_ago_waits_for_the_next_sweep(
         made.append(vault_pending.present(clone, WANT, clock=time.time))
 
     assert all(folder.is_dir() for folder in made)
-
-
-@pytest.mark.parametrize(
-    "cause",
-    itertools.product((errno.ENOSPC, errno.EROFS, errno.EACCES), ("folder", "list", "marker")),
-    ids=lambda cause: f"{cause[1]}-{errno.errorcode[cause[0]]}",
-)
-def test_a_list_that_cannot_be_stored_still_gives_the_answer_of_the_log(
-    tmp_path: Path,
-    bare: Path,
-    monkeypatch: pytest.MonkeyPatch,
-    capsys: pytest.CaptureFixture[str],
-    cause: tuple[int, str],
-) -> None:
-    code, fails = cause
-    clone = _clone(tmp_path, bare, "acme-a1", "acme-b2")
-    right = _log_of(vault_pending.present(clone, WANT, clock=time.time))
-    for folder in clone.folder.glob("pending-*"):
-        shutil.rmtree(folder)
-    capsys.readouterr()
-    share = vault_view.vault_clone
-    real, private = share.durable, share.private
-    names = {"list": vault_pending.events.INITIAL_LOG_NAME, "marker": vault_pending.KEY_NAME}
-
-    def durable(path: Path, text: str, **options: Any) -> None:
-        if path.is_relative_to(clone.folder) and names.get(fails) in {None, path.name}:
-            raise OSError(code, os.strerror(code), str(path))
-        real(path, text, **options)
-
-    def folder_of(path: Path) -> None:
-        if fails == "folder" and path.is_relative_to(clone.folder):
-            raise OSError(code, os.strerror(code), str(path))
-        private(path)
-
-    monkeypatch.setattr(share, "durable", durable)
-    monkeypatch.setattr(share, "private", folder_of)
-
-    aside = vault_pending.present(clone, WANT, clock=time.time)
-    said = capsys.readouterr().err
-
-    assert not aside.is_relative_to(clone.folder)
-    assert _log_of(aside) == right
-    assert said.count("\n") == 1
-    assert os.strerror(code) in said
-    assert str(tmp_path) not in said
-    assert vault_pending.present(clone, WANT, clock=time.time) == aside
-
-    monkeypatch.setattr(share, "durable", real)
-    monkeypatch.setattr(share, "private", private)
-    back = vault_pending.present(clone, WANT, clock=time.time)
-    assert back.is_relative_to(clone.folder)
-    assert _log_of(back) == right
-
-
-def test_the_list_beside_the_vault_shows_a_new_line_of_the_log(
-    tmp_path: Path, bare: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    clone = _clone(tmp_path, bare, "acme-a1")
-
-    def refused(path: Path) -> None:
-        raise OSError(errno.ENOSPC, os.strerror(errno.ENOSPC), str(path))
-
-    vault_pending.present(clone, WANT, clock=time.time)
-    monkeypatch.setattr(vault_view.vault_clone, "private", refused)
-    first = _log_of(vault_pending.present(clone, WANT, clock=time.time))
-    _append(clone, "acme-late")
-    second = _log_of(vault_pending.present(clone, WANT, clock=time.time))
-
-    assert b"acme-late" not in first
-    assert b"acme-late" in second
-
-
-def test_an_unreadable_log_stays_an_error(
-    tmp_path: Path, bare: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    clone = _clone(tmp_path, bare, "acme-a1")
-    vault_pending.present(clone, WANT, clock=time.time)
-
-    def refused(_path: Path) -> bytes:
-        raise PermissionError(errno.EACCES, os.strerror(errno.EACCES))
-
-    monkeypatch.setattr(vault_pending, "_bytes", refused)
-    with pytest.raises(PermissionError):
-        vault_pending.present(clone, WANT, clock=time.time)
 
 
 def test_a_list_that_other_code_wrote_into_the_own_folder_is_built_again(

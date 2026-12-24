@@ -130,6 +130,27 @@ def test_the_first_start_of_another_kit_version_shows_the_last_stored_list(
     assert GS.place(repo).view == mine
 
 
+def test_the_own_answer_is_shown_after_another_kit_version_wrote_last(
+    repo: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    _store(repo)
+    store = GS.place(repo).view / "ready.json"
+    mine = json.loads(store.read_text("utf-8"))
+    other = {GS.ASKED: {"count": 1, "records": [{"record": "demo-z", "title": "Other"}]}}
+    view = mine["base"].split(" ", 2)[2]
+    text = {
+        "base": f"1 {'e' * 64} {view}",
+        "entries": other,
+        "others": {mine["base"]: mine["entries"]},
+    }
+    store.write_text(json.dumps(text), "utf-8")
+
+    shown = _start(repo, capsys)
+
+    assert shown[0] == "ready: 4 records; `basicly tracker ready` lists them"
+    assert shown[1] == "  demo-a First ready"
+
+
 def test_no_stored_answer_and_no_status_names_the_bootstrap(repo: Path, capsys) -> None:
     shown = _start(repo, capsys)
 
