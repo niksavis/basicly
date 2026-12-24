@@ -18,6 +18,7 @@ if TYPE_CHECKING:
     from guard_shell import Outcome
 
 NOTE_SECONDS = 1.0
+DEEPER = 200
 Work = Callable[[Found], None]
 
 
@@ -25,6 +26,10 @@ def put(stream: int, text: str) -> None:
     data = text.encode("utf-8", "backslashreplace")
     while data:
         data = data[os.write(stream, data) :]
+
+
+def dig() -> None:
+    sys.setrecursionlimit(sys.getrecursionlimit() + DEEPER)
 
 
 def kill(child: int) -> None:
@@ -48,6 +53,7 @@ def judge(work: Work, report: int, alive: int, others: tuple[int, int]) -> NoRet
             signal.signal(signal.SIGALRM, signal.SIG_DFL)
             signal.signal(signal.SIGPIPE, signal.SIG_DFL)
             signal.setitimer(signal.ITIMER_REAL, guard_budget.SECONDS + NOTE_SECONDS)
+        dig()
         threading.Thread(target=end_with_parent, args=(alive,), daemon=True).start()
         found = Found(lambda part: put(report, json.dumps(part) + "\n"))
         work(found)
@@ -103,6 +109,7 @@ class Limited:
     def in_thread(self, work: Work) -> None:
         def run() -> None:
             with contextlib.suppress(BaseException):
+                dig()
                 work(self.found)
                 self.found.end()
 

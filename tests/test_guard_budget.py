@@ -222,7 +222,8 @@ def alive(payload):
     os.replace(payload["cwd"] + "/child", payload["cwd"] + "/pid")
     wait(payload)
 
-if way == "real":
+if way in {"real", "real-thread"}:
+    sys.platform = "win32" if way == "real-thread" else sys.platform
     sys.exit(guard.main([agent, "pre"]))
 if way == "thread":
     sys.platform = "win32"
@@ -299,15 +300,22 @@ def _at_the_stack_limit(signs: int, calls: int) -> str:
 
 @needs_limits
 @pytest.mark.parametrize("nesting", [(320, 0), (319, 1), (318, 2), (321, 0), (320, 1)])
-@pytest.mark.parametrize("again", [1, 2])
+@pytest.mark.parametrize("way", ["real", "real-thread"])
 @pytest.mark.parametrize("agent", ["claude", "codex", "copilot"])
 def test_a_check_at_the_stack_limit_cannot_take_the_refusal_away(
-    agent: str, again: int, nesting: tuple[int, int], tmp_path: Path
+    agent: str, way: str, nesting: tuple[int, int], tmp_path: Path
 ) -> None:
-    done = _late(agent, "real", tmp_path, _at_the_stack_limit(*nesting))
+    done = _late(agent, way, tmp_path, _at_the_stack_limit(*nesting))
 
-    assert done.returncode == 2 or '"deny"' in done.stdout, (again, done)
+    assert done.returncode == 2 or '"deny"' in done.stdout, done.stderr[-300:]
     assert "guard" in done.stderr + done.stdout
+
+
+def test_the_child_reads_a_program_as_deep_as_the_guard_did_without_it() -> None:
+    program = "- " * 326 + "1\nimport subprocess\nsubprocess.run(['pytest'])"
+    done, _took = _ask("claude", f"python3 - <<'EOF'\n{program}\nEOF\n")
+
+    assert (done.returncode, "whole suite" in done.stderr) == (2, True)
 
 
 def _runs(pid: int) -> bool:
