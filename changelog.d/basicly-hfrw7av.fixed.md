@@ -1,0 +1,1 @@
+- The guard now refuses a shell command that it cannot check to its end, for example one with very long variable values. Before, such a command could end the guard early, and an older agent version then ran the command without the refusal. (basicly-hfrw7av)
