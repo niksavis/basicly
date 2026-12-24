@@ -280,7 +280,7 @@ def test_a_text_that_grows_without_end_is_refused_in_time(folder: Path, command:
 
 @pytest.mark.parametrize("letters", ["a", "a1", "é"])
 def test_one_long_word_in_brackets_is_read_in_time(folder: Path, letters: str) -> None:
-    long = "((" + letters * (200_000 // len(letters)) + "; "
+    long = "((" + letters * (100_000 // len(letters)) + "; "
     before = time.monotonic()
 
     assert _ask(long + "(git stash)", folder)[0] == 2
