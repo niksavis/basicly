@@ -89,14 +89,22 @@ test_run = true
 ```
 
 The guard then refuses this command in the folder where the check runs it, and names the check.
-It compares the words of the command with the words of the check, in the same order.
-The start of the command does not change the answer: `python scripts/run_tests.py`, `uv run python scripts/run_tests.py` and `./scripts/run_tests.py` are the same script.
-Common options for the output and the number of workers at the end, such as `-v`, `-j 8`, `--workers=4` or `--reporter=line`, do not change the answer either.
-Each other extra word lets the command pass. So one test file after the command passes, and `tox -e lint` passes when the check is only `tox`.
-An option that the guard does not know passes too, such as `--help`, `--list` or an option of your own program.
+It compares the words of the command with the words of the check, one by one.
+Two things do not change the answer:
 
-The guard does not guess. It lets the same test run pass when the words have another order or another spelling, or when the command runs in another folder.
-It does not read a variable before the command: `TOXENV=lint tox` is refused when the check is `tox`.
+- a known program before the command, such as `uv run`, `npx`, `env`, `timeout` or `taskset`;
+- the number of workers at the end, such as `-j 8`, `-n4`, `-p auto` or `--workers=4`, and each number at the place of `{workers}`.
+
+The guard does not guess. Every other spelling passes, also when it starts the same tests:
+
+- another word, option or order: `python scripts/run_tests.py` and `python3 -B scripts/run_tests.py -v` pass when the check is `python3 -B scripts/run_tests.py`;
+- another path to the same program, such as `./node_modules/.bin/playwright test` for `npx playwright test`;
+- another folder, or a change of the folder that the command does not show, such as `cd "$FOLDER"`, or `Set-Location` in PowerShell;
+- a session that starts outside the project, or a `cd` to another project in the middle of a command.
+
+So one test file after the command passes, and `tox -e lint` passes when the check is only `tox`.
+The guard does not read a variable before the command: `TOXENV=lint tox` is refused when the check is `tox`.
+If your team often uses a second spelling, add a second check with that command.
 Mark a command that starts one test run. For a chain in `bash -c` the guard knows only the whole chain.
 The key works only on a check whose only mode is `full`, because your local gate runs the checks of the other modes.
 A check without the key passes, for example a type check.

@@ -10,7 +10,7 @@ from collections.abc import Callable
 from functools import cache
 from pathlib import Path
 
-from guard_named import names_a_marked_project
+from guard_named import named_tests
 from guard_plain import lifted
 from guard_related import Present, Related, judged, module_test
 from guard_runs import ADVICE, WORTH, Facts, added_refusal
@@ -315,14 +315,14 @@ def lt_lifted(command: str, cwd: Path, facts: Facts) -> bool:
 
 def local_test_guard_could_fire(payload: dict) -> bool:
     command = lt_command(payload) or ""
-    text = flat(command)
+    text, cwd = flat(command), Path(str(payload.get("cwd") or "."))
     return (
         bool(WORTH.search(text))
         or "pytest" in text
         or "py.test" in text
         or (("npm" in text or "yarn" in text) and "test" in text)
         or ("basicly" in text and ("consumer-proof" in text or "full" in text))
-        or names_a_marked_project(command, Path(str(payload.get("cwd") or ".")))
+        or bool(named_tests(cwd))
     )
 
 
@@ -334,6 +334,8 @@ def local_test_guard(payload: dict) -> Outcome | None:
         return nested
     start = Path(str(payload.get("cwd") or "."))
     cwd, facts, advice = lt_directory(command, start), lt_facts(), ADVICE
+    if named := named_tests(start):
+        facts = facts._replace(named=(*named, *named_tests(cwd)))
     changed = remembered(lambda: facts.changed(cwd))
     found = lt_refusal(
         command,

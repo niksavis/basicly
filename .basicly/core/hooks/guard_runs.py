@@ -9,7 +9,7 @@ from pathlib import Path
 from typing import NamedTuple
 
 from guard_memory import Command, Loop, Memory
-from guard_named import named_case, named_tests
+from guard_named import Named, named_case
 from guard_programs import read_program
 from guard_related import judged, module_test, own_test
 from guard_runners import Run, python_part, test_run
@@ -39,8 +39,7 @@ DEPTH = 3
 STRESS = frozenset({"stress", "stress-ng"})
 NULL = frozenset({"/dev/null", "$null", "NUL"})
 MOVES = frozenset({"cd", "pushd", "popd"})
-STEPS = {"chdir": "cd", "sl": "cd", "set-location": "cd"}
-STEPS |= {"push-location": "pushd", "pop-location": "popd"}
+OTHER_MOVES = frozenset({"chdir", "sl", "set-location", "push-location", "pop-location"})
 PARAMETER = re.compile(r"\$(?:\d+|[@*])")
 IDLE = frozenset({":", "true", "false", "[", "[[", "test", "kill", "continue", "$true"})
 WORTH = re.compile(
@@ -56,6 +55,7 @@ class Facts(NamedTuple):
     changed: Callable[[Path], frozenset[str] | None]
     planned: Callable[[Path], frozenset[str]]
     held: Callable[[Path, str], bool]
+    named: tuple[Named, ...] = ()
 
 
 class Place:
@@ -112,7 +112,7 @@ class Place:
             text = path.read_text(encoding="utf-8", errors="replace")
         except OSError, ValueError:
             return ""
-        if not IN_SCRIPT.search(text) and not named_tests(self.cwd.absolute()):
+        if not IN_SCRIPT.search(text) and not self.facts.named:
             return ""
         return "" if self.facts.held(self.cwd, name) else text
 
@@ -258,23 +258,21 @@ def refusal(
     if found := load(memory):
         return found, LOAD_ADVICE
     places: list[tuple[tuple[int, ...], Place]] = [((), place)]
-    gone: Place | None = None
+    followed = True
     for command in memory.commands:
         while len(places) > 1 and command.scope[: len(places[-1][0])] != places[-1][0]:
             places.pop()
         place = places[-1][1]
         made = [*command.targets, *written(command.words)]
         place.written.update(place.full(path) for path in made)
-        step = STEPS.get(command.words[0].lower(), command.words[0])
-        if step in MOVES and (gone or step != command.words[0]):
-            gone = (gone or place).moved([step, *command.words[1:]])
         if command.words[0] in MOVES:
             if len(places) > 1 and places[-1][0] == command.scope:
                 places.pop()
             places.append((command.scope, place.moved(command.words)))
             continue
         shown = " ".join(command.words)[:200]
-        if found := named_case(command.words, (gone or place).cwd):
+        followed = followed and command.words[0].lower() not in OTHER_MOVES | MOVES
+        if followed and (found := named_case(command.words, place.cwd, place.facts.named)):
             return f"{found}: {shown!r}", ADVICE
         run = test_run(command.words)
         if run and (found := case(run, command, place) or again_case(run, command.words, seen)):
