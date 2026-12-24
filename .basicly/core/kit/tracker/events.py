@@ -384,7 +384,8 @@ def to_json(event: Event) -> str:
         "payload": dict(event.payload),
         "totals": event.totals.as_dict(),
     })
-    return json.dumps(obj, sort_keys=True, separators=(",", ":"), ensure_ascii=False)
+    encoded = json.dumps(obj, sort_keys=True, separators=(",", ":"), ensure_ascii=False)
+    return ledger_files.one_line(encoded)
 
 
 def from_json(line: str) -> Event:
@@ -393,6 +394,10 @@ def from_json(line: str) -> Event:
         raw = json.loads(line)
     except ValueError as exc:
         raise InvalidEventError(f"not JSON: {exc}") from exc
+    return from_raw(raw)
+
+
+def from_raw(raw: object) -> Event:
     if not isinstance(raw, dict):
         raise InvalidEventError(f"not a JSON object: {type(raw).__name__}")
     for name in ("id", "record", "kind", "actor", "ts"):
@@ -932,7 +937,7 @@ def read_log(path: Path | str) -> tuple[list[Event], list[Quarantine]]:
 
 def _parse_log(file_path: Path, text: str) -> tuple[list[Event], list[Quarantine]]:
     complete = text.endswith("\n")
-    lines = text.splitlines()
+    lines = ledger_files.lines(text)
     events: list[Event] = []
     quarantined: list[Quarantine] = []
     for number, line in enumerate(lines, start=1):
@@ -1305,7 +1310,7 @@ def _find_line(ledger: Path, event_id: str) -> tuple[Path, str, int, Event]:
     found = None
     for path in ledger_paths(ledger):
         text = path.read_text(encoding="utf-8")
-        for index, line in enumerate(text.splitlines()):
+        for index, line in enumerate(ledger_files.lines(text)):
             try:
                 raw = json.loads(line)
             except ValueError:
@@ -1407,7 +1412,7 @@ def withdraw(  # noqa: PLR0913 - `append`'s injected seams, plus which event and
             raise InvalidEventError(
                 "the redactor changed the withdrawal target; nothing was rewritten"
             )
-        lines = text.splitlines()
+        lines = ledger_files.lines(text)
         lines[index] = to_json(replace(target, id=minted, payload=payload))
         _publish_text(path, "\n".join(lines) + ("\n" if text.endswith("\n") else ""))
         recorded = append(

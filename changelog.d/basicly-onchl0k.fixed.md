@@ -1,0 +1,1 @@
+- `basicly hooks-check` now fails when a git hook is not the basicly launcher; in CI a clone that never had one passes with a note. When Lefthook replaced the launchers, `basicly hooks-build` changes nothing and prints two commands: `--back-up` moves those hooks away, `--keep` runs them before the checks. It no longer moves `.old` hooks that you wrote. (basicly-onchl0k)

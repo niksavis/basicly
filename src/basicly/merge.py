@@ -154,7 +154,7 @@ def known_bead_ids(repo_root: Path) -> set[str] | None:
     ledger = owned_store.present_ledger(repo_root) if vault else tracker_paths.ledger_dir(repo_root)
     ids: set[str] = set()
     for log in sorted(found for glob in LEDGER_GLOBS for found in ledger.glob(glob)):
-        for raw_line in log.read_text(encoding="utf-8").splitlines():
+        for raw_line in log.read_text(encoding="utf-8").split("\n"):
             line = raw_line.strip()
             if not line:
                 continue

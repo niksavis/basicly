@@ -76,7 +76,8 @@ class Plan:
 
 
 def _text(lines: Sequence[Mapping[str, object]]) -> str:
-    return "".join(json.dumps(line, sort_keys=True, ensure_ascii=False) + "\n" for line in lines)
+    encoded = (json.dumps(line, sort_keys=True, ensure_ascii=False) for line in lines)
+    return "".join(events.ledger_files.one_line(line) + "\n" for line in encoded)
 
 
 def prune(clone: Any) -> list[dict[str, object]]:
@@ -84,11 +85,17 @@ def prune(clone: Any) -> list[dict[str, object]]:
     queue = clone.folder / vault_queue.QUEUE_NAME
     valid = vault_clone.valid_ids(clone)
     with events.LedgerLock(clone.folder):
-        lines = vault_queue.pending(queue)
-        keep = [line for line in lines if str(line.get("id")) not in valid]
-        if len(keep) != len(lines):
-            vault_clone.durable(queue, _text(keep))
-    return keep
+        vault_queue.end_last_line(queue)
+        rows = vault_queue.rows(queue)
+        keep = [
+            (line, event)
+            for line, event in rows
+            if event is None or str(event.get("id")) not in valid
+        ]
+        if len(keep) != len(rows):
+            left = "\n".join(line for line, _event in keep)
+            vault_clone.durable(queue, left, errors=vault_queue.KEEP_BYTES)
+    return [event for _line, event in keep if event is not None]
 
 
 def _segment(git: Runner, head: str, writer: str, *, incoming: int = 0) -> tuple:
@@ -204,7 +211,7 @@ class _BatchBuilder:
                 return self.build(head, batch, git), batch
 
 
-def _push(clone: Any, commit: str, runner: Runner, timeout: float, wall: Clock) -> None:
+def _push(clone: Any, commit: str, runner: Runner, limit: tuple[float, Any], wall: Clock) -> None:
     vault_clone.protect(clone)
     hooks = clone.bare / "hooks"
     pushed = [
@@ -217,11 +224,11 @@ def _push(clone: Any, commit: str, runner: Runner, timeout: float, wall: Clock) 
     ]
     trouble = vault_clone.vault_trouble
     try:
-        runner(pushed, clone.bare, timeout=timeout, allow_file=clone.allow_file)
+        runner(pushed, clone.bare, timeout=limit[0], allow_file=clone.allow_file)
     except git_runner.GitRunnerError as exc:
-        trouble.failed(clone, "push", exc, wall())
+        trouble.failed(clone, "push", exc, wall(), limit[1])
         raise
-    trouble.passed(clone, "push")
+    trouble.push_ended(clone)
 
 
 def _budget(plan: Plan, started: float, clock: Callable[[], float]) -> float:
@@ -297,16 +304,17 @@ def _share_head(clone: Any, plan: Plan, runner: Runner, budget: float, *, fresh:
 
 
 def _idle_share(clone: Any, waited: float) -> dict[str, object]:
-    vault_clone.vault_trouble.passed(clone, "push")
+    vault_clone.vault_trouble.push_ended(clone)
     return {"shared": 0, "pending": 0, "lock_wait_s": waited}
 
 
 def _pending_share(clone: Any, head: str, total: int, waited: float, fetch_waits: float) -> dict:
-    vault_clone.vault_trouble.passed(clone, "push")
+    left = len(prune(clone))
+    vault_clone.vault_trouble.push_ended(clone, left)
     return {
         "shared": total,
         "head": head,
-        "pending": len(prune(clone)),
+        "pending": left,
         "lock_wait_s": waited,
         "fetch_lock_wait_s": round(fetch_waits, 3),
     }
@@ -399,7 +407,13 @@ def _share(
             if not batch or (plan.stop_when is not None and plan.stop_when()):
                 return _pending_share(clone, head, total, waited, fetch_waits)
             try:
-                _push(clone, commit, runner, _budget(plan, started, clock), plan.wall)
+                _push(
+                    clone,
+                    commit,
+                    runner,
+                    (_budget(plan, started, clock), vault_clone.vault_trouble.sent(plan, batch)),
+                    plan.wall,
+                )
             except git_runner.GitRunnerError as exc:
                 if "signature" in str(getattr(exc, "stderr", "")).lower():
                     raise ShareError(SIGNED_ONLY) from None

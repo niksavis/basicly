@@ -89,6 +89,10 @@ def _queue(tmp_path: Path, origin: Vault) -> Path:
     )
 
 
+def _queued_texts(queue: Path) -> list[str]:
+    return [str(line["ledger"]["payload"]["text"]) for line in vault_queue.pending(queue)]
+
+
 def test_proof_t_redact_a_token_and_a_home_path_never_reach_the_queue(
     tmp_path: Path, origin: Vault, capsys: pytest.CaptureFixture[str]
 ) -> None:
@@ -159,20 +163,42 @@ def test_ci_or_an_ephemeral_session_requests_an_immediate_share(
     assert shown["share"] == "immediate"
 
 
-def test_a_torn_tail_is_cut_back_and_reported(
+HALF_LINES = {
+    "text": b'{"kind": "comment", "record": "half',
+    "character": '{"kind": "comment", "record": "half 順'.encode()[:-1],
+    "zeros": bytes(16),
+    "broken character": b'{"kind": "comment", "record": "whole \xe9"}',
+}
+
+
+@pytest.mark.parametrize("half", HALF_LINES.values(), ids=HALF_LINES)
+def test_a_half_line_is_kept_by_the_next_write(
+    tmp_path: Path, origin: Vault, capsys: pytest.CaptureFixture[str], half: bytes
+) -> None:
+    _comment(tmp_path, origin, "kept", capsys)
+    queue = _queue(tmp_path, origin)
+    before = queue.read_bytes()
+    queue.write_bytes(before + half)
+
+    code, _shown = _comment(tmp_path, origin, "after", capsys)
+
+    assert code == 0
+    assert queue.read_bytes().startswith(before + half + b"\n")
+    assert _queued_texts(queue) == ["kept", "after"]
+
+
+def test_a_whole_line_without_its_line_feed_survives_the_next_write(
     tmp_path: Path, origin: Vault, capsys: pytest.CaptureFixture[str]
 ) -> None:
     _comment(tmp_path, origin, "kept", capsys)
     queue = _queue(tmp_path, origin)
-    with queue.open("a", encoding="utf-8") as stream:
-        stream.write('{"kind": "comment", "record": "lost')
+    queue.write_bytes(queue.read_bytes().removesuffix(b"\n"))
 
-    _code, shown = _comment(tmp_path, origin, "after", capsys)
-    lines = queue.read_text(encoding="utf-8").splitlines()
+    code, shown = _comment(tmp_path, origin, "after", capsys)
 
-    assert shown["torn"]["bytes"] > 0
-    assert shown["torn"]["start"].startswith('{"kind": "comment"')
-    assert [json.loads(line)["ledger"]["payload"]["text"] for line in lines] == ["kept", "after"]
+    assert code == 0
+    assert "sync" not in shown
+    assert _queued_texts(queue) == ["kept", "after"]
 
 
 def test_the_writer_id_is_kept_private_and_reused(tmp_path: Path) -> None:

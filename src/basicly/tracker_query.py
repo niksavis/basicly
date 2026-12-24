@@ -10,7 +10,7 @@ from collections.abc import Callable, Mapping, Sequence
 from pathlib import Path
 from typing import Any
 
-from basicly import __version__, owned_store, redact, tracker_board_json, ui
+from basicly import __version__, owned_store, redact, tracker_board_json, tracker_search, ui
 
 QUERIES_KIT_MODULE = "queries"
 VAULT_SHARE_KIT_MODULE = "vault_share"
@@ -81,8 +81,9 @@ def cmd_ready(args: argparse.Namespace) -> int:
     except ValueError as error:
         ui.fail(str(error))
         return 1
-    if note := owned_store.view_age_note(Path.cwd()):
-        print(note, file=sys.stderr)
+    for note in (owned_store.share_note(Path.cwd()), owned_store.view_age_note(Path.cwd())):
+        if note:
+            print(note, file=sys.stderr)
     if getattr(args, "json", False):
         _report(report)
         return 0
@@ -102,6 +103,10 @@ def cmd_ready(args: argparse.Namespace) -> int:
         ],
     )
     return 0
+
+
+def cmd_search(args: argparse.Namespace) -> int:
+    return tracker_search.cmd_search(args, owned_store.ledger_dir(Path.cwd()))
 
 
 def cmd_blocked(args: argparse.Namespace) -> int:
@@ -323,6 +328,12 @@ def cmd_sync(args: argparse.Namespace) -> int:
         )
         return 1
     view, clone, _config = reach
+    queue = owned_store.packaged_kit(VAULT_SHARE_KIT_MODULE).vault_queue
+    queue.rows(clone.folder / queue.QUEUE_NAME)
+    return _sync(args, view, clone)
+
+
+def _sync(args: argparse.Namespace, view: Any, clone: Any) -> int:
     shared: dict[str, object] = {}
     if getattr(args, "urgent", False):
         try:
@@ -341,6 +352,7 @@ def cmd_sync(args: argparse.Namespace) -> int:
 
 HANDLERS: dict[str, Callable[[argparse.Namespace], int]] = {
     "ready": cmd_ready,
+    "search": cmd_search,
     "blocked": cmd_blocked,
     "stats": cmd_stats,
     "show": cmd_show,
@@ -362,6 +374,8 @@ def add_parsers(tracker_sub: Any) -> None:
         if name == "ready":
             view.add_argument("--limit", type=int, default=None, help="At most this many")
             owned_store.packaged_kit("arguments").all_projects_argument(view)
+
+    tracker_search.add_parser(tracker_sub)
 
     sync = tracker_sub.add_parser(
         "sync", help="Fetch the vault now and refresh the local tracker view"

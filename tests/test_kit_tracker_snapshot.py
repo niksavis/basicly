@@ -210,6 +210,22 @@ def test_a_snapshot_from_a_newer_format_version_is_refused_and_rebuilt(tmp_path:
     assert snapshot.load(tmp_path).header.version == snapshot.SNAPSHOT_VERSION
 
 
+def test_a_snapshot_that_an_older_kit_wrote_without_a_line_is_rebuilt(tmp_path: Path) -> None:
+    path = snapshot.snapshot_path(tmp_path)
+    title = f"changed{chr(0x2028)}title"
+    _build(tmp_path)
+    snapshot.rebuild(tmp_path)
+    without = _lines(path)[1:]
+    _build(tmp_path, [events.Draft(RECORD_A, "field", {"name": "title", "value": title})])
+    snapshot.rebuild(tmp_path)
+    header = {**json.loads(_lines(path)[0]), "version": 3}
+    path.write_text("\n".join([json.dumps(header), *without]) + "\n", encoding="utf-8")
+
+    assert snapshot.load(tmp_path).records[RECORD_A].fields["title"] == title
+    stored = path.read_text(encoding="utf-8")
+    assert stored.splitlines() == stored.removesuffix("\n").split("\n")
+
+
 def test_a_first_line_with_no_format_version_is_not_taken_for_this_one(tmp_path: Path) -> None:
     _build(tmp_path)
     path = snapshot.rebuild(tmp_path) and snapshot.snapshot_path(tmp_path)

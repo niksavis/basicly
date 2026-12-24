@@ -5,7 +5,7 @@ window fills and gives one advice per host: `start`, `hold` or `finish`.** It ne
 standard library only, no third-party package, no network and no credential file.
 
 ```console
-$ uvx --from git+https://github.com/niksavis/basicly@v0.80.0#subdirectory=packages/basicly-pace basicly-pace
+$ uvx --from git+https://github.com/niksavis/basicly@v0.81.1#subdirectory=packages/basicly-pace basicly-pace
 codex
   weekly: 70.0% used, burn 0.6%/h (window average), 98.0% at the reset 2026-12-18 11:08 UTC (in 2d00h), read 10m ago
   advice: hold: do not start more work (decided by the weekly window)
@@ -16,7 +16,7 @@ The numbers in this example are invented. `--json` prints the schema `basicly.pa
 **Set up your agent once:**
 
 ```sh
-uv tool install 'git+https://github.com/niksavis/basicly@v0.80.0#subdirectory=packages/basicly-pace'
+uv tool install 'git+https://github.com/niksavis/basicly@v0.81.1#subdirectory=packages/basicly-pace'
 basicly-pace init --host claude    # or --host codex
 ```
 

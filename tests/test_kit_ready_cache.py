@@ -108,6 +108,37 @@ def test_a_moved_view_or_changed_kit_code_computes_the_result_again(
     assert computed == [1, 1]
 
 
+def test_two_kits_in_turn_compute_the_ready_result_once_each(
+    tmp_path: Path, bare: Path, capsys: pytest.CaptureFixture[str], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    _push(tmp_path, bare, "m1", _carry(_made(tmp_path, capsys, ["one", "two"])))
+    reader, _state = _machine(tmp_path, bare, "reader")
+    folder = vault_pending.present(reader, vault_view.Want("acme"), clock=time.time)
+    computed: list[str] = []
+    asked = [""]
+
+    def compute(*_args: Any) -> dict[str, object]:
+        computed.append(asked[0])
+        return {"from": asked[0]}
+
+    monkeypatch.setattr(queries, "computed_ready", compute)
+
+    def turn(kit: str) -> object:
+        asked[0] = kit
+        monkeypatch.setattr(ready_store, "_CODE", [kit])
+        return queries.ready(folder)["from"]
+
+    assert [turn(kit) for kit in ("one", "two") * 5] == ["one", "two"] * 5
+    assert computed == ["one", "two"]
+    assert [turn(kit) for kit in ("three", "four", "five", "one")] == [
+        "three",
+        "four",
+        "five",
+        "one",
+    ]
+    assert computed == ["one", "two", "three", "four", "five", "one"]
+
+
 def test_a_ledger_without_a_view_key_stores_nothing(
     tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:

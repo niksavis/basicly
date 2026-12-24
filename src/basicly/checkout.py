@@ -95,6 +95,17 @@ def git_common_dir(cwd: Path | str | None = None) -> Path:
     return path.resolve()
 
 
+def hooks_owner(repo_root: Path) -> Path:
+    named = os.environ.get("BASICLY_CHECKOUT")
+    if not named or not Path(named).is_dir():
+        return repo_root
+    held = [
+        git(["rev-parse", "--absolute-git-dir"], cwd=root, check=False).stdout.strip()
+        for root in (repo_root, Path(named))
+    ]
+    return Path(named) if held[0] and held[0] == held[1] else repo_root
+
+
 def main_checkout(cwd: Path | str | None = None) -> Path:
     return git_common_dir(cwd).parent
 

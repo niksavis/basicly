@@ -68,13 +68,13 @@ class Client:
         assert reply["id"] == self.identity
         return reply
 
-    def start(self) -> None:
+    def start(self, name: str = "consumer-test") -> None:
         reply = self.request(
             "initialize",
             {
                 "protocolVersion": "2025-11-25",
                 "capabilities": {},
-                "clientInfo": {"name": "consumer-test", "version": "1"},
+                "clientInfo": {"name": name, "version": "1"},
             },
         )
         assert reply["result"]["protocolVersion"] == "2025-11-25"

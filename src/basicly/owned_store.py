@@ -158,6 +158,15 @@ def view_age_note(repo_root: Path) -> str:
     return str(view.age_note(clone, time.time))
 
 
+def share_note(repo_root: Path) -> str:
+    reach = _vault_reach(repo_root)
+    if reach is None:
+        return ""
+    clones = reach[0].vault_clone
+    queue = packaged_kit("vault_queue")
+    return str(clones.vault_trouble.line(reach[1], clones, queue, time.time))
+
+
 def readable_ledger(repo_root: Path) -> Path:
 
     try:

@@ -186,11 +186,12 @@ def ref(clone: Clone, name: str, runner: Runner, timeout: float) -> str:
         return ""
 
 
-def durable(path: Path, text: str, *, append: bool = False) -> None:
+def durable(path: Path, text: str, *, append: bool = False, errors: str = "strict") -> None:
 
     target = path if append else events.temporary_beside(path)
     try:
-        with target.open("a" if append else "w", encoding="utf-8") as stream:
+        mode = "a" if append else "w"
+        with target.open(mode, encoding="utf-8", errors=errors, newline="\n") as stream:
             stream.write(text)
             stream.flush()
             os.fsync(stream.fileno())
@@ -410,6 +411,7 @@ def fetch_with(clone: Clone, request: Fetch) -> dict[str, object]:
                 joined = False
         covered = _covered_head(clone, runner, timeout) if joined else ""
         joined = bool(covered)
+        began = clock()
         failed = (
             None
             if joined
@@ -424,8 +426,8 @@ def fetch_with(clone: Clone, request: Fetch) -> dict[str, object]:
         if joined:
             seen = {"seen": head, "moved": False}
         elif fetched:
-            stamp.write_text(f"{clock()}\n", encoding="utf-8")
             seen = _advance(clone, head, runner, timeout)
+            stamp.write_text(f"{began}\n", encoding="utf-8")
             durable(generation, git_runner.new_writer_id() + "\n")
         else:
             seen = {"seen": ref(clone, SEEN_REF, runner, timeout), "moved": False}
