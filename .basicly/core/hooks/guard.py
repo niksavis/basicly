@@ -3,6 +3,7 @@ from __future__ import annotations
 import argparse
 import json
 import os
+import re
 import sys
 import time
 from collections.abc import Callable
@@ -37,6 +38,7 @@ FIXTURES_DIR = HOOKS_DIR / "fixtures"
 DEFAULT_WRITE_TOOLS = ("Edit", "Write", "NotebookEdit")
 FAILURE_LOG = Path(".basicly") / "usage" / "guard-failures.log"
 CRASHES = (Exception,)
+PASSED = (OSError, ValueError, TypeError, AttributeError, LookupError, RuntimeError, re.error)
 COMMAND_TOOLS = ("Bash", "PowerShell")
 USAGE = (
     "use: guard.py claude pre|post|start|project|prompt, guard.py codex pre|start, "
@@ -156,7 +158,8 @@ def evaluate(checks: tuple[Check, ...], payload: dict) -> Outcome:
                 except CRASHES as error:
                     errs.append(f"guard: {check.check_id} failed: {fault(error)}\n")
                     record_failure(payload, check.check_id, error)
-                    stopped = stopped or (before and tool in COMMAND_TOOLS)
+                    known = tool not in COMMAND_TOOLS and isinstance(error, PASSED)
+                    stopped = stopped or (before and not known)
                     continue
                 if outcome is not None:
                     code = code or outcome.code

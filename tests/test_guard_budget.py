@@ -133,6 +133,29 @@ def test_a_check_that_fails_refuses_a_command_and_the_others_still_run(
     assert "discard-guard: refusing" in both.err
 
 
+@pytest.mark.parametrize(
+    ("error", "code"),
+    [(MemoryError, 2), (ZeroDivisionError, 2), (OSError, 0), (RecursionError, 0)],
+)
+@pytest.mark.parametrize(
+    "case",
+    [("credential-read-guard", "Read"), ("protect-generated", "Edit"), ("tier-injection", "Agent")],
+    ids=lambda case: case[1],
+)
+def test_a_failed_check_of_another_tool_is_not_weaker_than_before(
+    case: tuple[str, str],
+    error: type[BaseException],
+    code: int,
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(guard, "failure_log", lambda _payload: tmp_path / "log")
+    check_id, tool = case
+    payload = {"tool_name": tool, "tool_input": {"file_path": "a.txt"}, "cwd": str(tmp_path)}
+
+    assert guard.evaluate(_table(check_id, error), payload).code == code
+
+
 def test_a_check_that_fails_after_the_tool_ran_refuses_nothing(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
