@@ -75,7 +75,7 @@ def _window(minutes: int | None, value: object) -> Window | None:
     marks = _readings(value.get("readings"))
     resets = reset_at(value.get("resets_at"), read, minutes)
     fell_at = positive(value.get(RESET_AT)) or 0
-    starts = resets - minutes * 60 - CYCLE_APART_S if resets and minutes else 0
+    starts = resets - minutes * 60 - CYCLE_APART_S if resets and minutes else read + 1
     return Window(
         minutes,
         used,

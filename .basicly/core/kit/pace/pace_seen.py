@@ -63,10 +63,10 @@ def _next(old: Entry | None, used: float, resets: int, now: int) -> Entry:
     lows = old[4] if old is not None and same else []
     if used > RESET_FLOOR:
         return [used, resets, now, 0, lows]
-    rose = old is not None and same and old[0] < used
-    new = used not in lows and len(lows) < LOWS_MAX
-    fell_at = now if old is not None and (new or rose) else 0
-    return [used, resets, now, fell_at, [*lows, used] if new else lows]
+    if used in lows or len(lows) >= LOWS_MAX:
+        fell = old is not None and old[0] > RESET_FLOOR
+        return [used, resets, now, 0, [used] if fell else lows]
+    return [used, resets, now, 0 if old is None else now, [*lows, used]]
 
 
 def follow(memory: object, found: Found, now: int) -> tuple[dict[str, Entry], dict[str, Seen]]:

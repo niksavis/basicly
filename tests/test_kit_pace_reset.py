@@ -241,6 +241,35 @@ def test_an_idle_copy_of_a_session_makes_no_reset(machine: Machine) -> None:
     assert (used(machine, NOW), "reset_at" in stored["windows"]["seven_day"]) == (71.0, False)
 
 
+def test_two_idle_copies_of_a_session_make_no_reset(machine: Machine) -> None:
+    say(machine, "twice", 3.0, NOW - DAY)
+    say(machine, "twice", 5.0, NOW - DAY + 60)
+    say(machine, "busy", 70.0, NOW - 60)
+    for at, percent in enumerate((3.0, 5.0, 3.0, 5.0)):
+        say(machine, "twice", percent, NOW + at)
+        assert used(machine, NOW + at) == 70.0
+
+
+def test_a_session_that_showed_every_low_number_before_still_proves_a_reset(
+    machine: Machine,
+) -> None:
+    for at, percent in enumerate((*range(11), 100)):
+        say(machine, "a", float(percent), NOW - 100 + at)
+    say(machine, "a", 0.0, NOW)
+    say(machine, "a", 1.0, NOW + 60)
+
+    assert used(machine, NOW + 60) == 1.0
+
+
+def test_a_reset_mark_in_a_window_of_unknown_length_is_ignored(machine: Machine) -> None:
+    for name in ("statusline", "handily-board"):
+        machine.document(name, other_windows=[saw_reset(3.0)])
+    high = window(96.0, WEEK_END, (NOW - 130, 96.0), read=NOW - 130)
+    machine.document("pace-claude", host="claude", other_windows=[high])
+
+    assert used(machine, NOW) == 96.0
+
+
 def test_a_new_session_brings_its_higher_percent_days_after_a_reset(machine: Machine) -> None:
     say(machine, "a", 100.0, NOW - 3 * DAY - 60)
     say(machine, "a", 0.0, NOW - 3 * DAY)

@@ -181,8 +181,9 @@ percent back before the window ends. `record` accepts that when all of this is t
 
 - the new percent is at most 10,
 - it is at least 50 points under a stored one,
-- the same session fell to it in the last 10 minutes, after that higher reading, from another
-  number or up from a lower one. A low number that this session showed before is no proof.
+- the same session changed to it in the last 10 minutes, after that higher reading. A low number
+  that this session showed before is no proof. When the session itself falls from over 10% to
+  such a number, its next lower or higher number is the proof.
 
 After the reset, a session that still repeats a number from before it is ignored. A session that
 was offline for days brings its true percent with its first new number. A new session that shows
@@ -200,6 +201,9 @@ with two writers, 10 minutes newer with one. The burn then counts from the reset
 - An idle session that this kit never recorded before the reset. When it shows its old percent
   more than 10 minutes after the reset, the old percent is back until another session changes to a
   new low number or the window resets.
+- Several open copies of one session. When a copy with a high number is recorded first and an idle
+  copy then shows a low one, the low one counts until the next reading of the other copy.
+- A session that showed 0 before and falls to 0 again. The reset counts at its next number.
 - A session whose true percent after the reset is the same number as before. It counts with its
   next change.
 - Another writer that marks a false reset. It wins when no writer reads the true percent for
