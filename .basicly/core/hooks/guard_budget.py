@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import math
+import os
 import signal
 import sys
 import threading
@@ -8,6 +9,7 @@ from collections.abc import Callable, Iterator
 from contextlib import contextmanager
 
 SECONDS = 8.0
+NOTE_SECONDS = 1.0
 LETTERS = 2_000_000
 ADVICE = (
     "guard: refusing, because a check could not finish. Split the command into several "
@@ -47,6 +49,15 @@ def fault(error: Exception) -> str:
 def disarm() -> None:
     if sys.platform != "win32":
         signal.setitimer(signal.ITIMER_REAL, 0)
+
+
+def leave_after(seconds: float, code: int) -> None:
+    if sys.platform != "win32" and threading.current_thread() is threading.main_thread():
+        signal.setitimer(signal.ITIMER_REAL, seconds)
+        return
+    last = threading.Timer(seconds, os._exit, (code,))
+    last.daemon = True
+    last.start()
 
 
 @contextmanager

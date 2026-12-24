@@ -3,7 +3,7 @@ from __future__ import annotations
 import os
 from collections.abc import Callable
 
-from guard_budget import ADVICE, disarm, late
+from guard_budget import ADVICE, NOTE_SECONDS, disarm, late, leave_after
 from guard_shell import Outcome, combine_output
 
 Reply = Callable[[Outcome], Outcome]
@@ -15,6 +15,8 @@ class Found:
         self.outs: list[str] = []
         self.errs: list[str] = []
         self.stopped = False
+        self.running = ""
+        self.left: int | None = None
 
     def add(self, outcome: Outcome) -> None:
         self.outs.append(outcome.out)
@@ -33,7 +35,9 @@ class Found:
         advice = ADVICE * (self.stopped and self.code != 2)
         return Outcome(2 if self.stopped else self.code, out, "".join(self.errs) + advice)
 
-    def leave(self, reply: Reply) -> None:
+    def leave(self, reply: Reply, note: Callable[[str], None]) -> None:
+        if self.left is not None:
+            os._exit(self.left)
         code = 2
         try:
             disarm()
@@ -41,7 +45,9 @@ class Found:
             done = reply(self.outcome())
             put(1, done.out)
             put(2, done.err)
-            code = done.code
+            code = self.left = done.code
+            leave_after(NOTE_SECONDS, code)
+            note(self.running)
         finally:
             os._exit(code)
 

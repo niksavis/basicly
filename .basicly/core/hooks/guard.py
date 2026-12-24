@@ -149,10 +149,17 @@ def evaluate(checks: tuple[Check, ...], payload: dict, reply: Reply = same) -> O
     tool = str(payload.get("tool_name", ""))
     before = checks not in (POST_CHECKS, FAILURE_CHECKS)
     found = Found()
-    with limited(lambda: found.leave(reply), before):
+
+    def note(check_id: str) -> None:
+        record_failure(payload, check_id, TimeoutError())
+        if checks is PRE_CHECKS:
+            note_refusal(payload)
+
+    with limited(lambda: found.leave(reply, note), before):
         for check in checks:
             if tool not in check.tools or (found.code == 2 and check.check_id in CLAUDE_ONLY):
                 continue
+            found.running = check.check_id
             try:
                 BUDGET.refill(before)
                 fires = check.could_fire is None or check.could_fire(payload)

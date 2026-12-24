@@ -195,20 +195,19 @@ table = [first._replace(run=say, could_fire=None)] if way != "alone" else []
 table += [check._replace(run=quiet, could_fire=None) for check in others]
 if way == "watchdog":
     sys.platform = "win32"
-guard.PRE_CHECKS = guard.CODEX_PRE_CHECKS = guard.COPILOT_PRE_CHECKS = tuple(table)
+guard.note_refusal = lambda payload: open(payload["cwd"] + "/noted", "w").close()
+for name in ("PRE_CHECKS", "CODEX_PRE_CHECKS", "COPILOT_PRE_CHECKS"):
+    setattr(guard, name, tuple(table))
 sys.exit(guard.main([agent, "pre"]))
 """
 
 
-@pytest.mark.parametrize("way", ["timer", "watchdog", "alone"])
-@pytest.mark.parametrize("agent", ["claude", "codex", "copilot"])
-def test_at_the_end_of_the_time_each_agent_gets_all_refusals_found(agent: str, way: str) -> None:
-    payload = {
-        **_bash("ls"),
-        "toolName": "bash",
-        "toolArgs": {"command": "ls"},
-    }
-    done = subprocess.run(
+LOG = Path(".basicly") / "usage" / "guard-failures.log"
+
+
+def _late(agent: str, way: str, cwd: Path) -> subprocess.CompletedProcess[str]:
+    payload = {**_bash("ls"), "toolName": "bash", "toolArgs": {"command": "ls"}, "cwd": str(cwd)}
+    return subprocess.run(
         [sys.executable, "-B", "-c", LATE, str(HOOKS), agent, way],
         input=json.dumps(payload),
         capture_output=True,
@@ -216,6 +215,15 @@ def test_at_the_end_of_the_time_each_agent_gets_all_refusals_found(agent: str, w
         timeout=30,
         check=False,
     )
+
+
+@pytest.mark.parametrize("way", ["timer", "watchdog", "alone"])
+@pytest.mark.parametrize("agent", ["claude", "codex", "copilot"])
+def test_at_the_end_of_the_time_each_agent_gets_all_refusals_found(
+    agent: str, way: str, tmp_path: Path
+) -> None:
+    (tmp_path / ".basicly").mkdir()
+    done = _late(agent, way, tmp_path)
 
     if agent == "copilot":
         decision = json.loads(done.stdout)
@@ -227,16 +235,36 @@ def test_at_the_end_of_the_time_each_agent_gets_all_refusals_found(agent: str, w
     assert "stopped: the checks need more than 0.3 seconds" in said
     assert ("first: refused" in said) == (way != "alone")
     assert ("Split the command" in said) == (way == "alone")
+    _stamp, check_id, kind = (tmp_path / LOG).read_text(encoding="utf-8").split()
+    assert (check_id, kind) == ("pipe-status-guard", "TimeoutError")
+    assert (tmp_path / "noted").exists() == (agent == "claude")
+
+
+@pytest.mark.skipif(sys.platform == "win32", reason="no named pipe that blocks on open")
+@pytest.mark.parametrize("way", ["timer", "watchdog"])
+def test_a_log_that_hangs_cannot_hold_the_refusal_back(way: str, tmp_path: Path) -> None:
+    (tmp_path / LOG).parent.mkdir(parents=True)
+    os.mkfifo(tmp_path / LOG)
+    begin = time.monotonic()
+
+    done = _late("claude", way, tmp_path)
+
+    assert (done.returncode, "first: refused" in done.stderr) == (2, True)
+    assert time.monotonic() - begin < 10
 
 
 @needs_limits
-def test_a_refusal_that_cannot_be_written_still_ends_with_2() -> None:
+def test_a_refusal_that_cannot_be_written_still_ends_with_2(tmp_path: Path) -> None:
     read, write = os.pipe()
     os.close(read)
     with os.fdopen(write, "w") as closed:
         done = subprocess.run(
             [sys.executable, "-B", "-c", LATE, str(HOOKS), "copilot", "timer"],
-            input=json.dumps({"toolName": "bash", "toolArgs": {"command": "ls"}}),
+            input=json.dumps({
+                "toolName": "bash",
+                "toolArgs": {"command": "ls"},
+                "cwd": str(tmp_path),
+            }),
             stdout=closed,
             stderr=closed,
             text=True,
