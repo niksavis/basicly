@@ -1,0 +1,1 @@
+- The discard guard refuses an approval whose date or time does not exist, for example `2026-13-45T99:99Z`. Before, the guard failed on it and let the command pass. (basicly-wphnlni)

@@ -4,6 +4,7 @@ import re
 
 from guard_budget import BUDGET, BudgetError
 from guard_memory import (
+    ARITHMETIC,
     BLOCK_COMMENT,
     BLOCK_WORDS,
     HERE_STRING,
@@ -32,9 +33,6 @@ VARIABLE = re.compile(r"\$(?:\{(\w+)\}|(\w+))")
 ARRAY = re.compile(r"\$\{(\w+)\[[@*]\]\}")
 EXPANSION = re.compile(r"\$\{[^}]*\}")
 QUOTED_EXPANSION = re.compile(r"\$\{(?:[^}'\"\\]|\\.|'[^']*'|\"[^\"]*\")*\}", re.DOTALL)
-ARITHMETIC = re.compile(
-    r"\$?\(\((?:(?![A-Za-z_]\w*[ \t]+-?[A-Za-z_./])[\w\s$+*/%<>=!&|^~?:;,()\[\]{}#.-])*?\)\)"
-)
 ESCAPED_QUOTE = re.compile(r"\$'((?:[^'\\]|\\.)*)'?", re.DOTALL)
 HEREDOC = re.compile(r"<<-?[ \t]*(?:'([^'\n]*)'|\"([^\"\n]*)\"|(\\?)([^\s'\"<>|;&()]+))")
 REDIRECT = re.compile(r"&?[<>]{1,2}[&|]?")

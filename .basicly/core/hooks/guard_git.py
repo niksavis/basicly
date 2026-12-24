@@ -127,7 +127,10 @@ def dg_approval_of(tokens: list[str], now: datetime) -> str | None:
         if match is None:
             continue
         stamp = match[2] if match[2].count(":") == 2 else match[2].replace("Z", ":00Z")
-        given = datetime.fromisoformat(stamp)
+        try:
+            given = datetime.fromisoformat(stamp)
+        except ValueError:
+            continue
         if timedelta(minutes=-5) <= now - given <= DG_APPROVAL_AGE:
             return f"{match[1]}@{match[2]}"
     return None

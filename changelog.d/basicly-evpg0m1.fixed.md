@@ -1,0 +1,1 @@
+- The tracker guidance now says that a Codex or Copilot session searches its own project only, and that through MCP only Claude Code gets every project. (basicly-evpg0m1)
