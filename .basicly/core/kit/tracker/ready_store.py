@@ -31,7 +31,9 @@ vault_clone = _load("vault_clone.py", "basicly_tracker_kit_vault_clone")
 
 STORE_NAME = "ready.json"
 STORE_FORMAT = "1"
+OTHERS = 3
 VIEW_FILES = (
+    "vault_aside.py",
     "events.py",
     "git_runner.py",
     "ids.py",
@@ -45,6 +47,7 @@ VIEW_FILES = (
     "vault_config.py",
     "vault_fold.py",
     "vault_grow.py",
+    "vault_lists.py",
     "vault_pending.py",
     "vault_personal.py",
     "vault_queue.py",
@@ -87,15 +90,21 @@ def base(marker: Path) -> str:
     return f"{STORE_FORMAT} {code_key()} {view}" if view else ""
 
 
-def _held(store: Path, base: str) -> dict[str, Result]:
+def answers(store: Path, base: str) -> dict[str, dict[str, Result]]:
     try:
         held = json.loads(store.read_text(encoding="utf-8"))
     except OSError, ValueError:
         return {}
-    if not isinstance(held, dict) or held.get("base") != base:
+    if not isinstance(held, dict):
         return {}
-    entries = held.get("entries")
-    return entries if isinstance(entries, dict) else {}
+    others = held.get("others")
+    bases = {held.get("base"): held.get("entries")} | (others if isinstance(others, dict) else {})
+    view = base.split(" ", 2)[2]
+    return {
+        name: entries
+        for name, entries in bases.items()
+        if isinstance(name, str) and name.endswith(f" {view}") and isinstance(entries, dict)
+    }
 
 
 def stored(ledger: Path, marker_name: str, asked: object, compute: Callable[[], Result]) -> Result:
@@ -108,15 +117,18 @@ def stored(ledger: Path, marker_name: str, asked: object, compute: Callable[[], 
         return compute()
     wanted = json.dumps(asked, sort_keys=True)
     store = ledger / STORE_NAME
-    hit = _held(store, held_base).get(wanted)
+    hit = answers(store, held_base).get(held_base, {}).get(wanted)
     if isinstance(hit, dict):
         return hit
     result = compute()
     try:
         with events.LedgerLock(ledger):
             if base(marker) == held_base:
-                entries = {**_held(store, held_base), wanted: result}
-                vault_clone.durable(store, json.dumps({"base": held_base, "entries": entries}))
+                others = answers(store, held_base)
+                entries = {**others.pop(held_base, {}), wanted: result}
+                kept = dict(list(others.items())[:OTHERS])
+                text = json.dumps({"base": held_base, "entries": entries, "others": kept})
+                vault_clone.durable(store, text)
     except OSError, events.LedgerError:
         return result
     return result

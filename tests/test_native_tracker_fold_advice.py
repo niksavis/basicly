@@ -226,7 +226,9 @@ def test_post_merge_vault_view_starts_no_uv(
     freeze.freeze(ledger, str(bare), VAULT_PREFIX, freeze.fingerprint(ledger))
     _commit_all(repo, "chore: connect the vault")
     clone = vault_clone.locate(tracker_state, str(bare))
-    view_key = clone.folder / f"pending-{VAULT_PREFIX}" / vault_write.vault_pending.KEY_NAME
+    pending = vault_write.vault_pending
+    view = pending.vault_lists.folder(clone.folder, pending.vault_lists.PENDING, VAULT_PREFIX)
+    view_key = view / pending.KEY_NAME
     env, log = _uv_stubs(tmp_path)
     assert not view_key.exists()
 
