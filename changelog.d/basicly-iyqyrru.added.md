@@ -1,0 +1,1 @@
+- `basicly tracker search WORDS` finds records by any word that was written in them, in every project of the vault, open and closed. Each hit shows the line that holds the words. The MCP tool `tracker_search` gives the same hits; the board API searches its own project.

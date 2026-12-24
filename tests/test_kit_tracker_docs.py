@@ -35,6 +35,7 @@ REFUSED_ON_A_FRESH_LEDGER = {
     "undep": "nothing to retract",
     "reparent": "has no parent to move from",
     "sync": "mirrors no other tracker",
+    "search --project": "no vault is configured here",
     "vault-check": "vault-check could not read",
     "vault-show": "vault-check could not read",
     "fetch --vault": "is neither a local repository folder",
@@ -293,7 +294,7 @@ def test_every_documented_command_runs_on_a_fresh_install(
         None
         if vault
         else REFUSED_ON_A_FRESH_LEDGER.get(
-            argv[0] + next((flag for flag in (" --vault",) if flag[1:] in argv), "")
+            argv[0] + next((flag for flag in (" --vault", " --project") if flag[1:] in argv), "")
         )
     )
     if expected is not None:

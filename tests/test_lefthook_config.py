@@ -238,6 +238,7 @@ def test_runtime_only_bootstrap_preserves_and_detects_configuration_drift(
     work_repo: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     monkeypatch.chdir(work_repo)
+    monkeypatch.setenv("CI", "true")
     assert not lefthook_binary.binary_path(work_repo).exists()
     assert cli.main(["hooks-check"]) == 1
     config = work_repo / "lefthook.yml"

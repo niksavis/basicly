@@ -101,6 +101,7 @@ argument, and `create` makes that directory if it does not exist.
 | `basicly-tracker child DIR PARENT [--title T] [--field NAME=VALUE] [--status S]` | The same, as a child of an existing record |
 | `basicly-tracker show DIR RECORD` | One record's folded state and both edge directions |
 | `basicly-tracker list DIR [--status S] [--limit N]` | The records the ledger holds |
+| `basicly-tracker search DIR WORD [WORD ...] [--project NAME\|--own-project]` | At most ten records that hold every word, best first, each with the line that matched. Every project of the vault unless one is named |
 | `basicly-tracker ready DIR [--limit N]` | The ranked ready set: what can be worked on now |
 | `basicly-tracker blocked DIR` | Each dispatchable record that is not ready, and what holds it |
 | `basicly-tracker stats DIR` | Totals by status, ready and blocked |

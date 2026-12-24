@@ -11,6 +11,7 @@ from pathlib import Path
 
 from . import (
     handover_claims,
+    lane_hooks,
     lane_lock,
     lane_owner,
     lefthook_binary,
@@ -168,7 +169,9 @@ def _remove(ctx: Context, item: Item) -> str:
     lane_lock.release_missing(ctx.main, path, item.branch)
     git(["worktree", "prune"], cwd=ctx.main, check=False)
     if (ctx.main / "lefthook.yml").exists():
-        worktree.install_worktree_hooks(ctx.main)
+        note = worktree.refresh_hooks(ctx.main)
+        if note.startswith(lane_hooks.LEFT):
+            print(f"  {note}")
     return ""
 
 

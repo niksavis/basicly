@@ -20,7 +20,7 @@ A vault is a separate git repository that holds only records.
 You need git, [uv](https://docs.astral.sh/uv/) and Python 3.14 or later.
 
 ```sh
-uv tool install 'git+https://github.com/niksavis/basicly@v0.81.0#subdirectory=packages/basicly-tracker'
+uv tool install 'git+https://github.com/niksavis/basicly@v0.81.1#subdirectory=packages/basicly-tracker'
 ```
 
 ## Install with a coding agent
@@ -33,7 +33,7 @@ https://github.com/niksavis/basicly/blob/main/packages/basicly-tracker/README.md
 describes. Do these four steps in order. When a command fails, stop and show me its output.
 
 1. Install. Run these two commands:
-   uv tool install 'git+https://github.com/niksavis/basicly@v0.81.0#subdirectory=packages/basicly-tracker'
+   uv tool install 'git+https://github.com/niksavis/basicly@v0.81.1#subdirectory=packages/basicly-tracker'
    basicly-tracker init --scope project
    Tell me which files the second command wrote in my home folder.
 2. Configure. Choose a short id prefix from the name of this repository and set it.
@@ -304,7 +304,7 @@ The optional sandbox mode bundles the same tracker and agent adapter in one Pyth
 It writes repository skills and needs no user installation.
 
 ```sh
-uvx --from git+https://github.com/niksavis/basicly@v0.81.0#subdirectory=packages/basicly-tracker basicly-tracker init --sandbox --with-instructions
+uvx --from git+https://github.com/niksavis/basicly@v0.81.1#subdirectory=packages/basicly-tracker basicly-tracker init --sandbox --with-instructions
 python3 .basicly/tracker.pyz mcp --repository "$PWD"
 ```
 
