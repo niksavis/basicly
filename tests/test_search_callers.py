@@ -128,6 +128,35 @@ def test_the_board_gives_the_hits_of_the_cli_for_its_own_project(root: Path) -> 
     assert empty[0] >= 400
 
 
+@pytest.mark.parametrize("mark", ["CODEX_THREAD_ID", "COPILOT_AGENT_SESSION_ID"])
+def test_nothing_found_names_the_only_project_that_the_session_searched(
+    root: Path, monkeypatch: pytest.MonkeyPatch, mark: str
+) -> None:
+    monkeypatch.delenv("CODEX_THREAD_ID", raising=False)
+    monkeypatch.delenv("COPILOT_AGENT_SESSION_ID", raising=False)
+    assert "every project of the vault: acme, other" in _kit(root, "absent")["nothing"]
+
+    monkeypatch.setenv(mark, "t1")
+
+    assert "project acme, no other project" in _kit(root, "absent")["nothing"]
+
+
+@pytest.mark.parametrize(
+    ("client", "searched"),
+    [
+        ("claude-code", "every project of the vault: acme, other"),
+        ("codex-mcp-client", "project acme, no other project"),
+        ("some-editor", "project acme, no other project"),
+    ],
+)
+def test_nothing_found_through_mcp_names_what_was_searched(
+    root: Path, client: str, searched: str
+) -> None:
+    found = _agent(root, client, query="absent")["structuredContent"]["report"]
+
+    assert searched in found["nothing"]
+
+
 def test_a_codex_session_cannot_search_another_project(
     root: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:

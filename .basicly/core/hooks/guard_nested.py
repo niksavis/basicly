@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import re
 import time
+from collections import Counter
 from typing import Any
 
 from guard_git import (
@@ -16,11 +17,12 @@ from guard_git import (
     dg_git_words,
 )
 from guard_memory import Memory
-from guard_shell import BLOCK_EXIT_CODE, flat, refuse
+from guard_shell import BLOCK_EXIT_CODE, flat, refuse, strip_heredocs
 from guard_words import Reader
 from guard_wrappers import name_of
 
 WORTH = re.compile("|".join(["push", *DG_RULES]))
+COMMENT = re.compile(r"('[^']*'|\"(?:\\.|[^\"\\])*\"|\\.)|(?:(?<=[\s;|&()])|^)#[^\n]*", re.DOTALL)
 SECONDS = 10
 LETTERS = 5_000_000
 FAULTS = (OSError, ValueError, TypeError, AttributeError, LookupError, RuntimeError, MemoryError)
@@ -60,8 +62,14 @@ class BoundedReader(Reader):
         super().add(text, bare)
 
     def expands(self, quoted: bool) -> bool:
-        self.budget.spend(1)
+        opens = self.text.startswith(("((", "$(("), self.at)
+        self.budget.spend(len(self.text) - self.at if opens else 1)
         return super().expands(quoted)
+
+
+def approved(command: str) -> Counter[str]:
+    text = COMMENT.sub(lambda match: match[1] or "", strip_heredocs(command.replace("\\\n", "")))
+    return Counter(words[0] for _shown, _approval, words in dg_discarding(text))
 
 
 def nested_refusal(command: str) -> str:
@@ -71,9 +79,10 @@ def nested_refusal(command: str) -> str:
     if forced := [shown for shown, words in read if dg_forces(words)]:
         return f"discard-guard: refusing {forced[0]!r}: {DG_FORCE_ADVICE}"
     discards = [(shown, words[0]) for shown, words in read if dg_discards(words)]
-    if len(discards) <= len(dg_discarding(command)):
+    alone, asked = approved(command), Counter(name for _shown, name in discards)
+    if asked <= alone:
         return ""
-    shown, name = discards[-1]
+    shown, name = [found for found in discards if asked[found[1]] > alone[found[1]]][-1]
     advice = DG_STASH_ADVICE if name == "stash" else DG_ADVICE
     return f"discard-guard: refusing {shown!r}: {advice}{ALONE}"
 

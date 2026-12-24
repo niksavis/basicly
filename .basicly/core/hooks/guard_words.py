@@ -2,7 +2,18 @@ from __future__ import annotations
 
 import re
 
-from guard_memory import BLOCK_WORDS, KEYWORDS, Document, Loop, Memory
+from guard_budget import BUDGET, BudgetError
+from guard_memory import (
+    ARITHMETIC,
+    BLOCK_COMMENT,
+    BLOCK_WORDS,
+    HERE_STRING,
+    KEYWORDS,
+    STATE,
+    Document,
+    Loop,
+    Memory,
+)
 from guard_shell import SHELL_RUNNERS
 from guard_wrappers import (
     EVALUATORS,
@@ -22,16 +33,10 @@ VARIABLE = re.compile(r"\$(?:\{(\w+)\}|(\w+))")
 ARRAY = re.compile(r"\$\{(\w+)\[[@*]\]\}")
 EXPANSION = re.compile(r"\$\{[^}]*\}")
 QUOTED_EXPANSION = re.compile(r"\$\{(?:[^}'\"\\]|\\.|'[^']*'|\"[^\"]*\")*\}", re.DOTALL)
-ARITHMETIC = re.compile(
-    r"\$?\(\((?:(?![A-Za-z_]\w*[ \t]+-?[A-Za-z_./])[\w\s$+*/%<>=!&|^~?:;,()\[\]{}#.-])*?\)\)"
-)
 ESCAPED_QUOTE = re.compile(r"\$'((?:[^'\\]|\\.)*)'?", re.DOTALL)
 HEREDOC = re.compile(r"<<-?[ \t]*(?:'([^'\n]*)'|\"([^\"\n]*)\"|(\\?)([^\s'\"<>|;&()]+))")
-HERE_STRING = re.compile(r"@(['\"])[ \t]*\n(.*?)\n\1@", re.DOTALL)
-BLOCK_COMMENT = re.compile(r"<#.*?(?:#>|\Z)", re.DOTALL)
 REDIRECT = re.compile(r"&?[<>]{1,2}[&|]?")
 TICK = chr(96)
-STATE = ("words", "word", "bare", "dropping", "targets", "fresh", "piped", "collected", "braces")
 
 
 class Reader:
@@ -56,6 +61,9 @@ class Reader:
         self.braces = 0
 
     def add(self, text: str, bare: bool = False) -> None:
+        BUDGET.letters -= len(text) + 1
+        if BUDGET.letters < 0:
+            raise BudgetError
         self.word = (self.word or "") + text
         self.bare = self.bare and bare
 
@@ -227,6 +235,9 @@ class Reader:
             self.pieces(value.split())
 
     def expands(self, quoted: bool) -> bool:
+        BUDGET.letters -= 1
+        if BUDGET.letters < 0:
+            raise BudgetError
         letter = self.text[self.at]
         arithmetic = ARITHMETIC.match(self.text, self.at)
         if arithmetic and (letter == "$" or not quoted):

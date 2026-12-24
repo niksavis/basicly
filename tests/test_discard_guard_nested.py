@@ -106,10 +106,26 @@ def test_a_command_that_discards_nothing_passes(folder: Path, command: str) -> N
 
 @pytest.mark.parametrize(
     "form",
-    ["X", "cd a && X", "X; for f in a; do git status; done", "X 2>/dev/null", 'bash -c "X"'],
+    [
+        "X",
+        "cd a && X",
+        "X; for f in a; do git status; done",
+        "X 2>/dev/null",
+        'bash -c "X"',
+        "X # a note",
+        "echo 'a # b'; X",
+        "ls # it's a note\nX",
+    ],
 )
 def test_a_fresh_approval_passes_a_command_that_stands_on_its_own(folder: Path, form: str) -> None:
     assert _ask(form.replace("X", _approved(STASH)), folder) == (0, "")
+
+
+@pytest.mark.parametrize("place", [" git", " stash"])
+def test_a_fresh_approval_passes_a_command_on_two_lines(folder: Path, place: str) -> None:
+    command = _approved(STASH).replace(place, " \\\n" + place)
+
+    assert _ask(command, folder) == (0, "")
 
 
 @pytest.mark.parametrize(
@@ -118,6 +134,9 @@ def test_a_fresh_approval_passes_a_command_that_stands_on_its_own(folder: Path, 
         f"for f in a b; do {_approved(RESET)}; done",
         f"{_approved(RESET)}; ({RESET})",
         f"{_approved(STASH)}; for f in a; do {RESET}; done",
+        f"{_approved(STASH)} # x; {_approved(STASH)}\n({RESET})",
+        f"{_approved(STASH)} # x; {_approved(STASH)}\n({STASH})",
+        f"{_approved(STASH)}; {_approved(STASH)}; ({RESET})",
     ],
 )
 def test_an_approval_does_not_cover_a_nested_command(folder: Path, command: str) -> None:
@@ -181,8 +200,9 @@ def test_a_command_that_costs_too_much_to_read_is_refused(
         "a=(x); " + "a=(${a[@]} ${a[@]}); " * 60,
         "a=(''); " + 'a=("${a[@]}" "${a[@]}"); ' * 60,
         "((" * 3000,
+        "((" * 20_000,
     ],
-    ids=["words", "items", "empty-items", "brackets"],
+    ids=["words", "items", "empty-items", "brackets", "many-brackets"],
 )
 def test_a_text_that_grows_without_end_is_refused_in_time(folder: Path, command: str) -> None:
     before = time.monotonic()
@@ -190,6 +210,16 @@ def test_a_text_that_grows_without_end_is_refused_in_time(folder: Path, command:
     assert "Split it into several commands" in _ask(command + "git push", folder)[1]
     assert _ask(command + RESET, folder)[0] == 2
     assert time.monotonic() - before < 60
+
+
+@pytest.mark.parametrize("letters", ["a", "a1", "é"])
+def test_one_long_word_in_brackets_is_read_in_time(folder: Path, letters: str) -> None:
+    long = "((" + letters * (200_000 // len(letters)) + "; "
+    before = time.monotonic()
+
+    assert _ask(long + "(git stash)", folder)[0] == 2
+    assert _ask(long + "git status", folder)[0] == 0
+    assert time.monotonic() - before < 20
 
 
 def test_the_added_reading_runs_only_when_nothing_else_refuses(

@@ -22,6 +22,7 @@ jobs:
     outputs:
       handily: ${{ steps.heads.outputs.handily }}
       terminal: ${{ steps.heads.outputs.terminal }}
+      claude: ${{ steps.claude.outputs.claude }}
     steps:
       - name: Read the head of main of each consumer
         id: heads
@@ -32,6 +33,21 @@ jobs:
             test -n "$head"
             echo "$name=$head" | tee -a "$GITHUB_OUTPUT"
           done
+      - name: Read the Claude Code version that the CI of handily pins
+        id: claude
+        shell: bash
+        env:
+          HANDILY: ${{ steps.heads.outputs.handily }}
+        run: |
+          file=".github/workflows/basicly-gates.yml"
+          curl -fsSL --retry 3 -o "$RUNNER_TEMP/gates.yml" \
+            "https://raw.githubusercontent.com/niksavis/handily/$HANDILY/$file"
+          found="$(grep -oE '@anthropic-ai/claude-code@[0-9][0-9A-Za-z.+-]*' "$RUNNER_TEMP/gates.yml" | sort -u || true)"
+          if [ "$(grep -c . <<< "$found")" != 1 ]; then
+            echo "handily $HANDILY must name exactly one Claude Code version in $file, found:" $found
+            exit 1
+          fi
+          echo "claude=${found##*@}" | tee -a "$GITHUB_OUTPUT"
 
   prove:
     name: Prove main in ${{ matrix.consumer }}, part ${{ matrix.part }}
@@ -61,7 +77,9 @@ jobs:
           node-version: 22
       - name: Install the Claude Code CLI that handily validates with
         shell: bash
-        run: npm install -g @anthropic-ai/claude-code@2.1.332
+        env:
+          CLAUDE_CODE: ${{ needs.pick.outputs.claude }}
+        run: npm install -g "@anthropic-ai/claude-code@$CLAUDE_CODE"
       - name: Clone the public consumer
         shell: bash
         run: |
