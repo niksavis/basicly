@@ -28,7 +28,7 @@ layers =
     release_preview | consumer_proof | consumer_proof_tree | release_checks | release_resume
     claude_user_settings | proof_consumers
     catalog_lint | contention | cost_rollup | curate | lane_create | lane_prune | own_cleanup_run | scaffold_write | tracker_query | tracker_verdict | tracker_write | user_skills
-    tracker_board_json | lane_sweep
+    tracker_board_json | tracker_search | lane_sweep
     commit | merge | own_cleanup | handover_claims
     own_backups | lane_bundle
     repair_brief | wip | working_set
