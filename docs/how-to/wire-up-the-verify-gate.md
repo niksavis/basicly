@@ -92,14 +92,16 @@ The guard then refuses this command in the folder where the check runs it, and n
 It compares the words of the command with the words of the check, one by one.
 Two things do not change the answer:
 
-- a known program before the command, such as `uv run`, `npx`, `env`, `timeout` or `taskset`;
-- the number of workers at the end, such as `-j 8`, `-n4`, `-p auto` or `--workers=4`, and each number at the place of `{workers}`.
+- a known program before the command, such as `uv run`, `npx`, `env`, `timeout` or `taskset`, in the command or in the check;
+- the number of workers at the end, such as `-j 8`, `-n4`, `-p auto`, `--workers=4` or `-j$(nproc)`, and each number at the place of `{workers}`.
 
 The guard does not guess. Every other spelling passes, also when it starts the same tests:
 
 - another word, option or order: `python scripts/run_tests.py` and `python3 -B scripts/run_tests.py -v` pass when the check is `python3 -B scripts/run_tests.py`;
 - another path to the same program, such as `./node_modules/.bin/playwright test` for `npx playwright test`;
 - another folder, or a change of the folder that the command does not show, such as `cd "$FOLDER"`, or `Set-Location` in PowerShell;
+- a `cd` in a pipe, before `&` or before `||`, such as `cd docs || make e2e`, although the run then starts in the first folder;
+- a script that holds the command, unless the script also has a word such as `pytest`, `test` or `while`;
 - a session that starts outside the project, or a `cd` to another project in the middle of a command.
 
 So one test file after the command passes, and `tox -e lint` passes when the check is only `tox`.

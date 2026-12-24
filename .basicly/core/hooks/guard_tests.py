@@ -334,8 +334,6 @@ def local_test_guard(payload: dict) -> Outcome | None:
         return nested
     start = Path(str(payload.get("cwd") or "."))
     cwd, facts, advice = lt_directory(command, start), lt_facts(), ADVICE
-    if named := named_tests(start):
-        facts = facts._replace(named=(*named, *named_tests(cwd)))
     changed = remembered(lambda: facts.changed(cwd))
     found = lt_refusal(
         command,
@@ -346,6 +344,9 @@ def local_test_guard(payload: dict) -> Outcome | None:
     )
     tool = str(payload.get("tool_name") or payload.get("toolName") or "").lower()
     if not found or (tool == "bash" and lt_lifted(command, cwd, facts)):
+        found, advice = added_refusal(command, tool == "powershell", start, facts)
+    if not found and (named := named_tests(start)):
+        facts = facts._replace(named=(*named, *named_tests(cwd)))
         found, advice = added_refusal(command, tool == "powershell", start, facts)
     if not found:
         return None

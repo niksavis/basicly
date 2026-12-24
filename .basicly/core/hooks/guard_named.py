@@ -2,22 +2,26 @@ from __future__ import annotations
 
 import os
 import re
+import shlex
 import tomllib
 from functools import cache
 from pathlib import Path
 from typing import NamedTuple
 
+from guard_shell import RUNNER_VALUE_FLAGS
 from guard_windows import config_files, config_root
-from guard_wrappers import folder_of, unwrapped
+from guard_words import ASSIGNMENT
+from guard_wrappers import folder_of, name_of, unwrapped
 
 KEY = "test_run"
 WORKERS = "{workers}"
 LOCAL = "basicly.local.toml"
-COUNT = re.compile(r"\d+%?|auto|logical|\{workers\}")
+COUNT = re.compile(r"\d+%?|auto|logical|\{workers\}|\$\(\)|\$[\w:]+")
 SHORT = frozenset({"-j", "-n", "-p"})
 LONG = frozenset({"--jobs", "--max-workers", "--maxWorkers", "--numprocesses", "--parallel"})
 LONG |= {"--workers"}
 ALONE = frozenset({"--", "-j", "--jobs", "--parallel"})
+RUNNERS = frozenset(RUNNER_VALUE_FLAGS) - {"xargs"}
 FAULTS = (OSError, ValueError, TypeError, AttributeError, LookupError, RecursionError)
 
 
@@ -64,13 +68,27 @@ def same_run(words: list[str], given: list[str]) -> bool:
     )
 
 
-def _named(name: str, command: list[str], root: Path) -> Named:
+def _inside(words: list[str]) -> list[str]:
+    inner = unwrapped(words)
+    if len(inner) != 1:
+        return []
+    if isinstance(inner[0], list):
+        return inner[0]
+    return shlex.split(inner[0]) if name_of(words[0]) in RUNNERS else []
+
+
+def _named(name: str, command: list[str], root: Path) -> list[Named]:
     if not all(isinstance(word, str) for word in command):
         raise TypeError(name)
+    found: list[Named] = []
     folder, words = root, command
-    while len(inner := unwrapped(words)) == 1 and inner[0] and isinstance(inner[0], list):
-        folder, words = folder / folder_of(words), inner[0]
-    return Named(name, Path(os.path.normpath(folder)), words)
+    while words:
+        if ASSIGNMENT.fullmatch(words[0]):
+            words = words[1:]
+            continue
+        found.append(Named(name, Path(os.path.normpath(folder)), words))
+        folder, words = folder / folder_of(words), _inside(words)
+    return found
 
 
 def _read(path: Path, root: Path, before: list[Named]) -> list[Named]:
@@ -85,7 +103,7 @@ def _read(path: Path, root: Path, before: list[Named]) -> list[Named]:
         try:
             if check.get(KEY) is not True or set(check.get("modes") or ()) != {"full"}:
                 continue
-            found.append(_named(str(check.get("name")), check["command"], root))
+            found += _named(str(check.get("name")), check["command"], root)
         except FAULTS:
             continue
     return found
@@ -93,9 +111,13 @@ def _read(path: Path, root: Path, before: list[Named]) -> list[Named]:
 
 @cache
 def named_tests(cwd: Path) -> tuple[Named, ...]:
-    root = config_root(cwd.absolute())
     found: list[Named] = []
-    for path in config_files(root) if root else ():
+    try:
+        root = config_root(cwd.absolute())
+        paths = config_files(root) if root else []
+    except FAULTS:
+        return ()
+    for path in paths:
         try:
             found = _read(path, root or cwd, found)
         except FAULTS:
@@ -106,7 +128,10 @@ def named_tests(cwd: Path) -> tuple[Named, ...]:
 def named_case(words: list[str], cwd: Path, checks: tuple[Named, ...]) -> str:
     if not checks or "$" in str(cwd):
         return ""
-    folder = Path(os.path.normpath(cwd.absolute()))
+    try:
+        folder = Path(os.path.normpath(cwd.absolute()))
+    except FAULTS:
+        return ""
     for check in checks:
         if check.folder == folder and same_run(check.words, words):
             return f"the check {check.check!r} of basicly.toml, a test run for full mode"

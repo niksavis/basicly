@@ -112,7 +112,7 @@ class Place:
             text = path.read_text(encoding="utf-8", errors="replace")
         except OSError, ValueError:
             return ""
-        if not IN_SCRIPT.search(text) and not self.facts.named:
+        if not IN_SCRIPT.search(text):
             return ""
         return "" if self.facts.held(self.cwd, name) else text
 
@@ -272,7 +272,8 @@ def refusal(
             continue
         shown = " ".join(command.words)[:200]
         followed = followed and command.words[0].lower() not in OTHER_MOVES | MOVES
-        if followed and (found := named_case(command.words, place.cwd, place.facts.named)):
+        named = place.facts.named if followed else ()
+        if named and (found := named_case(command.words, place.cwd, named)):
             return f"{found}: {shown!r}", ADVICE
         run = test_run(command.words)
         if run and (found := case(run, command, place) or again_case(run, command.words, seen)):
