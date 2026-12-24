@@ -1,28 +1,32 @@
 from __future__ import annotations
 
 import re
+import shlex
 import time
-from collections import Counter
+from datetime import UTC, datetime
+from itertools import takewhile
 from typing import Any
 
 from guard_git import (
     DG_ADVICE,
+    DG_ASSIGNMENT,
     DG_FORCE_ADVICE,
     DG_RULES,
     DG_STASH_ADVICE,
+    dg_approval_of,
     dg_command,
-    dg_discarding,
     dg_discards,
     dg_forces,
     dg_git_words,
+    dg_wrong_date,
 )
-from guard_memory import Memory
-from guard_shell import BLOCK_EXIT_CODE, flat, refuse, strip_heredocs
+from guard_memory import ARITHMETIC, Memory
+from guard_shell import BLOCK_EXIT_CODE, flat, refuse
 from guard_words import Reader
 from guard_wrappers import name_of
 
 WORTH = re.compile("|".join(["push", *DG_RULES]))
-COMMENT = re.compile(r"('[^']*'|\"(?:\\.|[^\"\\])*\"|\\.)|(?:(?<=[\s;|&()])|^)#[^\n]*", re.DOTALL)
+REACH = re.compile(ARITHMETIC.pattern.removesuffix(r"*?\)\)") + "*+")
 SECONDS = 10
 LETTERS = 5_000_000
 FAULTS = (OSError, ValueError, TypeError, AttributeError, LookupError, RuntimeError, MemoryError)
@@ -41,6 +45,7 @@ class Budget:
     def __init__(self) -> None:
         self.letters = LETTERS
         self.end = time.monotonic() + SECONDS
+        self.given: dict[int, tuple[str | None, str]] = {}
 
     def spend(self, letters: int) -> None:
         self.letters -= letters
@@ -52,44 +57,58 @@ class BoundedReader(Reader):
     def __init__(self, text: str, memory: Memory, escape: str, budget: Budget) -> None:
         super().__init__(text, memory, escape)
         self.budget = budget
+        self.began = 0
 
     def child(self, text: str, escape: str = "\\") -> Reader:
-        self.budget.spend(len(text))
         return BoundedReader(text, self.memory, escape, self.budget)
 
     def add(self, text: str, bare: bool = False) -> None:
         self.budget.spend(len(text) + 1)
+        if self.word is None and not self.words:
+            self.began = self.at
         super().add(text, bare)
 
+    def nested(self, stop: str) -> None:
+        began = self.began
+        super().nested(stop)
+        self.began = began
+
     def expands(self, quoted: bool) -> bool:
-        opens = self.text.startswith(("((", "$(("), self.at)
-        self.budget.spend(len(self.text) - self.at if opens else 1)
+        tried = ARITHMETIC.match(self.text, self.at) or REACH.match(self.text, self.at)
+        self.budget.spend(len(tried[0]) if tried else 1)
         return super().expands(quoted)
 
+    def starts_alone(self) -> bool:
+        at = self.began
+        while at > 0 and (self.text[at - 1] in " \t" or self.text.startswith("\\\n", at - 2)):
+            at -= 1 if self.text[at - 1] in " \t" else 2
+        return at == 0 or (at > 0 and self.text[at - 1] in ";|&\n")
 
-def approved(command: str) -> Counter[str]:
-    joined = command.replace("\\\n", "")
-    if "BASICLY_APPROVAL=" not in flat(joined):
-        return Counter()
-    text = COMMENT.sub(lambda match: match[1] or "", strip_heredocs(joined))
-    return Counter(words[0] for _shown, approval, words in dg_discarding(text) if approval)
+    def command(self, words: list[str]) -> None:
+        given = [word for word in words if word.startswith("BASICLY_APPROVAL=")]
+        assigned = list(takewhile(DG_ASSIGNMENT.match, words)) if self.starts_alone() else []
+        before, self.began = len(self.memory.commands), -1
+        super().command(words)
+        if given and before < len(self.memory.commands):
+            self.budget.given[id(self.memory.commands[before])] = (
+                dg_approval_of(assigned, datetime.now(UTC)),
+                dg_wrong_date(shlex.join(given)),
+            )
 
 
 def nested_refusal(command: str) -> str:
-    memory = BoundedReader(command, Memory(), "\\", Budget()).read()
-    found = [found.words for found in memory.commands if name_of(found.words[0]) == "git"]
-    read = [(" ".join(words)[:200], dg_git_words(words)) for words in found]
-    if forced := [shown for shown, words in read if dg_forces(words)]:
+    budget = Budget()
+    memory = BoundedReader(command, Memory(), "\\", budget).read()
+    found = [found for found in memory.commands if name_of(found.words[0]) == "git"]
+    read = [(" ".join(one.words)[:200], dg_git_words(one.words), id(one)) for one in found]
+    if forced := [shown for shown, words, _key in read if dg_forces(words)]:
         return f"discard-guard: refusing {forced[0]!r}: {DG_FORCE_ADVICE}"
-    discards = [(shown, words[0]) for shown, words in read if dg_discards(words)]
-    if not discards:
-        return ""
-    alone, asked = approved(command), Counter(name for _shown, name in discards)
-    if asked <= alone:
-        return ""
-    shown, name = [found for found in discards if asked[found[1]] > alone[found[1]]][-1]
-    advice = DG_STASH_ADVICE if name == "stash" else DG_ADVICE
-    return f"discard-guard: refusing {shown!r}: {advice}{ALONE}"
+    for shown, words, key in read:
+        approval, wrong = budget.given.get(key, (None, ""))
+        if dg_discards(words) and not approval:
+            advice = DG_STASH_ADVICE if words[0] == "stash" else DG_ADVICE
+            return f"discard-guard: refusing {shown!r}: {wrong}{advice}{ALONE}"
+    return ""
 
 
 def nested(checks: tuple[Any, ...], payload: dict, errors: list[str]) -> int:

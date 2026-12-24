@@ -142,14 +142,15 @@ class Reader:
         after_do, memory.after_do = memory.after_do, memory.after_do and not words
         if self.escape == TICK and [word.lower() for word in words] == ["do"]:
             memory.pending = Loop(spins=True, tests_last=True)
-        while words and words[0].lower() in KEYWORDS:
-            if words[0].lower() in {"while", "until"} and not after_do:
+        at = 0
+        while at < len(words) and words[at].lower() in KEYWORDS:
+            if words[at].lower() in {"while", "until"} and not after_do:
                 memory.pending = Loop(spins=True)
                 if self.escape != TICK:
                     memory.open_loop(memory.pending)
                     memory.pending = None
-            words = words[1:]
-        return words
+            at += 1
+        return words[at:]
 
     def command(self, words: list[str]) -> None:
         kept = self.after_keywords(words)
