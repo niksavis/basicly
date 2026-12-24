@@ -1,0 +1,29 @@
+# yaml-language-server: $schema=https://json.schemastore.org/github-workflow.json
+name: guard-compare
+
+"on":
+  push:
+    branches: ["harness/guard-compare"]
+
+permissions:
+  contents: read
+
+jobs:
+  compare:
+    name: Compare part ${{ matrix.part }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [0, 1, 2, 3, 4, 5, 6, 7]
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - uses: astral-sh/setup-uv@v7
+      - name: Compare the guards of main and of the head
+        shell: bash
+        run: |
+          git worktree add ../base 79fa3c2b8
+          uv run --no-project --python 3.14 python .scripts/guard_compare.py ../base/.basicly/core/hooks/guard.py .basicly/core/hooks/guard.py ${{ matrix.part }} 8
