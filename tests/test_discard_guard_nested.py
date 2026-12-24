@@ -177,14 +177,79 @@ def test_a_line_end_after_a_backslash_joins_as_in_the_shell(
     assert _ask(command, folder)[0] == code
 
 
-def test_an_approval_of_one_git_command_does_not_cover_another(
-    folder: Path, monkeypatch: pytest.MonkeyPatch
+@pytest.mark.parametrize(
+    "form",
+    [
+        "cat > note.md <<'END-OF-TEXT'\nV\nEND-OF-TEXT\n(X)",
+        "cat <<1\nV\n1\n(X)",
+        "a=(\nV\n); (X)",
+        "command -v 'V'; (X)",
+        "echo $'\\'' ; (X) ; echo $'\\'; V #'",
+        "cat <<'E-F'\nV\nE-F\n(V)",
+        "cat <<'E-F'\nV\nE-F\n( \\\nV)",
+        "cat <<'E-F'\nV\nE-F\n{ V; }",
+        "x=$(V)",
+        "sudo V",
+    ],
+)
+@pytest.mark.parametrize("command", [RESET, STASH])
+def test_an_approval_that_does_not_stand_before_the_command_does_not_count(
+    folder: Path, form: str, command: str
 ) -> None:
-    nested = sys.modules["guard_nested"]
-    monkeypatch.setattr(nested, "approved", lambda _command: nested.Counter(stash=3))
+    code, text = _ask(form.replace("V", _approved(command)).replace("X", command), folder)
 
-    assert _ask("(git reset --hard)", folder)[0] == 2
-    assert _ask("(git stash)", folder)[0] == 0
+    assert code == 2
+    assert f"refusing {command!r}: " in text
+
+
+@pytest.mark.parametrize(
+    "form",
+    [
+        "A=$(pwd) V",
+        "sleep 1 & V",
+        "cat > a <<'E'\nx\nE\nV",
+        "eval 'V'",
+        "bash <<'E'\nV\nE",
+        "if a; then\nV\nfi",
+        "x=1\n\n\tV",
+        "\r\nV\r\nls",
+    ],
+)
+def test_an_approval_directly_before_its_command_counts(folder: Path, form: str) -> None:
+    assert _ask(form.replace("V", _approved(RESET)), folder) == (0, "")
+
+
+@pytest.mark.parametrize("form", ["X", "for f in a; do X; done", "(X)"])
+def test_the_added_reading_names_an_impossible_date(folder: Path, form: str) -> None:
+    command = f"BASICLY_APPROVAL=basicly-abc@2026-13-45T99:99Z git \\\n {RESET[4:]}"
+
+    code, text = _ask(form.replace("X", command), folder)
+
+    assert code == 2
+    assert "the approval date 2026-13-45T99:99Z does not exist" in text
+
+
+def test_the_refusal_shows_the_command_without_an_approval(folder: Path) -> None:
+    text = _ask(f"({RESET})\n{_approved(STASH)}", folder)[1]
+
+    assert text.startswith(f"discard-guard: refusing {RESET!r}: ")
+
+
+def test_a_file_with_many_double_brackets_passes(folder: Path) -> None:
+    lines = "const f = g((a) => a.push(b));\n" * 3000
+
+    assert _ask(f"cat > a.js <<EOF\n{lines}EOF\ngit status", folder) == (0, "")
+
+
+def test_long_words_and_many_options_are_read_in_time() -> None:
+    words, wrappers = sys.modules["guard_words"], sys.modules["guard_wrappers"]
+    before = time.monotonic()
+
+    assert words.simple_commands("a" * 1_000_000) == [["a" * 1_000_000]]
+    assert words.simple_commands("! " * 300_000 + "ls") == [["ls"]]
+    assert wrappers.unwrapped(["sudo", *["-E"] * 300_000, "ls"]) == [["ls"]]
+    assert wrappers.unwrapped(["uv", "run", *["-q"] * 300_000, "ls"]) == [["ls"]]
+    assert time.monotonic() - before < 15
 
 
 def test_an_approval_counts_on_a_line_of_its_own_in_a_loop(folder: Path) -> None:
