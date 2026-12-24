@@ -68,7 +68,10 @@ class BoundedReader(Reader):
 
 
 def approved(command: str) -> Counter[str]:
-    text = COMMENT.sub(lambda match: match[1] or "", strip_heredocs(command.replace("\\\n", "")))
+    joined = command.replace("\\\n", "")
+    if "BASICLY_APPROVAL=" not in flat(joined):
+        return Counter()
+    text = COMMENT.sub(lambda match: match[1] or "", strip_heredocs(joined))
     return Counter(words[0] for _shown, approval, words in dg_discarding(text) if approval)
 
 
@@ -79,6 +82,8 @@ def nested_refusal(command: str) -> str:
     if forced := [shown for shown, words in read if dg_forces(words)]:
         return f"discard-guard: refusing {forced[0]!r}: {DG_FORCE_ADVICE}"
     discards = [(shown, words[0]) for shown, words in read if dg_discards(words)]
+    if not discards:
+        return ""
     alone, asked = approved(command), Counter(name for _shown, name in discards)
     if asked <= alone:
         return ""

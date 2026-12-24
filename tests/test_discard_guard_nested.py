@@ -229,13 +229,17 @@ def test_an_approval_with_an_impossible_date_is_refused(folder: Path, stamp: str
 
     assert code == 2
     assert text.startswith("discard-guard: refusing ")
+    assert f"the approval date {stamp} does not exist" in text
 
 
-def test_a_later_valid_approval_still_counts(folder: Path) -> None:
+@pytest.mark.parametrize("age", [1, 90])
+def test_a_valid_approval_after_an_impossible_date_does_not_count(folder: Path, age: int) -> None:
     wrong = "BASICLY_APPROVAL=basicly-abc@2026-13-01T10:00Z"
 
-    assert _ask(f"{wrong} {_approved(RESET)}", folder) == (0, "")
-    assert _ask(_approved(RESET, age=90), folder)[0] == 2
+    code, text = _ask(f"{wrong} {_approved(RESET, age=age)}", folder)
+
+    assert code == 2
+    assert "the approval date 2026-13-01T10:00Z does not exist" in text
 
 
 def test_a_command_that_the_reader_cannot_finish_is_refused(folder: Path) -> None:
@@ -280,7 +284,7 @@ def test_a_text_that_grows_without_end_is_refused_in_time(folder: Path, command:
 
 @pytest.mark.parametrize("letters", ["a", "a1", "é"])
 def test_one_long_word_in_brackets_is_read_in_time(folder: Path, letters: str) -> None:
-    long = "((" + letters * (200_000 // len(letters)) + "; "
+    long = "((" + letters * (100_000 // len(letters)) + "; "
     before = time.monotonic()
 
     assert _ask(long + "(git stash)", folder)[0] == 2

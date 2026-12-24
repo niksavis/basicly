@@ -64,7 +64,9 @@ class Reader:
         BUDGET.letters -= len(text) + 1
         if BUDGET.letters < 0:
             raise BudgetError
-        self.word = (self.word or "") + text
+        word, self.word = self.word or "", None
+        word += text
+        self.word = word
         self.bare = self.bare and bare
 
     def end_word(self) -> None:
