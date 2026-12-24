@@ -34,13 +34,20 @@ def saw_reset(percent: float, read: int = NOW, reset: int = RESET) -> dict[str, 
     }
 
 
-def test_a_session_that_falls_from_100_to_0_shows_0(machine: Machine) -> None:
-    say(machine, "a", 100.0, NOW - 600)
+def fall(machine: Machine, at: int) -> None:
+    for ago, percent in ((90, 100.0), (30, 0.0), (0, 1.0)):
+        say(machine, "a", percent, at - ago)
+
+
+def test_a_session_that_falls_from_100_shows_its_next_low_percent(machine: Machine) -> None:
+    say(machine, "a", 100.0, NOW - 60)
     say(machine, "a", 0.0, NOW)
+    assert used(machine, NOW) == 100.0
 
-    found = machine.host("claude")
+    say(machine, "a", 1.0, NOW + 60)
+    found = machine.host("claude", now=NOW + 60)
 
-    assert (found["advice"], found["windows"][0]["used_percent"]) == ("start", 0.0)
+    assert (found["advice"], found["windows"][0]["used_percent"]) == ("start", 1.0)
 
 
 def test_a_session_that_still_says_the_old_percent_does_not_bring_it_back(
@@ -48,23 +55,21 @@ def test_a_session_that_still_says_the_old_percent_does_not_bring_it_back(
 ) -> None:
     say(machine, "idle", 100.0, NOW - 700)
     say(machine, "half", 40.0, NOW - 650)
-    say(machine, "a", 100.0, NOW - 600)
-    say(machine, "a", 0.0, NOW)
+    fall(machine, NOW)
     for minutes in (0, 5, 20):
         say(machine, "idle", 100.0, NOW + 60 * minutes + 16)
         say(machine, "half", 40.0, NOW + 60 * minutes + 17)
-        assert used(machine, NOW + 60 * minutes + 20) in {0.0, None}
-    say(machine, "a", 1.0, NOW + 1300)
+        assert used(machine, NOW + 60 * minutes + 20) in {1.0, None}
+    say(machine, "a", 2.0, NOW + 1300)
 
-    assert used(machine, NOW + 1300) == 1.0
+    assert used(machine, NOW + 1300) == 2.0
 
 
 def test_an_old_percent_without_a_session_name_does_not_come_back(machine: Machine) -> None:
-    say(machine, "a", 100.0, NOW - 600)
-    say(machine, "a", 0.0, NOW)
+    fall(machine, NOW)
     say(machine, None, 100.0, NOW + 16)
 
-    assert used(machine, NOW + 20) == 0.0
+    assert used(machine, NOW + 20) == 1.0
 
 
 @pytest.mark.parametrize("quiet", [60, 2 * HOUR])
@@ -81,16 +86,20 @@ def test_an_idle_session_with_an_old_low_percent_is_no_reset(machine: Machine, q
     assert stored["windows"]["seven_day"]["used_percentage"] == 70.0
 
 
-@pytest.mark.parametrize(("old", "first", "then"), [(70.0, 3.0, 4.0), (100.0, 1.0, 2.0)])
-def test_a_session_that_starts_after_a_reset_proves_it_with_its_first_change(
-    machine: Machine, old: float, first: float, then: float
+@pytest.mark.parametrize("before", [(), (0.0, 1.0, 5.0)], ids=["new", "low"])
+def test_a_session_that_did_not_fall_itself_proves_no_reset(
+    machine: Machine, before: tuple[float, ...]
 ) -> None:
-    say(machine, "busy", old, NOW - 60)
-    say(machine, "first", first, NOW)
-    assert used(machine, NOW) == old
+    for at, percent in enumerate(before):
+        say(machine, "other", percent, NOW - DAY + at)
+    say(machine, "busy", 100.0, NOW - 60)
+    for at, percent in enumerate((0.0, 1.0, 2.0, 6.0)):
+        say(machine, "other", percent, NOW + at)
 
-    say(machine, "first", then, NOW + 60)
-    assert used(machine, NOW + 60) == then
+    assert used(machine, NOW + 5) == 100.0
+    say(machine, "busy", 6.0, NOW + 6)
+    say(machine, "busy", 7.0, NOW + 7)
+    assert used(machine, NOW + 7) == 7.0
 
 
 @pytest.mark.parametrize(("before", "after"), [(100.0, 11.0), (59.0, 10.0)])
@@ -107,8 +116,7 @@ def test_a_session_that_was_offline_for_days_brings_its_true_higher_percent(
 ) -> None:
     before = {"used_percentage": 50.0, "resets_at": NOW - DAY}
     say(machine, "away", old, NOW - 2 * DAY - 60, five_hour=before)
-    say(machine, "a", 100.0, NOW - 2 * DAY - 30)
-    say(machine, "a", 0.0, NOW - 2 * DAY)
+    fall(machine, NOW - 2 * DAY)
     say(machine, "a", 2.0, NOW - 30)
 
     now_used = {"used_percentage": 1.0, "resets_at": NOW + 4 * HOUR}
@@ -119,12 +127,11 @@ def test_a_session_that_was_offline_for_days_brings_its_true_higher_percent(
 
 
 def test_a_new_session_brings_a_higher_percent_after_ten_minutes(machine: Machine) -> None:
-    say(machine, "a", 100.0, NOW - 60)
-    say(machine, "a", 0.0, NOW)
+    fall(machine, NOW)
     for minute in range(1, 13):
-        say(machine, "a", 0.0, NOW + 60 * minute)
+        say(machine, "a", 1.0, NOW + 60 * minute)
         say(machine, "new", 100.0, NOW + 60 * minute + 1)
-        assert used(machine, NOW + 60 * minute + 2) == (100.0 if minute >= 10 else 0.0)
+        assert used(machine, NOW + 60 * minute + 2) == (100.0 if minute >= 10 else 1.0)
 
 
 def test_two_writers_that_saw_the_reset_outvote_one_reading_from_16_seconds_after(
@@ -241,6 +248,17 @@ def test_an_idle_copy_of_a_session_makes_no_reset(machine: Machine) -> None:
     assert (used(machine, NOW), "reset_at" in stored["windows"]["seven_day"]) == (71.0, False)
 
 
+def test_an_idle_copy_that_shows_its_low_percent_again_and_again_is_no_reset(
+    machine: Machine,
+) -> None:
+    say(machine, "other", 100.0, NOW - 60)
+    for at in range(0, 600, 60):
+        say(machine, "twice", 70.0, NOW + at)
+        say(machine, "twice", 5.0, NOW + at + 1)
+        say(machine, "other", 100.0, NOW + at + 2)
+        assert used(machine, NOW + at + 2) == 100.0
+
+
 def test_two_idle_copies_of_a_session_make_no_reset(machine: Machine) -> None:
     say(machine, "twice", 3.0, NOW - DAY)
     say(machine, "twice", 5.0, NOW - DAY + 60)
@@ -271,8 +289,7 @@ def test_a_reset_mark_in_a_window_of_unknown_length_is_ignored(machine: Machine)
 
 
 def test_a_new_session_brings_its_higher_percent_days_after_a_reset(machine: Machine) -> None:
-    say(machine, "a", 100.0, NOW - 3 * DAY - 60)
-    say(machine, "a", 0.0, NOW - 3 * DAY)
+    fall(machine, NOW - 3 * DAY)
     say(machine, "a", 20.0, NOW - 60)
     say(machine, "new", 100.0, NOW)
 
@@ -281,9 +298,10 @@ def test_a_new_session_brings_its_higher_percent_days_after_a_reset(machine: Mac
 
 def test_a_low_percent_from_a_clock_that_ran_ahead_is_no_reset_later(machine: Machine) -> None:
     say(machine, "a", 70.0, NOW - DAY - 60)
-    say(machine, "a", 5.0, NOW)
+    say(machine, "a", 5.0, NOW - 60)
+    say(machine, "a", 6.0, NOW)
     say(machine, "busy", 80.0, NOW - DAY)
-    say(machine, "a", 5.0, NOW + 700)
+    say(machine, "a", 6.0, NOW + 700)
 
     stored = json.loads((machine.state / "pace-claude.json").read_text(encoding="utf-8"))
     assert stored["windows"]["seven_day"]["used_percentage"] == 80.0

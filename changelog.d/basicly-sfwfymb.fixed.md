@@ -1,1 +1,1 @@
-- After an extra weekly reset, `basicly-pace` shows the new low percent and no longer advises `finish` until the end of the week. A low percent counts only with proof: the same session changed its number, or other writers read the new percent for some minutes. (basicly-sfwfymb)
+- After an extra weekly reset, `basicly-pace` shows the new low percent and no longer advises `finish` until the end of the week. It needs a session that saw the high percent, falls to at most 10% and then shows one more low number. (basicly-sfwfymb)

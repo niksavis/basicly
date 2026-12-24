@@ -7,11 +7,10 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
-from pace_windows import CLOCK_S, CYCLE_APART_S, RESET_FLOOR, is_number, positive
+from pace_windows import CLOCK_S, CYCLE_APART_S, RESET_DROP, RESET_FLOOR, is_number, positive
 
 FOLDER = "sessions"
 KEEP_S = 8 * 24 * 3600
-LOWS_MAX = 64
 
 Found = Mapping[str, tuple[float, int]]
 Entry = list[Any]
@@ -49,24 +48,20 @@ def prune(where: Path) -> None:
 
 
 def _entry(value: object, now: int) -> Entry | None:
-    if not isinstance(value, list) or len(value) != 5 or not isinstance(value[4], list):
-        return None
-    if not all(is_number(v) for v in (*value[:4], *value[4])):
+    if not isinstance(value, list) or len(value) != 5 or not all(map(is_number, value)):
         return None
     return value if max(value[2], value[3]) <= now + CLOCK_S else None
 
 
 def _next(old: Entry | None, used: float, resets: int, now: int) -> Entry:
-    if old is not None and used == old[0] and abs(resets - old[1]) <= CYCLE_APART_S:
+    if old is None or abs(resets - old[1]) > CYCLE_APART_S:
+        return [used, resets, now, 0, 0]
+    if used == old[0]:
         return old
-    same = old is not None and abs(resets - old[1]) <= CYCLE_APART_S
-    lows = old[4] if old is not None and same else []
     if used > RESET_FLOOR:
-        return [used, resets, now, 0, lows]
-    if used in lows or len(lows) >= LOWS_MAX:
-        fell = old is not None and old[0] > RESET_FLOOR
-        return [used, resets, now, 0, [used] if fell else lows]
-    return [used, resets, now, 0 if old is None else now, [*lows, used]]
+        return [used, resets, now, 0, 0]
+    fell_at = now if old[4] else 0
+    return [used, resets, now, fell_at, int(bool(old[4]) or old[0] - used >= RESET_DROP)]
 
 
 def follow(memory: object, found: Found, now: int) -> tuple[dict[str, Entry], dict[str, Seen]]:

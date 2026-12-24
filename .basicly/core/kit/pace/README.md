@@ -177,13 +177,14 @@ resets or the new account reports that window.
 
 **A lower percent counts only as an extra reset.** An idle Claude Code session can still show an
 older, lower number, so the kit ignores a lower one, with one exception. A vendor can set the
-percent back before the window ends. `record` accepts that when all of this is true:
+percent back before the window ends. `record` accepts that when one session itself falls by at
+least 50 points to at most 10%, and then shows one more, different number of at most 10%. For
+example, a session shows 100, then 0, then 1. The kit goes to 1% at the third number.
 
-- the new percent is at most 10,
-- it is at least 50 points under a stored one,
-- the same session changed to it in the last 10 minutes, after that higher reading. A low number
-  that this session showed before is no proof. When the session itself falls from over 10% to
-  such a number, its next lower or higher number is the proof.
+So the old percent stays until a session that saw the high percent shows its second low number, or
+until the window ends. In that time the window shows the old percent, or `unknown` when no session
+has read it for a while. A session that starts after the reset, or that last showed a low number,
+ends nothing by itself.
 
 After the reset, a session that still repeats a number from before it is ignored. A session that
 was offline for days brings its true percent with its first new number. A new session that shows
@@ -196,16 +197,17 @@ with two writers, 10 minutes newer with one. The burn then counts from the reset
 
 **Not covered:**
 
-- A smaller fall. The window is `unknown` until the percent is back or the window resets.
-- A reset that only a new session sees. It counts when that session changes its percent once.
-- An idle session that this kit never recorded before the reset. When it shows its old percent
-  more than 10 minutes after the reset, the old percent is back until another session changes to a
-  new low number or the window resets.
-- Several open copies of one session. When a copy with a high number is recorded first and an idle
-  copy then shows a low one, the low one counts until the next reading of the other copy.
-- A session that showed 0 before and falls to 0 again. The reset counts at its next number.
+- A fall of less than 50 points, or to more than 10%. The window is `unknown` until the percent is
+  back or the window ends.
+- A session that this kit first records after the reset and that still shows the old percent. From
+  10 minutes after the reset it can bring the old percent back, until a session falls again as
+  above or the window ends.
 - A session whose true percent after the reset is the same number as before. It counts with its
   next change.
+- Three or more open copies of one session, one with a high percent and two with different low
+  ones. They can look like a reset.
+- A clock that ran ahead when a session fell. In the 10 minutes after that time the low percent can
+  count as a reset.
 - Another writer that marks a false reset. It wins when no writer reads the true percent for
   those 2 or 10 minutes.
 
