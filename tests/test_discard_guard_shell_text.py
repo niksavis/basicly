@@ -5,7 +5,7 @@ from pathlib import Path
 
 import pytest
 
-from tests.discard_guard_cases import RESET, approved, ask, clean_folder
+from tests.discard_guard_cases import FORCE, RESET, STASH, approved, ask, clean_folder
 
 
 @pytest.fixture
@@ -61,6 +61,7 @@ def test_a_value_with_a_space_is_read_as_one_word_too(folder: Path, command: str
         'echo "${x#\'"\'}"; (X) #"',
         'echo "${x#\'}"; (X); echo "\'"',
         "f(){X}; f",
+        'echo "${x#\'}"; (X); echo "\'}"',
         "echo ${ X; }",
         "`V X`",
         "{V X}",
@@ -76,7 +77,16 @@ def test_a_form_that_the_shell_reads_in_its_own_way_does_not_hide_a_command(
 
 @pytest.mark.parametrize(
     "text",
-    ["echo $(", "echo `", 'echo "a; ', "echo 'a; ", "echo ${a; ", "cat <<E\nx\n", "cat <<E'O'F\n"],
+    [
+        "echo $(",
+        "echo `",
+        'echo "a; ',
+        "echo 'a; ",
+        "echo ${a; ",
+        "cat <<E\nx\n",
+        "cat <<E'O'F\n",
+        'cat <<E"F"\nE\n',
+    ],
 )
 def test_a_text_that_does_not_close_is_refused(folder: Path, text: str) -> None:
     assert "Split it into several commands" in ask(text + "git push", folder)[1]
@@ -93,11 +103,40 @@ def test_a_text_that_does_not_close_is_refused(folder: Path, text: str) -> None:
         'echo `date` "`echo \\"a\\"`"',
         "cat <<E\r\nit's\r\nE\r",
         "echo a\r",
+        "cat <<B; x=$(\nls\n)\nit's\nB",
     ],
 )
 def test_valid_shell_text_before_a_push_passes(folder: Path, text: str) -> None:
     assert ask(f"{text}\ngit push", folder) == (0, "")
     assert ask(f"{text}\n{approved(RESET)}", folder)[0] == 0
+
+
+@pytest.mark.parametrize("command", [RESET, STASH, FORCE, "(git stash)"])
+@pytest.mark.parametrize(
+    "shell",
+    [
+        "bash -euo pipefail -c",
+        "bash -euxo pipefail -c",
+        "bash -eo pipefail -c",
+        "bash -eO extglob -c",
+        "bash -eo pipefail -uo posix -c",
+        "bash -ceuo pipefail",
+        "zsh -eo pipefail -c",
+        "zsh -eO -c",
+        "zsh -cO",
+        "timeout 60 bash -euo pipefail -c",
+    ],
+)
+def test_an_option_group_with_a_value_does_not_hide_the_script(
+    folder: Path, shell: str, command: str
+) -> None:
+    assert ask(f"{shell} 'cd a && {command}'", folder)[0] == 2
+    assert ask(f"{shell} 'git status'", folder) == (0, "")
+
+
+def test_an_option_group_keeps_approvals_and_script_files(folder: Path) -> None:
+    assert ask(f"bash -euo pipefail -c '{approved(RESET)}'", folder) == (0, "")
+    assert ask(f"bash -euo pipefail a.sh -c '{RESET}'", folder) == (0, "")
 
 
 def test_an_approval_never_counts_for_another_command(folder: Path) -> None:
