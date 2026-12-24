@@ -6,6 +6,14 @@ to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+This release makes the guard for shell commands stricter. When one of its checks fails, the guard now refuses the command, and the other checks still run. Before, a command that made a check fail could pass that check. A crafted command with very long variable values could even end the guard before the other checks gave their refusal. An older version of an agent then ran the command. The check for local test runs and the check for GitHub deletes now stop at 2,000,000 letters, with the values of variables written out, and refuse the command (basicly-hfrw7av).
+
+What you notice after the upgrade: a refusal that says that a check could not finish. Split such a command into several commands, or give a long text from a file.
+
+Two gaps stay as they were. The guard has no limit of time, so a command with one very long word can take many seconds. Copilot stops a hook after 30 seconds and then runs the command (basicly-7o4enjj). A Python program that is nested more than 326 levels deep and then runs the whole test suite still passes the guard (basicly-8p1zpt7).
+
+The texts about `basicly tracker search` now say that a Codex or Copilot session searches its own project only (basicly-evpg0m1). This release is tested on Linux, WSL included. Windows and macOS are not tested.
+
 ## v0.81.2 - 2026-12-24
 
 Delta: v0.81.1..v0.81.2
