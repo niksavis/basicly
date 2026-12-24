@@ -22,6 +22,7 @@ from guard_commands import (
 )
 from guard_git import discard_guard, discard_guard_could_fire
 from guard_github import DELETE_CHECK
+from guard_nested import nested
 from guard_paths import credential_read_guard, protect_generated, protect_generated_could_fire
 from guard_redaction import token_redaction
 from guard_scripts import script_check
@@ -45,8 +46,7 @@ USAGE = (
     "guard.py copilot pre, guard.py --fixtures codex|copilot, or guard.py --bench [--limit-ms N] "
     "[--firing-limit-ms N] [--runs N]"
 )
-CODEX_TOOLS = {"Bash": "Bash", "Edit": "apply_patch", "Write": "apply_patch"}
-CODEX_TOOLS["NotebookEdit"] = "apply_patch"
+CODEX_TOOLS = {"Bash": "Bash"} | dict.fromkeys(DEFAULT_WRITE_TOOLS, "apply_patch")
 CODEX_FIELDS = {
     "hook_event_name": "PreToolUse",
     "model": "fixture",
@@ -163,6 +163,7 @@ def evaluate(checks: tuple[Check, ...], payload: dict) -> Outcome:
             code = code or outcome.code
             outs.append(outcome.out)
             errs.append(outcome.err)
+    code = code if code or stopped else nested(checks, payload, errs)
     try:
         out = combine_output(outs)
     except ValueError:
