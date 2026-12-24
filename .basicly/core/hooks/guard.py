@@ -19,7 +19,12 @@ from guard_commands import (
     pkill_self_match,
     rg_replace_guard,
 )
-from guard_git import discard_guard, discard_guard_could_fire
+from guard_git import (
+    discard_guard,
+    discard_guard_could_fire,
+    nested_discard_could_fire,
+    nested_discard_guard,
+)
 from guard_github import DELETE_CHECK
 from guard_paths import credential_read_guard, protect_generated, protect_generated_could_fire
 from guard_redaction import token_redaction
@@ -69,6 +74,7 @@ class Check(NamedTuple):
     tools: tuple[str, ...]
     run: Callable[[dict], Outcome | None]
     could_fire: Callable[[dict], bool] | None = None
+    last: bool = False
 
 
 PRE_CHECKS: tuple[Check, ...] = (
@@ -90,6 +96,7 @@ PRE_CHECKS: tuple[Check, ...] = (
     Check(*DELETE_CHECK),
     Check("windows-program-guard", ("Bash",), windows_guard, windows_could_fire),
     Check("step-nudge", ("Edit", "Write", "MultiEdit", "NotebookEdit"), before_write),
+    Check("discard-guard", ("Bash",), nested_discard_guard, nested_discard_could_fire, True),
 )
 CLAUDE_ONLY = frozenset({"step-nudge", "step-record"})
 POST_CHECKS: tuple[Check, ...] = (
@@ -177,7 +184,8 @@ def evaluate(checks: tuple[Check, ...], payload: dict) -> Outcome:
     tool = str(payload.get("tool_name", ""))
     code, outs, errs = 0, [], []
     for check in checks:
-        if tool not in check.tools or (code == 2 and check.check_id in CLAUDE_ONLY):
+        skipped = check.last or check.check_id in CLAUDE_ONLY
+        if tool not in check.tools or (code == 2 and skipped):
             continue
         try:
             fires = check.could_fire is None or check.could_fire(payload)

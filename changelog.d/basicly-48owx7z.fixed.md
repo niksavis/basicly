@@ -1,0 +1,1 @@
+- The discard guard now refuses `git reset --hard`, `git stash`, a force push and its other commands also in a loop, a condition, brackets, a shell function or a script that the same command writes and starts. An approval counts only for a git command that stands on its own. (basicly-48owx7z)
