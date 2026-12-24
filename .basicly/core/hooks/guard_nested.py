@@ -27,8 +27,8 @@ SECONDS = 10
 LETTERS = 5_000_000
 FAULTS = (OSError, ValueError, TypeError, AttributeError, LookupError, RuntimeError, MemoryError)
 ALONE = (
-    " An approval counts only for a git command that stands on its own, outside a loop, "
-    "a condition and brackets."
+    " An approval counts only for a git command that starts directly after a line end or a "
+    "separator such as ; or &&, not after a word such as do or then and not after a bracket."
 )
 UNREAD = (
     "discard-guard: refusing a command that the guard cannot read to its end, with git and a "
@@ -69,7 +69,7 @@ class BoundedReader(Reader):
 
 def approved(command: str) -> Counter[str]:
     text = COMMENT.sub(lambda match: match[1] or "", strip_heredocs(command.replace("\\\n", "")))
-    return Counter(words[0] for _shown, _approval, words in dg_discarding(text))
+    return Counter(words[0] for _shown, approval, words in dg_discarding(text) if approval)
 
 
 def nested_refusal(command: str) -> str:

@@ -143,7 +143,73 @@ def test_an_approval_does_not_cover_a_nested_command(folder: Path, command: str)
     code, text = _ask(command, folder)
 
     assert code == 2
-    assert "outside a loop, a condition and brackets" in text
+    assert "not after a word such as do or then and not after a bracket" in text
+
+
+@pytest.mark.parametrize("line", ["\\\n", "\\\n  ", "\\\n\\\n"], ids=["join", "indented", "twice"])
+@pytest.mark.parametrize("command", [RESET, STASH, "git clean -fd", "git checkout -- a"])
+def test_a_command_on_two_lines_is_read_as_one(folder: Path, command: str, line: str) -> None:
+    split = command.replace(" ", " " + line)
+
+    assert _ask(split, folder)[0] == 2
+    assert _ask(_approved(split, age=90), folder)[0] == 2
+    assert _ask(f"BASICLY_APPROVAL=basicly-abc@2026-13-45T99:99Z {split}", folder)[0] == 2
+    assert _ask(_approved(split), folder) == (0, "")
+
+
+@pytest.mark.parametrize(
+    ("command", "code"),
+    [
+        ('git "re\\\nset" --hard', 2),
+        ("git reset --ha\\\nrd", 2),
+        ("gi\\\nt reset --hard", 2),
+        ("git reset --hard \\\n# a note", 2),
+        ("ls # it's a note\ngit reset --hard", 2),
+        ("# don't\ncat <<1\ngit stash\n1\n(git stash)", 2),
+        ("git 're\\\nset' --hard", 0),
+        ("git reset \\\n# a note\n--hard", 0),
+        ("git commit -m 'run git \\\nstash later'", 0),
+    ],
+)
+def test_a_line_end_after_a_backslash_joins_as_in_the_shell(
+    folder: Path, command: str, code: int
+) -> None:
+    assert _ask(command, folder)[0] == code
+
+
+def test_an_approval_of_one_git_command_does_not_cover_another(
+    folder: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    nested = sys.modules["guard_nested"]
+    monkeypatch.setattr(nested, "approved", lambda _command: nested.Counter(stash=3))
+
+    assert _ask("(git reset --hard)", folder)[0] == 2
+    assert _ask("(git stash)", folder)[0] == 0
+
+
+def test_an_approval_counts_on_a_line_of_its_own_in_a_loop(folder: Path) -> None:
+    assert _ask(f"for f in a b; do\n{_approved(RESET)}\ndone", folder) == (0, "")
+
+
+def test_a_check_that_could_not_finish_stops_the_added_reading(
+    folder: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    asked: list[object] = []
+    monkeypatch.setattr(guard, "nested", lambda *given: asked.append(given) or 0)
+    grow = "v0=aaaaaaaa; " + "".join(f'v{n + 1}="$v{n}$v{n}"; ' for n in range(60))
+
+    code, text = _ask(grow + "uv run python a.py; (git stash)", folder)
+
+    assert (code, asked) == (2, [])
+    assert "a check could not finish" in text
+
+
+def test_many_options_of_git_are_read_in_time(folder: Path) -> None:
+    command = 'a="' + "-p " * 1000 + '"; (git ' + "$a " * 300 + "stash)"
+    before = time.monotonic()
+
+    assert _ask(command, folder)[0] == 2
+    assert time.monotonic() - before < 20
 
 
 @pytest.mark.parametrize(
