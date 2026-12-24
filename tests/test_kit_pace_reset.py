@@ -124,7 +124,7 @@ def test_a_new_session_brings_a_higher_percent_after_ten_minutes(machine: Machin
     for minute in range(1, 13):
         say(machine, "a", 0.0, NOW + 60 * minute)
         say(machine, "new", 100.0, NOW + 60 * minute + 1)
-        assert used(machine, NOW + 60 * minute + 2) == (100.0 if minute > 11 else 0.0)
+        assert used(machine, NOW + 60 * minute + 2) == (100.0 if minute >= 10 else 0.0)
 
 
 def test_two_writers_that_saw_the_reset_outvote_one_reading_from_16_seconds_after(
@@ -198,15 +198,84 @@ def test_the_burn_after_a_reset_counts_from_the_reset(machine: Machine) -> None:
     assert weekly["burn_percent_per_hour"] == pytest.approx(1.0)
 
 
-@pytest.mark.parametrize("wrong", ["x", True, -1, NOW + DAY, None])
-def test_a_reset_mark_that_cannot_be_true_is_ignored(machine: Machine, wrong: object) -> None:
-    machine.document(
-        "statusline", windows={"seven_day": {**saw_reset(3.0, NOW), "reset_at": wrong}}
-    )
-    high = window(90.0, WEEK_END, read=NOW - 590)
+@pytest.mark.parametrize(
+    ("mark", "shown"),
+    [
+        (RESET, 3.0),
+        *((wrong, 90.0) for wrong in ("x", True, -1, NOW + DAY, WEEK_END - 8 * DAY, None)),
+    ],
+)
+def test_a_reset_mark_that_cannot_be_true_is_ignored(
+    machine: Machine, mark: object, shown: float
+) -> None:
+    for name in ("statusline", "handily-board"):
+        low = {**saw_reset(3.0, NOW), "reset_at": mark}
+        machine.document(name, windows={"seven_day": low})
+    high = window(90.0, WEEK_END, (RESET - 60, 90.0), (NOW - 130, 90.0), read=NOW - 130)
     machine.document("pace-claude", host="claude", windows={"seven_day": high})
 
-    assert used(machine, NOW) == 90.0
+    assert used(machine, NOW) == shown
+
+
+@pytest.mark.parametrize("readings", [None, [], "x"])
+def test_an_old_percent_without_readings_counts_in_the_wait(
+    machine: Machine, readings: object
+) -> None:
+    high = {**window(59.0, WEEK_END, read=NOW - 5), "readings": readings}
+    machine.document("statusline", windows={"seven_day": high})
+    machine.document("handily-board", windows={"seven_day": saw_reset(9.5, NOW, NOW)})
+
+    found = machine.host("claude")
+
+    assert (found["advice"], found["windows"][0]["used_percent"]) == ("hold", 59.0)
+
+
+def test_an_idle_copy_of_a_session_makes_no_reset(machine: Machine) -> None:
+    say(machine, "twice", 5.0, NOW - 300)
+    say(machine, "twice", 70.0, NOW - 200)
+    say(machine, "twice", 5.0, NOW - 100)
+    assert used(machine, NOW - 100) == 70.0
+
+    say(machine, "twice", 71.0, NOW)
+    stored = json.loads((machine.state / "pace-claude.json").read_text(encoding="utf-8"))
+    assert (used(machine, NOW), "reset_at" in stored["windows"]["seven_day"]) == (71.0, False)
+
+
+def test_a_new_session_brings_its_higher_percent_days_after_a_reset(machine: Machine) -> None:
+    say(machine, "a", 100.0, NOW - 3 * DAY - 60)
+    say(machine, "a", 0.0, NOW - 3 * DAY)
+    say(machine, "a", 20.0, NOW - 60)
+    say(machine, "new", 100.0, NOW)
+
+    assert used(machine, NOW) == 100.0
+
+
+def test_a_low_percent_from_a_clock_that_ran_ahead_is_no_reset_later(machine: Machine) -> None:
+    say(machine, "a", 70.0, NOW - DAY - 60)
+    say(machine, "a", 5.0, NOW)
+    say(machine, "busy", 80.0, NOW - DAY)
+    say(machine, "a", 5.0, NOW + 700)
+
+    stored = json.loads((machine.state / "pace-claude.json").read_text(encoding="utf-8"))
+    assert stored["windows"]["seven_day"]["used_percentage"] == 80.0
+
+
+@pytest.mark.parametrize("apart", [0, 1])
+@pytest.mark.parametrize(("reset", "ago", "shown"), [(None, 500, 64.0), (RESET, 700, 2.0)])
+def test_writers_whose_reset_times_differ_by_a_second_give_one_window(
+    machine: Machine, apart: int, reset: int | None, ago: int, shown: float
+) -> None:
+    if reset is None:
+        low = window(63.0, WEEK_END + apart, (NOW - 60, 63.0), read=NOW)
+    else:
+        low = {**saw_reset(2.0), "resets_at": WEEK_END + apart}
+    high = window(64.0, WEEK_END, (NOW - 900, 60.0), (NOW - ago, 64.0), read=NOW - ago)
+    machine.document("statusline", windows={"seven_day": low})
+    machine.document("pace-claude", host="claude", windows={"seven_day": high})
+
+    (weekly,) = machine.host("claude")["windows"]
+
+    assert weekly["used_percent"] == shown
 
 
 def test_the_session_file_holds_no_session_name_and_changes_only_with_the_numbers(

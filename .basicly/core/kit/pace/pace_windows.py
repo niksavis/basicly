@@ -84,7 +84,8 @@ def rising(marks: list[Reading], wait_s: int | None) -> list[Reading]:
 
 def missed(window: Window, fell_at: int, low: float) -> bool:
     before = [used for at, used in window.readings if at < fell_at]
-    return bool(before and before[-1] > RESET_FLOOR) or window.used - low >= RESET_DROP
+    over = bool(before and before[-1] > RESET_FLOOR)
+    return over or window.read_at < fell_at or window.used - low >= RESET_DROP
 
 
 def after_reset(cycle: list[Window]) -> list[Window]:

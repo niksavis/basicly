@@ -73,14 +73,16 @@ def _window(minutes: int | None, value: object) -> Window | None:
     if used is None or read is None:
         return None
     marks = _readings(value.get("readings"))
+    resets = reset_at(value.get("resets_at"), read, minutes)
     fell_at = positive(value.get(RESET_AT)) or 0
+    starts = resets - minutes * 60 - CYCLE_APART_S if resets and minutes else 0
     return Window(
         minutes,
         used,
-        reset_at(value.get("resets_at"), read, minutes),
+        resets,
         read,
         tuple(marks),
-        fell_at if fell_at <= read else 0,
+        fell_at if starts <= fell_at <= read else 0,
     )
 
 
@@ -157,11 +159,11 @@ def _carried(readings: object, now: int) -> list[list[float]]:
     return [list(r) for r in _readings(readings) if now - r[0] <= PREVIOUS_S]
 
 
-def _fell(old: Stored, used: float, seen: pace_seen.Seen | None) -> bool:
+def _fell(old: Stored, used: float, now: int, seen: pace_seen.Seen | None) -> bool:
     if seen is None or used > RESET_FLOOR:
         return False
     high = [at for at, before in _readings(old["readings"]) if before - used >= RESET_DROP]
-    return bool(high) and seen.changed_at > high[0]
+    return bool(high) and seen.fell_at > high[0] and now - seen.fell_at <= LOWER_AFTER_S
 
 
 def _from_before(old: Stored, used: float, now: int, seen: pace_seen.Seen | None) -> bool:
@@ -172,7 +174,9 @@ def _from_before(old: Stored, used: float, now: int, seen: pace_seen.Seen | None
         return True
     if used - old["used_percentage"] < RESET_FLOOR:
         return False
-    return now - old["read_at"] <= LOWER_AFTER_S if seen is None else not seen.sure
+    if seen is None:
+        return now - old["read_at"] <= LOWER_AFTER_S
+    return not seen.sure and now - fell_at <= LOWER_AFTER_S
 
 
 def merge_window(
@@ -191,7 +195,7 @@ def merge_window(
         return fresh
     moved = resets - old["resets_at"]
     ended = old["resets_at"] <= now or moved > CYCLE_APART_S
-    fell = abs(moved) <= CYCLE_APART_S and _fell(old, used, seen)
+    fell = abs(moved) <= CYCLE_APART_S and _fell(old, used, now, seen)
     if ended or fell:
         marked = {} if ended else {RESET_AT: now}
         return {**fresh, **marked, PREVIOUS: _carried(old["readings"], now)}
