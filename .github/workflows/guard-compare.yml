@@ -25,5 +25,6 @@ jobs:
       - name: Compare the guards of main and of the head
         shell: bash
         run: |
-          git worktree add ../base 79fa3c2b8
+          git worktree add ../base d8e21f6c9
+          uv run --no-project --python 3.14 python .scripts/guard_pattern_compare.py ../base/.basicly/core/hooks .basicly/core/hooks ${{ matrix.part }}
           uv run --no-project --python 3.14 python .scripts/guard_compare.py ../base/.basicly/core/hooks/guard.py .basicly/core/hooks/guard.py ${{ matrix.part }} 8
