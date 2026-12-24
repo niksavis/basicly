@@ -240,9 +240,10 @@ def test_at_the_end_of_the_time_each_agent_gets_all_refusals_found(
     assert (tmp_path / "noted").exists() == (agent == "claude")
 
 
-@pytest.mark.skipif(sys.platform == "win32", reason="no named pipe that blocks on open")
 @pytest.mark.parametrize("way", ["timer", "watchdog"])
 def test_a_log_that_hangs_cannot_hold_the_refusal_back(way: str, tmp_path: Path) -> None:
+    if sys.platform == "win32":
+        pytest.skip("no named pipe that blocks on open")
     (tmp_path / LOG).parent.mkdir(parents=True)
     os.mkfifo(tmp_path / LOG)
     begin = time.monotonic()
