@@ -44,6 +44,8 @@ BLOCK_WORDS = frozenset({
     *("begin", "process", "end"),
 })
 
+STATE = ("words", "word", "bare", "dropping", "targets", "fresh", "piped", "collected", "braces")
+
 
 def visible(items: Sequence[str]) -> list[str] | None:
     hidden = any(mark in item for item in items for mark in "$*?[{")

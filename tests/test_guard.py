@@ -388,8 +388,11 @@ def test_crash_of_a_check_is_reported_logged_and_later_checks_still_run(
     code = guard.main(["claude", "pre" if table == "PRE_CHECKS" else "post"])
 
     expected = f"guard: {check_id} failed: RuntimeError\n"
-    assert capsys.readouterr().err == expected + "".join(f"{c.check_id} ran\n" for c in later)
-    assert code == (2 if later else 0)
+    refuses = table == "PRE_CHECKS" and tool == "Bash"
+    advice = guard.ADVICE if refuses and not later else ""
+    ran = "".join(f"{c.check_id} ran\n" for c in later)
+    assert capsys.readouterr().err == expected + ran + advice
+    assert code == (2 if later or refuses else 0)
     stamp, name, kind = log.read_text(encoding="utf-8").splitlines()[0].split(" ")
     assert (name, kind) == (check_id, "RuntimeError")
     assert datetime.fromisoformat(stamp).tzinfo is not None
@@ -411,15 +414,21 @@ def test_crash_keeps_a_real_refusal_of_a_later_check(
     )
 
 
-def test_crash_of_an_unnamed_type_ends_guard() -> None:
+def test_crash_of_an_unnamed_type_refuses_the_command(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
     def divide(_payload: dict) -> None:
         raise ZeroDivisionError
 
     loop = next(check for check in guard.PRE_CHECKS if check.check_id == "unsplit-loop-guard")
     checks = (loop._replace(run=divide),)
 
-    with pytest.raises(ZeroDivisionError):
-        guard.evaluate(checks, _bash("true"))
+    monkeypatch.setattr(guard, "failure_log", lambda _payload: tmp_path / "log")
+
+    done = guard.evaluate(checks, _bash("true"))
+
+    assert done.code == 2
+    assert done.err.startswith("guard: unsplit-loop-guard failed: Zero")
 
 
 def test_crash_log_write_failure_never_raises(
