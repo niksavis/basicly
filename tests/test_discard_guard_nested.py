@@ -229,13 +229,17 @@ def test_an_approval_with_an_impossible_date_is_refused(folder: Path, stamp: str
 
     assert code == 2
     assert text.startswith("discard-guard: refusing ")
+    assert f"the approval date {stamp} does not exist" in text
 
 
-def test_a_later_valid_approval_still_counts(folder: Path) -> None:
+@pytest.mark.parametrize("age", [1, 90])
+def test_a_valid_approval_after_an_impossible_date_does_not_count(folder: Path, age: int) -> None:
     wrong = "BASICLY_APPROVAL=basicly-abc@2026-13-01T10:00Z"
 
-    assert _ask(f"{wrong} {_approved(RESET)}", folder) == (0, "")
-    assert _ask(_approved(RESET, age=90), folder)[0] == 2
+    code, text = _ask(f"{wrong} {_approved(RESET, age=age)}", folder)
+
+    assert code == 2
+    assert "the approval date 2026-13-01T10:00Z does not exist" in text
 
 
 def test_a_command_that_the_reader_cannot_finish_is_refused(folder: Path) -> None:

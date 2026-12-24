@@ -5,6 +5,7 @@ import re
 import shlex
 from collections.abc import Callable
 from datetime import UTC, datetime, timedelta
+from itertools import takewhile
 from pathlib import Path
 
 from guard_shell import (
@@ -122,16 +123,32 @@ def dg_discards(words: list[str]) -> bool:
     return bool(rule and rule(words[1:]))
 
 
+def dg_given(stamp: str) -> datetime | None:
+    try:
+        return datetime.fromisoformat(
+            stamp if stamp.count(":") == 2 else stamp.replace("Z", ":00Z")
+        )
+    except ValueError:
+        return None
+
+
+def dg_wrong_date(segment: str) -> str:
+    if "BASICLY_APPROVAL=" not in flat(segment):
+        return ""
+    assigned = takewhile(DG_ASSIGNMENT.match, segment_tokens(segment))
+    stamps = [match[2] for match in map(DG_APPROVAL.match, assigned) if match]
+    wrong = [stamp for stamp in stamps if dg_given(stamp) is None]
+    return f"the approval date {wrong[0]} does not exist; " if wrong else ""
+
+
 def dg_approval_of(tokens: list[str], now: datetime) -> str | None:
     for token in tokens:
         match = DG_APPROVAL.match(token)
         if match is None:
             continue
-        stamp = match[2] if match[2].count(":") == 2 else match[2].replace("Z", ":00Z")
-        try:
-            given = datetime.fromisoformat(stamp)
-        except ValueError:
-            continue
+        given = dg_given(match[2])
+        if given is None:
+            return None
         if timedelta(minutes=-5) <= now - given <= DG_APPROVAL_AGE:
             return f"{match[1]}@{match[2]}"
     return None
@@ -195,6 +212,7 @@ def discard_guard(payload: dict) -> Outcome | None:
     if forced or refused:
         shown, words = refused[0] if refused else ("", [])
         advice = DG_STASH_ADVICE if words[:1] == ["stash"] else DG_ADVICE
+        advice = dg_wrong_date(shown) + advice
         shown, advice = (forced[0], DG_FORCE_ADVICE) if forced else (shown, advice)
         return refuse(f"discard-guard: refusing {shown!r}: {advice}")
     cwd = str(payload.get("cwd") or ".")
