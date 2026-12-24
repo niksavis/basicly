@@ -6,6 +6,10 @@ to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+This release finds a record by its words and makes the tracker faster and quieter. `basicly tracker search WORDS` searches every project of the vault, open and closed, and shows the line that holds the words (basicly-iyqyrru). On a very large vault a search for a common word can take more than a second. The first tracker command after an update is faster (basicly-cuefq3y), and two versions of basicly on one machine no longer build the record list again at each switch (basicly-nfws3ri). A slow push gives no false alarm (basicly-z9i1m87).
+
+What you notice after the upgrade: `basicly hooks-check` now fails outside CI when a git hook is missing or is not the launcher of basicly (basicly-onchl0k). To repair a missing launcher, run `basicly hooks-build`. A repository that also has its own Lefthook hooks stops one time in each clone. `basicly hooks-build` then changes nothing and prints two commands: the one with `--back-up` moves those hooks away, the one with `--keep` runs them before the checks. Run one of them. The first tracker call after the upgrade builds the record list one time. This release is tested on Linux, WSL included. Windows and macOS are not tested.
+
 ## v0.81.1 - 2026-12-23
 
 Delta: v0.81.0..v0.81.1
