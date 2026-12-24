@@ -77,18 +77,18 @@ RUNNER_POSITIONALS = {
     "taskset": re.compile(r"^(?:0x)?[0-9a-fA-F,:-]+$"),
 }
 UNWRAP_DEPTH = 8
-SHELL_VALUE_GROUP = re.compile(r"[-+][A-Za-z]*[oO]")
 
 
 def shell_runner_inner(arguments: list[str]) -> str | None:
     index = 0
     while index < len(arguments) and arguments[index][:1] in ("-", "+"):
-        option, after = arguments[index], arguments[index + 1 : index + 3]
-        takes = bool(SHELL_VALUE_GROUP.fullmatch(option))
+        option = arguments[index]
+        if option in SHELL_VALUE_FLAGS:
+            index += 2
+            continue
         if not option.startswith("--") and "c" in option[1:]:
-            return "\n".join(after if takes else after[:1]) or None
-        named = takes and bool(after) and after[0][:1] not in ("-", "+")
-        index += 2 if named or option in SHELL_VALUE_FLAGS else 1
+            return arguments[index + 1] if index + 1 < len(arguments) else None
+        index += 1
     return None
 
 

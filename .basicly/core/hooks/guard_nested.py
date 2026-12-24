@@ -23,7 +23,7 @@ from guard_git import (
     dg_wrong_date,
 )
 from guard_memory import ARITHMETIC, KEYWORDS, Memory
-from guard_shell import BLOCK_EXIT_CODE, flat, refuse
+from guard_shell import BLOCK_EXIT_CODE, SHELL_RUNNERS, flat, refuse, shell_runner_inner
 from guard_words import ARRAY, TICK, VARIABLE, Reader
 from guard_wrappers import UNKNOWN, name_of
 
@@ -32,6 +32,8 @@ REACH = re.compile(ARITHMETIC.pattern.removesuffix(r"*?\)\)") + "*+")
 SECONDS = 10
 LETTERS = 5_000_000
 STARTS = frozenset({"if", "elif", "while", "until", "for", "select"})
+MODIFIERS = frozenset({"nocorrect", "noglob", "coproc"})
+SHELL_FILE_FLAGS = frozenset({"--rcfile", "--init-file"})
 PATTERN = re.compile(r"\$\{[\w\[\]@*!]*[#%/]")
 CLOSES = {"(": ")", '"': '"', TICK: TICK}
 FAULTS = (
@@ -66,6 +68,22 @@ class Budget:
         self.letters -= letters
         if self.letters < 0 or time.monotonic() > self.end:
             raise RuntimeError
+
+
+def shell_script(words: list[str]) -> str:
+    runs, owed, skip = False, 0, False
+    for word in words[1:]:
+        if skip:
+            skip = False
+        elif word[:1] in {"-", "+"}:
+            skip = word in SHELL_FILE_FLAGS
+            if word[:2] != "--":
+                runs, owed = runs or "c" in word, owed + len(re.findall("[oO]", word))
+        elif owed and re.fullmatch(r"\w+", word):
+            owed -= 1
+        else:
+            return word if runs and word != shell_runner_inner(words[1:]) else ""
+    return ""
 
 
 def after_conditions(words: list[str], budget: Budget) -> Iterator[list[str]]:
@@ -263,6 +281,12 @@ class BoundedReader(Reader):
             at -= 1 + joins
         return at == 0 and not self.ticks
 
+    def after_keywords(self, words: list[str]) -> list[str]:
+        rest = super().after_keywords(words)
+        while rest and rest[0] in MODIFIERS:
+            rest = super().after_keywords(rest[1:])
+        return rest
+
     def command(self, words: list[str]) -> None:
         self.judge(words)
         for inner in after_conditions(words, self.budget):
@@ -279,8 +303,16 @@ class BoundedReader(Reader):
         assigned = list(takewhile(DG_ASSIGNMENT.match, words)) if alone else []
         before, self.began = len(self.memory.commands), -1
         super().command(words)
-        if given and before < len(self.memory.commands):
-            found = self.memory.commands[before]
+        if before == len(self.memory.commands):
+            return
+        found = self.memory.commands[before]
+        if name_of(found.words[0]) in SHELL_RUNNERS and (script := shell_script(found.words)):
+            known, files = dict(self.memory.known), dict(self.memory.files)
+            with self.memory.apart():
+                self.child(script).read()
+            self.memory.known = known
+            self.memory.files.update(files)
+        if given:
             approval = dg_approval_of(assigned, datetime.now(UTC))
             self.budget.given[id(found)] = (
                 found,

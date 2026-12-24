@@ -125,6 +125,14 @@ def test_valid_shell_text_before_a_push_passes(folder: Path, text: str) -> None:
         "zsh -eO -c",
         "zsh -cO",
         "timeout 60 bash -euo pipefail -c",
+        "bash +eo pipefail -c",
+        "bash -euoc pipefail",
+        "bash -ec -o pipefail",
+        "bash -euo -x pipefail -c",
+        "bash -c -e",
+        "bash --rcfile a -c",
+        "nocorrect bash -c",
+        "coproc bash -c",
     ],
 )
 def test_an_option_group_with_a_value_does_not_hide_the_script(
@@ -137,6 +145,38 @@ def test_an_option_group_with_a_value_does_not_hide_the_script(
 def test_an_option_group_keeps_approvals_and_script_files(folder: Path) -> None:
     assert ask(f"bash -euo pipefail -c '{approved(RESET)}'", folder) == (0, "")
     assert ask(f"bash -euo pipefail a.sh -c '{RESET}'", folder) == (0, "")
+
+
+@pytest.mark.parametrize("script", ["x=a", "for x in a b; do echo $x; done"])
+def test_the_script_of_an_option_group_keeps_its_variables(folder: Path, script: str) -> None:
+    command = f"x=stash; bash -euo pipefail -c '{script}'; for f in a; do git $x; done"
+
+    assert ask(command, folder)[0] == 2
+
+
+@pytest.mark.parametrize(
+    "command",
+    [
+        "p=powershell.exe; bash -euo pipefail -c 'p=ls; echo a'; $p -File a.ps1",
+        "cat > a.sh <<'E'\npowershell.exe -File a.ps1\nE\nzsh -eO a.sh -c 'ls'",
+        "T=releases; bash -euo pipefail -c 'T=a; echo $T'; gh api -X DELETE repos/a/b/$T/assets/1",
+        "zsh -cO 'gh api -X DELETE repos/a/b \\' ' -X GET'",
+        "zsh -cO 'git clean -fd \\' ' --dry-run'",
+    ],
+)
+def test_the_script_of_an_option_group_changes_nothing_for_other_guards(
+    folder: Path, command: str
+) -> None:
+    assert ask(command, folder)[0] == 2
+
+
+@pytest.mark.parametrize(
+    "form",
+    ["nocorrect X", "noglob X", "coproc X", "coproc { X; }", "for f in a; do nocorrect X; done"],
+)
+def test_a_word_before_a_command_does_not_hide_it(folder: Path, form: str) -> None:
+    assert ask(form.replace("X", RESET), folder)[0] == 2
+    assert ask(form.replace("X", "git status"), folder) == (0, "")
 
 
 def test_an_approval_never_counts_for_another_command(folder: Path) -> None:
