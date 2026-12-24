@@ -6,6 +6,34 @@ to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## v0.81.2 - 2026-12-24
+
+Delta: v0.81.1..v0.81.2
+
+This release finds a record by its words and makes the tracker faster and quieter. `basicly tracker search WORDS` searches every project of the vault, open and closed, and shows the line that holds the words. In a Codex or Copilot session it searches its own project only (basicly-iyqyrru). On a very large vault a search for a common word can take more than a second. The first tracker command after an update is faster (basicly-cuefq3y), and two versions of basicly on one machine no longer build the record list again at each switch (basicly-nfws3ri). A slow push gives no false alarm (basicly-z9i1m87).
+
+What you notice after the upgrade: `basicly hooks-check` now fails outside CI when a git hook is missing or is not the launcher of basicly (basicly-onchl0k). To repair a missing launcher, run `basicly hooks-build`. A clone stops when one of its git hooks calls Lefthook and basicly did not write that hook. There `basicly hooks-build` leaves the git hooks as they are, ends with exit code 1 and prints two commands. `basicly install` writes its other files first and then does the same. The command with `--back-up` moves your hooks to a backup folder, the one with `--keep` runs them before the checks. Run one of them. This can also stop a CI job that worked before: when the job runs `lefthook install` before `basicly install`, the install now ends with exit code 1, although all files are complete. Remove `lefthook install` from the job, because the basicly launcher starts Lefthook itself. Or run the printed `--back-up` command in the job before `basicly install`. The first tracker call after the upgrade builds the record list one time. This release is tested on Linux, WSL included. Windows and macOS are not tested.
+
+### Added
+
+- `basicly tracker search WORDS` finds records by any word that was written in them, in every project of the vault, open and closed. Each hit shows the line that holds the words. In a Codex or Copilot session the command searches its own project only. The MCP tool `tracker_search` searches every project for Claude Code, and its own project for every other client. The board API searches its own project. (basicly-iyqyrru)
+
+### Fixed
+
+- `basicly worktree create` and `basicly worktree cleanup` no longer replace the git hooks when another version of basicly installed the repository. They leave the hooks as they are and print both versions and the command that repairs the difference. (basicly-2htwyk1)
+
+- The first tracker command after an update is faster: an update rebuilds the stored list only when it changes a file that builds that list. A whole rebuild takes less than half of the time and says so in one line, and a read after a write is a third faster. (basicly-cuefq3y)
+
+- Two versions of basicly on one machine no longer slow each other down. Each version keeps its own stored record list, so a switch does not build it again. A list that no version used for three days is removed. The first call after this update builds the list once. (basicly-nfws3ri)
+
+- `basicly hooks-check` now fails when a git hook is not the basicly launcher; in CI a clone that never had one passes with a note. When Lefthook replaced the launchers, `basicly hooks-build` changes nothing and prints two commands: `--back-up` moves those hooks away, `--keep` runs them before the checks. It no longer moves `.old` hooks that you wrote. (basicly-onchl0k)
+
+- **A slow push gives no false alarm.** When git needs more time than a tracker write has, the write now says in one line that the push is not confirmed yet. After the next fetch, `ready`, `sync` and the session start say `not shared since HH:MM` with the number of entries, but only when the vault does not hold them (basicly-z9i1m87).
+
+### Platform checks
+
+- macOS not declared in .github/workflows/compatibility.yml
+
 ## v0.81.1 - 2026-12-23
 
 Delta: v0.81.0..v0.81.1

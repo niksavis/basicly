@@ -1,1 +1,0 @@
-- `basicly worktree create` and `basicly worktree cleanup` no longer replace the git hooks when another version of basicly installed the repository. They leave the hooks as they are and print both versions and the command that repairs the difference. (basicly-2htwyk1)
