@@ -84,7 +84,10 @@ class Reader(Cursor):
 
     def closes(self, stop: str) -> bool:
         ends = self.word == "esac" and self.bare and self.starts()
-        return stop != ")" or not self.cases or (self.cases == 1 and ends)
+        if stop != ")" or not self.cases or self.memory.plain or (self.cases == 1 and ends):
+            return True
+        self.memory.skipped = True
+        return False
 
     def print_text(self, command: Command, targets: list[str], piped: bool) -> list[Document]:
         if name_of(command.words[0]) not in PRINTERS or self.escape == TICK:
@@ -407,19 +410,21 @@ class Reader(Cursor):
 
 
 def read_commands(command: str, powershell: bool = False) -> Memory:
+    escape = TICK if powershell else "\\"
     memory = Memory(budget=Budget(STEPS))
-    return Reader(command, memory, TICK if powershell else "\\").read()
+    return memory.filled(lambda held: Reader(command, held, escape).read())
 
 
 @lru_cache(maxsize=2)
 def read_within(command: str, powershell: bool = False) -> tuple[Memory, bool]:
+    escape = TICK if powershell else "\\"
     memory = Memory(budget=Budget(STEPS))
     try:
-        Reader(command, memory, TICK if powershell else "\\").read()
+        memory.filled(lambda held: Reader(command, held, escape).read())
     except TooMuchTextError, RecursionError:
         return memory, True
     return memory, False
 
 
 def simple_commands(command: str, powershell: bool = False) -> list[list[str]]:
-    return [found.words for found in read_commands(command, powershell).commands]
+    return [found.words for found in read_commands(command, powershell).every]

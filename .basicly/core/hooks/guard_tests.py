@@ -10,6 +10,7 @@ from collections.abc import Callable
 from functools import cache
 from pathlib import Path
 
+from guard_memory import SHORTER, TooMuchTextError
 from guard_plain import lifted
 from guard_related import Present, Related, judged, module_test
 from guard_runs import ADVICE, WORTH, Facts, added_refusal
@@ -25,6 +26,7 @@ from guard_shell import (
     tool_arguments,
 )
 
+TOO_LONG = "a command that is too long or nested too deep to read, so a test run can hide in it"
 LT_PYTEST_VALUE_FLAGS = frozenset({
     "-k",
     "-m",
@@ -341,7 +343,10 @@ def local_test_guard(payload: dict) -> Outcome | None:
     )
     tool = str(payload.get("tool_name") or payload.get("toolName") or "").lower()
     if not found or (tool == "bash" and lt_lifted(command, cwd, facts)):
-        found, advice = added_refusal(command, tool == "powershell", start, facts)
+        try:
+            found, advice = added_refusal(command, tool == "powershell", start, facts)
+        except TooMuchTextError, RecursionError:
+            found, advice = TOO_LONG, SHORTER
     if not found:
         return None
     reason = f"local-test-guard: refusing {found}. {advice}"

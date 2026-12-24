@@ -213,8 +213,7 @@ def started(command: Command, memory: Memory, place: Place) -> Memory | None:
     inner = Memory(loops=list(command.loops), budget=memory.budget)
     kind, value, _ = python_part(words) if PYTHON.fullmatch(name) else ("", "", [])
     if kind == "code":
-        read_program(value, inner)
-        return inner
+        return inner.filled(lambda held: read_program(value, held))
     script = value if kind == "script" else ""
     if name in SHELL_RUNNERS or name in {".", "source"}:
         script = script_of(words)
@@ -227,11 +226,11 @@ def started(command: Command, memory: Memory, place: Place) -> Memory | None:
         return None
     text = held or place.script(script)
     if kind == "script" or re.match(r"#!.*python", text):
-        read_program(text, inner)
+        inner.filled(lambda held: read_program(text, held))
     elif text and (
         name in SHELL_RUNNERS | {".", "source"} or script.endswith("sh") or text[:2] == "#!"
     ):
-        Reader(text, inner).read()
+        inner.filled(lambda held: Reader(text, held).read())
     return inner
 
 
@@ -242,6 +241,16 @@ def written(words: list[str]) -> list[str]:
     if name not in COPIERS:
         return []
     return [words[-1], *(f"{words[-1]}/{Path(word).name}" for word in words[1:-1])]
+
+
+def each_reading(
+    memory: Memory, place: Place, depth: int, seen: Counter[tuple[str, ...]]
+) -> tuple[str, str]:
+    before = Counter(seen)
+    found = refusal(memory, place, depth, seen)
+    if found[0] or memory.again is None:
+        return found
+    return refusal(memory.again, place, depth, before)
 
 
 def refusal(
@@ -271,11 +280,12 @@ def refusal(
         if run and (found := case(run, command, place) or again_case(run, command.words, seen)):
             return f"{found}: {shown!r}", ADVICE
         inner = started(command, memory, place) if depth else None
-        found, advice = refusal(inner, place, depth - 1, seen) if inner else ("", "")
+        found, advice = each_reading(inner, place, depth - 1, seen) if inner else ("", "")
         if found:
             return f"{found}, started by {shown.splitlines()[0]!r}", advice
     return "", ""
 
 
 def added_refusal(command: str, powershell: bool, cwd: Path, facts: Facts) -> tuple[str, str]:
-    return refusal(read_commands(command, powershell), Place(cwd, facts))
+    memory = read_commands(command, powershell)
+    return each_reading(memory, Place(cwd, facts), DEPTH, Counter())

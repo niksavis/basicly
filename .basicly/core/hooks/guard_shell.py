@@ -29,6 +29,7 @@ _HEREDOC = re.compile(r"<<-?\s*\\?(['\"]?)(?P<tag>[A-Za-z_][A-Za-z0-9_]*)\1")
 
 SHELL_RUNNERS = frozenset({"bash", "sh", "zsh", "dash", "ksh", "mksh", "ash", "fish"})
 SHELL_VALUE_FLAGS = re.compile(r"[-+][A-Za-z]*[oO]|--rcfile|--init-file")
+SHELL_FLAG = re.compile(r"[-+][\w+-]*")
 RUNNER_VALUE_FLAGS = {
     "trun": frozenset({"-d", "-a"}),
     "env": frozenset({"-u", "--unset", "-C", "--chdir"}),
@@ -54,9 +55,11 @@ UNWRAP_DEPTH = 8
 def shell_runner_inner(arguments: list[str]) -> str | None:
     index, asks = 0, False
     while index < len(arguments) and arguments[index][:1] in ("-", "+"):
-        option = arguments[index]
+        option, after = arguments[index], arguments[index + 1 : index + 2]
+        if asks and not SHELL_FLAG.fullmatch(option):
+            break
         asks = asks or (not option.startswith("--") and "c" in option[1:])
-        index += 2 if SHELL_VALUE_FLAGS.fullmatch(option) else 1
+        index += 2 if SHELL_VALUE_FLAGS.fullmatch(option) and after != ["-c"] else 1
     return arguments[index] if asks and index < len(arguments) else None
 
 

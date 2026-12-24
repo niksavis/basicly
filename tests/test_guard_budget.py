@@ -55,6 +55,7 @@ SLOW = {
     "open loops": "".join(f"for a{n} in b; do git status; " for n in range(1500)),
     "git words": "acme " + "git " * 20000,
     "pipes": "echo a|" * 20000 + "cat",
+    "open cases": "echo $(case a in b) c;; " * 5000,
     "open brackets": ("(" * 400 + "a" * 1500 + "''" + ")" * 400 + "; ") * 12,
 }
 
@@ -121,6 +122,19 @@ def test_a_command_behind_very_many_brackets_is_refused_with_the_reason_of_its_c
     assert outcome.code == 2
     assert reason in outcome.err
     assert "failed" not in outcome.err
+
+
+@pytest.mark.parametrize("check_id", ["local-test-guard", "github-delete-guard"])
+def test_a_refusal_of_a_long_text_names_its_length_and_the_way_out(check_id: str) -> None:
+    words = "a gh api test may delete the branch\n" * 14_000
+
+    outcome = _judge(check_id, f"cat > notes.md <<E\n{words}E")
+
+    assert outcome.code == 2
+    assert "too long" in outcome.err
+    assert "Split it into several commands, or give a long text from a file" in outcome.err
+    assert "failed" not in outcome.err
+    assert "defect" not in outcome.err
 
 
 def test_very_many_brackets_in_a_text_behind_an_unknown_program_are_no_crash() -> None:

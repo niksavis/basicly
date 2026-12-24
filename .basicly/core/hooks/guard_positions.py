@@ -111,7 +111,7 @@ def variants(command: Command) -> Iterator[list[str]]:
 
 def read_positions(memory: Memory, depth: int = DEPTH) -> Iterator[Position]:
     budget = memory.budget
-    for command in memory.commands:
+    for command in memory.every:
         budget.spend(len(command.loops))
         for words in variants(command):
             budget.spend(sum(map(len, words)) + len(words))
@@ -123,7 +123,8 @@ def read_positions(memory: Memory, depth: int = DEPTH) -> Iterator[Position]:
                 if isinstance(inner, list):
                     yield Position(inner, [], shown)
                 elif depth:
-                    held = Reader(inner, Memory(budget=budget)).read()
+                    held = Memory(budget=budget)
+                    held.filled(lambda one, inner=inner: Reader(inner, one).read())
                     yield from read_positions(held, depth - 1)
 
 

@@ -143,7 +143,12 @@ A git command in separate words behind an unknown program is refused: `acme run 
 words in quotes when they are only text.
 
 A very long or deeply nested text is refused only when it holds git and the name of a discarding
-subcommand. Split it into several commands.
+subcommand or the word `push`. Split it into several commands.
+
+The guards for credentials, local tests and deletes through `gh api` see less. Behind `ssh`,
+`docker` or another unknown program the credential guard finds only a simple command, and the other
+two find nothing. Those two also do not see a command behind a `timeout` whose time is a variable.
+They refuse a text that is too long to read whole when it holds the words that they look for.
 
 ## The commit is fine but the landing refuses
 

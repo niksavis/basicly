@@ -1,11 +1,12 @@
 from __future__ import annotations
 
 import math
-from collections.abc import Iterator, Sequence
+from collections.abc import Callable, Iterator, Sequence
 from contextlib import contextmanager
 from dataclasses import dataclass, field
 
 STEPS = 500_000
+SHORTER = "Split it into several commands, or give a long text from a file."
 
 
 class TooMuchTextError(RuntimeError):
@@ -89,6 +90,25 @@ class Memory:
     unclosed: bool = False
     echoed: dict[str, str] = field(default_factory=dict)
     budget: Budget = field(default_factory=Budget)
+    plain: bool = False
+    skipped: bool = False
+    again: Memory | None = None
+
+    @property
+    def readings(self) -> list[Memory]:
+        return [self, self.again] if self.again else [self]
+
+    @property
+    def every(self) -> list[Command]:
+        return [command for reading in self.readings for command in reading.commands]
+
+    def filled(self, read: Callable[[Memory], object]) -> Memory:
+        loops = list(self.loops)
+        read(self)
+        if self.skipped:
+            self.again = Memory(loops=loops, budget=self.budget, plain=True)
+            read(self.again)
+        return self
 
     @contextmanager
     def apart(self, really: bool = True) -> Iterator[None]:

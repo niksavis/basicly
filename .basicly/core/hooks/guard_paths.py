@@ -169,7 +169,7 @@ def cr_named_by(
     command: str, powershell: bool, name_in: Callable[[list[str]], str | None]
 ) -> list[tuple[str, str]]:
     memory, cut = read_within(command, powershell)
-    read = [[*held.words, *held.sources, *held.targets] for held in memory.commands]
+    read = [[*held.words, *held.sources, *held.targets] for held in memory.every]
     read += [["", *CR_BREAKS.split(flat(command))]] if cut else []
     found = []
     for shown, words, added in [
