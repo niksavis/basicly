@@ -64,14 +64,15 @@ def dg_alias_words(value: str) -> list[str]:
 
 
 def dg_git_words(tokens: list[str]) -> list[str]:
-    rest = tokens[1:]
+    at = 1
     aliases: dict[str, str] = {}
-    while rest and rest[0].startswith("-"):
-        if rest[0] == "-c" and len(rest) > 1:
-            key, sep, value = rest[1].partition("=")
+    while at < len(tokens) and tokens[at].startswith("-"):
+        if tokens[at] == "-c" and at + 1 < len(tokens):
+            key, sep, value = tokens[at + 1].partition("=")
             if sep and key.lower().startswith(DG_ALIAS_PREFIX):
                 aliases[key[len(DG_ALIAS_PREFIX) :].lower()] = value
-        rest = rest[2:] if rest[0] in DG_GIT_VALUE_FLAGS else rest[1:]
+        at += 2 if tokens[at] in DG_GIT_VALUE_FLAGS else 1
+    rest = tokens[at:]
     value = aliases.get(rest[0].lower()) if rest else None
     return rest if value is None else [*dg_alias_words(value), *rest[1:]]
 

@@ -163,7 +163,7 @@ def evaluate(checks: tuple[Check, ...], payload: dict) -> Outcome:
             code = code or outcome.code
             outs.append(outcome.out)
             errs.append(outcome.err)
-    code = code or nested(checks, payload, errs)
+    code = code if code or stopped else nested(checks, payload, errs)
     try:
         out = combine_output(outs)
     except ValueError:
