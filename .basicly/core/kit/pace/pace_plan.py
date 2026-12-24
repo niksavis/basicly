@@ -70,7 +70,7 @@ def rate(window: Window, now: int) -> tuple[float | None, str | None]:
             return (recent[-1][1] - recent[0][1]) * HOUR_S / taken, RECENT
     if window.minutes is None or window.resets_at is None:
         return None, None
-    elapsed = now - (window.resets_at - window.minutes * 60)
+    elapsed = now - max(window.resets_at - window.minutes * 60, window.fell_at)
     if elapsed < young_s(window.minutes):
         return None, None
     return window.used * HOUR_S / elapsed, AVERAGE

@@ -1,7 +1,6 @@
 from __future__ import annotations
 
 import contextlib
-import hashlib
 import json
 import os
 import time
@@ -11,6 +10,7 @@ from typing import TYPE_CHECKING, Any
 import pace_plan as plan
 import pace_resume
 import pace_state
+from pace_seen import age, place, prune
 from pace_text import MEANING, when
 from pace_windows import CYCLE_APART_S, label
 
@@ -23,9 +23,7 @@ if TYPE_CHECKING:
 
 PROMPT, TOOL = "UserPromptSubmit", "PostToolUse"
 EVENTS = (PROMPT, TOOL)
-FOLDER = "sessions"
 STEP_S = 60
-KEEP_S = 8 * 24 * 3600
 WAIT_S = 1.0
 STALE_S = 10
 
@@ -43,11 +41,6 @@ def session(data: bytes) -> tuple[str, str] | None:
     if not isinstance(name, str) or not name or event not in EVENTS:
         return None
     return name, event
-
-
-def place(where: Path, host: str, name: str) -> Path:
-    digest = hashlib.sha256(name.encode("utf-8", "surrogatepass")).hexdigest()[:32]
-    return where / FOLDER / f"{host}-{digest}.json"
 
 
 def recall(target: Path) -> Memory:
@@ -112,22 +105,6 @@ def compare(host: Host, memory: Memory, now: int, settings: Settings) -> tuple[s
     return line, {"advice": before, "guard": kept, "resume": noted}
 
 
-def _age(path: Path) -> float:
-    try:
-        return time.time() - path.stat().st_mtime
-    except OSError:
-        return 0.0
-
-
-def prune(where: Path) -> None:
-    try:
-        old = [p for p in (where / FOLDER).iterdir() if _age(p) > KEEP_S]
-        for path in old:
-            path.unlink(missing_ok=True)
-    except OSError:
-        return
-
-
 def claim(lock: Path, wait_s: float) -> bool:
     end = time.monotonic() + wait_s
     try:
@@ -138,7 +115,7 @@ def claim(lock: Path, wait_s: float) -> bool:
         try:
             os.close(os.open(lock, os.O_CREAT | os.O_EXCL | os.O_WRONLY))
         except FileExistsError:
-            if _age(lock) > STALE_S:
+            if age(lock) > STALE_S:
                 lock.unlink(missing_ok=True)
             elif time.monotonic() >= end:
                 return False

@@ -105,7 +105,7 @@ def advice_line(host: Host) -> str:
     by = f"decided by the {label(chosen.by.window.minutes)}"
     by = by if chosen.by.window.minutes is None else f"{by} window"
     if chosen.by.used is None:
-        alone = ", its last reading is old and its percent cannot fall before the reset"
+        alone = ", its last reading is old and no newer one shows a reset"
     else:
         alone = ", from the used percent alone" if chosen.by.projected is None else ""
     return f"  advice: {chosen.advice}: {MEANING[chosen.advice]} ({by}{alone})"

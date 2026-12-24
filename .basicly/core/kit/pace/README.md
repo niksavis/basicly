@@ -23,6 +23,7 @@ The numbers in this example are invented.
 | `pace_base.py` | the hosts and the check of the Python version |
 | `pace_windows.py` | one usage window, its name, and the merge of readings of the same window |
 | `pace_state.py` | reads and writes the usage files in the state folder |
+| `pace_seen.py` | the last numbers of each session, to tell a new number from an old one |
 | `pace_codex.py` | reads the usage numbers from the Codex session files |
 | `pace_plan.py` | the burn, the projection and the advice |
 | `pace_resume.py` | the time of the next reset, the text for one resume, and the wait |
@@ -174,10 +175,31 @@ carries no numbers, the kit uses the newest event that does.
 of account on the same host. The old account's reading can hold the advice back until its window
 resets or the new account reports that window.
 
-**The percent of a window does not fall before its reset.** An idle Claude Code session can still
-show an older, lower number, so the kit ignores a lower one. When the host really lowers the
-percent, the window is `unknown` until the percent is back or the window resets. Codex writes only
-after an answer, so a lower Codex percent counts 10 minutes after the last higher one.
+**A lower percent counts only as an extra reset.** An idle Claude Code session can still show an
+older, lower number, so the kit ignores a lower one, with one exception. A vendor can set the
+percent back before the window ends. `record` accepts that when all of this is true:
+
+- the new percent is at most 10,
+- it is at least 50 points under a stored one,
+- the same session showed another number before and changed it after that higher reading.
+
+After the reset, a session that still repeats a number from before it is ignored. A session that
+was offline for days brings its true percent with its first new number. A new session that shows
+at least 10 points more than the others counts after 10 minutes or at its first change.
+
+**When several writers disagree, the higher percent counts first.** The percent after the reset
+counts when its writers have a reading newer than the last one of the old percent: 2 minutes newer
+with two writers, 10 minutes newer with one. The burn then counts from the reset.
+
+**Not covered:**
+
+- A smaller fall. The window is `unknown` until the percent is back or the window resets.
+- A reset that only a new session sees. It counts when that session changes its percent once.
+- Another writer that marks a false reset. It wins when no writer reads the true percent for
+  those 2 or 10 minutes.
+
+Codex writes only after an answer, so a lower Codex percent counts 10 minutes after the last
+higher one.
 
 ## Record from Claude Code
 
@@ -305,13 +327,15 @@ reading of its host is not shown, because the host no longer reports it.
 
 `BASICLY_USAGE_SNAPSHOT_DIR` when set; else `$XDG_STATE_HOME/basicly/usage-snapshots`, or
 `~/.local/state` without it; on Windows `%LOCALAPPDATA%\basicly\usage-snapshots`. The kit reads
-the file of each writer. `record` writes only `pace-claude.json`, and `hook` only the folder
-`sessions`. The format is
-`basicly.usage-snapshot` version 1, which `orch pace` also reads. Two fields are optional:
+the file of each writer. `record` writes `pace-claude.json` and one small file per session
+in the folder `sessions`, with the last percent and no session name. `hook` writes only that folder.
+The format is `basicly.usage-snapshot` version 1, which `orch pace` also reads. Three fields are
+optional:
 
 - `host`: `claude` or `codex`. Without it the host is `claude`.
 - `other_windows`: a list of window objects with `minutes`, for each window that is not the
   5-hour or the weekly window of Claude Code.
+- `reset_at` in a window: the time at which its percent fell back before the window ended.
 
 **A writer for another host must put every window into `other_windows`**, also a weekly one. A
 reader that does not know `host` takes `windows` as Claude Code numbers and would mix two

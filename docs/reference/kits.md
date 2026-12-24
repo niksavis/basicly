@@ -64,9 +64,9 @@ flag `init` says the block is available and where to read it.
 | `comments` | 12 | `.claude/skills/comments`, `.agents/skills/comments` | none |
 | `tracker` | 24 | `.claude/skills/tracker`, `.agents/skills/tracker` | `.gitattributes` gains `events-*.jsonl` and `pending-*.jsonl`, each `-text merge=union`; `.gitignore` gains the snapshot, checkpoint and vendored-cache paths; an optional read-only `post-merge` reminder reports pending shards |
 | `tier` | 7 | `.claude/skills/tier`, `.agents/skills/tier` | a `PreToolUse`/`Agent` hook in `.claude/settings.json`, pointing at the vendored hook |
-| `pace` | 16 | `.claude/skills/pace`, `.agents/skills/pace` | none; `init --host` sets up one user, see below |
+| `pace` | 18 | `.claude/skills/pace`, `.agents/skills/pace` | none; `init --host` sets up one user, see below |
 
-[measured 2026-09-16, `pace` 2026-12-16, by installing each kit from its own built wheel into a
+[measured 2026-09-16, `pace` 2026-12-24, by installing each kit from its own built wheel into a
 fresh `git init` directory]
 
 **The tracker writes its git attribute before the first kit file, and refuses to install at

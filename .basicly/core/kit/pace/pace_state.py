@@ -9,10 +9,13 @@ from collections.abc import Mapping
 from pathlib import Path
 from typing import Any
 
+import pace_seen
 from pace_windows import (
     CLOCK_S,
     CYCLE_APART_S,
     LOWER_AFTER_S,
+    RESET_DROP,
+    RESET_FLOOR,
     Window,
     is_number,
     percent,
@@ -33,6 +36,7 @@ READINGS_MAX = 360
 STEP_S = 60
 PREVIOUS = "previous"
 PREVIOUS_S = 3 * 3600
+RESET_AT = "reset_at"
 LEFT_S = 24 * 3600
 
 Stored = dict[str, Any]
@@ -69,8 +73,14 @@ def _window(minutes: int | None, value: object) -> Window | None:
     if used is None or read is None:
         return None
     marks = _readings(value.get("readings"))
+    fell_at = positive(value.get(RESET_AT)) or 0
     return Window(
-        minutes, used, reset_at(value.get("resets_at"), read, minutes), read, tuple(marks)
+        minutes,
+        used,
+        reset_at(value.get("resets_at"), read, minutes),
+        read,
+        tuple(marks),
+        fell_at if fell_at <= read else 0,
     )
 
 
@@ -147,7 +157,27 @@ def _carried(readings: object, now: int) -> list[list[float]]:
     return [list(r) for r in _readings(readings) if now - r[0] <= PREVIOUS_S]
 
 
-def merge_window(old: Stored | None, used: float, resets: int, now: int) -> Stored | None:
+def _fell(old: Stored, used: float, seen: pace_seen.Seen | None) -> bool:
+    if seen is None or used > RESET_FLOOR:
+        return False
+    high = [at for at, before in _readings(old["readings"]) if before - used >= RESET_DROP]
+    return bool(high) and seen.changed_at > high[0]
+
+
+def _from_before(old: Stored, used: float, now: int, seen: pace_seen.Seen | None) -> bool:
+    fell_at = positive(old.get(RESET_AT))
+    if fell_at is None or used <= old["used_percentage"]:
+        return False
+    if seen is not None and seen.since <= fell_at:
+        return True
+    if used - old["used_percentage"] < RESET_FLOOR:
+        return False
+    return now - old["read_at"] <= LOWER_AFTER_S if seen is None else not seen.sure
+
+
+def merge_window(
+    old: Stored | None, used: float, resets: int, now: int, seen: pace_seen.Seen | None = None
+) -> Stored | None:
     if resets <= now:
         return None
     fresh = {
@@ -160,22 +190,28 @@ def merge_window(old: Stored | None, used: float, resets: int, now: int) -> Stor
     if old is None:
         return fresh
     moved = resets - old["resets_at"]
-    if old["resets_at"] <= now or moved > CYCLE_APART_S:
-        return {**fresh, PREVIOUS: _carried(old["readings"], now)}
+    ended = old["resets_at"] <= now or moved > CYCLE_APART_S
+    fell = abs(moved) <= CYCLE_APART_S and _fell(old, used, seen)
+    if ended or fell:
+        marked = {} if ended else {RESET_AT: now}
+        return {**fresh, **marked, PREVIOUS: _carried(old["readings"], now)}
     readings = [list(r) for r in _readings(old["readings"])]
     lower = moved < -CYCLE_APART_S or used < old["used_percentage"]
     waited = now - old["read_at"] > LOWER_AFTER_S
     if old["read_at"] > now + CLOCK_S or (moved < -CYCLE_APART_S and waited):
         return fresh
-    if lower or now < readings[-1][0]:
+    if lower or now < readings[-1][0] or _from_before(old, used, now, seen):
         return None
     if len(readings) >= 2 and now - readings[-2][0] < STEP_S:
         readings = readings[:-1]
     readings = [*readings, [now, used]][-READINGS_MAX:]
-    return {**fresh, "readings": readings, PREVIOUS: _carried(old.get(PREVIOUS), now)}
+    marked = {RESET_AT: old[RESET_AT]} if positive(old.get(RESET_AT)) else {}
+    return {**fresh, **marked, "readings": readings, PREVIOUS: _carried(old.get(PREVIOUS), now)}
 
 
-def merge(old: object, found: Mapping[str, tuple[float, int]], now: int) -> Stored | None:
+def merge(
+    old: object, found: pace_seen.Found, now: int, seen: Mapping[str, pace_seen.Seen]
+) -> Stored | None:
     named = old.get("windows") if isinstance(old, dict) and _valid(old) else None
     kept = {
         name: named[name]
@@ -185,7 +221,7 @@ def merge(old: object, found: Mapping[str, tuple[float, int]], now: int) -> Stor
     changed = {
         name: merged
         for name, (used, resets) in found.items()
-        if (merged := merge_window(kept.get(name), used, resets, now)) is not None
+        if (merged := merge_window(kept.get(name), used, resets, now, seen.get(name))) is not None
     }
     if not changed:
         return None
@@ -211,6 +247,26 @@ def write(target: Path, document: Stored) -> None:
         raise
 
 
+def observe(
+    where: Path, status: object, found: pace_seen.Found, now: int
+) -> dict[str, pace_seen.Seen]:
+    name = pace_seen.session(status)
+    if name is None or not found:
+        return {}
+    target = pace_seen.place(where, "limits", name)
+    memory = load(target)
+    kept, seen = pace_seen.follow(memory, found, now)
+    if kept == memory:
+        return seen
+    try:
+        write(target, kept)
+    except OSError:
+        return {}
+    if memory is None:
+        pace_seen.prune(where)
+    return seen
+
+
 def record(data: bytes, where: Path, now: int) -> bool:
     try:
         status = json.loads(data.decode("utf-8"))
@@ -218,7 +274,8 @@ def record(data: bytes, where: Path, now: int) -> bool:
         raise ValueError("nested too deeply") from None
     found = incoming(status, now)
     target = where / f"{CLAUDE_WRITER}.json"
-    merged = merge(load(target), found, now) if found else None
+    seen = observe(where, status, found, now)
+    merged = merge(load(target), found, now, seen) if found else None
     if merged is None:
         return False
     write(target, merged)

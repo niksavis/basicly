@@ -86,8 +86,9 @@ class Machine:
             check=False,
         )
 
-    def record(self, limits: object, now: int = NOW) -> int:
-        body = json.dumps({"model": {"id": "x"}, "rate_limits": limits}).encode()
+    def record(self, limits: object, now: int = NOW, session: str | None = None) -> int:
+        named = {} if session is None else {"session_id": session}
+        body = json.dumps({"model": {"id": "x"}, "rate_limits": limits, **named}).encode()
         return cli.record(body, self.env, now, io.StringIO())
 
 
