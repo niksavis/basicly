@@ -416,7 +416,7 @@ def read_within(command: str, powershell: bool = False) -> tuple[Memory, bool]:
     memory = Memory(budget=Budget(STEPS))
     try:
         Reader(command, memory, TICK if powershell else "\\").read()
-    except TooMuchTextError:
+    except TooMuchTextError, RecursionError:
         return memory, True
     return memory, False
 

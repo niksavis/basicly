@@ -134,6 +134,6 @@ def positions(command: str) -> tuple[list[Position], bool, bool]:
     found = segment_positions(command)
     try:
         found.extend(read_positions(memory))
-    except TooMuchTextError:
+    except TooMuchTextError, RecursionError:
         cut = True
     return [position for position in found if position.words], memory.unclosed, cut

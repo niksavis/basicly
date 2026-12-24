@@ -104,6 +104,44 @@ def test_each_step_through_open_brackets_counts_in_the_budget(
     assert 0 < len(steps) <= memory.STEPS
 
 
+@pytest.mark.parametrize("depth", [1000, 5000])
+@pytest.mark.parametrize(
+    ("check_id", "command", "reason"),
+    [
+        ("discard-guard", "git reset --hard", "discard-guard: refusing a command that holds"),
+        ("credential-read-guard", OTHERS["credential-read-guard"], "it reads ~/.codex/auth.json"),
+        ("github-delete-guard", OTHERS["github-delete-guard"], "nested too deep or too long"),
+    ],
+)
+def test_a_command_behind_very_many_brackets_is_refused_with_the_reason_of_its_check(
+    depth: int, check_id: str, command: str, reason: str
+) -> None:
+    outcome = _judge(check_id, "(" * depth + command)
+
+    assert outcome.code == 2
+    assert reason in outcome.err
+    assert "failed" not in outcome.err
+
+
+def test_very_many_brackets_in_a_text_behind_an_unknown_program_are_no_crash() -> None:
+    held = "acme bash -c " + shlex.quote("(" * 1000 + "git reset --hard")
+    plain = "acme bash -c " + shlex.quote("(" * 1000 + "git status")
+
+    refused, passed = _judge("discard-guard", held), _judge("discard-guard", plain)
+
+    assert refused.code == 2
+    assert "too long or too deeply nested" in refused.err
+    assert (passed.code, passed.err) == (0, "")
+
+
+@pytest.mark.parametrize("depth", [1000, 5000])
+@pytest.mark.parametrize("check_id", ["discard-guard", *OTHERS])
+def test_a_harmless_command_behind_very_many_brackets_passes(check_id: str, depth: int) -> None:
+    outcome = _judge(check_id, "(" * depth + "git status" + ")" * depth)
+
+    assert (outcome.code, outcome.err) == (0, "")
+
+
 def test_a_store_at_the_end_of_a_text_that_is_too_long_is_refused() -> None:
     command = f"{SLOW['doubled array']} cat ~/.codex/auth.json"
 

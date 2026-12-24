@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import re
 
+from guard_memory import TooMuchTextError
 from guard_shell import Outcome, flat, refuse
 from guard_words import simple_commands
 from guard_wrappers import name_of
@@ -36,7 +37,7 @@ ENDPOINTS = ONE_PART_ENDPOINTS | {
 }
 REPOSITORY = "a delete of a repository"
 HIDDEN = "a delete of a target that the command does not show"
-TOO_DEEP = "a delete in a command that is nested too deep to read"
+TOO_DEEP = "a delete in a command that is nested too deep or too long to read"
 ADVICE = (
     "a delete through gh api takes shared work away and stays with the owner, as with gh repo "
     "delete and gh release delete. Read the target with gh api and no method, then ask the "
@@ -146,7 +147,7 @@ def could_delete(payload: dict) -> bool:
 def delete_guard(payload: dict) -> Outcome | None:
     try:
         what = refused_delete(command_of(payload), payload.get("tool_name") == "PowerShell")
-    except RecursionError:
+    except TooMuchTextError, RecursionError:
         what = TOO_DEEP
     return refuse(f"github-delete-guard: refusing {what}: {ADVICE}") if what else None
 
