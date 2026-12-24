@@ -61,7 +61,7 @@ jobs:
           node-version: 22
       - name: Install the Claude Code CLI that handily validates with
         shell: bash
-        run: npm install -g @anthropic-ai/claude-code@2.1.332
+        run: npm install -g @anthropic-ai/claude-code@2.1.346
       - name: Clone the public consumer
         shell: bash
         run: |
