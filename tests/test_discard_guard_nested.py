@@ -2,6 +2,8 @@ from __future__ import annotations
 
 import importlib.util
 import os
+import random
+import re
 import sys
 import time
 from datetime import UTC, datetime, timedelta
@@ -381,6 +383,97 @@ def test_a_fault_in_the_added_reading_refuses(
 
     assert _ask("(git stash)", folder)[0] == 2
     assert "Split it" in _ask("ls; git push", folder)[1]
+
+
+@pytest.mark.parametrize(
+    "form",
+    [
+        'n="${n#"${n%%[![:space:]]*}"}"\nif a; then X; fi',
+        'd="${1:-"${HOME}/a"}"\nfor f in a; do X; done',
+        "if [[ -f a ]] then X; fi",
+        "if ((1)) then X; fi",
+        "while [[ -f a ]] do X; done",
+        "for ((i=0;i<2;i++)) do X; done",
+        "select f do X; done",
+        "e=; $e# ; (X)",
+        "cat <<'E'\n\tE\ncan't don't\nE\n(X)",
+        'cat <<E"F"\nhi\nEF\n(X)',
+        "(V a=(\n1) X)",
+        "(>a\\; V X)",
+    ],
+)
+def test_a_text_before_a_nested_command_does_not_hide_it(folder: Path, form: str) -> None:
+    command = form.replace("X", RESET).replace("V ", _approved(""))
+
+    assert _ask(command, folder)[0] == 2
+
+
+@pytest.mark.parametrize("command", ["git -C $d reset --hard", "git -C $d stash"])
+def test_a_value_with_a_space_is_read_as_one_word_too(folder: Path, command: str) -> None:
+    assert _ask(f'd="my dir"; for f in a; do {command}; done', folder)[0] == 2
+    assert _ask('d="my dir"; for f in a; do git -C $d status; done; git push', folder)[0] == 0
+
+
+@pytest.mark.parametrize("line", ["echo a\\\\", "# C:\\tmp\\", "echo a\n# note \\\n"])
+def test_an_approval_counts_after_a_line_that_joins_nothing(folder: Path, line: str) -> None:
+    assert _ask(f"{line}\n{_approved(RESET)}", folder) == (0, "")
+
+
+@pytest.mark.parametrize(
+    "command",
+    [
+        'echo "${x:-don\'t}" ${#a[@]} $#; git push',
+        "cat <<'E'\n\tE\n(git stash)\nE\ngit push",
+        "cat <<A <<-B\na\nA\n\tb\n\tB\ngit push",
+        "git commit -m \"$(cat <<'E'\nfix: don't push (a)\nE\n)\"; git push",
+        "echo a # don't\ngit push",
+    ],
+)
+def test_a_text_with_quotes_is_read_to_its_end(folder: Path, command: str) -> None:
+    assert _ask(command, folder) == (0, "")
+
+
+@pytest.mark.parametrize(
+    "command",
+    ["((a); b); " * 3000, "v0=aaaaaaaa; " + "".join(f'v{n + 1}="$v{n}$v{n}"; ' for n in range(20))],
+    ids=["brackets", "values"],
+)
+def test_the_letter_limit_holds_without_the_clock(
+    folder: Path, monkeypatch: pytest.MonkeyPatch, command: str
+) -> None:
+    monkeypatch.setattr(sys.modules["guard_nested"], "SECONDS", 1_000_000)
+
+    assert "Split it into several commands" in _ask(command + "git push", folder)[1]
+
+
+def test_the_arithmetic_pattern_matches_what_the_old_one_matched() -> None:
+    old = re.compile(
+        r"\$?\(\((?:(?![A-Za-z_]\w*[ \t]+-?[A-Za-z_./])[\w\s$+*/%<>=!&|^~?:;,()\[\]{}#.-])*?\)\)"
+    )
+    new = sys.modules["guard_memory"].ARITHMETIC
+    parts = [
+        "((",
+        "))",
+        "$((",
+        "(",
+        ")",
+        "a",
+        "ab1",
+        "1a",
+        " ",
+        "\t",
+        "-",
+        "/",
+        ".",
+        "+",
+        "\n",
+        "'",
+    ]
+    chance = random.Random(48)
+    for _ in range(900):
+        text = "((" + "".join(chance.choices(parts, k=chance.randrange(1, 14))) + "))"
+        found, known = new.match(text), old.match(text)
+        assert (found and found[0]) == (known and known[0]), text
 
 
 def test_every_agent_has_the_added_reading(folder: Path) -> None:
