@@ -19,7 +19,7 @@ def test_a_landed_lane_has_its_remote_branch_deleted(main: Path) -> None:
     _git(main, "merge", "-q", "--no-ff", "-m", "land", "harness/done")
     _git(main, "push", "-q", "origin", "main")
 
-    note = remote_branches.delete_landed(main, "harness/done", "main", worktree.unlanded_paths)
+    note = remote_branches.delete_landed(main, "harness/done", "main")
 
     assert note.startswith("deleted origin/harness/done")
     assert not _on_origin(main, "harness/done")
@@ -28,7 +28,7 @@ def test_a_landed_lane_has_its_remote_branch_deleted(main: Path) -> None:
 def test_an_unlanded_lane_keeps_its_remote_branch_and_names_the_path(main: Path) -> None:
     _lane(main, "harness/open", "c.txt")
 
-    note = remote_branches.delete_landed(main, "harness/open", "main", worktree.unlanded_paths)
+    note = remote_branches.delete_landed(main, "harness/open", "main")
 
     assert note.startswith("kept origin/harness/open")
     assert "c.txt" in note
@@ -47,7 +47,7 @@ def test_a_rebased_branch_whose_patch_is_on_the_base_is_deleted_after_the_base_c
     _git(main, "commit", "-q", "-am", "main changes the path again")
     _git(main, "push", "-q", "origin", "main")
 
-    note = remote_branches.delete_landed(main, "pr/lane/rebased", "main", worktree.unlanded_paths)
+    note = remote_branches.delete_landed(main, "pr/lane/rebased", "main")
 
     assert note.startswith("deleted origin/pr/lane/rebased")
     assert not _on_origin(main, "pr/lane/rebased")
@@ -90,9 +90,7 @@ def test_cleanup_deletes_a_landed_retry_branch_and_keeps_the_others_with_a_comma
 
 
 def test_a_branch_with_no_remote_copy_is_left_alone(main: Path) -> None:
-    assert (
-        remote_branches.delete_landed(main, "harness/none", "main", worktree.unlanded_paths) == ""
-    )
+    assert remote_branches.delete_landed(main, "harness/none", "main") == ""
 
 
 def test_cleanup_of_a_landed_lane_deletes_its_remote_branch(
@@ -126,7 +124,7 @@ def test_a_lane_that_only_deletes_a_file_still_on_base_keeps_its_remote_branch(m
     _git(main, "push", "-q", "origin", "harness/drop")
     _git(main, "switch", "-q", "main")
 
-    note = remote_branches.delete_landed(main, "harness/drop", "main", worktree.unlanded_paths)
+    note = remote_branches.delete_landed(main, "harness/drop", "main")
 
     assert note.startswith("kept origin/harness/drop")
     assert "a.txt" in note
@@ -148,7 +146,7 @@ def _rename_lane(main: Path) -> None:
 def test_a_rename_whose_deletion_did_not_land_keeps_the_remote_branch(main: Path) -> None:
     _rename_lane(main)
 
-    note = remote_branches.delete_landed(main, "harness/move", "main", worktree.unlanded_paths)
+    note = remote_branches.delete_landed(main, "harness/move", "main")
 
     assert note.startswith("kept origin/harness/move")
     assert "a.txt" in note
@@ -185,7 +183,7 @@ def test_a_remote_branch_that_moved_after_the_check_is_kept(
 
     monkeypatch.setattr(remote_branches, "remote_head", _then_moved)
 
-    note = remote_branches.delete_landed(main, "harness/race", "main", worktree.unlanded_paths)
+    note = remote_branches.delete_landed(main, "harness/race", "main")
 
     assert note.startswith("kept origin/harness/race: git push refused the delete")
     assert _on_origin(main, "harness/race")
@@ -202,7 +200,7 @@ def test_a_base_that_moved_on_origin_but_is_not_fetched_keeps_the_branch(
     _git(other, "commit", "-q", "--allow-empty", "-m", "elsewhere")
     _git(other, "push", "-q", "origin", "main")
 
-    note = remote_branches.delete_landed(main, "harness/stale", "main", worktree.unlanded_paths)
+    note = remote_branches.delete_landed(main, "harness/stale", "main")
 
     assert "git fetch origin" in note
     assert _on_origin(main, "harness/stale")
@@ -211,7 +209,7 @@ def test_a_base_that_moved_on_origin_but_is_not_fetched_keeps_the_branch(
 def test_a_branch_with_no_commit_of_its_own_is_kept(main: Path) -> None:
     _git(main, "push", "-q", "origin", "main:refs/heads/harness/fresh")
 
-    note = remote_branches.delete_landed(main, "harness/fresh", "main", worktree.unlanded_paths)
+    note = remote_branches.delete_landed(main, "harness/fresh", "main")
 
     assert note == "kept origin/harness/fresh: it has no commit of its own beyond origin/main"
     assert _on_origin(main, "harness/fresh")
@@ -253,7 +251,7 @@ def test_a_cleanup_that_kept_the_remote_branch_can_run_again_once_base_is_pushed
 def test_a_repository_with_no_origin_has_nothing_to_delete(main: Path) -> None:
     _git(main, "remote", "remove", "origin")
 
-    assert remote_branches.delete_landed(main, "harness/x", "main", worktree.unlanded_paths) == ""
+    assert remote_branches.delete_landed(main, "harness/x", "main") == ""
 
 
 def test_a_failed_base_lookup_is_named_as_a_failure(
@@ -267,7 +265,7 @@ def test_a_failed_base_lookup_is_named_as_a_failure(
         lambda where, branch: None if branch == "main" else checked(where, branch),
     )
 
-    note = remote_branches.delete_landed(main, "harness/look", "main", worktree.unlanded_paths)
+    note = remote_branches.delete_landed(main, "harness/look", "main")
 
     assert (
         note == "kept origin/harness/look: git ls-remote origin failed for the base main, "
@@ -281,9 +279,7 @@ def test_a_lane_landed_by_fast_forward_has_its_remote_branch_deleted(main: Path)
     _git(main, "merge", "-q", "--ff-only", "harness/ff")
     _git(main, "push", "-q", "origin", "main")
 
-    note = remote_branches.delete_landed(
-        main, "harness/ff", "main", worktree.unlanded_paths, started
-    )
+    note = remote_branches.delete_landed(main, "harness/ff", "main", started)
 
     assert note.startswith("deleted origin/harness/ff")
     assert not _on_origin(main, "harness/ff")
@@ -293,8 +289,6 @@ def test_a_fresh_branch_still_at_its_start_commit_is_kept(main: Path) -> None:
     started = _git(main, "rev-parse", "origin/main")
     _git(main, "push", "-q", "origin", "main:refs/heads/harness/new")
 
-    note = remote_branches.delete_landed(
-        main, "harness/new", "main", worktree.unlanded_paths, started
-    )
+    note = remote_branches.delete_landed(main, "harness/new", "main", started)
 
     assert note == "kept origin/harness/new: it has no commit of its own beyond origin/main"

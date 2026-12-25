@@ -10,6 +10,7 @@ from pathlib import Path
 from . import (
     checkout,
     held_branch,
+    landed,
     lane_fork,
     lane_hooks,
     lane_lock,
@@ -261,19 +262,16 @@ def stale_sessions(cwd: Path | str | None = None) -> list[Session]:
     return [session for session in list_sessions(cwd) if session.stale]
 
 
-unlanded_paths = held_branch.unheld_changes
-
-
 def _reclaim_branch(
     main: Path, branch: str, base: str | None, *, force: bool, purge: bool = True
 ) -> str:
 
     ref = f"refs/heads/{branch}"
     known = git(["show-ref", "--verify", "--quiet", ref], cwd=main, check=False).returncode
-    if known == 1:
-        return ""
     if known != 0:
-        return f"git show-ref could not check it (exit {known})"
+        return "" if known == 1 else f"git show-ref could not check it (exit {known})"
+    if needed := landed.base_of(main, branch):
+        return needed
     head = held_branch.commit_at(main, ref)
     holder = "" if force else held_branch.holding_base(main, branch, base)
     why = "forced" if force else f"{holder} holds its commits"
@@ -454,7 +452,7 @@ def cleanup(
         print(f"  {held_branch.reclaim(main, held, BRANCH_PREFIX, owned)}")
 
     if not kept and branch and not local_only:
-        kept = remote_branches.reclaim(main, branch, record, unlanded_paths)
+        kept = remote_branches.reclaim(main, branch, record)
     if not local_only:
         remote_branches.report_extras(main, name, record, list_sessions(main))
     if not kept:

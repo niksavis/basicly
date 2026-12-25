@@ -7,7 +7,7 @@ from collections.abc import Mapping
 from dataclasses import dataclass, field
 from pathlib import Path
 
-from . import lane_lock, lane_owner, loop_state, own_backups, tracker, worktree
+from . import landed, lane_lock, lane_owner, loop_state, own_backups, tracker, worktree
 from .checkout import git
 
 REMOTE = "origin"
@@ -140,14 +140,14 @@ def merged(ctx: Context, head: str) -> str:
             f"not merged: the fetch of {REMOTE} or its default branch failed, "
             "so it was not compared"
         )
-    span = f"{REMOTE}/{ctx.default}...{head}"
-    code, out = _out(["rev-list", "--cherry-pick", "--right-only", span], ctx.main)
-    if code != 0:
-        return f"not merged: git rev-list --cherry-pick failed: {out}"
-    if not out:
+    shown = f"{REMOTE}/{ctx.default}"
+    verdict = landed.judge(ctx.main, head, f"refs/remotes/{shown}", shown)
+    if verdict.kind:
         return ""
+    span = ["rev-list", "--right-only", f"{shown}...{head}"]
+    left = _out([*span, "--cherry-pick"], ctx.main)[1] or _out(span, ctx.main)[1]
     return (
-        f"not merged: {len(out.splitlines())} commit(s) are not on {REMOTE}/{ctx.default}; "
+        f"not merged: {len(left.splitlines())} commit(s) are not on {shown}: {verdict.why}; "
         "pass --discard with the lane name to bundle the branch and delete it"
     )
 
@@ -188,7 +188,8 @@ def lane_item(ctx: Context, lane: worktree.Session) -> Item:
     record = ctx.bound.get(lane.name) or ctx.bound.get(lane.branch) or _named(ctx, lane)
     if record:
         return _refused(item, f"an open record names it as its lane: {record}")
-    for reason in (live(ctx, lane), clean(lane.path)):
+    needed = landed.base_of(ctx.main, lane.branch)
+    for reason in (live(ctx, lane), clean(lane.path), needed):
         if reason:
             return _refused(item, reason)
     unmerged = merged(ctx, head) if head else ""
