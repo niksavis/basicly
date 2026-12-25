@@ -10,6 +10,7 @@ from pathlib import Path
 from . import (
     checkout,
     held_branch,
+    landed,
     lane_fork,
     lane_hooks,
     lane_lock,
@@ -260,44 +261,34 @@ def stale_sessions(cwd: Path | str | None = None) -> list[Session]:
     return [session for session in list_sessions(cwd) if session.stale]
 
 
-unlanded_paths = held_branch.unlanded_paths
-
-
-def _kept_for_content(main: Path, branch: str, base: str | None, detail: str) -> str:
-
-    if base is None:
-        return f"no session record names its base, so its content cannot be compared: {detail}"
-    missing = unlanded_paths(main, base, branch)
-    if missing is None:
-        return f"its content could not be compared with {base}: {detail}"
-    if missing:
-        return (
-            f"{base} does not hold {len(missing)} path(s) it changed, so this work is not "
-            f"landed and force would discard it: {', '.join(missing)}"
-        )
-    purged = git(["branch", "-D", branch], cwd=main, check=False)
-    if purged.returncode == 0:
-        return ""
-    return (
-        f"{base} holds every path it changed, but git refused to delete it: "
-        f"{(purged.stderr or purged.stdout).strip()}"
-    )
-
-
 def _reclaim_branch(
     main: Path, branch: str, base: str | None, *, force: bool, purge: bool = True
 ) -> str:
 
-    deleted = git(["branch", "-D" if force else "-d", branch], cwd=main, check=False)
-    if deleted.returncode == 0:
-        return ""
-    absent = git(["show-ref", "--verify", "--quiet", f"refs/heads/{branch}"], cwd=main, check=False)
-    if absent.returncode == 1:
-        return ""
-    detail = (deleted.stderr or deleted.stdout).strip()
-    if force or not purge:
-        return f"git refused to delete it: {detail}"
-    return _kept_for_content(main, branch, base, detail)
+    ref = f"refs/heads/{branch}"
+    known = git(["show-ref", "--verify", "--quiet", ref], cwd=main, check=False).returncode
+    if known != 0:
+        return "" if known == 1 else f"git show-ref could not check it (exit {known})"
+    lane = branch.startswith(BRANCH_PREFIX)
+    kept = landed.base_of(main, branch) or ("" if lane else landed.default_unknown(main))
+    head = held_branch.commit_at(main, ref)
+    holder = ""
+    if not force and not kept:
+        holder, kept = held_branch.holding_base(main, branch, base)
+        step = held_branch.next_step(main, branch, base) if kept and base else ""
+        kept = f"{kept}; {step}" if step else kept
+    if kept:
+        return kept
+    why = "forced" if force else f"{holder} holds its commits"
+    if base and purge and not force:
+        refused = held_branch.delete_proved(main, branch, head)
+    else:
+        deleted = git(["branch", "-D" if force else "-d", branch], cwd=main, check=False)
+        refused = (deleted.stderr or deleted.stdout).strip() if deleted.returncode else ""
+    if refused:
+        return f"git refused to delete it: {refused}"
+    print(f"  deleted branch {branch} (was {head}): {why}")
+    return ""
 
 
 def cap_refusal(concurrency: int, cwd: Path | str | None = None) -> str:
@@ -328,7 +319,11 @@ classify_worktree_tree = worktree_contents.classify_worktree_tree
 def _worktree_removal_verdict(worktree: Path) -> RemovalVerdict:
 
     try:
-        proc = git(["status", "--porcelain", "--ignored=matching"], cwd=worktree, check=False)
+        proc = git(
+            ["status", "--porcelain", "--ignored=matching", "--ignore-submodules=none"],
+            cwd=worktree,
+            check=False,
+        )
     except OSError, RuntimeError:
         return RemovalVerdict(
             may_remove=False,
@@ -451,11 +446,15 @@ def cleanup(
         print(f"  {held_branch.reclaim(main, held, BRANCH_PREFIX, owned)}")
 
     if not kept and branch and not local_only:
-        kept = remote_branches.reclaim(main, branch, record, unlanded_paths)
+        kept = remote_branches.reclaim(main, branch, record)
     if not local_only:
         remote_branches.report_extras(main, name, record, list_sessions(main))
     if not kept:
         session_file(name, main).unlink(missing_ok=True)
         print(f"Cleaned up worktree {name!r} (worktree + branch + metadata).")
+    elif branch and held_branch.commit_at(main, f"refs/heads/{branch}"):
+        noted = " and its record" if record else ""
+        print(f"Removed worktree {name!r}; kept branch {branch}{noted} ({kept}).")
     else:
-        print(f"Removed worktree {name!r}; kept branch {branch} and its record ({kept}).")
+        noted = f"; kept the record of {branch}" if record else ""
+        print(f"Removed worktree {name!r}{noted} ({kept}).")

@@ -176,6 +176,23 @@ def test_cleanup_preserves_tracked_changes_under_dependency_paths(safety_repo: P
     assert artifact.exists()
 
 
+def test_cleanup_preserves_an_edit_in_a_submodule_that_git_ignores(safety_repo: Path) -> None:
+    session = worktree.create("hidden-edit", repo_root=safety_repo)
+    _git(session.path, "clone", "-q", "--no-local", str(safety_repo), "mod")
+    hidden = '[submodule "mod"]\npath = mod\nurl = ./mod\nignore = all\n'
+    (session.path / ".gitmodules").write_text(hidden, encoding="utf-8")
+    _git(session.path, "add", ".gitmodules", "mod")
+    _git(session.path, "commit", "-q", "-m", "chore: add the module")
+    artifact = session.path / "mod" / "README.md"
+    artifact.write_text("not saved\n", encoding="utf-8")
+    _git(session.path, "diff", "--quiet")
+
+    with pytest.raises(SystemExit, match=r"uncommitted changes[^\0]* mod"):
+        worktree.cleanup("hidden-edit", repo_root=safety_repo)
+
+    assert artifact.read_text(encoding="utf-8") == "not saved\n"
+
+
 @pytest.mark.parametrize("force", [False, True])
 def test_cleanup_refuses_the_primary_checkout(safety_repo: Path, force: bool) -> None:
     with pytest.raises(SystemExit, match="primary checkout"):

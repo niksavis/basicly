@@ -11,6 +11,7 @@ from pathlib import Path
 
 from . import (
     handover_claims,
+    held_branch,
     lane_hooks,
     lane_lock,
     lane_owner,
@@ -139,18 +140,15 @@ def _drop_branch(main: Path, item: Item) -> str:
     used = git(["for-each-ref", "--format=%(worktreepath)", ref], cwd=main, check=False)
     if used.returncode != 0 or used.stdout.strip():
         return "another worktree has it checked out, or git could not tell"
-    gone = git(["update-ref", "-d", ref, item.head], cwd=main, check=False)
-    if gone.returncode != 0:
-        return f"git did not delete it at {item.head}: {(gone.stderr or gone.stdout).strip()}"
-    git(["config", "--remove-section", f"branch.{item.branch}"], cwd=main, check=False)
-    return ""
+    refused = held_branch.delete_proved(main, item.branch, item.head)
+    return f"git did not delete it at {item.head}: {refused}" if refused else ""
 
 
 def _drop_remote(main: Path, item: Item, lane: worktree.Session | None) -> str:
     pushed = remote_branches.remote_head(main, item.branch)
     if pushed and pushed != item.head:
         return f"it is at {pushed}, not at the proved commit"
-    return remote_branches.reclaim(main, item.branch, lane, worktree.unlanded_paths)
+    return remote_branches.reclaim(main, item.branch, lane)
 
 
 def _remove(ctx: Context, item: Item) -> str:

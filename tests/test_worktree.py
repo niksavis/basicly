@@ -11,6 +11,7 @@ import pytest
 
 from basicly import (
     cli,
+    landed,
     lefthook_artifacts,
     loop_state,
     worktree,
@@ -337,8 +338,8 @@ def _commit_in(worktree_path: Path, name: str) -> None:
     _git(worktree_path, "commit", "-m", f"feat: {name}")
 
 
-def test_cleanup_reclaims_a_rebase_merged_branch_whose_content_base_holds(
-    git_repo: Path, monkeypatch: pytest.MonkeyPatch
+def test_cleanup_keeps_a_rebase_merged_branch_whose_content_base_holds(
+    git_repo: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:
 
     monkeypatch.chdir(git_repo)
@@ -348,8 +349,9 @@ def test_cleanup_reclaims_a_rebase_merged_branch_whose_content_base_holds(
 
     worktree.cleanup("landed")
 
-    assert "harness/landed" not in _branches(git_repo)
-    assert worktree.load_session("landed", git_repo) is None
+    assert "harness/landed" in _branches(git_repo)
+    assert worktree.load_session("landed", git_repo) is not None
+    assert "a squash or a rebase landed its files" in capsys.readouterr().out
 
 
 def test_cleanup_refuses_a_rebase_merged_branch_whose_content_base_lacks(
@@ -380,8 +382,8 @@ def test_unlanded_paths_ignores_what_a_sibling_lane_landed_after_the_fork(
     _commit_in(session.path, "mine.txt")
     _land_by_replay(git_repo, "harness/scoped")
 
-    assert worktree.unlanded_paths(git_repo, "main", "harness/scoped") == ()
-    assert worktree.unlanded_paths(git_repo, "main", "harness/nope") is None
+    assert landed.judge(git_repo, "harness/scoped", "main", "main").missing == ()
+    assert landed.judge(git_repo, "harness/nope", "main", "main").missing is None
 
 
 def _ghost(name: str) -> None:

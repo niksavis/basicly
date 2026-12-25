@@ -17,6 +17,7 @@ from tests.own_cleanup_fixture import (
     commit,
     install_ledger,
     land,
+    land_a_copy,
     make_lane,
     make_repo,
     verdict,
@@ -33,7 +34,16 @@ def main(tmp_path: Path) -> Path:
     return make_repo(tmp_path)
 
 
-def test_deletes_a_patch_equivalent_lane_and_lists_its_last_commit(main, ledger, tmp_path):
+def test_keeps_a_lane_that_landed_as_a_copy_and_gives_the_reason(main, tmp_path):
+    path, head = make_lane(main, "lane")
+    land_a_copy(main, head)
+    assert "a squash or a rebase landed its files" in verdict(
+        cleanup(main, tmp_path / "home"), "lane"
+    )
+    assert path.exists() and branch_exists(main, "lane")
+
+
+def test_deletes_a_merged_lane_and_lists_its_last_commit(main, ledger, tmp_path):
     path, head = make_lane(main, "lane")
     land(main, head)
     assert git(["rev-parse", "origin/main"], cwd=main).stdout.strip() != head
