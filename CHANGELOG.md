@@ -6,6 +6,14 @@ to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+This release shows the reason of a refusal first and closes gaps in the guard for commands that discard work. When the guard refuses a call in Claude Code, the session now sees the reason and the fix first. Before, the long start command of the hook stood in front, and the reason could be cut off (basicly-p2eti4a.68772). The guard now refuses `git reset --hard`, `git stash`, a force push and similar commands also in a loop, a condition, brackets or a function, and in a script that the same command writes with a heredoc (basicly-48owx7z). An approval with a date that does not exist gets the real reason (basicly-wphnlni). `basicly worktree cleanup` removes a lane whose folder holds another branch, when that branch is merged and the folder is clean. A tag with the name of a branch can no longer make cleanup delete unmerged commits (basicly-b1mahud).
+
+What you notice after the upgrade: the guard refuses some loops, conditions and scripts that passed before. An approval counts only for a git command that starts a line or follows a separator such as `;`.
+
+Some gaps stay. In its list of refused calls, Claude Code cuts each reason at about 500 characters, so a very long command can hide the fix there. The error of the call itself shows it whole (basicly-qr0pz0b). When the guard cannot start, for example without Python, the start command still stands first. The guard is not a complete reader of shell text: a command behind `git submodule foreach`, behind `git rebase --exec`, or behind a keyword that directly follows two closing brackets still passes (basicly-jema75e). Cleanup still refuses a merged lane that was made with the base `origin/main`. Two rare cases of cleanup stay (basicly-mp7d44b). When a second folder rebases or bisects the merged branch, cleanup deletes the name of that branch, and the rebase cannot end normally. When the base of a lane is a symbolic ref to the branch in its folder, cleanup deletes that branch although nothing else holds its commits.
+
+The new form of a refusal is for Claude Code only; the refusals in Codex and Copilot do not change. They were not tested with a real Codex session. This release is tested on Linux, WSL included. Windows and macOS are not tested.
+
 ## v0.81.3 - 2026-12-24
 
 Delta: v0.81.2..v0.81.3
