@@ -21,12 +21,25 @@ def _bases(main: Path, base: str) -> dict[str, str]:
     return {shown: sha for shown, ref in refs.items() if (sha := commit_at(main, ref))}
 
 
+def _shared(bases: dict[str, str]) -> dict[str, str]:
+    on_origin = {shown: sha for shown, sha in bases.items() if shown.startswith(f"{REMOTE}/")}
+    return on_origin or bases
+
+
 def _own_bases(main: Path, base: str | None) -> dict[str, str]:
     if not base:
         attached = git(["symbolic-ref", "--quiet", "--short", "HEAD"], cwd=main, check=False)
         base = attached.stdout.strip()
-        return {base: commit_at(main, f"refs/heads/{base}")} if base else {}
-    return _bases(main, base) or {base: commit_at(main, f"refs/remotes/{base}")}
+        return _shared(_bases(main, base)) if base else {}
+    return _shared(_bases(main, base)) or {base: commit_at(main, f"refs/remotes/{base}")}
+
+
+def _unshared(main: Path, head: str, base: str) -> str:
+    bases = _bases(main, base)
+    local = judge(main, head, bases.get(base, ""), base)
+    if len(bases) == 1 or not local.kind or local.kind == COPIED:
+        return ""
+    return f"; {base} holds its work, so push {base} and clean up again"
 
 
 def holding_base(main: Path, branch: str, base: str | None) -> str:
@@ -61,7 +74,9 @@ def holding_content(main: Path, branch: str, base: str | None) -> tuple[str, str
     bases = {shown: sha for shown, sha in _own_bases(main, base).items() if sha}
     if not bases:
         return "", f"its base {base} names no branch"
-    return _holder(_verdicts(main, f"refs/heads/{branch}", bases))
+    head = f"refs/heads/{branch}"
+    holder, lack = _holder(_verdicts(main, head, bases))
+    return holder, lack and f"{lack}{_unshared(main, head, base)}"
 
 
 def _unlanded(main: Path, held: str, base: str | None) -> str:
@@ -146,9 +161,9 @@ def reclaim(main: Path, held: Held, prefix: str, owned: set[str]) -> str:
     bases = _bases(main, held.base)
     if not head or not bases:
         return f"{kept}: {held.base if head else held.branch} names no branch"
-    holder, lack = _holder(_verdicts(main, head, bases))
+    holder, lack = _holder(_verdicts(main, head, _shared(bases)))
     if not holder:
-        return f"{kept}: {lack}"
+        return f"{kept}: {lack}{_unshared(main, head, held.base)}"
     if refused := delete_proved(main, held.branch, head):
         return f"{kept}: git refused to delete it: {refused}"
     return f"deleted branch {held.branch} (was {head[:12]}): {holder} holds its work"

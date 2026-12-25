@@ -235,9 +235,10 @@ def test_a_cleanup_that_kept_the_remote_branch_can_run_again_once_base_is_pushed
     worktree.cleanup("early", repo_root=repo)
 
     first = capsys.readouterr().out
-    assert f"deleted branch {session.branch}" in first
-    assert f"kept the record of {session.branch} (kept origin/{session.branch}" in first
+    assert f"kept branch {session.branch} and its record" in first
     assert "lane.txt" in first
+    assert "push main and clean up again" in first
+    assert _git(repo, "branch", "--list", session.branch)
     assert _on_origin(repo, session.branch)
 
     _git(repo, "push", "-q", "origin", "main")

@@ -202,6 +202,16 @@ def test_no_way_deletes_work_that_the_base_lacks(
 
 
 @pytest.mark.parametrize("scene", WAYS, indirect=True)
+def test_no_way_deletes_work_that_only_an_unpushed_base_holds(scene: Scene) -> None:
+    head = _commit(scene.folder, "work.txt")
+    if scene.remote:
+        _git(scene.folder, "push", "-q", "origin", f"HEAD:refs/heads/{scene.branch}")
+    _git(scene.main, "merge", "-q", "--no-ff", "-m", "land", head)
+
+    _stays(scene)
+
+
+@pytest.mark.parametrize("scene", WAYS, indirect=True)
 def test_no_way_deletes_the_base_of_another_lane(scene: Scene) -> None:
     head = _commit(scene.folder, "work.txt")
     _git(scene.main, "merge", "-q", "--no-ff", "-m", "land", head)

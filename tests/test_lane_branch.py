@@ -314,6 +314,9 @@ def test_a_deleted_branch_is_not_reported_as_kept(
     _commit(lane.path, "work.txt")
     _git(lane.path, "push", "-q", "-u", "origin", BRANCH)
     _git(git_repo, "merge", "-q", "--no-ff", "-m", "land", BRANCH)
+    _git(git_repo, "push", "-q", "origin", "main")
+    late = _git(git_repo, "commit-tree", f"{BRANCH}^{{tree}}", "-p", BRANCH, "-m", "late")
+    _git(git_repo, "push", "-q", "origin", f"{late}:refs/heads/{BRANCH}")
     capsys.readouterr()
 
     worktree.cleanup("lane")
