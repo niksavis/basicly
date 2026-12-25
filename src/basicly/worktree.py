@@ -9,6 +9,7 @@ from pathlib import Path
 
 from . import (
     checkout,
+    held_branch,
     lane_fork,
     lane_hooks,
     lane_lock,
@@ -259,20 +260,7 @@ def stale_sessions(cwd: Path | str | None = None) -> list[Session]:
     return [session for session in list_sessions(cwd) if session.stale]
 
 
-def unlanded_paths(main: Path, base: str, branch: str) -> tuple[str, ...] | None:
-
-    fork = git(["merge-base", base, branch], cwd=main, check=False)
-    if fork.returncode != 0 or not fork.stdout.strip():
-        return None
-    touched = git(
-        ["diff", "--no-renames", "--name-only", fork.stdout.strip(), branch], cwd=main, check=False
-    )
-    against = git(["diff", "--no-renames", "--name-only", branch, base], cwd=main, check=False)
-    if touched.returncode != 0 or against.returncode != 0:
-        return None
-    changed = {line for line in touched.stdout.splitlines() if line.strip()}
-    differs = {line for line in against.stdout.splitlines() if line.strip()}
-    return tuple(sorted(changed & differs))
+unlanded_paths = held_branch.unlanded_paths
 
 
 def _kept_for_content(main: Path, branch: str, base: str | None, detail: str) -> str:
@@ -380,7 +368,9 @@ def _worktree_removal_verdict(worktree: Path) -> RemovalVerdict:
         return RemovalVerdict(False, f"managed worktree artifacts could not be read: {exc}", True)
 
 
-def _assert_removable_checkout(main: Path, worktree: Path, branch: str | None) -> None:
+def _assert_removable_checkout(
+    main: Path, worktree: Path, branch: str | None, held: held_branch.Held | None = None
+) -> None:
 
     target = worktree.resolve()
     if target == main.resolve():
@@ -388,7 +378,7 @@ def _assert_removable_checkout(main: Path, worktree: Path, branch: str | None) -
     registered = {path.resolve(): ref for path, ref in registered_worktrees(main).items()}
     if target not in registered:
         raise SystemExit(f"cleanup refuses an existing checkout that is not registered: {worktree}")
-    if registered[target] != branch:
+    if registered[target] != (held.branch if held else branch):
         raise SystemExit(
             f"cleanup refuses {worktree}: its registered branch is {registered[target]!r}, "
             f"expected {branch!r}"
@@ -400,6 +390,29 @@ def _assert_removable_checkout(main: Path, worktree: Path, branch: str | None) -
             f"worktree {worktree.name!r} is locked; finish its active session, then "
             "unlock it explicitly before cleanup"
         )
+
+
+def _remove_checkout(
+    main: Path, worktree: Path, branch: str | None, held: held_branch.Held | None, *, force: bool
+) -> None:
+    _assert_removable_checkout(main, worktree, branch, held)
+    verdict = _worktree_removal_verdict(worktree)
+    if not verdict.may_remove and not force:
+        if verdict.indeterminate:
+            raise SystemExit(f"worktree {worktree.name!r} not removed: {verdict.holds}")
+        raise SystemExit(
+            f"worktree {worktree.name!r} has uncommitted changes; commit them or pass "
+            f"force to discard:\n{verdict.holds}"
+        )
+    if verdict.indeterminate:
+        print(f"  warning: forcing removal of {worktree.name!r} despite {verdict.holds}")
+    if not force:
+        manifest = worktree_preservation.preserve(main, worktree, verdict.preserve)
+        final = _worktree_removal_verdict(worktree)
+        if not final.may_remove or not worktree_preservation.matches(worktree, final, manifest):
+            raise SystemExit(f"worktree changed during artifact preservation: {final.holds}")
+    with lane_lock.lifted(main, worktree, branch):
+        git(["worktree", "remove", "--force", str(worktree)], cwd=main)
 
 
 def cleanup(
@@ -418,39 +431,23 @@ def cleanup(
     worktree, branch = resolved
     lefthook_binary.refuse_cleanup(main, name)
 
+    record = load_session(name, main)
+    base = record.base if record else None
+    held = None
     if worktree.exists():
-        _assert_removable_checkout(main, worktree, branch)
-        verdict = _worktree_removal_verdict(worktree)
-        if not verdict.may_remove and not force:
-            if verdict.indeterminate:
-                raise SystemExit(f"worktree {name!r} not removed: {verdict.holds}")
-            raise SystemExit(
-                f"worktree {name!r} has uncommitted changes; commit them or pass "
-                f"force to discard:\n{verdict.holds}"
-            )
-        if verdict.indeterminate:
-            print(f"  warning: forcing removal of {name!r} despite {verdict.holds}")
-        if not force:
-            manifest = worktree_preservation.preserve(main, worktree, verdict.preserve)
-            final = _worktree_removal_verdict(worktree)
-            if not final.may_remove or not worktree_preservation.matches(worktree, final, manifest):
-                raise SystemExit(f"worktree changed during artifact preservation: {final.holds}")
-        with lane_lock.lifted(main, worktree, branch):
-            git(["worktree", "remove", "--force", str(worktree)], cwd=main)
+        if not local_only:
+            held = held_branch.prove(main, worktree, branch, base, _worktree_removal_verdict)
+        _remove_checkout(main, worktree, branch, held, force=force and held is None)
     lane_lock.release_missing(main, worktree, branch)
     git(["worktree", "prune"], cwd=main, check=False)
 
     if (main / "lefthook.yml").exists():
         print(f"  {refresh_hooks(main)}")
 
-    record = load_session(name, main)
-    kept = (
-        _reclaim_branch(
-            main, branch, record.base if record else None, force=force, purge=not local_only
-        )
-        if branch
-        else ""
-    )
+    kept = _reclaim_branch(main, branch, base, force=force, purge=not local_only) if branch else ""
+    if held and base:
+        owned = {item.branch for item in list_sessions(main)} | {base}
+        print(f"  {held_branch.reclaim(main, held, BRANCH_PREFIX, owned, _reclaim_branch)}")
 
     if not kept and branch and not local_only:
         kept = remote_branches.reclaim(main, branch, record, unlanded_paths)

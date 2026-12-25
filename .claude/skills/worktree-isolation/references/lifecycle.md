@@ -23,6 +23,7 @@
 4. **Clean up.** `cleanup` removes the worktree, prunes the registry, and deletes `harness/<name>` when it is merged.
    It keeps an unmerged branch unless you pass `--force`. It never touches the base branch.
    It refuses locked checkouts even with `--force`; finish the active session and explicitly unlock the checkout first.
+   When the folder holds another branch, `cleanup` proves that branch. It removes a merged and clean lane without `--force`. It refuses any other one with the branch and the reason, also with `--force`.
    An untracked file that git does not ignore, and a tracked change under a dependency path, stop ordinary cleanup.
    A symlink, and a `__pycache__` file that is not bytecode of a source beside it, also stop it.
    Rebuildable content is deleted with no copy: bytecode, recognized `.pytest_cache`, `.ruff_cache` and `.import_linter_cache` content, and the bundled Lefthook files in `build/` and `.basicly/bin` whose bytes match the pinned hashes.

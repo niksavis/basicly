@@ -1,0 +1,1 @@
+- `basicly worktree cleanup` now removes a lane whose folder holds another branch, when that branch is merged and the folder is clean. Before, it refused every such lane. For an unmerged branch or a folder with unsaved work, it names the branch and the reason and removes nothing, also with `--force`.
