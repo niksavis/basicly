@@ -1,7 +1,9 @@
 from __future__ import annotations
 
 import json
+import os
 import subprocess
+import sys
 from pathlib import Path
 
 import pytest
@@ -44,6 +46,35 @@ def test_a_merged_pull_request_does_not_prove_a_branch_that_the_base_lacks(
     assert found.action == "keep"
     assert f"origin/main does not hold its last commit {last[:12]}" in found.reason
     _only_reads(repo, found.reason)
+    assert path.exists() and _has_branch(repo, "harness/g1")
+
+
+def _gh_on_path(folder: Path, monkeypatch: pytest.MonkeyPatch, merged: str) -> None:
+    folder.mkdir()
+    program = folder / "gh"
+    program.write_text(
+        f"#!{sys.executable}\nimport sys\nasked = sys.argv\n"
+        "base = asked[asked.index('--base') + 1] if '--base' in asked else 'release'\n"
+        f"print({merged!r} if base == 'release' else '[]')\n",
+        encoding="utf-8",
+    )
+    program.chmod(0o755)
+    monkeypatch.setenv("PATH", f"{folder}{os.pathsep}{os.environ['PATH']}")
+
+
+@pytest.mark.skipif(os.name == "nt", reason="Windows starts no script without a suffix")
+def test_a_gh_program_that_filters_by_base_does_not_lose_the_lane(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    repo = make_repo(tmp_path)
+    path = _lane(repo, "g1", "app-9")
+    merged = json.dumps([{"headRefOid": git(repo.main, "rev-parse", "harness/g1")}])
+    _gh_on_path(tmp_path / "bin", monkeypatch, merged)
+
+    asked = _sweep(repo, Ledger(app_9="closed"), merged_heads=lane_sweep.gh_merged_heads)
+    found = _one(asked, "harness/g1")
+
+    assert found.action == "keep" and "GitHub lists a merged pull request" in found.reason
     assert path.exists() and _has_branch(repo, "harness/g1")
 
 

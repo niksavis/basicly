@@ -1,15 +1,13 @@
 from __future__ import annotations
 
 from pathlib import Path
-from typing import TYPE_CHECKING
 
-from basicly import lane_sweep, loop
-from tests.lane_prune_fixture import git, make_repo
+import pytest
+
+from basicly import lane_meta, lane_sweep, loop, worktree
+from tests.lane_prune_fixture import Repo, git, make_repo
 from tests.test_lane_sweep import ME, Ledger, _has_branch, _lane
 from tests.test_loop import CONFIG, _state
-
-if TYPE_CHECKING:
-    import pytest
 
 
 def test_a_close_sweeps_only_the_lanes_of_that_record(
@@ -121,6 +119,78 @@ def test_a_failure_on_one_lane_still_reports_the_lanes_already_removed(
         "the removal log was not written: disk full; add the entry by hand: "
         f"lane {lanes['k7']}, head {head}, bundle none"
     )
+
+
+def _close_a_lane_whose_folder_is_away(
+    repo: Repo, monkeypatch: pytest.MonkeyPatch, land: bool
+) -> str:
+    if land:
+        repo.land("k8")
+        repo.pull()
+    lane = repo.main.parent / "proj.worktrees" / "k8"
+    lane.rename(repo.root / "lane-away")
+    monkeypatch.setattr(lane_sweep, "statuses", Ledger(app_28="closed").read)
+    monkeypatch.setattr(lane_sweep, "comment", lambda *_a: None)
+    monkeypatch.setattr(lane_sweep.shutil, "which", lambda _name: None)
+    lines = lane_sweep.after_close(repo.main, "app-28", ME)
+    (repo.root / "lane-away").rename(lane)
+    return "\n".join(lines)
+
+
+@pytest.mark.parametrize("land", [True, False])
+def test_a_close_leaves_another_worktree_whose_folder_is_away(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, land: bool
+) -> None:
+    repo = make_repo(tmp_path)
+    _lane(repo, "k8", "app-28")
+    other = tmp_path / "loose"
+    git(repo.main, "worktree", "add", "-q", "--detach", str(other))
+    (other / "only.txt").write_text("only copy\n", encoding="utf-8")
+    git(other, "add", ".")
+    git(other, "commit", "-q", "-m", "only here")
+    head = git(other, "rev-parse", "HEAD")
+    other.rename(tmp_path / "loose-away")
+
+    said = _close_a_lane_whose_folder_is_away(repo, monkeypatch, land)
+    (tmp_path / "loose-away").rename(other)
+
+    assert "removed harness/k8" in said and not _has_branch(repo, "harness/k8")
+    assert git(other, "rev-parse", "HEAD") == head
+    assert git(other, "show", "HEAD:only.txt") == "only copy"
+    assert head in git(repo.main, "worktree", "list", "--porcelain")
+
+
+def test_a_close_keeps_a_missing_lane_that_a_person_locked(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    repo = make_repo(tmp_path)
+    lane = _lane(repo, "k8", "app-28")
+    git(repo.main, "worktree", "lock", "--reason", "on my other drive", str(lane))
+
+    said = _close_a_lane_whose_folder_is_away(repo, monkeypatch, land=True)
+
+    assert "on my other drive" in said and "removed harness/k8" not in said
+    assert _has_branch(repo, "harness/k8") and git(lane, "status", "--porcelain") == ""
+    assert lane_meta.read(repo.main, "harness/k8") is not None
+    assert worktree.load_session("k8", repo.main) is not None
+
+
+def test_a_close_keeps_a_missing_lane_with_a_commit_in_a_submodule(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    repo = make_repo(tmp_path)
+    lane = _lane(repo, "k8", "app-28")
+    allow = ("-c", "protocol.file.allow=always")
+    git(lane, *allow, "submodule", "--quiet", "add", str(repo.origin), "sub")
+    git(lane, "commit", "-q", "-m", "add sub")
+    git(lane, "push", "-q", "origin", "harness/k8")
+    git(lane / "sub", "commit", "-q", "--allow-empty", "-m", "only here")
+    head = git(lane / "sub", "rev-parse", "HEAD")
+
+    said = _close_a_lane_whose_folder_is_away(repo, monkeypatch, land=True)
+
+    assert "submodules can hold commits" in said and "removed harness/k8" not in said
+    assert _has_branch(repo, "harness/k8") and git(lane / "sub", "rev-parse", "HEAD") == head
 
 
 def test_a_loop_close_prints_what_the_sweep_did(
