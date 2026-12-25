@@ -16,6 +16,10 @@ _MISSING = re.compile(r"No such file or directory|does not exist|cannot access|i
 _HOOK_NAME = re.compile(r"hook:\s+([\w-]+)")
 _HOOK_JOB = re.compile(r"^\S*\s*🥊 ([\w./-]+) \(", re.MULTILINE)
 _PRE_HOOK = re.compile(r"(PreToolUse|PostToolUse):(\w+) hook error")
+_GUARD_CHECK = re.compile(r"(?:\]|hook error): ([a-z][a-z-]*|BLOCKED): ")
+_DENIED_CHECK = re.compile(
+    r"(?:Error: .+?: )?Permission denied for [^\s:]+: ([a-z][a-z-]*|BLOCKED): "
+)
 _HOOK_SCRIPT = re.compile(r"([\w-]+)\.(?:py|sh|mjs|js)\b")
 _JS_ERROR = re.compile(r"^(ReferenceError|TypeError|SyntaxError|RangeError)\b")
 _REASON = re.compile(r"Reason: \[([^\]]+)\]")
@@ -181,10 +185,13 @@ def _refusal_kind(result: Result, use: Use | None) -> str | None:
         category = result.decision.get("classifierCategory")
         match = _REASON.search(text)
         return f"classifier|{category or (match[1] if match else 'unknown')}"
+    denied = _DENIED_CHECK.match(text)
     hook = _PRE_HOOK.search(text)
-    if hook:
-        script = _HOOK_SCRIPT.findall(text)
-        return f"{hook[1].lower()}|{script[-1] if script else signature(text)}"
+    if denied or hook:
+        event = hook[1].lower() if hook else "pretooluse"
+        check = denied or _GUARD_CHECK.search(text)
+        script = [check[1]] if check else _HOOK_SCRIPT.findall(text)
+        return f"{event}|{script[-1] if script else signature(text)}"
     if text.startswith(("Permission denied for", "Permission to use")):
         names = programs(command_of(use))
         return f"permission-denied|{names[0] if names else ''}"
