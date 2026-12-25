@@ -224,10 +224,8 @@ def test_parity_of_local_test_over_one_named_file(command: str) -> None:
 
     done = _run([str(GUARD), "claude", "pre"], _bash(command))
 
-    assert done.stdout == ""
     assert done.returncode == (2 if found else 0), done.stderr
-    if found:
-        assert f"local-test-guard: refusing {found}" in done.stderr
+    assert f"local-test-guard: refusing {found}" in done.stderr if found else not done.stdout
 
 
 @pytest.mark.parametrize(

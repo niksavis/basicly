@@ -296,6 +296,24 @@ def test_classes_stay_stable_when_errors_differ_only_in_a_path_or_number(
     }
 
 
+def test_a_guard_refusal_is_classed_by_its_check_with_and_without_the_hook_command() -> None:
+    reason = "rg-replace-guard: refusing 'rg -rn a b': see tests/test_x.py"
+    texts = [
+        f"PreToolUse:Bash hook error: {reason}",
+        f'PreToolUse:Bash hook error: [python3 "hooks/guard.py" claude pre]: {reason}',
+        f"Permission denied for Bash: {reason}",
+    ]
+
+    kinds = {
+        orch_error_classes.classify(
+            orch_error_classes.Result("t", None, True, text, {}, None, "s", "p"), None
+        )
+        for text in texts
+    }
+
+    assert kinds == {"?|pretooluse|rg-replace-guard"}
+
+
 def test_report_prints_per_project_count_and_one_sample_per_class(
     tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:

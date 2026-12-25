@@ -60,6 +60,18 @@ def test_counts_denials_refusals_retries_and_resends_once_per_call() -> None:
     }
 
 
+def test_a_refusal_without_the_hook_command_still_names_its_guard() -> None:
+    records = [
+        _use("a", "Bash", "ls x"),
+        _result("a", "PreToolUse:Bash hook error: discard-guard: refusing 'git x'", True),
+        _use("b", "Bash", "ls y"),
+        _result("b", "Permission denied for Bash: rg-replace-guard: refusing 'rg'", True),
+    ]
+
+    sources = counter().count(records)["refusals_by_source"]
+    assert sources == {"discard-guard": 1, "rg-replace-guard": 1}
+
+
 def test_a_call_issued_beside_the_failed_one_is_not_its_retry() -> None:
     records = [
         {

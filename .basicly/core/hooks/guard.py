@@ -187,6 +187,18 @@ def codex_reply(outcome: Outcome) -> Outcome:
     return Outcome(2, "", outcome.err if outcome.err.strip() else CODEX_REFUSED)
 
 
+def claude_reply(outcome: Outcome) -> Outcome:
+    code, out, err = codex_reply(outcome)
+    if code != 2:
+        return Outcome(code, out, err)
+    decision = {
+        "hookEventName": "PreToolUse",
+        "permissionDecision": "deny",
+        "permissionDecisionReason": err,
+    }
+    return Outcome(code, json.dumps({"hookSpecificOutput": decision}) + "\n", err)
+
+
 def dispatch(
     checks: tuple[Check, ...], reply: Callable[[Outcome], Outcome] = lambda outcome: outcome
 ) -> int:
@@ -419,9 +431,9 @@ def main(argv: list[str]) -> int:
         },
         "copilot": {"pre": copilot},
         "claude": {
-            "pre": lambda: dispatch(PRE_CHECKS),
+            "pre": lambda: dispatch(PRE_CHECKS, claude_reply),
             "post": lambda: dispatch(POST_CHECKS),
-            "project": lambda: dispatch(PROJECT_CHECKS),
+            "project": lambda: dispatch(PROJECT_CHECKS, claude_reply),
             "start": lambda: start(read_payload() or {}),
             "prompt": lambda: run_hooks(("step-prompt", on_prompt), ("session-brief", BRIEF)),
             "failure": lambda: dispatch(FAILURE_CHECKS),
