@@ -1,1 +1,0 @@
-- The discard guard now refuses `git reset --hard`, `git stash`, a force push and its other commands also in a loop, a condition, brackets, a function or a script that a heredoc of the same command writes. It also reads the script of `bash -euo pipefail -c`. An approval counts only for a git command that starts a line or follows a separator such as `;`. (basicly-48owx7z)
