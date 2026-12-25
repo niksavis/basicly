@@ -2,18 +2,19 @@ from __future__ import annotations
 
 import ast
 import os
+import shlex
 import tempfile
 from collections.abc import Iterator
 from pathlib import Path
 
 from .checkout import git
+from .worktree_contents import RemovalVerdict
 
 FAULTS = (OSError, RuntimeError, ValueError)
 PLAIN = ("-c", "core.quotePath=true", "-c", "core.fsmonitor=false")
-THEN = (
-    "commit and push the work that is only there. After that the removal needs --force, which "
-    "discards all work that is still in the lane"
-)
+THEN = "commit and push the work that is only there. This submodule keeps the lane also after that"
+UNCHECKED = "the other files of this lane could not be checked"
+LAST = "Save all of this first, because --force removes the lane and discards all of this"
 
 
 def _read(folder: Path, *args: str) -> list[str]:
@@ -34,25 +35,49 @@ def _entries(folder: Path) -> list[str] | None:
         return None
 
 
-def _stores(folder: Path) -> Iterator[Path]:
-    for child in (folder / name for name in _entries(folder) or ()):
-        if (child / "HEAD").exists() or (child / "objects").exists():
-            yield child
-        elif child.is_dir():
-            yield from _stores(child)
+def _data(place: Path) -> Path | None:
+    where = (f"--git-dir={place}", f"--work-tree={place.parent}")
+    done = git([*PLAIN, *where, "rev-parse", "--absolute-git-dir"], cwd=place.parent, check=False)
+    return Path(done.stdout.rstrip("\n")).resolve() if done.returncode == 0 else None
+
+
+def _stores(kept: Path) -> tuple[list[Path], list[Path]]:
+    stores, lost, todo = [], [], [kept]
+    while todo:
+        folder = todo.pop()
+        held = [folder / name for name in _entries(folder) or ()]
+        if folder / "HEAD" in held and _data(folder):
+            stores.append(folder)
+        elif all(path.is_dir() for path in held):
+            todo += held
+        else:
+            lost.append(folder)
+    return sorted(stores), lost
+
+
+def _checked_out(lane: Path, shown: str, data: Path | None) -> str:
+    if data is None:
+        return (
+            f"the data of submodule {shown} cannot be read. Copy the files that you need out of "
+            f"the folder of the lane, {lane}"
+        )
+    return (
+        f"submodule {shown} was checked out in this lane, and basicly does not look for "
+        f"unsaved work in it. Run git in the folder {shown}, then {THEN}"
+    )
 
 
 def _submodules(lane: Path) -> Iterator[str]:
-    named = set()
+    named: set[str] = set()
+    known: set[Path | None] = set()
     for line in _read(lane, "ls-files", "--stage"):
         entry, _, shown = line.partition("\t")
         held = _entries(lane / _plain(shown)) if entry.startswith("160000 ") else None
         if held and ".git" in held:
+            data = _data(lane / _plain(shown) / ".git")
             named.add(_plain(shown))
-            yield (
-                f"submodule {shown} was checked out in this lane, and basicly does not look for "
-                f"unsaved work in it. Run git in the folder {shown}, then {THEN}"
-            )
+            known.add(data)
+            yield _checked_out(lane, shown, data)
         elif held:
             yield (
                 f"the folder of submodule {shown} holds files that git status does not show; "
@@ -61,15 +86,21 @@ def _submodules(lane: Path) -> Iterator[str]:
     kept = Path(_read(lane, "rev-parse", "--absolute-git-dir")[0]) / "modules"
     if _entries(kept) is None:
         return
-    stores = {store.relative_to(kept).as_posix(): store for store in _stores(kept)}
-    for name, store in stores.items():
-        if name not in named:
+    stores, lost = _stores(kept)
+    for store in stores:
+        if store.resolve() not in known:
+            way = shlex.join(["git", f"--git-dir={store}", f"--work-tree={store}"])
             yield (
-                f"submodule {name} was checked out in this lane, and basicly does not look for "
-                f"unsaved work in it. Run git as `git --git-dir={store} --work-tree={store}`, "
+                f"submodule {store.relative_to(kept).as_posix()} was checked out in this lane, "
+                f"and basicly does not look for unsaved work in it. Run git as `{way}`, "
                 f"then {THEN}"
             )
-    if not stores and not named:
+    if any(folder.relative_to(kept).as_posix() not in named for folder in lost):
+        yield (
+            "submodule data of this lane cannot be read, so basicly cannot name the submodule. "
+            f"Copy what you need out of the folder of the lane, {lane}, and out of {kept}"
+        )
+    if not (stores or lost or named):
         yield f"a submodule was checked out in this lane, and {kept} does not say which one"
 
 
@@ -99,13 +130,41 @@ def _hidden(tree: Path) -> list[str]:
         return [name for kind, name in rows if kind != "D" or not _absent(tree, _plain(name))]
 
 
-def reason(lane: Path) -> str:
-    try:
-        edits = (
+def _edits(lane: Path) -> Iterator[str]:
+    for name in _hidden(lane):
+        yield (
             f"{name} has an edit that git status does not show, because it is marked "
             "assume-unchanged or skip-worktree"
-            for name in _hidden(lane)
         )
-        return "\n".join([*_submodules(lane), *edits])
+
+
+def _told(found: Iterator[str]) -> list[str]:
+    lines = []
+    try:
+        while line := next(found, ""):
+            lines.append(line)
     except FAULTS as exc:
-        return f"git could not list what git status does not show: {exc}"
+        lines.append(f"git could not list what git status does not show: {exc}")
+    return lines
+
+
+def _status(lane: Path) -> str:
+    try:
+        return "\n".join(_read(lane, "status", "--porcelain"))
+    except FAULTS:
+        return UNCHECKED
+
+
+def reason(lane: Path, seen: str | None = None) -> str:
+    found = [*_told(_submodules(lane)), *_told(_edits(lane))]
+    if not found:
+        return ""
+    if seen := _status(lane) if seen is None else seen:
+        found.append(f"also in this lane:\n{seen}")
+    return "\n".join([*found, LAST])
+
+
+def judged(verdict: RemovalVerdict, lane: Path) -> RemovalVerdict:
+    seen = UNCHECKED if verdict.indeterminate else verdict.holds
+    unseen = reason(lane, "" if verdict.may_remove else seen)
+    return RemovalVerdict(False, unseen, True) if unseen else verdict

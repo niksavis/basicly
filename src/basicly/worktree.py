@@ -319,6 +319,11 @@ classify_worktree_tree = worktree_contents.classify_worktree_tree
 
 def _worktree_removal_verdict(worktree: Path) -> RemovalVerdict:
 
+    return lane_unseen.judged(_tree_verdict(worktree), worktree)
+
+
+def _tree_verdict(worktree: Path) -> RemovalVerdict:
+
     try:
         proc = git(
             ["status", "--porcelain", "--ignored=matching", "--ignore-submodules=none"],
@@ -355,9 +360,6 @@ def _worktree_removal_verdict(worktree: Path) -> RemovalVerdict:
             held = [path for path in generated if path.relative_to(worktree).as_posix() in tracked]
             if held:
                 return RemovalVerdict(False, f"generated artifact is tracked: {held[0]}")
-        asked = verdict.may_remove or proc.returncode != 0
-        if asked and (unseen := lane_unseen.reason(worktree)):
-            return RemovalVerdict(False, unseen, True)
         return RemovalVerdict(
             verdict.may_remove, verdict.holds, verdict.indeterminate, tuple(sorted(archive))
         )

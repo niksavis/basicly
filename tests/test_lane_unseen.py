@@ -1,7 +1,9 @@
 from __future__ import annotations
 
 import os
+import shutil
 import subprocess
+import tempfile
 from pathlib import Path
 
 import pytest
@@ -92,7 +94,42 @@ def test_a_submodule_that_was_checked_out_keeps_the_lane(used: Path) -> None:
 
     assert f"submodule {MODULE} " in told
     assert "commit and push" in told
-    assert told.index("commit and push") < told.index("--force, which discards all work")
+    assert told.index("commit and push") < told.index("--force")
+
+
+def _sweep(repo: Path, lane: Path) -> str:
+    return lane_bundle.drop(repo, BRANCH, _git(lane, "rev-parse", "HEAD"), lane)
+
+
+@pytest.mark.parametrize("swept", [False, True])
+def test_a_lane_with_several_reasons_names_each_and_then_force(
+    git_repo: Path, used: Path, swept: bool
+) -> None:
+    head = _leave_a_topic(used / MODULE)
+    _git(used, "update-index", "--skip-worktree", "README.md")
+    (used / "README.md").write_text("not saved\n", encoding="utf-8")
+    (used / "scratch.txt").write_text("not saved\n", encoding="utf-8")
+
+    told = _sweep(git_repo, used) if swept else _refused(used)
+
+    reasons = (f"submodule {MODULE} ", "README.md has an edit", "scratch.txt", "--force")
+    places = [told.index(reason) for reason in reasons]
+    assert places == sorted(places)
+    assert told.count("--force") == 1
+    assert "discards all of this" in told
+    assert _git(used / MODULE, "rev-parse", "topic") == head
+
+
+def test_a_check_that_fails_does_not_hide_the_submodule(
+    used: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    _git(used, "update-index", "--skip-worktree", "README.md")
+    monkeypatch.setattr(tempfile, "tempdir", str(tmp_path / "missing"))
+
+    told = _refused(used)
+
+    assert f"submodule {MODULE} " in told
+    assert "could not list" in told
 
 
 def test_a_landed_pointer_to_an_unpushed_submodule_commit_keeps_the_lane(
@@ -153,7 +190,29 @@ def test_a_damaged_submodule_keeps_the_lane_and_is_named(git_repo: Path, used: P
     store = git_repo / ".git" / "worktrees" / "lane" / "modules" / MODULE
     (store / "HEAD").write_text("damaged\n", encoding="utf-8")
 
-    assert f"submodule {MODULE} " in _refused(used)
+    told = _refused(used)
+
+    assert f"submodule {MODULE} cannot be read" in told
+    assert str(used) in told
+    assert "Run git" not in told
+
+
+@pytest.mark.parametrize("lost", [("HEAD",), ("objects",), ("HEAD", "objects")])
+def test_submodule_data_that_cannot_be_read_gets_no_invented_name(
+    git_repo: Path, used: Path, lost: tuple[str, ...]
+) -> None:
+    _git(used, "submodule", "--quiet", "deinit", "-f", MODULE)
+    store = git_repo / ".git" / "worktrees" / "lane" / "modules" / MODULE
+    for name in lost:
+        part = store / name
+        shutil.rmtree(part) if part.is_dir() else part.unlink()
+
+    told = _refused(used)
+
+    assert "submodule data of this lane cannot be read" in told
+    assert str(used) in told
+    assert f"submodule {MODULE}" not in told
+    assert "--git-dir" not in told
 
 
 def test_a_file_in_the_folder_of_a_submodule_without_a_checkout_keeps_the_lane(
