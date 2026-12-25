@@ -6,6 +6,22 @@ to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+This release makes cleanup keep more branches. `basicly worktree cleanup` without `--force` now deletes the branch of a lane only when the history of the base holds its last commit. Before, it also deleted an unmerged branch when a later commit had removed the content of its commits. The base is its copy on `origin`, so push the base first (basicly-mp7d44b). The Stop hook asks for a review as before. It now also says what a session does when its role may not start agents (basicly-jnxt0tx).
+
+What you notice after the upgrade: a branch that landed by a squash or a rebase now stays, because the base does not hold its last commit. Read it with the `git log -p` command from the message. When you need none of it, `basicly worktree cleanup NAME --force` removes the local branch. The branch on `origin` stays. `--force` also discards everything that is still in the folder of the lane.
+
+Known limits: some cases can still lose work. None of them is new in this release. Until they are repaired, do this:
+
+- **Submodules.** `basicly worktree cleanup` can remove a lane whose submodule holds a commit that was never pushed, or a stash. Both are then lost. Before a cleanup, and always before `--force`, run these commands in each submodule of the lane: `git status`, `git stash list` and `git log --oneline HEAD --branches --not --remotes`. The last one lists the commits that no remote branch holds. Push them first (basicly-qog1f26).
+- **Hidden edits.** Cleanup does not see an edit in a file that you marked with `git update-index --assume-unchanged` or `--skip-worktree`, and deletes it. `git ls-files -v` shows such a file with a small letter or an `S`. Save the edit first (basicly-qog1f26).
+- **A stopped merge.** An edit that `git merge --autostash` put away is lost when you clean up the lane before the merge ends. Finish or abort the merge first (basicly-m6q54g8).
+- **Ignored files.** `basicly worktree prune` and the close of a record remove a finished lane together with its ignored files, and keep no copy. They do the same with new files when `status.showUntrackedFiles` is `no`. Copy the files that you need out of the lane before you close its record or run prune. `basicly worktree cleanup` keeps a copy of ignored files in the folder `basicly-preserved` of the Git folder (basicly-m6q54g8).
+- **A lane that is still in use.** Prune and the close of a record can remove a lane while another program commits in it, and can remove the lane of a closed record whose pull request is still open. Its commits up to the check stay in a bundle. A bundle from a shallow clone can be impossible to restore. Close a record only when its work is done and pushed (basicly-m6q54g8).
+- **A folder that is away.** When the folder of a worktree is moved or its disk is not mounted, cleanup and prune of any lane make Git forget that worktree. Staged files and commits that no branch holds are then lost. Bring the folder back first (basicly-m6q54g8).
+- **The default branch.** When `origin/HEAD` names an old default branch, cleanup can delete the local copy of the real one. No commit is lost. `git remote set-head origin --auto` corrects it (basicly-m6q54g8).
+
+This release is tested on Linux, WSL included. Windows and macOS are not tested. The new text of the Stop hook was not tested with a real Codex session.
+
 ## v0.81.4 - 2026-12-25
 
 Delta: v0.81.3..v0.81.4
