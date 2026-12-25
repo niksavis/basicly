@@ -55,11 +55,11 @@ def test_a_close_keeps_the_lane_it_runs_inside(
     assert path.exists()
 
 
-def test_a_close_with_gh_removes_a_squash_merged_lane_without_a_bundle(
+def test_a_close_with_gh_keeps_a_squash_merged_lane_with_its_folder(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     repo = make_repo(tmp_path)
-    _lane(repo, "k4", "app-24")
+    path = _lane(repo, "k4", "app-24")
     head = git(repo.main, "rev-parse", "harness/k4")
     monkeypatch.setattr(lane_sweep, "statuses", Ledger(app_24="closed").read)
     monkeypatch.setattr(lane_sweep.shutil, "which", lambda _name: "gh")
@@ -67,7 +67,10 @@ def test_a_close_with_gh_removes_a_squash_merged_lane_without_a_bundle(
 
     lines = lane_sweep.after_close(repo.main, "app-24", ME)
 
-    assert lines == ["lane sweep: removed harness/k4 (squash-merged, record app-24)"]
+    assert len(lines) == 1
+    assert lines[0].startswith("lane sweep: keep harness/k4 (closed, record app-24): ")
+    assert "basicly worktree cleanup k4 --force" in lines[0]
+    assert path.exists() and _has_branch(repo, "harness/k4")
     assert not (repo.main.parent / "proj.worktrees" / ".bundles").exists()
 
 

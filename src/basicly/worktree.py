@@ -275,7 +275,10 @@ def _reclaim_branch(
     holder = ""
     if not force and not kept:
         holder, kept = held_branch.holding_base(main, branch, base)
-        kept = kept and f"{kept}; when you need none of it, clean up again with --force"
+        if kept and session_file(branch.removeprefix(BRANCH_PREFIX), main).exists():
+            kept = f"{kept}; when you need none of it, clean up again with --force"
+        elif kept:
+            kept = held_branch.by_hand(branch, kept)
     if kept:
         return kept
     why = "forced" if force else f"{holder} holds its commits"
@@ -452,6 +455,7 @@ def cleanup(
         session_file(name, main).unlink(missing_ok=True)
         print(f"Cleaned up worktree {name!r} (worktree + branch + metadata).")
     elif branch and held_branch.commit_at(main, f"refs/heads/{branch}"):
-        print(f"Removed worktree {name!r}; kept branch {branch} and its record ({kept}).")
+        noted = " and its record" if record else ""
+        print(f"Removed worktree {name!r}; kept branch {branch}{noted} ({kept}).")
     else:
         print(f"Removed worktree {name!r}; kept the record of {branch} ({kept}).")

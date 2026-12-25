@@ -51,6 +51,11 @@ def holding_base(main: Path, branch: str, base: str | None) -> tuple[str, str]:
     return "", f"{verdict.why}{_unshared(main, head, base, shown)}"
 
 
+def by_hand(branch: str, lack: str) -> str:
+    step = lack.replace("clean up again", f"run git branch -d {branch}")
+    return f"{step}; when you need none of it, run git branch -D {branch}"
+
+
 def _unlanded(main: Path, held: str, base: str | None) -> str:
     base = base or ""
     refs = {base: f"refs/heads/{base}", f"{REMOTE}/{base}": f"refs/remotes/{REMOTE}/{base}"}
@@ -134,7 +139,7 @@ def reclaim(main: Path, held: Held, prefix: str, owned: set[str]) -> str:
     head = commit_at(main, f"refs/heads/{held.branch}")
     holder, lack = holding_base(main, held.branch, held.base)
     if lack:
-        return f"{kept}: {lack}"
+        return f"{kept}: {by_hand(held.branch, lack)}"
     if refused := delete_proved(main, held.branch, head):
         return f"{kept}: git refused to delete it: {refused}"
     return f"deleted branch {held.branch} (was {head[:12]}): {holder} holds its work"

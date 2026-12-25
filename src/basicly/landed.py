@@ -59,7 +59,10 @@ def judge(main: Path, head: str, base: str, shown: str) -> Verdict:
     why = f"{shown} does not hold its last commit {head[:12]}"
     if merge := (_read(main, ["rev-list", "--merges", "--max-count=1", f"{base}..{head}"]) or ""):
         why = f"{why} and its merge commit {merge[:12]}"
-    listed = "a squash or a rebase landed its files, or the branch took a change back"
+    listed = (
+        "a squash or a rebase landed its files, the branch took a change back, "
+        "or its commits change no file"
+    )
     if missing:
         listed = f"{shown} does not hold {len(missing)} path(s) it changed: {', '.join(missing)}"
     return Verdict(
@@ -77,7 +80,8 @@ def default_unknown(main: Path) -> str:
         return ""
     return (
         f"it can be the default branch of {REMOTE}, which is not known here; "
-        f"run git remote set-head {REMOTE} --auto and clean up again"
+        f"run git remote set-head {REMOTE} --auto "
+        "and delete the branch by hand only when it is another one"
     )
 
 

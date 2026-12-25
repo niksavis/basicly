@@ -87,6 +87,28 @@ def test_a_held_branch_merged_only_on_origin_is_removed_with_its_lane(
     assert HELD not in _branches(git_repo)
 
 
+def test_the_hint_for_a_held_branch_on_an_unpushed_base_works_without_its_lane(
+    git_repo: Path,
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    origin = tmp_path / "origin.git"
+    _git(tmp_path, "init", "-q", "--bare", "-b", "main", str(origin))
+    _git(git_repo, "remote", "add", "origin", str(origin))
+    _git(git_repo, "push", "-q", "origin", "main")
+    _held(git_repo, monkeypatch)
+    _git(git_repo, "merge", "-q", "--no-ff", "-m", "land", HELD)
+
+    worktree.cleanup("lane")
+
+    assert HELD in _branches(git_repo)
+    printed = capsys.readouterr().out
+    assert f"push main and run git branch -d {HELD}" in printed
+    _git(git_repo, "push", "-q", "origin", "main")
+    _git(git_repo, "branch", "-d", HELD)
+
+
 def test_a_held_branch_without_the_harness_prefix_stays_when_its_lane_is_removed(
     git_repo: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:

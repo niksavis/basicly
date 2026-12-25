@@ -95,7 +95,9 @@ def test_a_commit_that_changes_no_file_keeps_the_branch(
     _git(lane.path, "commit", "-q", "--allow-empty", "-m", "a note that nothing else holds")
     head = _git(lane.path, "rev-parse", "HEAD")
 
-    assert head[:12] in _kept(git_repo, head, capsys)
+    printed = _kept(git_repo, head, capsys)
+
+    assert head[:12] in printed and "its commits change no file" in printed
 
 
 def test_a_resolution_that_a_later_commit_removed_keeps_the_branch(
@@ -228,7 +230,10 @@ def test_a_worktree_without_a_record_keeps_a_branch_that_git_does_not_delete(
 
 
 def test_a_worktree_without_a_record_keeps_a_branch_that_the_checkout_lacks(
-    git_repo: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    git_repo: Path,
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
 ) -> None:
     monkeypatch.chdir(git_repo)
     folder = tmp_path / "loose"
@@ -238,6 +243,9 @@ def test_a_worktree_without_a_record_keeps_a_branch_that_the_checkout_lacks(
     worktree.cleanup("loose")
 
     assert _git(git_repo, "rev-parse", "refs/heads/topic") == head
+    printed = capsys.readouterr().out
+    assert "when you need none of it, run git branch -D topic" in printed
+    assert "its record" not in printed and "clean up again" not in printed
 
 
 def test_a_base_that_was_renamed_keeps_the_branch(

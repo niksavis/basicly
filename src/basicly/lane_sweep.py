@@ -1,7 +1,6 @@
 from __future__ import annotations
 
 import json
-import re
 import shutil
 import subprocess  # nosec B404
 import sys
@@ -20,7 +19,7 @@ from . import (
     tracker,
     worktree,
 )
-from .checkout import git, git_common_dir, main_checkout, run
+from .checkout import git, git_common_dir, main_checkout, registered_worktrees, run
 
 PREFIX = "lane sweep"
 COMMAND = "basicly worktree prune"
@@ -87,35 +86,18 @@ def comment(main: Path, record: str, text: str) -> None:
     tracker.add_comment(main, record, text)
 
 
-def _slug(url: object) -> str:
-    found = re.search(r"[/:]([^/:]+/[^/:]+?)(?:\.git)?/?$", str(url).split("/pull/")[0])
-    return found[1].lower() if found else ""
-
-
-def _proves(item: object, ref: str, origin: str) -> bool:
-    return (
-        isinstance(item, dict)
-        and bool(item.get("headRefOid"))
-        and item.get("baseRefName") == ref
-        and item.get("isCrossRepository") is False
-        and _slug(item.get("url")) == origin
-    )
-
-
 def gh_merged_heads(main: Path, branch: str) -> list[str] | None:
     ref = default_ref(main).removeprefix(f"refs/remotes/{REMOTE}/")
     argv = ["gh", "pr", "list", "--head", branch, "--base", ref, "--state", "merged"]
-    argv = [*argv, "--json", "headRefOid,baseRefName,isCrossRepository,url"]
+    argv = [*argv, "--json", "headRefOid"]
     try:
         done = run(argv, cwd=main, check=False, timeout=GH_TIMEOUT_S)
         found = json.loads(done.stdout) if done.returncode == 0 else None
     except OSError, ValueError, subprocess.SubprocessError:
         return None
-    if not isinstance(found, list):
+    if not isinstance(found, list) or not all(isinstance(item, dict) for item in found):
         return None
-    origin = _slug(_out(["remote", "get-url", REMOTE], main)[1])
-    heads = [str(item["headRefOid"]) for item in found if origin and _proves(item, ref, origin)]
-    return heads if heads or not found else None
+    return [str(item.get("headRefOid", "")) for item in found]
 
 
 def record_from_name(name: str, ids: Collection[str]) -> str:
@@ -184,23 +166,30 @@ def _owned(
     return replace(base, kind="closed", action=BUNDLE)
 
 
+def _drop_command(main: Path, branch: str) -> str:
+    folders = [path.name for path, held in registered_worktrees(main).items() if held == branch]
+    name = branch.removeprefix(worktree.BRANCH_PREFIX)
+    if worktree.session_file(name, main).exists():
+        return f"basicly worktree cleanup {name} --force"
+    if folders:
+        return f"basicly worktree cleanup {folders[0]} --force"
+    return f"git branch -D {branch}"
+
+
 def _squashed(verdict: Verdict, scope: Scope, merged_heads: MergedHeads | None) -> Verdict:
     if verdict.kind != "closed" or merged_heads is None:
         return verdict
     heads = merged_heads(scope.main, verdict.branch)
-    if heads is None:
-        name = verdict.branch.removeprefix(worktree.BRANCH_PREFIX)
-        reason = (
-            "GitHub did not clearly show that a pull request of this repository merged it; "
-            f"when you need none of it, run basicly worktree cleanup {name} --force"
-        )
-        return replace(verdict, action=KEEP, reason=reason)
-    if not heads:
+    if heads == []:
         return verdict
-    if verdict.head in heads:
-        return replace(verdict, kind="squash-merged", action=REMOVE)
-    reason = "it moved after its pull request merged"
-    return replace(verdict, kind="squash-merged", action=KEEP, reason=reason)
+    shown = scope.ref.removeprefix("refs/remotes/")
+    why = landed.judge(scope.main, verdict.head, scope.ref, shown).why
+    told = "GitHub lists a merged pull request for a branch of this name, but"
+    if heads is None:
+        told = "GitHub gave no clear answer about a merged pull request, and"
+    command = _drop_command(scope.main, verdict.branch)
+    reason = f"{told} {why}; when you need none of it, run {command}"
+    return replace(verdict, action=KEEP, reason=reason)
 
 
 def classify(
