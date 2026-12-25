@@ -19,7 +19,7 @@ from . import (
     tracker,
     worktree,
 )
-from .checkout import git, git_common_dir, main_checkout, registered_worktrees, run
+from .checkout import git, git_common_dir, main_checkout, run
 
 PREFIX = "lane sweep"
 COMMAND = "basicly worktree prune"
@@ -87,9 +87,7 @@ def comment(main: Path, record: str, text: str) -> None:
 
 
 def gh_merged_heads(main: Path, branch: str) -> list[str] | None:
-    ref = default_ref(main).removeprefix(f"refs/remotes/{REMOTE}/")
-    argv = ["gh", "pr", "list", "--head", branch, "--base", ref, "--state", "merged"]
-    argv = [*argv, "--json", "headRefOid"]
+    argv = ["gh", "pr", "list", "--head", branch, "--state", "merged", "--json", "headRefOid"]
     try:
         done = run(argv, cwd=main, check=False, timeout=GH_TIMEOUT_S)
         found = json.loads(done.stdout) if done.returncode == 0 else None
@@ -166,16 +164,6 @@ def _owned(
     return replace(base, kind="closed", action=BUNDLE)
 
 
-def _drop_command(main: Path, branch: str) -> str:
-    folders = [path.name for path, held in registered_worktrees(main).items() if held == branch]
-    name = branch.removeprefix(worktree.BRANCH_PREFIX)
-    if worktree.session_file(name, main).exists():
-        return f"basicly worktree cleanup {name} --force"
-    if folders:
-        return f"basicly worktree cleanup {folders[0]} --force"
-    return f"git branch -D {branch}"
-
-
 def _squashed(verdict: Verdict, scope: Scope, merged_heads: MergedHeads | None) -> Verdict:
     if verdict.kind != "closed" or merged_heads is None:
         return verdict
@@ -187,9 +175,7 @@ def _squashed(verdict: Verdict, scope: Scope, merged_heads: MergedHeads | None) 
     told = "GitHub lists a merged pull request for a branch of this name, but"
     if heads is None:
         told = "GitHub gave no clear answer about a merged pull request, and"
-    command = _drop_command(scope.main, verdict.branch)
-    reason = f"{told} {why}; when you need none of it, run {command}"
-    return replace(verdict, action=KEEP, reason=reason)
+    return replace(verdict, action=KEEP, reason=f"{told} {why}")
 
 
 def classify(

@@ -274,7 +274,7 @@ def test_a_squash_merged_branch_stays_with_its_folder(tmp_path: Path) -> None:
         found = _one(verdicts, f"harness/{name}")
         assert (found.kind, found.action) == ("closed", "keep")
         assert "GitHub lists a merged pull request" in found.reason
-        assert f"basicly worktree cleanup {name} --force" in found.reason
+        assert "read it with git log -p" in found.reason and "--force" not in found.reason
         assert path.exists() and _has_branch(repo, f"harness/{name}")
 
 

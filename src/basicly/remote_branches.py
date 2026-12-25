@@ -37,7 +37,7 @@ def _fresh(main: Path, head: str, tip: str, started: str | None) -> bool:
     return head in trunk and (not started or head.startswith(started) or started.startswith(head))
 
 
-def _keep_reason(main: Path, branch: str, head: str, base: str | None, started: str | None) -> str:
+def _keep_reason(main: Path, head: str, base: str | None, started: str | None) -> str:
     tip, absent = _base_head(main, base)
     if absent:
         return absent
@@ -46,10 +46,7 @@ def _keep_reason(main: Path, branch: str, head: str, base: str | None, started: 
         return f"its head or {shown} is not fetched here; run git fetch {REMOTE} and clean up again"
     if _fresh(main, head, tip, started):
         return f"it has no commit of its own beyond {shown}"
-    verdict = landed.judge(main, head, tip, shown)
-    if verdict.held:
-        return ""
-    return f"{verdict.why}; land it, or delete it by hand with: {_by_hand(branch, head)}"
+    return landed.judge(main, head, tip, shown).why
 
 
 def _base_on_origin(main: Path, branch: str) -> str:
@@ -81,7 +78,7 @@ def delete_landed(main: Path, branch: str, base: str | None, started: str | None
         return f"kept {REMOTE}/{branch}: git ls-remote {REMOTE} failed, so it was not checked"
     if not head:
         return ""
-    reason = _keep_reason(main, branch, head, base, started)
+    reason = _keep_reason(main, head, base, started)
     reason = reason or _base_on_origin(main, branch) or _delete(main, branch, head)
     if reason:
         return f"kept {REMOTE}/{branch}: {reason}"

@@ -26,9 +26,7 @@ def test_a_replaced_lane_whose_work_landed_by_copy_keeps_its_remote_branch(
     note = remote_branches.delete_landed(main, "harness/old", "main")
 
     assert note.startswith("kept origin/harness/old: origin/main does not hold its last commit")
-    assert note.endswith(
-        f"git push --force-with-lease=refs/heads/harness/old:{old} origin :refs/heads/harness/old"
-    )
+    assert "read it with git log -p" in note and "git push" not in note
     assert _on_origin(main, "harness/old")
 
 

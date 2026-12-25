@@ -87,7 +87,7 @@ def test_a_held_branch_merged_only_on_origin_is_removed_with_its_lane(
     assert HELD not in _branches(git_repo)
 
 
-def test_the_hint_for_a_held_branch_on_an_unpushed_base_works_without_its_lane(
+def test_a_held_branch_on_an_unpushed_base_gets_no_step_that_needs_its_lane(
     git_repo: Path,
     tmp_path: Path,
     monkeypatch: pytest.MonkeyPatch,
@@ -104,9 +104,9 @@ def test_the_hint_for_a_held_branch_on_an_unpushed_base_works_without_its_lane(
 
     assert HELD in _branches(git_repo)
     printed = capsys.readouterr().out
-    assert f"push main and run git branch -d {HELD}" in printed
-    _git(git_repo, "push", "-q", "origin", "main")
-    _git(git_repo, "branch", "-d", HELD)
+    kept = next(line for line in printed.splitlines() if f"kept branch {HELD}" in line)
+    assert "read it with git log -p" in kept and "main holds it" in kept
+    assert "clean up again" not in kept and "git branch" not in kept
 
 
 def test_a_held_branch_without_the_harness_prefix_stays_when_its_lane_is_removed(

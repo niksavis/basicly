@@ -1,7 +1,6 @@
 from __future__ import annotations
 
 import contextlib
-import subprocess
 from collections.abc import Callable
 from dataclasses import dataclass, replace
 from datetime import UTC, datetime
@@ -366,19 +365,3 @@ def test_a_branch_that_can_be_the_default_of_origin_stays(
     worktree.cleanup("loose")
 
     assert _git(git_repo, "rev-parse", "refs/heads/develop") == head
-
-
-def test_a_merge_into_another_branch_does_not_prove_the_lane(
-    git_repo: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    _on_origin(git_repo, tmp_path)
-    asked: list[str] = []
-
-    def answer(argv: list[str], **_: object) -> subprocess.CompletedProcess[str]:
-        asked.extend(argv)
-        return subprocess.CompletedProcess(argv, 0, "[]", "")
-
-    monkeypatch.setattr(lane_sweep, "run", answer)
-
-    assert lane_sweep.gh_merged_heads(git_repo, LANE) == []
-    assert asked[asked.index("--base") + 1] == "main"

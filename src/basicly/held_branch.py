@@ -17,43 +17,48 @@ class Held(NamedTuple):
 
 
 def _proof(main: Path, base: str) -> tuple[str, str, str]:
-    name = base.removeprefix(f"{REMOTE}/")
-    on_origin = f"{REMOTE}/{name}"
+    on_origin = f"{REMOTE}/{base.removeprefix(f'{REMOTE}/')}"
     if sha := commit_at(main, f"refs/remotes/{on_origin}"):
         return on_origin, sha, ""
     if git(["remote", "get-url", REMOTE], cwd=main, check=False).returncode == 0:
-        fetch = f"git fetch {REMOTE} {name}:refs/remotes/{on_origin}"
-        lack = f"{on_origin} is not known here, so push {name}, run {fetch} and clean up again"
-        return on_origin, "", lack
+        return on_origin, "", f"{on_origin} is not known here"
     sha = commit_at(main, f"refs/heads/{base}")
     return base, sha, "" if sha else f"its base {base} names no branch"
 
 
-def _unshared(main: Path, head: str, base: str, shown: str) -> str:
-    if shown == base or not judge(main, head, f"refs/heads/{base}", base).held:
-        return ""
-    return f"; {base} holds it, so push {base} and clean up again"
+def _unpushed(main: Path, head: str, base: str) -> str:
+    name = base.removeprefix(f"{REMOTE}/")
+    return name if judge(main, head, f"refs/heads/{name}", name).held else ""
 
 
 def holding_base(main: Path, branch: str, base: str | None) -> tuple[str, str]:
     if not base:
         attached = git(["symbolic-ref", "--quiet", "--short", "HEAD"], cwd=main, check=False)
         base = attached.stdout.strip()
+    head = commit_at(main, f"refs/heads/{branch}")
+    read = f"read it with git log -p {head[:12]}"
     if not base:
-        return "", "no lane record names its base, and the main checkout is on no branch"
+        lack = "no lane record names its base, and the main checkout is on no branch"
+        return "", f"{lack}; {read}"
     shown, sha, lack = _proof(main, base)
-    if lack:
-        return "", lack
-    head = f"refs/heads/{branch}"
     verdict = judge(main, head, sha, shown)
-    if verdict.held:
+    if not lack and verdict.held:
         return shown, ""
-    return "", f"{verdict.why}{_unshared(main, head, base, shown)}"
+    why = f"{lack}; {read}" if lack else verdict.why
+    name = _unpushed(main, head, base)
+    return "", f"{why}; {name} holds it" if name else why
 
 
-def by_hand(branch: str, lack: str) -> str:
-    step = lack.replace("clean up again", f"run git branch -d {branch}")
-    return f"{step}; when you need none of it, run git branch -D {branch}"
+def next_step(main: Path, branch: str, base: str) -> str:
+    if _in_use(main, branch):
+        return ""
+    forced = "when you need none of it, clean up again with --force"
+    name = _unpushed(main, f"refs/heads/{branch}", base)
+    if not name or git(["remote", "get-url", REMOTE], cwd=main, check=False).returncode != 0:
+        return forced
+    tracked = f"refs/remotes/{REMOTE}/{name}"
+    fetch = "" if commit_at(main, tracked) else f", run git fetch {REMOTE} {name}:{tracked}"
+    return f"push {name}{fetch} and clean up again; {forced}"
 
 
 def _unlanded(main: Path, held: str, base: str | None) -> str:
@@ -139,7 +144,7 @@ def reclaim(main: Path, held: Held, prefix: str, owned: set[str]) -> str:
     head = commit_at(main, f"refs/heads/{held.branch}")
     holder, lack = holding_base(main, held.branch, held.base)
     if lack:
-        return f"{kept}: {by_hand(held.branch, lack)}"
+        return f"{kept}: {lack}"
     if refused := delete_proved(main, held.branch, head):
         return f"{kept}: git refused to delete it: {refused}"
     return f"deleted branch {held.branch} (was {head[:12]}): {holder} holds its work"

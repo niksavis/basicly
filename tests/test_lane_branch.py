@@ -244,8 +244,69 @@ def test_a_worktree_without_a_record_keeps_a_branch_that_the_checkout_lacks(
 
     assert _git(git_repo, "rev-parse", "refs/heads/topic") == head
     printed = capsys.readouterr().out
-    assert "when you need none of it, run git branch -D topic" in printed
-    assert "its record" not in printed and "clean up again" not in printed
+    assert "read it with git log -p" in printed and "git branch" not in printed
+    assert "record of" not in printed and "clean up again" not in printed
+
+
+def test_the_step_with_force_works_while_the_lane_record_stays(
+    git_repo: Path, lane: worktree.Session, capsys: pytest.CaptureFixture[str]
+) -> None:
+    head = _commit(lane.path, "work.txt")
+    assert "clean up again with --force" in _kept(git_repo, head, capsys)
+
+    worktree.cleanup("lane", force=True)
+
+    assert _git(git_repo, "for-each-ref", f"refs/heads/{BRANCH}") == ""
+    assert worktree.load_session("lane", git_repo) is None
+
+
+def test_a_branch_that_another_folder_uses_gets_no_step_with_force(
+    git_repo: Path, lane: worktree.Session, tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    head = _commit(lane.path, "work.txt")
+    _git(git_repo, "worktree", "add", "-q", "--force", str(tmp_path / "other"), BRANCH)
+
+    printed = _kept(git_repo, head, capsys)
+
+    assert "read it with git log -p" in printed and "--force" not in printed
+
+
+def test_a_loose_folder_gets_no_step_from_the_record_of_another_lane(
+    git_repo: Path, lane: worktree.Session, tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    head = _commit(lane.path, "work.txt")
+    _git(lane.path, "checkout", "-q", "--detach")
+    _git(git_repo, "worktree", "add", "-q", str(tmp_path / "loose"), BRANCH)
+
+    worktree.cleanup("loose")
+
+    printed = capsys.readouterr().out
+    assert _git(git_repo, "rev-parse", f"refs/heads/{BRANCH}") == head
+    assert "read it with git log -p" in printed
+    assert "--force" not in printed and "record" not in printed
+    assert worktree.load_session("lane", git_repo) is not None
+
+
+def test_a_copy_on_origin_that_stays_names_no_record_that_does_not_exist(
+    git_repo: Path,
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    monkeypatch.chdir(git_repo)
+    _on_origin(git_repo, tmp_path)
+    folder = tmp_path / "loose"
+    _git(git_repo, "worktree", "add", "-q", "-b", "harness/loose", str(folder), "main")
+    _commit(folder, "work.txt")
+    _git(folder, "push", "-q", "origin", "harness/loose")
+    _git(git_repo, "merge", "-q", "--no-ff", "-m", "land", "harness/loose")
+    _git(git_repo, "push", "-q", "origin", "main")
+    _git(git_repo, "remote", "set-head", "origin", "main")
+
+    worktree.cleanup("loose")
+
+    printed = capsys.readouterr().out
+    assert "kept origin/harness/loose" in printed and "record" not in printed
 
 
 def test_a_base_that_was_renamed_keeps_the_branch(

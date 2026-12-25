@@ -50,12 +50,13 @@ def judge(main: Path, head: str, base: str, shown: str) -> Verdict:
         return Verdict(False, None, f"Git cannot read its last commit or {shown}")
     if _read(main, ["merge-base", "--is-ancestor", head, base]) is not None:
         return Verdict(True, (), "")
+    read = f"read it with git log -p {base[:12]}..{head[:12]}"
     if (_read(main, ["rev-parse", "--is-shallow-repository"]) or "").strip() != "false":
         why = f"this clone has no full history to compare it with {shown}"
-        return Verdict(False, None, f"{why}; run git fetch --unshallow and clean up again")
+        return Verdict(False, None, f"{why}, and git fetch --unshallow gets it; {read}")
     missing = _missing(main, head, base)
     if missing is None:
-        return Verdict(False, None, f"it could not be compared with {shown}")
+        return Verdict(False, None, f"it could not be compared with {shown}; {read}")
     why = f"{shown} does not hold its last commit {head[:12]}"
     if merge := (_read(main, ["rev-list", "--merges", "--max-count=1", f"{base}..{head}"]) or ""):
         why = f"{why} and its merge commit {merge[:12]}"
@@ -65,9 +66,7 @@ def judge(main: Path, head: str, base: str, shown: str) -> Verdict:
     )
     if missing:
         listed = f"{shown} does not hold {len(missing)} path(s) it changed: {', '.join(missing)}"
-    return Verdict(
-        False, missing, f"{why}; {listed}; read it with git log -p {base[:12]}..{head[:12]}"
-    )
+    return Verdict(False, missing, f"{why}; {listed}; {read}")
 
 
 def short(ref: str) -> str:
@@ -80,8 +79,7 @@ def default_unknown(main: Path) -> str:
         return ""
     return (
         f"it can be the default branch of {REMOTE}, which is not known here; "
-        f"run git remote set-head {REMOTE} --auto "
-        "and delete the branch by hand only when it is another one"
+        f"git remote set-head {REMOTE} --auto finds it"
     )
 
 

@@ -69,7 +69,7 @@ def test_a_close_with_gh_keeps_a_squash_merged_lane_with_its_folder(
 
     assert len(lines) == 1
     assert lines[0].startswith("lane sweep: keep harness/k4 (closed, record app-24): ")
-    assert "basicly worktree cleanup k4 --force" in lines[0]
+    assert "read it with git log -p" in lines[0] and "--force" not in lines[0]
     assert path.exists() and _has_branch(repo, "harness/k4")
     assert not (repo.main.parent / "proj.worktrees" / ".bundles").exists()
 
