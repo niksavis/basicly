@@ -49,7 +49,7 @@ def _merge_base(main: Path, upstream: str, ref: str) -> str:
 
 
 def _patch_merged(main: Path, upstream: str, ref: str) -> bool:
-    return bool(landed.judge(main, ref, upstream, upstream).kind)
+    return landed.judge(main, ref, upstream, upstream).held
 
 
 def is_merged_copy(main: Path, change: Change, ref: str) -> bool:

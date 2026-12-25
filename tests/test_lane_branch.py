@@ -75,7 +75,7 @@ def test_a_commit_whose_content_a_later_commit_removed_keeps_the_branch(
     _commit(lane.path, "idea.txt")
     _drop(lane.path, "idea.txt")
 
-    assert "idea.txt" in _kept(git_repo, _git(lane.path, "rev-parse", "HEAD"), capsys)
+    assert "took a change back" in _kept(git_repo, _git(lane.path, "rev-parse", "HEAD"), capsys)
 
 
 def test_a_removed_change_beside_landed_work_keeps_the_branch(
@@ -86,7 +86,7 @@ def test_a_removed_change_beside_landed_work_keeps_the_branch(
     head = _commit(lane.path, "work.txt")
     _squash(git_repo)
 
-    assert "README.md" in _kept(git_repo, head, capsys)
+    assert "took a change back" in _kept(git_repo, head, capsys)
 
 
 def test_a_commit_that_changes_no_file_keeps_the_branch(
@@ -108,7 +108,7 @@ def test_a_resolution_that_a_later_commit_removed_keeps_the_branch(
     _git(lane.path, "commit", "-q", "-m", "merge main")
     _drop(lane.path, "merged.txt")
 
-    assert "merged.txt" in _kept(git_repo, _git(lane.path, "rev-parse", "HEAD"), capsys)
+    assert "merge commit" in _kept(git_repo, _git(lane.path, "rev-parse", "HEAD"), capsys)
 
 
 def test_a_pushed_lane_that_did_not_land_keeps_the_branch(
@@ -151,16 +151,21 @@ def test_a_squash_that_the_base_changed_keeps_the_branch(
     assert "work.txt" in _kept(git_repo, head, capsys)
 
 
-def test_a_squash_that_the_base_holds_deletes_the_branch(
-    git_repo: Path, lane: worktree.Session
+def test_a_squash_that_the_base_holds_keeps_the_branch(
+    git_repo: Path, lane: worktree.Session, capsys: pytest.CaptureFixture[str]
 ) -> None:
     _commit(lane.path, "work.txt", "first\n")
     _commit(lane.path, "work.txt", "second\n")
-    _commit(lane.path, "more.txt")
+    head = _commit(lane.path, "more.txt")
     _commit(git_repo, "sibling.txt")
     _squash(git_repo)
 
-    _gone(git_repo)
+    assert "a squash or a rebase landed its files" in _kept(git_repo, head, capsys)
+
+    worktree.cleanup("lane", force=True)
+
+    assert _git(git_repo, "branch", "--list", BRANCH) == ""
+    assert worktree.load_session("lane", git_repo) is None
 
 
 def test_a_merged_lane_that_the_base_reverted_is_deleted_and_names_its_commit(
@@ -280,31 +285,7 @@ def test_a_file_that_two_merges_add_and_remove_keeps_the_branch(
     _git(lane.path, "rm", "-q", "-f", "merged.txt")
     _git(lane.path, "commit", "-q", "-m", "merge main again")
 
-    assert "merged.txt" in _kept(git_repo, _git(lane.path, "rev-parse", "HEAD"), capsys)
-
-
-def test_a_change_and_its_removal_that_both_landed_delete_the_branch(
-    git_repo: Path, lane: worktree.Session
-) -> None:
-    _commit(lane.path, "idea.txt")
-    _drop(lane.path, "idea.txt")
-    _commit(git_repo, "sibling.txt")
-    _git(git_repo, "cherry-pick", f"main..{BRANCH}")
-
-    _gone(git_repo)
-
-
-def test_a_squash_that_only_origin_holds_deletes_the_branch(
-    git_repo: Path, lane: worktree.Session, tmp_path: Path
-) -> None:
-    _on_origin(git_repo, tmp_path)
-    before = _git(git_repo, "rev-parse", "HEAD")
-    _commit(lane.path, "work.txt")
-    _squash(git_repo)
-    _git(git_repo, "push", "-q", "origin", "main")
-    _git(git_repo, "update-ref", "refs/heads/main", before)
-
-    _gone(git_repo)
+    assert "merge commit" in _kept(git_repo, _git(lane.path, "rev-parse", "HEAD"), capsys)
 
 
 def test_a_deleted_branch_is_not_reported_as_kept(
@@ -338,20 +319,6 @@ def test_the_automatic_prune_keeps_a_branch_that_landed_by_content(
     assert _git(git_repo, "rev-parse", f"refs/heads/{BRANCH}") == head
 
 
-def test_content_that_no_equal_patch_of_the_base_holds_keeps_the_branch(
-    git_repo: Path, lane: worktree.Session, capsys: pytest.CaptureFixture[str]
-) -> None:
-    _commit(lane.path, "work.txt")
-    head = _commit(lane.path, "more.txt")
-    for name in ("work.txt", "more.txt"):
-        (git_repo / name).write_text("work\n", encoding="utf-8")
-    (git_repo / "other.txt").write_text("other\n", encoding="utf-8")
-    _git(git_repo, "add", ".")
-    _git(git_repo, "commit", "-q", "-m", "three files")
-
-    assert "in no equal patch of main" in _kept(git_repo, head, capsys)
-
-
 @pytest.mark.parametrize(
     "command", [["bisect", "start", BRANCH, f"{BRANCH}~2"], ["rebase", "-x", "false", "HEAD~2"]]
 )
@@ -365,7 +332,7 @@ def test_a_branch_that_another_folder_bisects_or_rebases_stays(
     for name in ("one.txt", "two.txt", "three.txt"):
         _commit(lane.path, name)
     head = _git(lane.path, "rev-parse", "HEAD")
-    _squash(git_repo)
+    _git(git_repo, "merge", "-q", "--no-ff", "-m", "land", BRANCH)
     other = tmp_path / "other"
     _git(git_repo, "worktree", "add", "-q", "--force", str(other), BRANCH)
     with contextlib.suppress(subprocess.CalledProcessError):
@@ -386,7 +353,7 @@ def test_a_commit_after_the_proof_keeps_the_branch(
     later = _git(git_repo, "commit-tree", f"{head}^{{tree}}", "-p", head, "-m", "later work")
     holding = held_branch.holding_base
 
-    def moved(main: Path, branch: str, base: str | None) -> str:
+    def moved(main: Path, branch: str, base: str | None) -> tuple[str, str]:
         found = holding(main, branch, base)
         _git(git_repo, "update-ref", f"refs/heads/{BRANCH}", later)
         return found

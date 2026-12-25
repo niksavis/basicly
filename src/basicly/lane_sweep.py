@@ -87,7 +87,9 @@ def comment(main: Path, record: str, text: str) -> None:
 
 
 def gh_merged_heads(main: Path, branch: str) -> list[str] | None:
-    argv = ["gh", "pr", "list", "--head", branch, "--state", "merged", "--json", "headRefOid"]
+    ref = default_ref(main).removeprefix(f"refs/remotes/{REMOTE}/")
+    argv = ["gh", "pr", "list", "--head", branch, "--base", ref, "--state", "merged"]
+    argv = [*argv, "--json", "headRefOid"]
     try:
         done = run(argv, cwd=main, check=False, timeout=GH_TIMEOUT_S)
         found = json.loads(done.stdout) if done.returncode == 0 else None
@@ -119,7 +121,7 @@ def default_ref(main: Path) -> str:
 
 
 def is_merged(main: Path, head: str, ref: str) -> bool:
-    return bool(landed.judge(main, head, ref, ref).kind)
+    return landed.judge(main, head, ref, ref).held
 
 
 def on_trunk(main: Path, head: str, ref: str) -> bool:

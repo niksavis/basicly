@@ -269,25 +269,21 @@ def _reclaim_branch(
     known = git(["show-ref", "--verify", "--quiet", ref], cwd=main, check=False).returncode
     if known != 0:
         return "" if known == 1 else f"git show-ref could not check it (exit {known})"
-    if needed := landed.base_of(main, branch):
-        return needed
+    lane = branch.startswith(BRANCH_PREFIX)
+    kept = landed.base_of(main, branch) or ("" if lane else landed.default_unknown(main))
     head = held_branch.commit_at(main, ref)
-    holder = "" if force else held_branch.holding_base(main, branch, base)
+    holder = ""
+    if not force and not kept:
+        holder, kept = held_branch.holding_base(main, branch, base)
+        kept = kept and f"{kept}; when you need none of it, clean up again with --force"
+    if kept:
+        return kept
     why = "forced" if force else f"{holder} holds its commits"
-    if not force and not holder:
-        if not purge:
-            return f"{base or 'the main checkout'} does not hold its commits"
-        content, kept = held_branch.holding_content(main, branch, base)
-        if kept:
-            return kept
-        why = f"{content} holds its content"
-    proved = head if base and purge and not force else ""
-    refused = "not merged"
-    if force or holder:
+    if base and purge and not force:
+        refused = held_branch.delete_proved(main, branch, head)
+    else:
         deleted = git(["branch", "-D" if force else "-d", branch], cwd=main, check=False)
         refused = (deleted.stderr or deleted.stdout).strip() if deleted.returncode else ""
-    if refused and proved:
-        refused = held_branch.delete_proved(main, branch, proved)
     if refused:
         return f"git refused to delete it: {refused}"
     print(f"  deleted branch {branch} (was {head}): {why}")

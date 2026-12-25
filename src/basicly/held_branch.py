@@ -5,7 +5,7 @@ from pathlib import Path
 from typing import TYPE_CHECKING, NamedTuple
 
 from .checkout import git, git_common_dir, registered_worktrees
-from .landed import ANCESTOR, COPIED, REMOTE, Verdict, base_of, commit_at, judge
+from .landed import REMOTE, base_of, commit_at, judge
 
 if TYPE_CHECKING:
     from .worktree_contents import RemovalVerdict
@@ -16,77 +16,51 @@ class Held(NamedTuple):
     base: str
 
 
-def _bases(main: Path, base: str) -> dict[str, str]:
-    refs = {base: f"refs/heads/{base}", f"{REMOTE}/{base}": f"refs/remotes/{REMOTE}/{base}"}
-    return {shown: sha for shown, ref in refs.items() if (sha := commit_at(main, ref))}
+def _proof(main: Path, base: str) -> tuple[str, str, str]:
+    name = base.removeprefix(f"{REMOTE}/")
+    on_origin = f"{REMOTE}/{name}"
+    if sha := commit_at(main, f"refs/remotes/{on_origin}"):
+        return on_origin, sha, ""
+    if git(["remote", "get-url", REMOTE], cwd=main, check=False).returncode == 0:
+        fetch = f"git fetch {REMOTE} {name}:refs/remotes/{on_origin}"
+        lack = f"{on_origin} is not known here, so push {name}, run {fetch} and clean up again"
+        return on_origin, "", lack
+    sha = commit_at(main, f"refs/heads/{base}")
+    return base, sha, "" if sha else f"its base {base} names no branch"
 
 
-def _shared(bases: dict[str, str]) -> dict[str, str]:
-    on_origin = {shown: sha for shown, sha in bases.items() if shown.startswith(f"{REMOTE}/")}
-    return on_origin or bases
+def _unshared(main: Path, head: str, base: str, shown: str) -> str:
+    if shown == base or not judge(main, head, f"refs/heads/{base}", base).held:
+        return ""
+    return f"; {base} holds it, so push {base} and clean up again"
 
 
-def _own_bases(main: Path, base: str | None) -> dict[str, str]:
+def holding_base(main: Path, branch: str, base: str | None) -> tuple[str, str]:
     if not base:
         attached = git(["symbolic-ref", "--quiet", "--short", "HEAD"], cwd=main, check=False)
         base = attached.stdout.strip()
-        return _shared(_bases(main, base)) if base else {}
-    return _shared(_bases(main, base)) or {base: commit_at(main, f"refs/remotes/{base}")}
-
-
-def _unshared(main: Path, head: str, base: str) -> str:
-    bases = _bases(main, base)
-    local = judge(main, head, bases.get(base, ""), base)
-    if len(bases) == 1 or not local.kind or local.kind == COPIED:
-        return ""
-    return f"; {base} holds its work, so push {base} and clean up again"
-
-
-def holding_base(main: Path, branch: str, base: str | None) -> str:
-    refs = _own_bases(main, base)
-    head = f"refs/heads/{branch}"
-    held = (name for name, sha in refs.items() if judge(main, head, sha, name).kind == ANCESTOR)
-    return next(held, "")
-
-
-def _verdicts(main: Path, head: str, bases: dict[str, str]) -> dict[str, Verdict]:
-    names: dict[str, list[str]] = {}
-    for shown, sha in bases.items():
-        names.setdefault(sha, []).append(shown)
-    shown = {sha: " and ".join(named) for sha, named in names.items()}
-    return {name: judge(main, head, sha, name) for sha, name in shown.items()}
-
-
-def _holder(verdicts: dict[str, Verdict]) -> tuple[str, str]:
-    held = (name for name, found in verdicts.items() if found.kind and found.kind != COPIED)
-    if holder := next(held, ""):
-        return holder, ""
-    return "", "; ".join(found.why for found in verdicts.values())
-
-
-def holding_content(main: Path, branch: str, base: str | None) -> tuple[str, str]:
     if not base:
-        return (
-            "",
-            "no lane record names its base, and the main checkout is on no branch that holds "
-            "its commits",
-        )
-    bases = {shown: sha for shown, sha in _own_bases(main, base).items() if sha}
-    if not bases:
-        return "", f"its base {base} names no branch"
+        return "", "no lane record names its base, and the main checkout is on no branch"
+    shown, sha, lack = _proof(main, base)
+    if lack:
+        return "", lack
     head = f"refs/heads/{branch}"
-    holder, lack = _holder(_verdicts(main, head, bases))
-    return holder, lack and f"{lack}{_unshared(main, head, base)}"
+    verdict = judge(main, head, sha, shown)
+    if verdict.held:
+        return shown, ""
+    return "", f"{verdict.why}{_unshared(main, head, base, shown)}"
 
 
 def _unlanded(main: Path, held: str, base: str | None) -> str:
-    bases = _bases(main, base) if base else {}
+    base = base or ""
+    refs = {base: f"refs/heads/{base}", f"{REMOTE}/{base}": f"refs/remotes/{REMOTE}/{base}"}
+    bases = {shown: sha for shown, ref in refs.items() if (sha := commit_at(main, ref))}
     if not bases:
         return f"the base {base!r} of its lane names no branch"
-    verdicts = _verdicts(main, f"refs/heads/{held}", bases)
-    if any(found.missing == () for found in verdicts.values()):
+    found = [judge(main, f"refs/heads/{held}", sha, shown) for shown, sha in bases.items()]
+    if any(verdict.missing == () for verdict in found):
         return ""
-    return "; ".join(found.why for found in verdicts.values())
+    return found[-1].why
 
 
 def prove(
@@ -158,12 +132,9 @@ def reclaim(main: Path, held: Held, prefix: str, owned: set[str]) -> str:
     if claim := _claimed(main, held.branch, prefix, owned):
         return f"{kept}: {claim}"
     head = commit_at(main, f"refs/heads/{held.branch}")
-    bases = _bases(main, held.base)
-    if not head or not bases:
-        return f"{kept}: {held.base if head else held.branch} names no branch"
-    holder, lack = _holder(_verdicts(main, head, _shared(bases)))
-    if not holder:
-        return f"{kept}: {lack}{_unshared(main, head, held.base)}"
+    holder, lack = holding_base(main, held.branch, held.base)
+    if lack:
+        return f"{kept}: {lack}"
     if refused := delete_proved(main, held.branch, head):
         return f"{kept}: git refused to delete it: {refused}"
     return f"deleted branch {held.branch} (was {head[:12]}): {holder} holds its work"

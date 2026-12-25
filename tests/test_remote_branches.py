@@ -35,7 +35,7 @@ def test_an_unlanded_lane_keeps_its_remote_branch_and_names_the_path(main: Path)
     assert _on_origin(main, "harness/open")
 
 
-def test_a_rebased_branch_whose_patch_is_on_the_base_is_deleted_after_the_base_changed_its_path(
+def test_a_rebased_branch_whose_patch_is_on_the_base_is_kept_after_the_base_changed_its_path(
     main: Path,
 ) -> None:
     old = _lane(main, "pr/lane/rebased", "f.txt")
@@ -49,8 +49,8 @@ def test_a_rebased_branch_whose_patch_is_on_the_base_is_deleted_after_the_base_c
 
     note = remote_branches.delete_landed(main, "pr/lane/rebased", "main")
 
-    assert note.startswith("deleted origin/pr/lane/rebased")
-    assert not _on_origin(main, "pr/lane/rebased")
+    assert note.startswith("kept origin/pr/lane/rebased: origin/main does not hold its last commit")
+    assert _on_origin(main, "pr/lane/rebased")
 
 
 def test_cleanup_deletes_a_landed_retry_branch_and_keeps_the_others_with_a_command(
