@@ -437,7 +437,8 @@ def cleanup(
     if worktree.exists():
         if not local_only:
             held = held_branch.prove(main, worktree, branch, base, _worktree_removal_verdict)
-        _remove_checkout(main, worktree, branch, held, force=force and held is None)
+        force = force and held is None
+        _remove_checkout(main, worktree, branch, held, force=force)
     lane_lock.release_missing(main, worktree, branch)
     git(["worktree", "prune"], cwd=main, check=False)
 
@@ -445,9 +446,9 @@ def cleanup(
         print(f"  {refresh_hooks(main)}")
 
     kept = _reclaim_branch(main, branch, base, force=force, purge=not local_only) if branch else ""
-    if held and base:
-        owned = {item.branch for item in list_sessions(main)} | {base}
-        print(f"  {held_branch.reclaim(main, held, BRANCH_PREFIX, owned, _reclaim_branch)}")
+    if held:
+        owned = {item.branch for item in list_sessions(main)} | {held.base}
+        print(f"  {held_branch.reclaim(main, held, BRANCH_PREFIX, owned)}")
 
     if not kept and branch and not local_only:
         kept = remote_branches.reclaim(main, branch, record, unlanded_paths)

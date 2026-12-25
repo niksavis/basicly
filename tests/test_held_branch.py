@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from dataclasses import replace
 from pathlib import Path
 
 import pytest
@@ -151,3 +152,81 @@ def test_the_automatic_prune_is_refused_for_a_merged_held_branch(
         worktree.cleanup("lane", local_only=True)
 
     assert session.path.is_dir()
+
+
+def test_a_tag_with_the_name_of_an_unmerged_held_branch_does_not_prove_it(
+    git_repo: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    session = _held(git_repo, monkeypatch)
+    _git(git_repo, "tag", HELD, "main")
+
+    assert "work.txt" in _refused(session)
+    _git(git_repo, "tag", "-d", HELD)
+    assert HELD in _branches(git_repo)
+
+
+def test_a_tag_with_the_name_of_the_unmerged_lane_branch_does_not_prove_it(
+    git_repo: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.chdir(git_repo)
+    session = worktree.create("lane")
+    _commit_in(session.path, "work.txt")
+    _git(git_repo, "tag", "harness/lane", "main")
+
+    worktree.cleanup("lane")
+
+    _git(git_repo, "tag", "-d", "harness/lane")
+    assert "harness/lane" in _branches(git_repo)
+
+
+@pytest.mark.parametrize("base", ["refs/heads/harness/second", "heads/harness/second", "HEAD"])
+def test_a_base_that_is_no_branch_name_does_not_prove_a_held_branch(
+    git_repo: Path, monkeypatch: pytest.MonkeyPatch, base: str
+) -> None:
+    session = _held(git_repo, monkeypatch)
+    _git(git_repo, "switch", "-q", "--detach", HELD)
+    worktree.save_session(replace(session, base=base), git_repo)
+
+    assert "names no branch" in _refused(session)
+    assert HELD in _branches(git_repo)
+
+
+def test_force_keeps_the_unmerged_lane_branch_beside_a_merged_held_branch(
+    git_repo: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.chdir(git_repo)
+    session = worktree.create("lane")
+    _commit_in(session.path, "own.txt")
+    _git(session.path, "switch", "-q", "-c", HELD, "main")
+
+    worktree.cleanup("lane", force=True)
+
+    assert not session.path.exists()
+    assert _branches(git_repo) == {"main", "harness/lane"}
+
+
+def test_a_held_branch_whose_commits_are_not_in_the_base_stays_when_its_lane_is_removed(
+    git_repo: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    session = _held(git_repo, monkeypatch)
+    _git(session.path, "rm", "-q", "work.txt")
+    _git(session.path, "commit", "-q", "-m", "drop the work")
+
+    worktree.cleanup("lane")
+
+    assert not session.path.exists()
+    assert HELD in _branches(git_repo)
+    assert f"kept branch {HELD}" in capsys.readouterr().out
+
+
+def test_a_folder_with_the_name_of_a_merged_held_branch_does_not_stop_the_proof(
+    git_repo: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    session = _held(git_repo, monkeypatch)
+    _git(git_repo, "merge", "-q", "--no-ff", "-m", "land", HELD)
+    (git_repo / HELD).mkdir(parents=True)
+
+    worktree.cleanup("lane")
+
+    assert not session.path.exists()
+    assert HELD not in _branches(git_repo)

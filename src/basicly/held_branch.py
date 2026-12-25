@@ -5,7 +5,7 @@ from pathlib import Path
 from typing import TYPE_CHECKING, NamedTuple
 
 from .checkout import git, registered_worktrees
-from .remote_branches import REMOTE
+from .remote_branches import REMOTE, proof
 
 if TYPE_CHECKING:
     from .worktree_contents import RemovalVerdict
@@ -13,11 +13,26 @@ if TYPE_CHECKING:
 
 class Held(NamedTuple):
     branch: str
-    landed: str
+    base: str
+
+
+def _commit(main: Path, ref: str) -> str:
+    found = git(["rev-parse", "--verify", "--quiet", f"{ref}^{{commit}}"], cwd=main, check=False)
+    return found.stdout.strip() if found.returncode == 0 else ""
+
+
+def _bases(main: Path, base: str) -> dict[str, str]:
+    refs = {base: f"refs/heads/{base}", f"{REMOTE}/{base}": f"refs/remotes/{REMOTE}/{base}"}
+    return {shown: sha for shown, ref in refs.items() if (sha := _commit(main, ref))}
 
 
 def unlanded_paths(main: Path, base: str, branch: str) -> tuple[str, ...] | None:
 
+    base, branch = (
+        _commit(main, f"refs/heads/{ref}") or _commit(main, ref) for ref in (base, branch)
+    )
+    if not base or not branch:
+        return None
     fork = git(["merge-base", base, branch], cwd=main, check=False)
     if fork.returncode != 0 or not fork.stdout.strip():
         return None
@@ -32,23 +47,22 @@ def unlanded_paths(main: Path, base: str, branch: str) -> tuple[str, ...] | None
     return tuple(sorted(changed & differs))
 
 
-def _landing(main: Path, held: str, base: str) -> tuple[str, str]:
-    found, missing = "", None
-    for ref in (base, f"{REMOTE}/{base}"):
-        known = git(
-            ["rev-parse", "--verify", "--quiet", f"{ref}^{{commit}}"], cwd=main, check=False
-        )
-        if known.returncode != 0:
-            continue
-        found, missing = ref, unlanded_paths(main, ref, held)
+def _unlanded(main: Path, held: str, base: str | None) -> str:
+    bases = _bases(main, base) if base else {}
+    if not bases:
+        return f"the base {base!r} of its lane names no branch"
+    reason = ""
+    for shown, landed in bases.items():
+        missing = unlanded_paths(main, landed, f"refs/heads/{held}")
         if missing == ():
-            return ref, ""
-    if missing is None:
-        return "", f"it could not be compared with {found or base}"
-    return "", (
-        f"{found} does not hold {len(missing)} path(s) it changed, so it is not merged: "
-        f"{', '.join(missing)}"
-    )
+            return ""
+        reason = (
+            f"it could not be compared with {shown}"
+            if missing is None
+            else f"{shown} does not hold {len(missing)} path(s) it changed, so it is not merged: "
+            f"{', '.join(missing)}"
+        )
+    return reason
 
 
 def prove(
@@ -62,24 +76,29 @@ def prove(
     held = registered.get(worktree.resolve(), branch)
     if held == branch:
         return None
-    landed, reason = "", "a folder on no branch can hold commits that nothing else keeps"
+    reason = "a folder on no branch can hold commits that nothing else keeps"
     if held:
-        landed, reason = _landing(main, held, base) if base else ("", "its lane names no base")
+        reason = _unlanded(main, held, base)
     verdict = contents(worktree)
     if not reason and not verdict.may_remove:
         reason = f"its tree is not clean:\n{verdict.holds}"
-    if reason or not held:
+    if reason or not held or not base:
         shown = f"its registered branch is {held!r}" if held else "it holds no branch"
         raise SystemExit(f"cleanup refuses {worktree}: {shown}, expected {branch!r}, and {reason}")
-    return Held(held, landed)
+    return Held(held, base)
 
 
-def reclaim(main: Path, held: Held, prefix: str, owned: set[str], drop: Callable[..., str]) -> str:
+def reclaim(main: Path, held: Held, prefix: str, owned: set[str]) -> str:
+    kept = f"kept branch {held.branch}"
     if held.branch in owned:
-        return f"kept branch {held.branch}: a lane record names it"
+        return f"{kept}: a lane record names it"
     if not held.branch.startswith(prefix):
-        return f"kept branch {held.branch}: it does not start with {prefix}"
-    head = git(["rev-parse", "--short", f"refs/heads/{held.branch}"], cwd=main, check=False)
-    if kept := drop(main, held.branch, held.landed, force=False):
-        return f"kept branch {held.branch}: {kept}"
-    return f"deleted branch {held.branch} (was {head.stdout.strip()}): {held.landed} holds it"
+        return f"{kept}: it does not start with {prefix}"
+    head = _commit(main, f"refs/heads/{held.branch}")
+    holders = [shown for shown, sha in _bases(main, held.base).items() if proof(main, head, sha)]
+    if not head or not holders:
+        return f"{kept}: {held.base} holds its content, but not each of its commits"
+    gone = git(["branch", "-D", held.branch], cwd=main, check=False)
+    if gone.returncode != 0:
+        return f"{kept}: git refused to delete it: {(gone.stderr or gone.stdout).strip()}"
+    return f"deleted branch {held.branch} (was {head[:12]}): {holders[0]} holds its commits"

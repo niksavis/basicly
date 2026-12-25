@@ -125,7 +125,7 @@ def lane_extras(main: Path, lane: str) -> list[tuple[str, str]] | None:
     return found
 
 
-def _proof(main: Path, head: str, landed: str) -> str:
+def proof(main: Path, head: str, landed: str) -> str:
     if git(["merge-base", "--is-ancestor", head, landed], cwd=main, check=False).returncode == 0:
         return "ancestor"
     cherry = git(["cherry", landed, head], cwd=main, check=False)
@@ -146,8 +146,8 @@ def _extra_note(main: Path, branch: str, head: str, base: str, landed: str) -> s
             f"kept {REMOTE}/{branch}: head {head[:12]} is not fetched here; "
             f"run git fetch {REMOTE} and clean up again"
         )
-    proof = _proof(main, head, landed)
-    if not proof:
+    proven = proof(main, head, landed)
+    if not proven:
         return (
             f"kept {REMOTE}/{branch}: head {head[:12]} is not on {REMOTE}/{base}; land it, "
             f"or delete it by hand with: {_by_hand(branch, head)}"
@@ -162,7 +162,7 @@ def _extra_note(main: Path, branch: str, head: str, base: str, landed: str) -> s
             f"check git ls-remote {REMOTE} {ref}, "
             f"then delete it by hand with: {_by_hand(branch, head)}"
         )
-    return f"deleted {REMOTE}/{branch}: head {head[:12]} is on {REMOTE}/{base} ({proof})"
+    return f"deleted {REMOTE}/{branch}: head {head[:12]} is on {REMOTE}/{base} ({proven})"
 
 
 def delete_lane_extras(
