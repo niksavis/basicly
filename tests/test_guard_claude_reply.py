@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import importlib.util
 import json
+import os
 import subprocess
 import sys
 from pathlib import Path
@@ -34,12 +35,15 @@ def _denied(stdout: str) -> str:
     return decision["permissionDecisionReason"]
 
 
-def _answer(command: str) -> subprocess.CompletedProcess[str]:
+def _answer(
+    command: str, stdout: int = subprocess.PIPE, stderr: int = subprocess.PIPE
+) -> subprocess.CompletedProcess[str]:
     payload = {"tool_name": "Bash", "tool_input": {"command": command}, "cwd": "."}
     return subprocess.run(
         [sys.executable, "-X", "utf8", str(GUARD), "claude", "pre"],
         input=json.dumps(payload),
-        capture_output=True,
+        stdout=stdout,
+        stderr=stderr,
         text=True,
         encoding="utf-8",
         check=False,
@@ -54,6 +58,22 @@ def test_a_refused_command_keeps_exit_2_and_gives_the_reason_in_both_places() ->
     assert done.stderr.startswith("pipe-status-guard: refusing")
     assert "rg-replace-guard: refusing" in done.stderr
     assert _denied(done.stdout) == done.stderr
+
+
+@pytest.mark.parametrize("lost", [("stdout",), ("stderr",), ("stdout", "stderr")])
+def test_a_refusal_keeps_exit_2_when_nobody_reads_its_output(lost: tuple[str, ...]) -> None:
+    reader, writer = os.pipe()
+    os.close(reader)
+    try:
+        done = _answer("rg -rn 'x' src", **dict.fromkeys(lost, writer))
+    finally:
+        os.close(writer)
+
+    assert done.returncode == 2
+    if "stderr" not in lost:
+        assert "rg-replace-guard: refusing" in done.stderr
+    if "stdout" not in lost:
+        assert "rg-replace-guard: refusing" in _denied(done.stdout)
 
 
 def test_an_allowed_command_gets_no_answer() -> None:

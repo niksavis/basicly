@@ -26,7 +26,7 @@ from guard_nested import nested
 from guard_paths import credential_read_guard, protect_generated, protect_generated_could_fire
 from guard_redaction import token_redaction
 from guard_scripts import script_check
-from guard_shell import Outcome, combine_output
+from guard_shell import Outcome, combine_output, write_refusal
 from guard_start import start
 from guard_steps import after_tool, before_write, note_refusal, on_prompt
 from guard_stop import on_failure, on_stop
@@ -211,6 +211,8 @@ def dispatch(
             note_refusal(payload)
         except CRASHES as error:
             record_failure(payload, "step-nudge", error)
+    if code == 2:
+        return write_refusal(out, err)
     sys.stdout.write(out)
     sys.stderr.write(err)
     return code
