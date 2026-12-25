@@ -35,6 +35,7 @@ def library(tmp_path: Path) -> Path:
     path = tmp_path / "library"
     _git(tmp_path, "init", "-q", "-b", "main", str(path))
     _commit(path, "base.txt")
+    _commit(path, "more.txt")
     return path
 
 
@@ -43,9 +44,20 @@ def lane(git_repo: Path, library: Path, monkeypatch: pytest.MonkeyPatch) -> Path
     monkeypatch.chdir(git_repo)
     _git(git_repo, "submodule", "--quiet", "add", str(library), MODULE)
     _git(git_repo, "commit", "-q", "-m", "add the library")
-    path = worktree.create("lane").path
-    _git(path, "submodule", "--quiet", "update", "--init")
-    return path
+    return worktree.create("lane").path
+
+
+@pytest.fixture
+def used(lane: Path) -> Path:
+    _git(lane, "submodule", "--quiet", "update", "--init")
+    return lane
+
+
+def _leave_a_topic(module: Path) -> str:
+    _git(module, "switch", "-q", "-c", "topic")
+    head = _commit(module, "local.txt")
+    _git(module, "switch", "-q", "--detach", "HEAD~1")
+    return head
 
 
 def _refused(lane: Path) -> str:
@@ -66,178 +78,136 @@ def _land_pointer(repo: Path, lane: Path) -> None:
     _git(repo, "merge", "-q", "--no-ff", "-m", "land the lane", BRANCH)
 
 
-def test_a_landed_pointer_to_an_unpushed_submodule_commit_keeps_the_lane(
+def test_a_lane_whose_submodule_was_never_checked_out_is_removed(
     git_repo: Path, lane: Path
 ) -> None:
-    head = _commit(lane / MODULE, "local.txt")
-    _land_pointer(git_repo, lane)
+    _commit(lane, "work.txt")
+    _git(git_repo, "merge", "-q", "--no-ff", "-m", "land the lane", BRANCH)
 
-    told = _refused(lane)
-
-    assert MODULE in told
-    assert head[:12] in told
-    assert _git(lane / MODULE, "rev-parse", "HEAD") == head
+    _removed(git_repo, lane)
 
 
-def test_an_unpushed_branch_of_a_removed_submodule_folder_keeps_the_lane(lane: Path) -> None:
-    _git(lane / MODULE, "switch", "-q", "-c", "topic")
-    head = _commit(lane / MODULE, "local.txt")
-    _git(lane, "submodule", "--quiet", "deinit", "-f", MODULE)
-    assert _git(lane, "status", "--porcelain") == ""
+def test_a_submodule_that_was_checked_out_keeps_the_lane(used: Path) -> None:
+    told = _refused(used)
 
-    told = _refused(lane)
-
-    assert MODULE in told
-    assert head[:12] in told
+    assert f"submodule {MODULE} " in told
+    assert "commit and push" in told
+    assert told.index("commit and push") < told.index("--force, which discards all work")
 
 
-def test_a_stash_in_a_submodule_keeps_the_lane(lane: Path) -> None:
-    (lane / MODULE / "base.txt").write_text("not saved\n", encoding="utf-8")
-    _git(lane / MODULE, "stash", "-q")
+def test_a_landed_pointer_to_an_unpushed_submodule_commit_keeps_the_lane(
+    git_repo: Path, used: Path
+) -> None:
+    head = _commit(used / MODULE, "local.txt")
+    _land_pointer(git_repo, used)
 
-    assert MODULE in _refused(lane)
+    assert f"submodule {MODULE} " in _refused(used)
+    assert _git(used / MODULE, "rev-parse", "HEAD") == head
 
 
-def test_an_unpushed_commit_in_a_nested_submodule_keeps_the_lane(
-    git_repo: Path, library: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+def test_an_edit_that_a_stopped_rebase_in_a_submodule_holds_keeps_the_lane(used: Path) -> None:
+    (used / MODULE / "base.txt").write_text("not saved\n", encoding="utf-8")
+    with pytest.raises(subprocess.CalledProcessError):
+        _git(used / MODULE, "rebase", "-q", "--autostash", "-x", "false", "HEAD~1")
+    assert _git(used, "status", "--porcelain") == ""
+
+    assert f"submodule {MODULE} " in _refused(used)
+
+
+def test_an_unpushed_commit_below_a_repository_inside_the_folder_keeps_the_lane(
+    git_repo: Path, library: Path, lane: Path, tmp_path: Path
 ) -> None:
     outer = tmp_path / "outer"
     _git(tmp_path, "init", "-q", "-b", "main", str(outer))
     _git(outer, "submodule", "--quiet", "add", str(library), "inner")
     _git(outer, "commit", "-q", "-m", "add the inner library")
-    monkeypatch.chdir(git_repo)
-    _git(git_repo, "submodule", "--quiet", "add", str(outer), "outer")
-    _git(git_repo, "commit", "-q", "-m", "add the outer library")
-    lane = worktree.create("lane").path
-    _git(lane, "submodule", "--quiet", "update", "--init", "--recursive")
-    _git(lane / "outer" / "inner", "switch", "-q", "-c", "topic")
-    head = _commit(lane / "outer" / "inner", "local.txt")
-    _git(lane / "outer" / "inner", "switch", "-q", "--detach", "HEAD~1")
-
-    told = _refused(lane)
-
-    assert "outer/inner" in told
-    assert head[:12] in told
-
-
-def test_an_unpushed_commit_in_a_repository_inside_the_folder_keeps_the_lane(
-    git_repo: Path, library: Path, lane: Path
-) -> None:
-    _git(lane, "clone", "-q", str(library), "own")
-    head = _commit(lane / "own", "local.txt")
+    _git(lane, "clone", "-q", str(outer), "own")
+    _git(lane / "own", "submodule", "--quiet", "update", "--init")
+    _leave_a_topic(lane / "own" / "inner")
     _git(lane, "add", "own")
     _land_pointer(git_repo, lane)
 
-    told = _refused(lane)
-
-    assert "own" in told
-    assert head[:12] in told
+    assert "submodule own " in _refused(lane)
 
 
-def test_a_pushed_submodule_commit_does_not_keep_the_lane(git_repo: Path, lane: Path) -> None:
-    _commit(lane / MODULE, "local.txt")
-    _git(lane / MODULE, "push", "-q", "origin", "HEAD:refs/heads/topic")
-    _land_pointer(git_repo, lane)
-
-    _removed(git_repo, lane)
-
-
-def test_a_commit_that_the_submodule_of_the_main_checkout_holds_does_not_keep_the_lane(
-    git_repo: Path, lane: Path
+@pytest.mark.parametrize("leave", [("rm", "-q"), ("submodule", "--quiet", "deinit", "-f")])
+def test_a_submodule_without_a_folder_keeps_the_lane_and_its_commit_can_be_pushed(
+    git_repo: Path, library: Path, used: Path, leave: tuple[str, ...]
 ) -> None:
-    _commit(lane / MODULE, "local.txt")
-    _git(git_repo / MODULE, "fetch", "-q", str(lane / MODULE), "HEAD:refs/heads/topic")
-    _land_pointer(git_repo, lane)
+    head = _leave_a_topic(used / MODULE)
+    _git(used, *leave, MODULE)
+    _git(used, "commit", "-q", "--allow-empty", "-m", "leave the library")
+    _git(git_repo, "merge", "-q", "--no-ff", "-m", "land the lane", BRANCH)
+    store = git_repo / ".git" / "worktrees" / "lane" / "modules" / MODULE
+    way = (f"--git-dir={store}", f"--work-tree={store}")
 
-    _removed(git_repo, lane)
+    told = _refused(used)
 
-
-def test_a_commit_that_only_another_removed_checkout_holds_keeps_the_lane(
-    git_repo: Path, lane: Path, tmp_path: Path
-) -> None:
-    other = worktree.create("other").path
-    _git(other, "submodule", "--quiet", "update", "--init")
-    head = _commit(lane / MODULE, "local.txt")
-    _git(other / MODULE, "fetch", "-q", str(lane / MODULE), "HEAD:refs/heads/topic")
-    other.rename(tmp_path / "moved-away")
-    _land_pointer(git_repo, lane)
-
-    assert head[:12] in _refused(lane)
+    assert f"submodule {MODULE} " in told
+    assert f"`git {' '.join(way)}`" in told
+    _git(git_repo, *way, "push", "-q", "origin", "topic")
+    assert _git(library, "rev-parse", "topic") == head
 
 
-def test_a_commit_that_only_a_tag_of_the_remote_holds_does_not_keep_the_lane(
-    git_repo: Path, library: Path, lane: Path
-) -> None:
-    _git(library, "switch", "-q", "--detach")
-    _commit(library, "released.txt")
-    _git(library, "tag", "-a", "-m", "released", "v2")
-    _git(lane / MODULE, "fetch", "-q", "--tags", "origin")
-    _git(lane / MODULE, "switch", "-q", "--detach", "v2")
-    _land_pointer(git_repo, lane)
-
-    _removed(git_repo, lane)
-
-
-def test_a_remote_that_does_not_answer_keeps_the_lane_and_is_named(
-    library: Path, lane: Path, tmp_path: Path
-) -> None:
-    head = _commit(lane / MODULE, "local.txt")
-    _git(lane / MODULE, "switch", "-q", "-c", "topic")
-    _git(lane / MODULE, "switch", "-q", "--detach", "HEAD~1")
-    library.rename(tmp_path / "gone")
-
-    told = _refused(lane)
-
-    assert head[:12] in told
-    assert "no answer from origin" in told
-
-
-def test_a_commit_that_only_a_local_tag_holds_keeps_the_lane(lane: Path) -> None:
-    head = _commit(lane / MODULE, "local.txt")
-    _git(lane / MODULE, "tag", "v3")
-    _git(lane / MODULE, "switch", "-q", "--detach", "HEAD~1")
-
-    assert head[:12] in _refused(lane)
-
-
-def test_a_submodule_that_git_cannot_read_keeps_the_lane(git_repo: Path, lane: Path) -> None:
-    _git(lane, "submodule", "--quiet", "deinit", "-f", MODULE)
+def test_a_damaged_submodule_keeps_the_lane_and_is_named(git_repo: Path, used: Path) -> None:
     store = git_repo / ".git" / "worktrees" / "lane" / "modules" / MODULE
     (store / "HEAD").write_text("damaged\n", encoding="utf-8")
 
+    assert f"submodule {MODULE} " in _refused(used)
+
+
+def test_a_file_in_the_folder_of_a_submodule_without_a_checkout_keeps_the_lane(
+    git_repo: Path, lane: Path
+) -> None:
+    (lane / MODULE / "new.txt").write_text("not saved\n", encoding="utf-8")
+    assert _git(lane, "status", "--porcelain") == ""
+
     told = _refused(lane)
 
-    assert MODULE in told
-    assert "could not" in told
+    assert f"submodule {MODULE} holds files" in told
+    (lane / MODULE / "new.txt").unlink()
+    _removed(git_repo, lane)
 
 
-def test_force_removes_a_lane_with_an_unpushed_submodule_commit(
-    git_repo: Path, lane: Path, capsys: pytest.CaptureFixture[str]
+def test_submodule_data_that_cannot_be_listed_keeps_the_lane(git_repo: Path, lane: Path) -> None:
+    (git_repo / ".git" / "worktrees" / "lane" / "modules").write_text("", encoding="utf-8")
+
+    assert "could not list" in _refused(lane)
+
+
+def test_force_removes_a_lane_whose_submodule_was_checked_out(
+    used: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    head = _commit(lane / MODULE, "local.txt")
-    _land_pointer(git_repo, lane)
-
     worktree.cleanup("lane", force=True)
 
-    assert not lane.exists()
-    assert head[:12] in capsys.readouterr().out
+    assert not used.exists()
+    assert f"submodule {MODULE} " in capsys.readouterr().out
 
 
 HIDING = pytest.mark.parametrize("flag", ["--assume-unchanged", "--skip-worktree"])
 
 
 @HIDING
-@pytest.mark.parametrize("folder", [".", MODULE])
-def test_an_edit_that_git_status_hides_keeps_the_lane(lane: Path, flag: str, folder: str) -> None:
-    name = "README.md" if folder == "." else "base.txt"
-    _git(lane / folder, "update-index", flag, name)
-    (lane / folder / name).write_text("not saved\n", encoding="utf-8")
+def test_an_edit_that_git_status_hides_keeps_the_lane(lane: Path, flag: str) -> None:
+    _git(lane, "update-index", flag, "README.md")
+    (lane / "README.md").write_text("not saved\n", encoding="utf-8")
     assert _git(lane, "status", "--porcelain") == ""
 
     told = _refused(lane)
 
-    assert name in told
-    assert (lane / folder / name).read_text(encoding="utf-8") == "not saved\n"
+    assert "README.md" in told
+    assert (lane / "README.md").read_text(encoding="utf-8") == "not saved\n"
+
+
+@HIDING
+def test_a_folder_in_place_of_a_marked_file_keeps_the_lane(lane: Path, flag: str) -> None:
+    _git(lane, "update-index", flag, "README.md")
+    (lane / "README.md").unlink()
+    (lane / "README.md").mkdir()
+    (lane / "README.md" / "new.txt").write_text("not saved\n", encoding="utf-8")
+    assert _git(lane, "status", "--porcelain") == ""
+
+    assert "README.md" in _refused(lane)
 
 
 @HIDING
@@ -270,3 +240,10 @@ def test_the_sweep_keeps_a_lane_with_an_edit_that_git_status_hides(
 
     assert "README.md" in told
     assert lane.is_dir()
+
+
+def test_the_sweep_names_a_submodule_that_was_checked_out(git_repo: Path, used: Path) -> None:
+    told = lane_bundle.drop(git_repo, BRANCH, _git(used, "rev-parse", "HEAD"), used)
+
+    assert f"submodule {MODULE} " in told
+    assert used.is_dir()

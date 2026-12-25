@@ -2,17 +2,18 @@ from __future__ import annotations
 
 import ast
 import os
-import subprocess
 import tempfile
 from collections.abc import Iterator
 from pathlib import Path
 
-from .checkout import git, registered_worktrees, run
+from .checkout import git
 
-ASK_TIMEOUT_S = 30
-SHOWN = 3
-FAULTS = (OSError, RuntimeError, ValueError, subprocess.SubprocessError)
+FAULTS = (OSError, RuntimeError, ValueError)
 PLAIN = ("-c", "core.quotePath=true", "-c", "core.fsmonitor=false")
+THEN = (
+    "commit and push the work that is only there. After that the removal needs --force, which "
+    "discards all work that is still in the lane"
+)
 
 
 def _read(folder: Path, *args: str) -> list[str]:
@@ -22,94 +23,63 @@ def _read(folder: Path, *args: str) -> list[str]:
     return [line for line in done.stdout.split("\n") if line]
 
 
-def _bare(store: Path, *args: str) -> list[str]:
-    return _read(store, f"--git-dir={store}", f"--work-tree={store}", *args)
-
-
 def _plain(shown: str) -> str:
     return os.fsdecode(ast.literal_eval(f"b{shown}")) if shown.startswith('"') else shown
 
 
-def _git_folder(checkout: Path) -> Path:
-    return Path(_read(checkout, "rev-parse", "--absolute-git-dir")[0])
+def _entries(folder: Path) -> list[str] | None:
+    try:
+        return sorted(path.name for path in folder.iterdir())
+    except FileNotFoundError:
+        return None
 
 
 def _stores(folder: Path) -> Iterator[Path]:
-    if not folder.is_dir():
-        return
-    for child in sorted(path for path in folder.iterdir() if path.is_dir()):
+    for child in (folder / name for name in _entries(folder) or ()):
         if (child / "HEAD").exists() or (child / "objects").exists():
             yield child
-            yield from _stores(child / "modules")
-        else:
+        elif child.is_dir():
             yield from _stores(child)
 
 
-def _trees(top: Path) -> Iterator[Path]:
-    yield top
-    for line in _read(top, "ls-files", "--stage"):
+def _submodules(lane: Path) -> Iterator[str]:
+    named = set()
+    for line in _read(lane, "ls-files", "--stage"):
         entry, _, shown = line.partition("\t")
-        inner = top / _plain(shown)
-        if entry.startswith("160000 ") and (inner / ".git").exists():
-            yield from _trees(inner)
-
-
-def _twins(lane: Path, name: Path) -> Iterator[Path]:
-    for checkout in registered_worktrees(lane):
-        if checkout.is_dir() and checkout.resolve() != lane.resolve():
-            store = _git_folder(checkout) / "modules" / name
-            if store.is_dir():
-                yield store
-
-
-def _listed(store: Path) -> tuple[set[str], list[str]]:
-    listed, silent = set(), []
-    for remote in _bare(store, "remote"):
-        ask = ["git", f"--git-dir={store}", "ls-remote", remote]
-        try:
-            done = run(ask, cwd=store, check=False, timeout=ASK_TIMEOUT_S)
-        except subprocess.TimeoutExpired:
-            silent.append(remote)
-            continue
-        if done.returncode != 0:
-            silent.append(remote)
-        listed.update(line.split("\t")[0] for line in done.stdout.split("\n"))
-    return listed, silent
-
-
-def _unheld(lane: Path, store: Path, name: Path) -> tuple[list[str], list[str]]:
-    left = _bare(store, "rev-list", "--all", "--not", "--remotes")
-    for twin in _twins(lane, name) if left else ():
-        held = set(_bare(twin, "rev-list", "--all"))
-        left = [sha for sha in left if sha not in held]
-    listed, silent = _listed(store) if left else (set(), [])
-    if known := [sha for sha in left if sha in listed]:
-        still = set(_bare(store, "rev-list", "--all", "--not", "--remotes", *known))
-        left = [sha for sha in left if sha in still]
-    return left, silent
-
-
-def _commits(lane: Path) -> Iterator[str]:
-    root = _git_folder(lane) / "modules"
-    stores = {store: store.relative_to(root) for store in _stores(root)}
-    for tree in _trees(lane):
-        if tree != lane and (tree / ".git").is_dir():
-            stores[tree / ".git"] = tree.relative_to(lane)
-    for store, name in stores.items():
-        shown = "/".join(name.as_posix().split("/modules/"))
-        try:
-            left, silent = _unheld(lane, store, name)
-        except FAULTS as exc:
-            yield f"git could not read the commits of submodule {shown}: {exc}"
-            continue
-        if left:
-            first = ", ".join(sha[:12] for sha in left[:SHOWN])
-            asked = f" (no answer from {', '.join(silent)})" if silent else ""
+        held = _entries(lane / _plain(shown)) if entry.startswith("160000 ") else None
+        if held and ".git" in held:
+            named.add(_plain(shown))
             yield (
-                f"submodule {shown} holds {len(left)} commit(s) that basicly found neither on a "
-                f"remote of it{asked} nor in another checkout, newest first: {first}; push them "
-                "from the submodule"
+                f"submodule {shown} was checked out in this lane, and basicly does not look for "
+                f"unsaved work in it. Run git in the folder {shown}, then {THEN}"
             )
+        elif held:
+            yield (
+                f"the folder of submodule {shown} holds files that git status does not show; "
+                "move the files that you need out of it and empty the folder"
+            )
+    kept = Path(_read(lane, "rev-parse", "--absolute-git-dir")[0]) / "modules"
+    if _entries(kept) is None:
+        return
+    stores = {store.relative_to(kept).as_posix(): store for store in _stores(kept)}
+    for name, store in stores.items():
+        if name not in named:
+            yield (
+                f"submodule {name} was checked out in this lane, and basicly does not look for "
+                f"unsaved work in it. Run git as `git --git-dir={store} --work-tree={store}`, "
+                f"then {THEN}"
+            )
+    if not stores and not named:
+        yield f"a submodule was checked out in this lane, and {kept} does not say which one"
+
+
+def _absent(tree: Path, name: str) -> bool:
+    path = tree / name
+    if os.path.lexists(path):
+        return False
+    while not os.path.lexists(path):
+        path = path.parent
+    return path.is_dir() and not path.is_symlink()
 
 
 def _hidden(tree: Path) -> list[str]:
@@ -124,22 +94,18 @@ def _hidden(tree: Path) -> list[str]:
         place = (f"--git-dir={scratch}", f"--work-tree={tree}")
         _read(tree, *place, "read-tree", "--no-sparse-checkout", "HEAD")
         git([*PLAIN, *place, "update-index", "-q", "--refresh"], cwd=tree, check=False)
-        shape = ("--name-only", "--diff-filter=d", "--ignore-submodules=none")
-        return _read(tree, *place, "diff-files", *shape)
-
-
-def _edits(lane: Path) -> Iterator[str]:
-    for tree in _trees(lane):
-        for name in _hidden(tree):
-            inside = "" if tree == lane else f" in submodule {tree.relative_to(lane).as_posix()}"
-            yield (
-                f"{name}{inside} has an edit that git status does not show, because the file is "
-                "marked assume-unchanged or skip-worktree"
-            )
+        shape = ("--name-status", "--no-renames", "--ignore-submodules=none")
+        rows = [row.split("\t", 1) for row in _read(tree, *place, "diff-files", *shape)]
+        return [name for kind, name in rows if kind != "D" or not _absent(tree, _plain(name))]
 
 
 def reason(lane: Path) -> str:
     try:
-        return "\n".join([*_commits(lane), *_edits(lane)])
+        edits = (
+            f"{name} has an edit that git status does not show, because it is marked "
+            "assume-unchanged or skip-worktree"
+            for name in _hidden(lane)
+        )
+        return "\n".join([*_submodules(lane), *edits])
     except FAULTS as exc:
         return f"git could not list what git status does not show: {exc}"

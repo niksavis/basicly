@@ -355,7 +355,8 @@ def _worktree_removal_verdict(worktree: Path) -> RemovalVerdict:
             held = [path for path in generated if path.relative_to(worktree).as_posix() in tracked]
             if held:
                 return RemovalVerdict(False, f"generated artifact is tracked: {held[0]}")
-        if verdict.may_remove and (unseen := lane_unseen.reason(worktree)):
+        asked = verdict.may_remove or proc.returncode != 0
+        if asked and (unseen := lane_unseen.reason(worktree)):
             return RemovalVerdict(False, unseen, True)
         return RemovalVerdict(
             verdict.may_remove, verdict.holds, verdict.indeterminate, tuple(sorted(archive))
