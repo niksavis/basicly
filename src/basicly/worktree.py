@@ -14,6 +14,7 @@ from . import (
     lane_hooks,
     lane_lock,
     lane_meta,
+    lane_unseen,
     lefthook_artifacts,
     lefthook_binary,
     remote_branches,
@@ -359,6 +360,8 @@ def _worktree_removal_verdict(worktree: Path) -> RemovalVerdict:
             held = [path for path in generated if path.relative_to(worktree).as_posix() in tracked]
             if held:
                 return RemovalVerdict(False, f"generated artifact is tracked: {held[0]}")
+        if verdict.may_remove and (unseen := lane_unseen.reason(worktree)):
+            return RemovalVerdict(False, unseen, True)
         return RemovalVerdict(
             verdict.may_remove, verdict.holds, verdict.indeterminate, tuple(sorted(archive))
         )

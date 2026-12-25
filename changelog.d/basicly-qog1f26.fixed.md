@@ -1,0 +1,1 @@
+- `basicly worktree cleanup` without `--force` and the sweep of landed lanes refuse a lane when a submodule holds a commit or a stash that no remote and no other checkout has, or when a file marked `assume-unchanged` or `skip-worktree` has an edit. `git status` shows neither, so before, the cleanup deleted that work. The refusal names the submodule or the file.

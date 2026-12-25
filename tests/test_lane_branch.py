@@ -89,6 +89,19 @@ def test_a_removed_change_beside_landed_work_keeps_the_branch(
     assert "README.md" in _kept(git_repo, head, capsys)
 
 
+def test_a_removed_change_of_a_file_named_with_a_blank_keeps_the_branch(
+    git_repo: Path, lane: worktree.Session, capsys: pytest.CaptureFixture[str]
+) -> None:
+    _git(git_repo, "config", "core.quotePath", "false")
+    blank = "\N{NO-BREAK SPACE}"
+    named = _commit(lane.path, blank)
+    _drop(lane.path, blank)
+    head = _commit(lane.path, "work.txt")
+    _squash(git_repo)
+
+    assert named[:12] in _kept(git_repo, head, capsys)
+
+
 def test_a_commit_that_changes_no_file_keeps_the_branch(
     git_repo: Path, lane: worktree.Session, capsys: pytest.CaptureFixture[str]
 ) -> None:

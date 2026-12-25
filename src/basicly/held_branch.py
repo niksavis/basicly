@@ -48,6 +48,10 @@ def holding_base(main: Path, branch: str, base: str | None) -> str:
     return next(held, "") if head else ""
 
 
+def _rows(printed: str) -> list[str]:
+    return [line for line in printed.split("\n") if line]
+
+
 def _net(main: Path, base: str, branch: str) -> tuple[set[str], set[str]] | None:
     if not base or not branch:
         return None
@@ -59,9 +63,7 @@ def _net(main: Path, base: str, branch: str) -> tuple[set[str], set[str]] | None
     against = git([*names, branch, base], cwd=main, check=False)
     if touched.returncode != 0 or against.returncode != 0:
         return None
-    changed = {line for line in touched.stdout.splitlines() if line.strip()}
-    differs = {line for line in against.stdout.splitlines() if line.strip()}
-    return changed, differs
+    return set(_rows(touched.stdout)), set(_rows(against.stdout))
 
 
 def unlanded_paths(main: Path, base: str, branch: str) -> tuple[str, ...] | None:
@@ -78,7 +80,7 @@ def _own_changes(main: Path, base: str, branch: str) -> dict[str, list[str]] | N
     marks = {row[2:]: row[0] for row in cherry.stdout.splitlines() if row.strip()}
     found = {}
     for block in log.stdout.split("\0")[1:]:
-        sha, *names = [line for line in block.splitlines() if line.strip()]
+        sha, *names = _rows(block)
         if marks.get(sha) != "-" if names else sha in marks:
             found[sha] = names
     return found

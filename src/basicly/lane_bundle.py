@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from . import held_branch, lane_lock, removal_log, worktree
+from . import held_branch, lane_lock, lane_unseen, removal_log, worktree
 from .checkout import git, git_common_dir
 
 FOLDER = ".bundles"
@@ -53,6 +53,8 @@ def write(main: Path, branch: str, head: str, base: str) -> tuple[str, str]:
 
 def drop(main: Path, branch: str, head: str, lane: Path | None) -> str:
     if lane is not None and lane.exists():
+        if unseen := lane_unseen.reason(lane):
+            return unseen
         with lane_lock.lifted(main, lane, branch):
             gone = git(["worktree", "remove", str(lane)], cwd=main, check=False)
         if gone.returncode != 0:
