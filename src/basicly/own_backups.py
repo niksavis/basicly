@@ -4,7 +4,7 @@ import re
 from dataclasses import dataclass
 from pathlib import Path
 
-from . import landed, lane_owner, tracker
+from . import lane_owner, tracker
 from .checkout import git
 
 BUNDLES = Path(".local/share/basicly/bundles")
@@ -48,13 +48,15 @@ def _merge_base(main: Path, upstream: str, ref: str) -> str:
     return f"{merges[0]}^1" if merges else ""
 
 
-def _patch_merged(main: Path, upstream: str, ref: str) -> bool:
-    return bool(landed.judge(main, ref, upstream, upstream).kind)
+def _cherry_merged(main: Path, upstream: str, ref: str) -> bool:
+    cherry = git(["cherry", upstream, ref], cwd=main, check=False)
+    marks = [line.split(" ", 1)[0] for line in cherry.stdout.splitlines()]
+    return cherry.returncode == 0 and bool(marks) and "+" not in marks
 
 
 def is_merged_copy(main: Path, change: Change, ref: str) -> bool:
     base = _merge_base(main, change.upstream, ref)
-    if not base and not _patch_merged(main, change.upstream, ref):
+    if not base and not _cherry_merged(main, change.upstream, ref):
         return False
     span = f"{base or change.upstream}..{ref}"
     listed = git(["log", "--no-merges", "--format=%s", span], cwd=main, check=False)

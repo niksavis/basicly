@@ -142,7 +142,7 @@ def merged(ctx: Context, head: str) -> str:
         )
     shown = f"{REMOTE}/{ctx.default}"
     verdict = landed.judge(ctx.main, head, f"refs/remotes/{shown}", shown)
-    if verdict.kind:
+    if verdict.held:
         return ""
     span = ["rev-list", "--right-only", f"{shown}...{head}"]
     left = _out([*span, "--cherry-pick"], ctx.main)[1] or _out(span, ctx.main)[1]

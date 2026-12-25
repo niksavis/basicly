@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from . import held_branch, lane_lock, lane_unseen, removal_log, worktree
+from . import lane_lock, lane_unseen, removal_log, worktree
 from .checkout import git, git_common_dir
 
 FOLDER = ".bundles"
@@ -59,11 +59,11 @@ def drop(main: Path, branch: str, head: str, lane: Path | None) -> str:
             gone = git(["worktree", "remove", str(lane)], cwd=main, check=False)
         if gone.returncode != 0:
             return f"git worktree remove refused: {(gone.stderr or gone.stdout).strip()[:200]}"
-    elif lane is not None:
-        lane_lock.release_missing(main, lane, branch)
-        git(["worktree", "prune"], cwd=main, check=False)
-    refused = held_branch.delete_proved(main, branch, head)
-    return f"git did not delete {branch} at {head}: {refused}" if refused else ""
+    ref = f"refs/heads/{branch}"
+    gone = git(["update-ref", "-d", ref, head], cwd=main, check=False)
+    if gone.returncode != 0:
+        return f"git did not delete {branch} at {head}"
+    return ""
 
 
 def forget(main: Path, branch: str) -> None:

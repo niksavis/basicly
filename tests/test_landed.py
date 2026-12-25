@@ -3,12 +3,11 @@ from __future__ import annotations
 import contextlib
 from collections.abc import Callable
 from dataclasses import dataclass, replace
-from datetime import UTC, datetime
 from pathlib import Path
 
 import pytest
 
-from basicly import lane_meta, lane_owner, lane_sweep, worktree
+from basicly import lane_owner, worktree
 from tests.own_cleanup_fixture import ENV, cleanup, install_ledger
 from tests.test_lane_branch import _commit, _git, _on_origin
 from tests.test_worktree import _stub_provisioning, git_repo
@@ -16,7 +15,6 @@ from tests.test_worktree import _stub_provisioning, git_repo
 __all__ = ["_stub_provisioning", "git_repo"]
 
 LANE = "harness/lane"
-NOW = datetime(2026, 12, 11, 10, 0, tzinfo=UTC)
 CODE = "def b():\n    if b:\n        pass\n\n\n{}def c():\n{}    pass\n"
 
 
@@ -73,29 +71,13 @@ def _by_session(main: Path, tmp: Path) -> Scene:
     return Scene(main, folder, LANE, False, lambda: cleanup(main, tmp / "home"))
 
 
-def _by_sweep(main: Path, _tmp: Path) -> Scene:
-    folder = worktree.create("lane").path
-    lane_meta.write(main, LANE, lane_meta.make("app-1", "me", "deliver", "", now=NOW))
-    options = lane_sweep.Options(
-        records=lambda _main: {"app-1": "closed"},
-        comment=lambda *_: None,
-        merged_heads=None,
-        now=NOW,
-        held=(main,),
-    )
-    me = {"BASICLY_TRACKER_SESSION": "me"}
-    return Scene(main, folder, LANE, False, lambda: lane_sweep.sweep(main, me, options))
-
-
 WAYS = {
     "own": _own,
     "held": _held,
     "origin": _pushed,
     "extra": _extra,
     "session": _by_session,
-    "sweep": _by_sweep,
 }
-LOCAL = ["own", "held", "session", "sweep"]
 
 
 @pytest.fixture
@@ -168,7 +150,42 @@ def _an_empty_commit_beside_landed_work(scene: Scene) -> None:
     _git(scene.main, "cherry-pick", first)
 
 
+def _an_idea_then_the_text_of_main(scene: Scene) -> None:
+    _commit(scene.folder, "f.py", "my unlanded idea\n")
+    _commit(scene.main, "f.py", "two\n")
+    _commit(scene.folder, "f.py", "two\n")
+
+
+def _the_same_edit_at_another_place(scene: Scene) -> None:
+    step = "    step: run\n"
+    jobs = [f"job_{name}:\n" + step * 8 for name in "ab"]
+    edited = [f"job_{name}:\n" + step * 4 + "    limit: 5\n" + step * 4 for name in "ab"]
+    _commit(scene.main, "jobs.yml", "".join(jobs))
+    _git(scene.folder, "merge", "-q", "--ff-only", "main")
+    _commit(scene.folder, "jobs.yml", edited[0] + jobs[1])
+    _commit(scene.main, "jobs.yml", jobs[0] + edited[1])
+
+
+def _landed_by_a_squash(scene: Scene) -> None:
+    _commit(scene.folder, "one.txt")
+    head = _commit(scene.folder, "two.txt")
+    _commit(scene.main, "sibling.txt")
+    _git(scene.main, "merge", "-q", "--squash", head)
+    _git(scene.main, "commit", "-q", "-m", "land as one")
+
+
+def _landed_by_a_rebase(scene: Scene) -> None:
+    _commit(scene.folder, "one.txt")
+    head = _commit(scene.folder, "two.txt")
+    _commit(scene.main, "sibling.txt")
+    _git(scene.main, "cherry-pick", f"main..{head}")
+
+
 UNLANDED = [
+    _an_idea_then_the_text_of_main,
+    _the_same_edit_at_another_place,
+    _landed_by_a_squash,
+    _landed_by_a_rebase,
     _content_in_a_merge,
     _only_the_indent_differs,
     _only_the_line_ends_differ,
@@ -185,9 +202,7 @@ def _stays(scene: Scene) -> None:
 
     scene.act()
 
-    if scene.head() != head:
-        bundles = [*(worktree.worktrees_root(scene.main) / ".bundles").glob("*.bundle")]
-        assert any(head in _git(scene.main, "bundle", "list-heads", str(b)) for b in bundles)
+    assert scene.head() == head
 
 
 @pytest.mark.parametrize("scene", WAYS, indirect=True)
@@ -202,12 +217,34 @@ def test_no_way_deletes_work_that_the_base_lacks(
 
 
 @pytest.mark.parametrize("scene", WAYS, indirect=True)
-def test_no_way_deletes_the_base_of_another_lane(scene: Scene) -> None:
+def test_no_way_deletes_work_that_only_an_unpushed_base_holds(scene: Scene) -> None:
+    head = _commit(scene.folder, "work.txt")
+    if scene.remote:
+        _git(scene.folder, "push", "-q", "origin", f"HEAD:refs/heads/{scene.branch}")
+    _git(scene.main, "merge", "-q", "--no-ff", "-m", "land", head)
+
+    _stays(scene)
+
+
+@pytest.mark.parametrize("scene", ["own", "held"], indirect=True)
+def test_a_base_with_no_tracking_ref_proves_nothing(scene: Scene) -> None:
+    head = _commit(scene.folder, "work.txt")
+    _git(scene.main, "merge", "-q", "--no-ff", "-m", "land", head)
+    _git(scene.main, "remote", "set-head", "origin", "--delete")
+    _git(scene.main, "update-ref", "-d", "refs/remotes/origin/main")
+
+    _stays(scene)
+
+
+@pytest.mark.parametrize("scene", WAYS, indirect=True)
+@pytest.mark.parametrize("form", ["{}", "heads/{}", "remotes/origin/{}", "refs/remotes/origin/{}"])
+def test_no_way_deletes_the_base_of_another_lane(scene: Scene, form: str) -> None:
     head = _commit(scene.folder, "work.txt")
     _git(scene.main, "merge", "-q", "--no-ff", "-m", "land", head)
     child = worktree.worktrees_root(scene.main) / "child"
     worktree.save_session(
-        worktree.Session("child", "harness/child", scene.branch, head, str(child), ""), scene.main
+        worktree.Session("child", "harness/child", form.format(scene.branch), head, str(child), ""),
+        scene.main,
     )
     scene.push()
 
@@ -248,16 +285,6 @@ def test_a_base_that_is_another_name_of_the_branch_proves_nothing(scene: Scene) 
     assert scene.head() == head
 
 
-@pytest.mark.parametrize("scene", ["sweep"], indirect=True)
-def test_a_default_branch_that_is_another_name_of_the_branch_proves_nothing(scene: Scene) -> None:
-    head = _commit(scene.folder, "work.txt")
-    _git(scene.main, "symbolic-ref", "refs/remotes/origin/main", f"refs/heads/{LANE}")
-
-    scene.act()
-
-    assert scene.head() == head
-
-
 @pytest.mark.parametrize("scene", WAYS, indirect=True)
 def test_a_shallow_history_keeps_the_branch(scene: Scene) -> None:
     head = _commit(scene.folder, "work.txt")
@@ -272,30 +299,27 @@ def test_a_shallow_history_keeps_the_branch(scene: Scene) -> None:
 
 
 @pytest.mark.parametrize("scene", WAYS, indirect=True)
-@pytest.mark.parametrize("squash", [False, True])
-def test_every_way_deletes_a_branch_that_landed(scene: Scene, squash: bool) -> None:
-    _commit(scene.folder, "one.txt")
-    head = _commit(scene.folder, "two.txt")
+def test_every_way_deletes_a_branch_whose_last_commit_the_base_holds(scene: Scene) -> None:
+    head = _commit(scene.folder, "one.txt")
     _commit(scene.main, "sibling.txt")
-    if squash:
-        _git(scene.main, "merge", "-q", "--squash", head)
-        _git(scene.main, "commit", "-q", "-m", "land as one")
-    else:
-        _git(scene.main, "cherry-pick", f"main..{head}")
-    scene.push()
-
-    scene.act()
-
-    assert scene.head() == ""
-
-
-@pytest.mark.parametrize("scene", ["sweep"], indirect=True)
-def test_the_sweep_removes_a_merged_lane_whose_folder_was_deleted_by_hand(scene: Scene) -> None:
-    head = _commit(scene.folder, "work.txt")
     _git(scene.main, "merge", "-q", "--no-ff", "-m", "land", head)
+    _git(scene.main, "revert", "--no-edit", "-m", "1", "HEAD")
     scene.push()
-    scene.folder.rename(scene.folder.with_name("moved-away"))
 
     scene.act()
 
     assert scene.head() == ""
+
+
+def test_a_branch_that_can_be_the_default_of_origin_stays(
+    git_repo: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.chdir(git_repo)
+    _on_origin(git_repo, tmp_path)
+    folder = tmp_path / "loose"
+    _git(git_repo, "worktree", "add", "-q", "-b", "develop", str(folder), "main")
+    head = _git(folder, "rev-parse", "HEAD")
+
+    worktree.cleanup("loose")
+
+    assert _git(git_repo, "rev-parse", "refs/heads/develop") == head

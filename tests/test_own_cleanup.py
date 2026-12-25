@@ -16,6 +16,7 @@ from tests.own_cleanup_fixture import (
     commit,
     install_ledger,
     land,
+    land_a_copy,
     make_lane,
     make_repo,
     verdict,
@@ -113,7 +114,7 @@ def test_refuses_a_lane_whose_only_unlanded_work_is_a_merge_resolution(main, tmp
     path, head = make_lane(main, "lane")
     first = commit(main, "main-side.txt")
     git(["push", "-q", "origin", "main"], cwd=main)
-    land(main, head)
+    land_a_copy(main, head)
     git(["merge", "-q", "--no-commit", "--no-ff", first], cwd=path)
     (path / "resolution.txt").write_text("resolved", encoding="utf-8")
     git(["add", "resolution.txt"], cwd=path)

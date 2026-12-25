@@ -63,8 +63,7 @@ def _removed(repo: Path, lane: Path) -> None:
 
 def _land_pointer(repo: Path, lane: Path) -> None:
     _git(lane, "commit", "-q", "-am", "move the library")
-    _git(repo, "merge", "-q", "--squash", BRANCH)
-    _git(repo, "commit", "-q", "-m", "land the lane")
+    _git(repo, "merge", "-q", "--no-ff", "-m", "land the lane", BRANCH)
 
 
 def test_a_landed_pointer_to_an_unpushed_submodule_commit_keeps_the_lane(

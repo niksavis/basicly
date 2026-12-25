@@ -9,16 +9,7 @@ from dataclasses import dataclass, replace
 from datetime import UTC, datetime
 from pathlib import Path
 
-from . import (
-    landed,
-    lane_bundle,
-    lane_meta,
-    lane_owner,
-    own_cleanup,
-    removal_log,
-    tracker,
-    worktree,
-)
+from . import lane_bundle, lane_meta, lane_owner, own_cleanup, removal_log, tracker, worktree
 from .checkout import git, git_common_dir, main_checkout, run
 
 PREFIX = "lane sweep"
@@ -119,7 +110,10 @@ def default_ref(main: Path) -> str:
 
 
 def is_merged(main: Path, head: str, ref: str) -> bool:
-    return bool(landed.judge(main, head, ref, ref).kind)
+    if _out(["merge-base", "--is-ancestor", head, ref], main)[0] == 0:
+        return True
+    code, text = _out(["cherry", ref, head], main)
+    return code == 0 and not any(line.startswith("+") for line in text.splitlines())
 
 
 def on_trunk(main: Path, head: str, ref: str) -> bool:
@@ -225,11 +219,7 @@ def gate(
 
 
 def guard(verdict: Verdict, scope: Scope, lane: Path | None) -> Verdict:
-    if verdict.action not in DONE:
-        return verdict
-    if needed := landed.base_of(scope.main, verdict.branch):
-        return replace(verdict, action=KEEP, reason=needed)
-    if lane is None or not lane.exists():
+    if verdict.action not in DONE or lane is None or not lane.exists():
         return verdict
     holds = scope.live.get(lane.resolve(), "") or own_cleanup.clean(lane)
     if lane.resolve() == scope.main.resolve():

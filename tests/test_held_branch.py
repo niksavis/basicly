@@ -7,7 +7,7 @@ from pathlib import Path
 
 import pytest
 
-from basicly import held_branch, landed, worktree
+from basicly import held_branch, worktree
 from tests.test_worktree import (
     _branches,
     _commit_in,
@@ -58,8 +58,8 @@ def test_a_merged_held_branch_is_removed_with_its_lane(
     assert worktree.load_session("lane", git_repo) is None
 
 
-def test_a_held_branch_landed_by_replay_is_removed_with_its_lane(
-    git_repo: Path, monkeypatch: pytest.MonkeyPatch
+def test_a_held_branch_landed_by_replay_stays_when_its_lane_is_removed(
+    git_repo: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:
     session = _held(git_repo, monkeypatch)
     _land_by_replay(git_repo, HELD)
@@ -67,7 +67,8 @@ def test_a_held_branch_landed_by_replay_is_removed_with_its_lane(
     worktree.cleanup("lane")
 
     assert not session.path.exists()
-    assert _branches(git_repo) == {"main"}
+    assert _branches(git_repo) == {"main", HELD}
+    assert f"kept branch {HELD}: main does not hold its last commit" in capsys.readouterr().out
 
 
 def test_a_held_branch_merged_only_on_origin_is_removed_with_its_lane(
@@ -84,6 +85,28 @@ def test_a_held_branch_merged_only_on_origin_is_removed_with_its_lane(
 
     assert not session.path.exists()
     assert HELD not in _branches(git_repo)
+
+
+def test_a_held_branch_on_an_unpushed_base_gets_no_step_that_needs_its_lane(
+    git_repo: Path,
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    origin = tmp_path / "origin.git"
+    _git(tmp_path, "init", "-q", "--bare", "-b", "main", str(origin))
+    _git(git_repo, "remote", "add", "origin", str(origin))
+    _git(git_repo, "push", "-q", "origin", "main")
+    _held(git_repo, monkeypatch)
+    _git(git_repo, "merge", "-q", "--no-ff", "-m", "land", HELD)
+
+    worktree.cleanup("lane")
+
+    assert HELD in _branches(git_repo)
+    printed = capsys.readouterr().out
+    kept = next(line for line in printed.splitlines() if f"kept branch {HELD}" in line)
+    assert "read it with git log -p" in kept and "main holds it" in kept
+    assert "clean up again" not in kept and "git branch" not in kept
 
 
 def test_a_held_branch_without_the_harness_prefix_stays_when_its_lane_is_removed(
@@ -275,14 +298,15 @@ def test_a_commit_written_between_the_proof_and_the_delete_keeps_the_held_branch
     _git(git_repo, "merge", "-q", "--no-ff", "-m", "land", HELD)
     tree = _read(git_repo, "rev-parse", f"{HELD}^{{tree}}")
     late = _read(git_repo, "commit-tree", tree, "-p", HELD, "-m", "late")
-    holder = held_branch._holder
+    prove = held_branch.holding_base
 
-    def proof_then_commit(verdicts: dict[str, landed.Verdict]) -> tuple[str, str]:
-        found = holder(verdicts)
-        _git(git_repo, "update-ref", f"refs/heads/{HELD}", late)
+    def proof_then_commit(main: Path, branch: str, base: str) -> tuple[str, str]:
+        found = prove(main, branch, base)
+        if branch == HELD:
+            _git(git_repo, "update-ref", f"refs/heads/{HELD}", late)
         return found
 
-    monkeypatch.setattr(held_branch, "_holder", proof_then_commit)
+    monkeypatch.setattr(held_branch, "holding_base", proof_then_commit)
 
     worktree.cleanup("lane")
 

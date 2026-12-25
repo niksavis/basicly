@@ -13,7 +13,7 @@ def main(tmp_path: Path) -> Path:
     return seeded_main(tmp_path)
 
 
-def test_a_replaced_lane_whose_work_landed_by_copy_has_its_remote_branch_deleted(
+def test_a_replaced_lane_whose_work_landed_by_copy_keeps_its_remote_branch(
     main: Path,
 ) -> None:
     old = _lane(main, "harness/old", "d.txt")
@@ -25,8 +25,9 @@ def test_a_replaced_lane_whose_work_landed_by_copy_has_its_remote_branch_deleted
 
     note = remote_branches.delete_landed(main, "harness/old", "main")
 
-    assert note.startswith("deleted origin/harness/old")
-    assert not _on_origin(main, "harness/old")
+    assert note.startswith("kept origin/harness/old: origin/main does not hold its last commit")
+    assert "read it with git log -p" in note and "git push" not in note
+    assert _on_origin(main, "harness/old")
 
 
 def test_a_branch_whose_head_is_on_the_base_is_deleted_after_the_base_changed_its_path(
@@ -44,7 +45,7 @@ def test_a_branch_whose_head_is_on_the_base_is_deleted_after_the_base_changed_it
     assert not _on_origin(main, "pr/lane/old")
 
 
-def test_a_rebased_branch_whose_patch_is_on_the_base_is_deleted_after_the_base_changed_its_path(
+def test_a_rebased_branch_whose_patch_is_on_the_base_is_kept_after_the_base_changed_its_path(
     main: Path,
 ) -> None:
     old = _lane(main, "pr/lane/rebased", "f.txt")
@@ -58,8 +59,8 @@ def test_a_rebased_branch_whose_patch_is_on_the_base_is_deleted_after_the_base_c
 
     note = remote_branches.delete_landed(main, "pr/lane/rebased", "main")
 
-    assert note.startswith("deleted origin/pr/lane/rebased")
-    assert not _on_origin(main, "pr/lane/rebased")
+    assert note.startswith("kept origin/pr/lane/rebased: origin/main does not hold its last commit")
+    assert _on_origin(main, "pr/lane/rebased")
 
 
 def test_a_branch_with_one_patch_not_on_the_base_is_kept(main: Path) -> None:
