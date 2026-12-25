@@ -60,6 +60,12 @@ def test_a_refused_command_keeps_exit_2_and_gives_the_reason_in_both_places() ->
     assert _denied(done.stdout) == done.stderr
 
 
+def test_the_script_fix_of_a_masked_status_stands_in_the_first_500_characters() -> None:
+    reason = _denied(_answer("make gate | tail -5 && echo ok").stdout)
+
+    assert "r.stdout.split(" in reason[:470]
+
+
 @pytest.mark.parametrize("lost", [("stdout",), ("stderr",), ("stdout", "stderr")])
 def test_a_refusal_keeps_exit_2_when_nobody_reads_its_output(lost: tuple[str, ...]) -> None:
     reader, writer = os.pipe()

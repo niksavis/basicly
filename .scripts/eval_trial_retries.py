@@ -79,11 +79,11 @@ def _positions(records: list[dict[str, Any]]) -> tuple[dict[str, Any], dict[str,
 def _source(text: str) -> str | None:
     if APPROVAL_DENIAL in text:
         return "approval-denial"
-    denied = re.search(r"Permission denied for [^\s:]+: ([a-z][a-z-]*-guard):", text)
-    if denied:
-        return denied.group(1)
-    if HOOK_REFUSAL in text:
-        found = re.search(r"(?:\]|hook error): ([a-z][a-z-]*-guard):", text)
+    denied = re.search(r"Permission denied for [^\s:]+: (?:[a-z][a-z-]*|BLOCKED): ", text)
+    if denied or HOOK_REFUSAL in text:
+        found = re.search(
+            r"(?:\]|hook error|Permission denied for [^\s:]+): ([a-z][a-z-]*-guard):", text
+        )
         return found.group(1) if found else "basicly-hook"
     return None
 
