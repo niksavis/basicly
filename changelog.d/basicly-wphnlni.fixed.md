@@ -1,1 +1,0 @@
-- The discard guard names the real reason when it refuses an approval whose date or time does not exist, for example `2026-13-45T99:99Z`. Since 0.81.3 it refused with "a check could not finish"; releases before 0.81.3 let the command pass. (basicly-wphnlni)

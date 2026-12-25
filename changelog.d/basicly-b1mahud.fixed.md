@@ -1,1 +1,0 @@
-- `basicly worktree cleanup` now removes a lane whose folder holds another branch, when that branch is merged and the folder is clean. For an unmerged branch or unsaved work, it names the branch and the reason and removes nothing, also with `--force`. A tag with the name of a branch can no longer make cleanup delete unmerged commits.

@@ -1,1 +1,0 @@
-- A refusal of `guard.py` in Claude Code now shows its reason first. Before, the long hook command stood in front, and a script call could cut the reason off. The guard refuses the same calls, and the settings do not change.
