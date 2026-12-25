@@ -18,6 +18,7 @@ def _load(name: str, file: str) -> Any:
     spec = importlib.util.spec_from_file_location(name, HOOKS / file)
     assert spec is not None and spec.loader is not None
     module = importlib.util.module_from_spec(spec)
+    sys.modules[name] = module
     spec.loader.exec_module(module)
     return module
 
@@ -147,6 +148,17 @@ def test_a_session_that_edited_is_blocked_once_until_review_and_validation(tmp_p
     assert "validate-as-consumer" in reason
     assert "root-cause" not in reason
     assert stops.on_stop(_stop(), tmp_path) is None
+
+
+def test_the_review_step_names_a_way_for_a_role_whose_guard_forbids_agents(tmp_path: Path) -> None:
+    nudge.before_write(_edit("src/app.py"), tmp_path)
+    counter = _load("review_log_beside_the_stop_hook", "../../../.scripts/review_log.py")
+
+    reason = _reason(stops.on_stop(_stop(), tmp_path))
+
+    assert "if the guard of your role forbids agents, ask the session that directs you" in reason
+    assert "report that no reviewer ran" in reason
+    assert counter.NUDGE_STEP in reason
 
 
 def test_a_continued_stop_is_never_blocked(tmp_path: Path) -> None:
