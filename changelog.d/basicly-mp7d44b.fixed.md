@@ -1,0 +1,1 @@
+- `basicly worktree cleanup` without `--force` no longer deletes a lane branch whose commits are only on its pushed upstream or on another checked-out branch, or whose later commit undid an unlanded change. It keeps the branch and gives the reason. When it deletes a branch, it prints the last commit.

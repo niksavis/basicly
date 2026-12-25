@@ -16,21 +16,29 @@ class Held(NamedTuple):
     base: str
 
 
-def _commit(main: Path, ref: str) -> str:
+def commit_at(main: Path, ref: str) -> str:
     found = git(["rev-parse", "--verify", "--quiet", f"{ref}^{{commit}}"], cwd=main, check=False)
     return found.stdout.strip() if found.returncode == 0 else ""
 
 
 def _bases(main: Path, base: str) -> dict[str, str]:
     refs = {base: f"refs/heads/{base}", f"{REMOTE}/{base}": f"refs/remotes/{REMOTE}/{base}"}
-    return {shown: sha for shown, ref in refs.items() if (sha := _commit(main, ref))}
+    return {shown: sha for shown, ref in refs.items() if (sha := commit_at(main, ref))}
 
 
-def unlanded_paths(main: Path, base: str, branch: str) -> tuple[str, ...] | None:
+def _ends(main: Path, *refs: str) -> list[str]:
+    return [commit_at(main, f"refs/heads/{ref}") or commit_at(main, ref) for ref in refs]
 
-    base, branch = (
-        _commit(main, f"refs/heads/{ref}") or _commit(main, ref) for ref in (base, branch)
-    )
+
+def holding_base(main: Path, branch: str, base: str | None) -> str:
+    head = commit_at(main, f"refs/heads/{branch}")
+    named = base or "HEAD"
+    refs = (_bases(main, base) if base else {}) or {named: commit_at(main, named)}
+    held = (shown for shown, sha in refs.items() if sha and proof(main, head, sha) == "ancestor")
+    return next(held, "") if head else ""
+
+
+def _net(main: Path, base: str, branch: str) -> tuple[set[str], set[str]] | None:
     if not base or not branch:
         return None
     fork = git(["merge-base", base, branch], cwd=main, check=False)
@@ -44,7 +52,41 @@ def unlanded_paths(main: Path, base: str, branch: str) -> tuple[str, ...] | None
         return None
     changed = {line for line in touched.stdout.splitlines() if line.strip()}
     differs = {line for line in against.stdout.splitlines() if line.strip()}
-    return tuple(sorted(changed & differs))
+    return changed, differs
+
+
+def unlanded_paths(main: Path, base: str, branch: str) -> tuple[str, ...] | None:
+    net = _net(main, *_ends(main, base, branch))
+    return None if net is None else tuple(sorted(net[0] & net[1]))
+
+
+def _own_changes(main: Path, base: str, branch: str) -> dict[str, list[str]] | None:
+    cherry = git(["cherry", base, branch], cwd=main, check=False)
+    shape = ["--no-show-signature", "--no-renames", "--cc", "--name-only", "--format=%x00%H"]
+    log = git(["log", *shape, f"{base}..{branch}"], cwd=main, check=False)
+    if cherry.returncode != 0 or log.returncode != 0:
+        return None
+    marks = {row[2:]: row[0] for row in cherry.stdout.splitlines() if row.strip()}
+    found = {}
+    for block in log.stdout.split("\0")[1:]:
+        sha, *names = [line for line in block.splitlines() if line.strip()]
+        if marks.get(sha) != "-" and (names or sha in marks):
+            found[sha] = names
+    return found
+
+
+def unheld_changes(main: Path, base: str, branch: str) -> tuple[str, ...] | None:
+    base, branch = _ends(main, base, branch)
+    net = _net(main, base, branch)
+    own = None if net is None else _own_changes(main, base, branch)
+    if net is None or own is None:
+        return None
+    changed, differs = net
+    undone = {name: sha for sha, names in own.items() for name in names if name not in changed}
+    if not changed and not undone:
+        return tuple(f"commit {sha[:12]} (it changes no file)" for sha in own)
+    lost = (f"{name} (changed in {sha[:12]}, later undone)" for name, sha in undone.items())
+    return tuple(sorted([*(changed & differs), *lost]))
 
 
 def _unlanded(main: Path, held: str, base: str | None) -> str:
@@ -115,7 +157,7 @@ def reclaim(main: Path, held: Held, prefix: str, owned: set[str]) -> str:
     if claim := _claimed(main, held.branch, prefix, owned):
         return f"{kept}: {claim}"
     ref = f"refs/heads/{held.branch}"
-    head = _commit(main, ref)
+    head = commit_at(main, ref)
     lacks = {shown: _unheld(main, head, sha) for shown, sha in _bases(main, held.base).items()}
     holder = next((shown for shown, lack in lacks.items() if not lack), "")
     if not head or not holder:
