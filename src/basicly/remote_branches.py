@@ -1,16 +1,15 @@
 from __future__ import annotations
 
 import re
-from collections.abc import Callable, Mapping
+from collections.abc import Mapping
 from pathlib import Path
 from typing import Any
 
+from . import landed
 from .checkout import git
 
-REMOTE = "origin"
+REMOTE = landed.REMOTE
 PR_PREFIX = "pr"
-
-Unlanded = Callable[[Path, str, str], tuple[str, ...] | None]
 
 
 def remote_head(main: Path, branch: str) -> str | None:
@@ -25,57 +24,56 @@ def _local(main: Path, sha: str) -> bool:
 
 
 def _base_head(main: Path, base: str | None) -> tuple[str, str]:
-    landed = remote_head(main, base) if base else ""
-    if landed is None:
+    head = remote_head(main, base) if base else ""
+    if head is None:
         return "", f"git ls-remote {REMOTE} failed for the base {base}, so it was not compared"
-    if not landed:
+    if not head:
         return "", f"origin has no base branch {base!r} to compare it with"
-    return landed, ""
+    return head, ""
 
 
-def _by_ancestry(
-    main: Path, head: str, landed: str, base: str | None, started: str | None
-) -> str | None:
-    trunk = git(["rev-list", "--first-parent", landed], cwd=main, check=False).stdout.split()
-    fresh = not started or head.startswith(started) or started.startswith(head)
-    if head in trunk and fresh:
-        return f"it has no commit of its own beyond {REMOTE}/{base}"
-    if git(["merge-base", "--is-ancestor", head, landed], cwd=main, check=False).returncode == 0:
-        return ""
-    cherry = git(["cherry", landed, head], cwd=main, check=False)
-    rows = [row for row in cherry.stdout.splitlines() if row.strip()]
-    if cherry.returncode == 0 and rows and all(row.startswith("- ") for row in rows):
-        return ""
-    return None
+def _fresh(main: Path, head: str, tip: str, started: str | None) -> bool:
+    trunk = git(["rev-list", "--first-parent", tip], cwd=main, check=False).stdout.split()
+    return head in trunk and (not started or head.startswith(started) or started.startswith(head))
 
 
-def _keep_reason(
-    main: Path, head: str, base: str | None, unlanded: Unlanded, started: str | None
-) -> str:
-    landed, absent = _base_head(main, base)
+def _keep_reason(main: Path, head: str, base: str | None, started: str | None) -> tuple[str, str]:
+    tip, absent = _base_head(main, base)
     if absent:
-        return absent
-    if not _local(main, head) or not _local(main, landed):
-        return (
-            f"its head or {REMOTE}/{base} is not fetched here; "
-            f"run git fetch {REMOTE} and clean up again"
+        return "", absent
+    shown = f"{REMOTE}/{base}"
+    if not _local(main, head) or not _local(main, tip):
+        return "", (
+            f"its head or {shown} is not fetched here; run git fetch {REMOTE} and clean up again"
         )
-    if (decided := _by_ancestry(main, head, landed, base, started)) is not None:
-        return decided
-    missing = unlanded(main, landed, head)
-    if missing is None:
-        return f"it could not be compared with {REMOTE}/{base}"
-    if missing:
-        return (
-            f"{REMOTE}/{base} does not hold {len(missing)} path(s) it changed, so it has not "
-            f"landed: {', '.join(missing)}"
-        )
+    if _fresh(main, head, tip, started):
+        return "", f"it has no commit of its own beyond {shown}"
+    verdict = landed.judge(main, head, tip, shown)
+    return verdict.kind, "" if verdict.kind else verdict.why
+
+
+def _base_on_origin(main: Path, branch: str) -> str:
+    if needed := landed.base_of(main, branch):
+        return needed
+    names = ["HEAD", "refs/heads/*"]
+    listed = git(["ls-remote", "--symref", REMOTE, *names], cwd=main, check=False)
+    if listed.returncode != 0:
+        return f"git ls-remote {REMOTE} failed, so its other names were not checked"
+    for line in listed.stdout.splitlines():
+        target, _, name = line.partition("\t")
+        if target == f"ref: refs/heads/{branch}":
+            return f"{name} on {REMOTE} is another name of it"
     return ""
 
 
-def delete_landed(
-    main: Path, branch: str, base: str | None, unlanded: Unlanded, started: str | None = None
-) -> str:
+def _delete(main: Path, branch: str, head: str) -> str:
+    ref = f"refs/heads/{branch}"
+    argv = ["push", f"--force-with-lease={ref}:{head}", REMOTE, f":{ref}"]
+    gone = git(argv, cwd=main, check=False)
+    return "" if gone.returncode == 0 else f"git push refused the delete: {gone.stderr.strip()}"
+
+
+def delete_landed(main: Path, branch: str, base: str | None, started: str | None = None) -> str:
     if git(["remote", "get-url", REMOTE], cwd=main, check=False).returncode != 0:
         return ""
     head = remote_head(main, branch)
@@ -83,19 +81,16 @@ def delete_landed(
         return f"kept {REMOTE}/{branch}: git ls-remote {REMOTE} failed, so it was not checked"
     if not head:
         return ""
-    if reason := _keep_reason(main, head, base, unlanded, started):
+    kind, reason = _keep_reason(main, head, base, started)
+    reason = reason or _base_on_origin(main, branch) or _delete(main, branch, head)
+    if reason:
         return f"kept {REMOTE}/{branch}: {reason}"
-    ref = f"refs/heads/{branch}"
-    lease = f"--force-with-lease={ref}:{head}"
-    gone = git(["push", lease, REMOTE, f":{ref}"], cwd=main, check=False)
-    if gone.returncode != 0:
-        return f"kept {REMOTE}/{branch}: git push refused the delete: {(gone.stderr or '').strip()}"
-    return f"deleted {REMOTE}/{branch}: {REMOTE}/{base} holds every path it changed"
+    return f"deleted {REMOTE}/{branch}: {REMOTE}/{base} holds its work ({kind})"
 
 
-def reclaim(main: Path, branch: str, record: Any, unlanded: Unlanded) -> str:
+def reclaim(main: Path, branch: str, record: Any) -> str:
     base, started = (record.base, record.base_head) if record else (None, None)
-    note = delete_landed(main, branch, base, unlanded, started)
+    note = delete_landed(main, branch, base, started)
     if note.startswith("deleted"):
         print(f"  {note}")
         return ""
@@ -125,44 +120,33 @@ def lane_extras(main: Path, lane: str) -> list[tuple[str, str]] | None:
     return found
 
 
-def proof(main: Path, head: str, landed: str) -> str:
-    if git(["merge-base", "--is-ancestor", head, landed], cwd=main, check=False).returncode == 0:
-        return "ancestor"
-    cherry = git(["cherry", landed, head], cwd=main, check=False)
-    rows = [row for row in cherry.stdout.splitlines() if row.strip()]
-    if cherry.returncode == 0 and rows and all(row.startswith("- ") for row in rows):
-        return "patch-equivalent"
-    return ""
-
-
 def _by_hand(branch: str, head: str) -> str:
     ref = f"refs/heads/{branch}"
     return f"git push --force-with-lease={ref}:{head} {REMOTE} :{ref}"
 
 
-def _extra_note(main: Path, branch: str, head: str, base: str, landed: str) -> str:
+def _extra_note(main: Path, branch: str, head: str, base: str, tip: str) -> str:
+    kept = f"kept {REMOTE}/{branch}:"
     if not _local(main, head):
         return (
-            f"kept {REMOTE}/{branch}: head {head[:12]} is not fetched here; "
+            f"{kept} head {head[:12]} is not fetched here; "
             f"run git fetch {REMOTE} and clean up again"
         )
-    proven = proof(main, head, landed)
-    if not proven:
+    if needed := _base_on_origin(main, branch):
+        return f"{kept} {needed}"
+    shown = f"{REMOTE}/{base}"
+    verdict = landed.judge(main, head, tip, shown)
+    if not verdict.kind:
         return (
-            f"kept {REMOTE}/{branch}: head {head[:12]} is not on {REMOTE}/{base}; land it, "
+            f"{kept} head {head[:12]} is not on {shown}: {verdict.why}; land it, "
             f"or delete it by hand with: {_by_hand(branch, head)}"
         )
-    ref = f"refs/heads/{branch}"
-    gone = git(
-        ["push", f"--force-with-lease={ref}:{head}", REMOTE, f":{ref}"], cwd=main, check=False
-    )
-    if gone.returncode != 0:
+    if refused := _delete(main, branch, head):
         return (
-            f"kept {REMOTE}/{branch}: git push refused the delete: {(gone.stderr or '').strip()}; "
-            f"check git ls-remote {REMOTE} {ref}, "
+            f"{kept} {refused}; check git ls-remote {REMOTE} refs/heads/{branch}, "
             f"then delete it by hand with: {_by_hand(branch, head)}"
         )
-    return f"deleted {REMOTE}/{branch}: head {head[:12]} is on {REMOTE}/{base} ({proven})"
+    return f"deleted {REMOTE}/{branch}: head {head[:12]} is on {shown} ({verdict.kind})"
 
 
 def delete_lane_extras(
@@ -178,10 +162,10 @@ def delete_lane_extras(
     if not found:
         return []
     base = base or _default_base(main)
-    landed, absent = _base_head(main, base)
+    tip, absent = _base_head(main, base)
     if absent or base is None:
         return [f"{kept}: {absent or 'origin has no default branch'}; {retry}"]
-    if not _local(main, landed):
+    if not _local(main, tip):
         return [f"{kept}: {REMOTE}/{base} is not fetched here; {retry}"]
     notes = []
     for branch, head in found:
@@ -191,7 +175,7 @@ def delete_lane_extras(
                 f"clean up that lane with basicly worktree cleanup {owners[branch]}"
             )
             continue
-        notes.append(_extra_note(main, branch, head, base, landed))
+        notes.append(_extra_note(main, branch, head, base, tip))
     return notes
 
 

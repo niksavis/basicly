@@ -11,6 +11,7 @@ import pytest
 
 from basicly import (
     cli,
+    landed,
     lefthook_artifacts,
     loop_state,
     worktree,
@@ -380,8 +381,8 @@ def test_unlanded_paths_ignores_what_a_sibling_lane_landed_after_the_fork(
     _commit_in(session.path, "mine.txt")
     _land_by_replay(git_repo, "harness/scoped")
 
-    assert worktree.unlanded_paths(git_repo, "main", "harness/scoped") == ()
-    assert worktree.unlanded_paths(git_repo, "main", "harness/nope") is None
+    assert landed.judge(git_repo, "harness/scoped", "main", "main").missing == ()
+    assert landed.judge(git_repo, "harness/nope", "main", "main").missing is None
 
 
 def _ghost(name: str) -> None:

@@ -148,7 +148,7 @@ def _drop_remote(main: Path, item: Item, lane: worktree.Session | None) -> str:
     pushed = remote_branches.remote_head(main, item.branch)
     if pushed and pushed != item.head:
         return f"it is at {pushed}, not at the proved commit"
-    return remote_branches.reclaim(main, item.branch, lane, worktree.unlanded_paths)
+    return remote_branches.reclaim(main, item.branch, lane)
 
 
 def _remove(ctx: Context, item: Item) -> str:

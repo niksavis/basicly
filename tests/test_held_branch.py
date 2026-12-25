@@ -7,7 +7,7 @@ from pathlib import Path
 
 import pytest
 
-from basicly import held_branch, worktree
+from basicly import held_branch, landed, worktree
 from tests.test_worktree import (
     _branches,
     _commit_in,
@@ -275,20 +275,20 @@ def test_a_commit_written_between_the_proof_and_the_delete_keeps_the_held_branch
     _git(git_repo, "merge", "-q", "--no-ff", "-m", "land", HELD)
     tree = _read(git_repo, "rev-parse", f"{HELD}^{{tree}}")
     late = _read(git_repo, "commit-tree", tree, "-p", HELD, "-m", "late")
-    proof = held_branch.proof
+    holder = held_branch._holder
 
-    def proof_then_commit(main: Path, head: str, landed: str) -> str:
-        found = proof(main, head, landed)
+    def proof_then_commit(verdicts: dict[str, landed.Verdict]) -> tuple[str, str]:
+        found = holder(verdicts)
         _git(git_repo, "update-ref", f"refs/heads/{HELD}", late)
         return found
 
-    monkeypatch.setattr(held_branch, "proof", proof_then_commit)
+    monkeypatch.setattr(held_branch, "_holder", proof_then_commit)
 
     worktree.cleanup("lane")
 
     assert not session.path.exists()
     assert _read(git_repo, "rev-parse", f"refs/heads/{HELD}") == late
-    assert f"kept branch {HELD}" in capsys.readouterr().out
+    assert f"kept branch {HELD}: git refused to delete it" in capsys.readouterr().out
 
 
 def test_the_settings_of_a_deleted_held_branch_go_with_it(

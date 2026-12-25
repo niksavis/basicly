@@ -57,6 +57,9 @@ def drop(main: Path, branch: str, head: str, lane: Path | None) -> str:
             gone = git(["worktree", "remove", str(lane)], cwd=main, check=False)
         if gone.returncode != 0:
             return f"git worktree remove refused: {(gone.stderr or gone.stdout).strip()[:200]}"
+    elif lane is not None:
+        lane_lock.release_missing(main, lane, branch)
+        git(["worktree", "prune"], cwd=main, check=False)
     refused = held_branch.delete_proved(main, branch, head)
     return f"git did not delete {branch} at {head}: {refused}" if refused else ""
 
