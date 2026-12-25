@@ -209,19 +209,28 @@ def cleanup_named(name: str, *, force: bool, repo_root: Path, environ: Mapping[s
     path, branch = found or (None, None)
     head = own_cleanup.branch_head(main, branch) if branch else ""
     existed = bool(path and path.exists())
+    registered = {item.resolve(): ref for item, ref in registered_worktrees(main).items()}
+    held = (registered.get(path.resolve()) if path else None) or ""
+    held_head = own_cleanup.branch_head(main, held) if held and held != branch else ""
     worktree.cleanup(name, force=force, repo_root=repo_root)
     deleted = bool(branch and head) and not own_cleanup.branch_head(main, branch or "")
     if not deleted and not (existed and path is not None and not path.exists()):
         return
+    remover = removal_log.remover(CLEANUP_COMMAND, environ)
     removal = removal_log.Removal(
         "worktree",
         removal_log.relative(path, main) if path else name,
         branch=branch or "",
         commit=head,
-        remover=removal_log.remover(CLEANUP_COMMAND, environ),
+        remover=remover,
         branch_deleted=deleted,
     )
     print(f"  removal logged to {removal_log.write(git_common_dir(main), removal)}")
+    if held_head and not own_cleanup.branch_head(main, held):
+        gone = removal_log.Removal(
+            "branch", held, branch=held, commit=held_head, remover=remover, branch_deleted=True
+        )
+        removal_log.write(git_common_dir(main), gone)
 
 
 def pull_main(main: Path) -> str:

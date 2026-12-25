@@ -1,10 +1,12 @@
 from __future__ import annotations
 
 import json
+import os
 import re
 import shlex
+import sys
 from pathlib import Path
-from typing import NamedTuple
+from typing import NamedTuple, TextIO
 
 BLOCK_EXIT_CODE = 2
 RULES = json.loads(Path(__file__).with_name("guard_rules.json").read_text(encoding="utf-8"))
@@ -18,6 +20,51 @@ class Outcome(NamedTuple):
 
 def refuse(message: str, out: str = "") -> Outcome:
     return Outcome(BLOCK_EXIT_CODE, out, message + "\n")
+
+
+def write_refusal(out: str, err: str) -> int:
+    for stream, text in ((sys.stderr, err), (sys.stdout, out)):
+        try:
+            stream.write(text)
+            stream.flush()
+        except AttributeError, OSError, ValueError:
+            silence(stream)
+    return BLOCK_EXIT_CODE
+
+
+def silence(stream: TextIO) -> None:
+    try:
+        os.dup2(os.open(os.devnull, os.O_WRONLY), stream.fileno())
+    except AttributeError, OSError, ValueError:
+        return
+
+
+def combine_output(outputs: list[str]) -> str:
+    nonempty = [out for out in outputs if out.strip()]
+    if len(nonempty) < 2:
+        return "".join(nonempty)
+    merged: dict = {}
+    for out in nonempty:
+        value = json.loads(out)
+        if not isinstance(value, dict):
+            raise ValueError("agent hook response must be a JSON object")
+        for key, item in value.items():
+            if key == "hookSpecificOutput":
+                target = merged.setdefault(key, {})
+                for name, data in item.items():
+                    if name == "additionalContext" and name in target:
+                        target[name] += "\n" + data
+                    elif name in target and target[name] != data:
+                        raise ValueError(f"conflicting agent hook response: {name}")
+                    else:
+                        target[name] = data
+            elif key == "additionalContext" and key in merged:
+                merged[key] += "\n" + item
+            elif key in merged and merged[key] != item:
+                raise ValueError(f"conflicting agent hook response: {key}")
+            else:
+                merged[key] = item
+    return json.dumps(merged) + "\n"
 
 
 def flat(command: str) -> str:

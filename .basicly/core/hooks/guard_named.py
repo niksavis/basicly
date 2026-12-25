@@ -93,7 +93,7 @@ def _named(name: str, command: list[str], root: Path) -> list[Named]:
 
 def _read(path: Path, root: Path, before: list[Named]) -> list[Named]:
     text = path.read_text(encoding="utf-8")
-    if KEY not in text and path.name != LOCAL:
+    if KEY not in text and (path.name != LOCAL or not before):
         return before
     checks = tomllib.loads(text).get("verify", {}).get("checks")
     if not isinstance(checks, list):
@@ -126,13 +126,11 @@ def named_tests(cwd: Path) -> tuple[Named, ...]:
 
 
 def named_case(words: list[str], cwd: Path, checks: tuple[Named, ...]) -> str:
-    if not checks or "$" in str(cwd):
+    same = [check for check in checks if same_run(check.words, words)]
+    if not same or "$" in str(cwd):
         return ""
-    try:
-        folder = Path(os.path.normpath(cwd.absolute()))
-    except FAULTS:
-        return ""
-    for check in checks:
-        if check.folder == folder and same_run(check.words, words):
+    folder = Path(os.path.normpath(cwd.absolute()))
+    for check in same:
+        if check.folder == folder:
             return f"the check {check.check!r} of basicly.toml, a test run for full mode"
     return ""

@@ -6,6 +6,82 @@ to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## v0.81.4 - 2026-12-25
+
+Delta: v0.81.3..v0.81.4
+
+This release shows the reason of a refusal first and closes gaps in the guard for commands that discard work. When the guard refuses a call in Claude Code, the session now sees the reason and the fix first. Before, the long start command of the hook stood in front, and the reason could be cut off (basicly-p2eti4a.68772). The guard now refuses `git reset --hard`, `git stash`, a force push and similar commands also in a loop, a condition, brackets or a function, and in a script that the same command writes with a heredoc (basicly-48owx7z). An approval with a date that does not exist gets the real reason (basicly-wphnlni). `basicly worktree cleanup` removes a lane whose folder holds another branch, when that branch is merged and the folder is clean. A tag with the name of a branch can no longer make cleanup delete unmerged commits (basicly-b1mahud).
+
+What you notice after the upgrade: the guard refuses some loops, conditions and scripts that passed before. An approval counts only for a git command that starts a line or follows a separator such as `;`.
+
+Some gaps stay. In its list of refused calls, Claude Code cuts each reason at about 500 characters, so a very long command can hide the fix there. The error of the call itself shows it whole (basicly-qr0pz0b). When the guard cannot start, for example without Python, the start command still stands first. The guard is not a complete reader of shell text: a command behind `git submodule foreach`, behind `git rebase --exec`, or behind a keyword that directly follows two closing brackets still passes (basicly-jema75e). Cleanup still refuses a merged lane when its folder holds another branch and its base is `origin/main`. Four cases can still lose the name of a branch or its commits (basicly-mp7d44b). `--force` on a lane without a lane record removes the folder and its unmerged branch, as before. Cleanup without `--force` deletes the own branch of a lane when a later commit removed the content of its unmerged commits, as before. When a second folder rebases or bisects the merged branch, cleanup deletes the name of that branch, and the rebase cannot end normally. When the base of a lane is a symbolic ref to the branch in its folder, cleanup deletes that branch although nothing else holds its commits.
+
+The new form of a refusal is for Claude Code only; a refusal in Codex and Copilot looks as before. The new guard refusals for loops, conditions, brackets, functions and heredoc scripts hold in all three tools. They were not tested with a real Codex session. This release is tested on Linux, WSL included. Windows and macOS are not tested.
+
+### Fixed
+
+- The discard guard now refuses `git reset --hard`, `git stash`, a force push and its other commands also in a loop, a condition, brackets, a function or a script that a heredoc of the same command writes. It also reads the script of `bash -euo pipefail -c`. An approval counts only for a git command that starts a line or follows a separator such as `;`. (basicly-48owx7z)
+
+- `basicly worktree cleanup` now removes a lane whose folder holds another branch, when that branch is merged and the folder is clean. When the folder of a lane with a lane record holds another branch, and that branch is not merged or the folder has unsaved work, cleanup names the branch and the reason and removes nothing, also with `--force`. When the folder holds the own branch of the lane, `--force` discards its unmerged commits and unsaved work, as before. A tag with the name of a branch can no longer make cleanup delete unmerged commits. (basicly-b1mahud)
+
+- A refusal of `guard.py` in Claude Code now shows its reason first. Before, the long hook command stood in front, and a script call could cut the reason off. The guard refuses the same calls, and the settings do not change. (basicly-p2eti4a.68772)
+
+- The discard guard names the real reason when it refuses an approval whose date or time does not exist, for example `2026-13-45T99:99Z`. Since 0.81.3 it refused with "a check could not finish"; releases before 0.81.3 let the command pass. (basicly-wphnlni)
+
+### Platform checks
+
+- macOS not declared in .github/workflows/compatibility.yml
+
+## v0.81.3 - 2026-12-24
+
+Delta: v0.81.2..v0.81.3
+
+This release makes the guard for shell commands stricter. When one of its checks fails, the guard now refuses the command, and the other checks still run. Before, a command that made a check fail could pass that check. A crafted command with very long variable values could even end the guard before the other checks gave their refusal. An older version of an agent then ran the command. The check for local test runs and the check for GitHub deletes now stop at 2,000,000 letters, with the values of variables written out, and refuse the command (basicly-hfrw7av).
+
+What you notice after the upgrade: a refusal that says that a check could not finish. Split such a command into several commands, or give a long text from a file.
+
+Two gaps stay as they were. The guard has no limit of time, so a command with one very long word can take many seconds. Copilot stops a hook after 30 seconds and then runs the command (basicly-7o4enjj). A Python program that is nested more than 326 levels deep and then runs the whole test suite still passes the guard (basicly-8p1zpt7).
+
+The texts about `basicly tracker search` now say that a Codex or Copilot session searches its own project only (basicly-evpg0m1). This release is tested on Linux, WSL included. Windows and macOS are not tested.
+
+### Fixed
+
+- The tracker guidance now says that a Codex or Copilot session searches its own project only, and that through MCP only Claude Code gets every project. (basicly-evpg0m1)
+
+- The guard now refuses a shell command that it cannot check to its end, for example one with very long variable values. Before, such a command could end the guard early, and an older agent version then ran the command without the refusal. (basicly-hfrw7av)
+
+### Platform checks
+
+- macOS not declared in .github/workflows/compatibility.yml
+
+## v0.81.2 - 2026-12-24
+
+Delta: v0.81.1..v0.81.2
+
+This release finds a record by its words and makes the tracker faster and quieter. `basicly tracker search WORDS` searches every project of the vault, open and closed, and shows the line that holds the words. In a Codex or Copilot session it searches its own project only (basicly-iyqyrru). On a very large vault a search for a common word can take more than a second. The first tracker command after an update is faster (basicly-cuefq3y), and two versions of basicly on one machine no longer build the record list again at each switch (basicly-nfws3ri). A slow push gives no false alarm (basicly-z9i1m87).
+
+What you notice after the upgrade: `basicly hooks-check` now fails outside CI when a git hook is missing or is not the launcher of basicly (basicly-onchl0k). To repair a missing launcher, run `basicly hooks-build`. A clone stops when one of its git hooks calls Lefthook and basicly did not write that hook. There `basicly hooks-build` leaves the git hooks as they are, ends with exit code 1 and prints two commands. `basicly install` writes its other files first and then does the same. The command with `--back-up` moves your hooks to a backup folder, the one with `--keep` runs them before the checks. Run one of them. This can also stop a CI job that worked before: when the job runs `lefthook install` before `basicly install`, the install now ends with exit code 1, although all files are complete. Remove `lefthook install` from the job, because the basicly launcher starts Lefthook itself. Or run the printed `--back-up` command in the job before `basicly install`. The first tracker call after the upgrade builds the record list one time. This release is tested on Linux, WSL included. Windows and macOS are not tested.
+
+### Added
+
+- `basicly tracker search WORDS` finds records by any word that was written in them, in every project of the vault, open and closed. Each hit shows the line that holds the words. In a Codex or Copilot session the command searches its own project only. The MCP tool `tracker_search` searches every project for Claude Code, and its own project for every other client. The board API searches its own project. (basicly-iyqyrru)
+
+### Fixed
+
+- `basicly worktree create` and `basicly worktree cleanup` no longer replace the git hooks when another version of basicly installed the repository. They leave the hooks as they are and print both versions and the command that repairs the difference. (basicly-2htwyk1)
+
+- The first tracker command after an update is faster: an update rebuilds the stored list only when it changes a file that builds that list. A whole rebuild takes less than half of the time and says so in one line, and a read after a write is a third faster. (basicly-cuefq3y)
+
+- Two versions of basicly on one machine no longer slow each other down. Each version keeps its own stored record list, so a switch does not build it again. A list that no version used for three days is removed. The first call after this update builds the list once. (basicly-nfws3ri)
+
+- `basicly hooks-check` now fails when a git hook is not the basicly launcher; in CI a clone that never had one passes with a note. When Lefthook replaced the launchers, `basicly hooks-build` changes nothing and prints two commands: `--back-up` moves those hooks away, `--keep` runs them before the checks. It no longer moves `.old` hooks that you wrote. (basicly-onchl0k)
+
+- **A slow push gives no false alarm.** When git needs more time than a tracker write has, the write now says in one line that the push is not confirmed yet. After the next fetch, `ready`, `sync` and the session start say `not shared since HH:MM` with the number of entries, but only when the vault does not hold them (basicly-z9i1m87).
+
+### Platform checks
+
+- macOS not declared in .github/workflows/compatibility.yml
+
 ## v0.81.1 - 2026-12-23
 
 Delta: v0.81.0..v0.81.1

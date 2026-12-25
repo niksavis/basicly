@@ -126,3 +126,20 @@ def test_worktree_cleanup_by_name_logs_the_removal(tmp_path: Path) -> None:
     assert entry["branch_deleted"] is True
     assert entry["commit"] == head
     assert entry["remover"] == "basicly worktree cleanup session s-2"
+
+
+def test_worktree_cleanup_logs_the_held_branch_that_it_deletes(tmp_path: Path) -> None:
+    repo = make_repo(tmp_path)
+    lane = repo.lane("x4-held")
+    git(lane, "switch", "-q", "-c", "harness/second")
+    head = git(repo.main, "rev-parse", "harness/second")
+    repo.land("x4-held")
+    repo.pull()
+
+    lane_prune.cleanup_named("x4-held", force=False, repo_root=repo.main, environ={})
+
+    held = _entries(repo.main)[-1]
+    assert held["kind"] == "branch"
+    assert held["branch"] == "harness/second"
+    assert held["branch_deleted"] is True
+    assert held["commit"] == head

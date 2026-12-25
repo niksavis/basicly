@@ -13,6 +13,7 @@ from typing import NamedTuple
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import guard_copilot
+from guard_budget import ADVICE, BUDGET, fault
 from guard_commands import (
     lefthook_guard,
     lefthook_guard_could_fire,
@@ -21,10 +22,12 @@ from guard_commands import (
 )
 from guard_git import discard_guard, discard_guard_could_fire
 from guard_github import DELETE_CHECK
+from guard_marked import marked
+from guard_nested import nested
 from guard_paths import credential_read_guard, protect_generated, protect_generated_could_fire
 from guard_redaction import token_redaction
 from guard_scripts import script_check
-from guard_shell import Outcome
+from guard_shell import Outcome, combine_output, write_refusal
 from guard_start import start
 from guard_steps import after_tool, before_write, note_refusal, on_prompt
 from guard_stop import on_failure, on_stop
@@ -36,22 +39,15 @@ HOOKS_DIR = Path(__file__).resolve().parent
 FIXTURES_DIR = HOOKS_DIR / "fixtures"
 DEFAULT_WRITE_TOOLS = ("Edit", "Write", "NotebookEdit")
 FAILURE_LOG = Path(".basicly") / "usage" / "guard-failures.log"
-CRASHES = (
-    OSError,
-    ValueError,
-    TypeError,
-    AttributeError,
-    LookupError,
-    RuntimeError,
-    re.error,
-)
+CRASHES = (Exception,)
+PASSED = (OSError, ValueError, TypeError, AttributeError, LookupError, RuntimeError, re.error)
+COMMAND_TOOLS = ("Bash", "PowerShell")
 USAGE = (
     "use: guard.py claude pre|post|start|project|prompt, guard.py codex pre|start, "
     "guard.py copilot pre, guard.py --fixtures codex|copilot, or guard.py --bench [--limit-ms N] "
     "[--firing-limit-ms N] [--runs N]"
 )
-CODEX_TOOLS = {"Bash": "Bash", "Edit": "apply_patch", "Write": "apply_patch"}
-CODEX_TOOLS["NotebookEdit"] = "apply_patch"
+CODEX_TOOLS = {"Bash": "Bash"} | dict.fromkeys(DEFAULT_WRITE_TOOLS, "apply_patch")
 CODEX_FIELDS = {
     "hook_event_name": "PreToolUse",
     "model": "fixture",
@@ -145,56 +141,37 @@ def record_failure(payload: dict, check_id: str, error: Exception) -> None:
         return
 
 
-def combine_output(outputs: list[str]) -> str:
-    nonempty = [out for out in outputs if out.strip()]
-    if len(nonempty) < 2:
-        return "".join(nonempty)
-    merged: dict = {}
-    for out in nonempty:
-        value = json.loads(out)
-        if not isinstance(value, dict):
-            raise ValueError("agent hook response must be a JSON object")
-        for key, item in value.items():
-            if key == "hookSpecificOutput":
-                target = merged.setdefault(key, {})
-                for name, data in item.items():
-                    if name == "additionalContext" and name in target:
-                        target[name] += "\n" + data
-                    elif name in target and target[name] != data:
-                        raise ValueError(f"conflicting agent hook response: {name}")
-                    else:
-                        target[name] = data
-            elif key == "additionalContext" and key in merged:
-                merged[key] += "\n" + item
-            elif key in merged and merged[key] != item:
-                raise ValueError(f"conflicting agent hook response: {key}")
-            else:
-                merged[key] = item
-    return json.dumps(merged) + "\n"
-
-
 def evaluate(checks: tuple[Check, ...], payload: dict) -> Outcome:
     tool = str(payload.get("tool_name", ""))
-    code, outs, errs = 0, [], []
+    before = checks not in (POST_CHECKS, FAILURE_CHECKS)
+    code, outs, errs, stopped = 0, [], [], False
     for check in checks:
         if tool not in check.tools or (code == 2 and check.check_id in CLAUDE_ONLY):
             continue
         try:
+            BUDGET.refill(before)
             fires = check.could_fire is None or check.could_fire(payload)
             outcome = check.run(payload) if fires else None
         except CRASHES as error:
-            errs.append(f"guard: {check.check_id} failed: {type(error).__name__}\n")
+            errs.append(f"guard: {check.check_id} failed: {fault(error)}\n")
             record_failure(payload, check.check_id, error)
+            known = tool not in COMMAND_TOOLS and isinstance(error, PASSED)
+            stopped = stopped or (before and not known)
             continue
+        finally:
+            BUDGET.refill(False)
         if outcome is not None:
             code = code or outcome.code
             outs.append(outcome.out)
             errs.append(outcome.err)
+    code = code if code or stopped else nested(checks, payload, errs)
+    code = code if code or stopped else marked(checks, payload, errs)
     try:
         out = combine_output(outs)
     except ValueError:
         out = "".join(outs)
-    return Outcome(code, out, "".join(errs))
+    errs.append(ADVICE * (stopped and code != 2))
+    return Outcome(2 if stopped else code, out, "".join(errs))
 
 
 def read_payload() -> dict | None:
@@ -212,6 +189,18 @@ def codex_reply(outcome: Outcome) -> Outcome:
     return Outcome(2, "", outcome.err if outcome.err.strip() else CODEX_REFUSED)
 
 
+def claude_reply(outcome: Outcome) -> Outcome:
+    code, out, err = codex_reply(outcome)
+    if code != 2:
+        return Outcome(code, out, err)
+    decision = {
+        "hookEventName": "PreToolUse",
+        "permissionDecision": "deny",
+        "permissionDecisionReason": err,
+    }
+    return Outcome(code, json.dumps({"hookSpecificOutput": decision}) + "\n", err)
+
+
 def dispatch(
     checks: tuple[Check, ...], reply: Callable[[Outcome], Outcome] = lambda outcome: outcome
 ) -> int:
@@ -224,6 +213,8 @@ def dispatch(
             note_refusal(payload)
         except CRASHES as error:
             record_failure(payload, "step-nudge", error)
+    if code == 2:
+        return write_refusal(out, err)
     sys.stdout.write(out)
     sys.stderr.write(err)
     return code
@@ -444,9 +435,9 @@ def main(argv: list[str]) -> int:
         },
         "copilot": {"pre": copilot},
         "claude": {
-            "pre": lambda: dispatch(PRE_CHECKS),
+            "pre": lambda: dispatch(PRE_CHECKS, claude_reply),
             "post": lambda: dispatch(POST_CHECKS),
-            "project": lambda: dispatch(PROJECT_CHECKS),
+            "project": lambda: dispatch(PROJECT_CHECKS, claude_reply),
             "start": lambda: start(read_payload() or {}),
             "prompt": lambda: run_hooks(("step-prompt", on_prompt), ("session-brief", BRIEF)),
             "failure": lambda: dispatch(FAILURE_CHECKS),

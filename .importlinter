@@ -74,6 +74,7 @@ layers =
     tracker_argv
     dispatch_phase
     runner_envelope
+    held_branch
     worktree_preservation | remote_branches
     lane_lock
     worktree_contents | lane_fork | lane_deps | lane_meta | cleanup_registry

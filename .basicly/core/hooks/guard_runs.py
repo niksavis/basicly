@@ -9,7 +9,6 @@ from pathlib import Path
 from typing import NamedTuple
 
 from guard_memory import Command, Loop, Memory
-from guard_named import Named, named_case
 from guard_programs import read_program
 from guard_related import judged, module_test, own_test
 from guard_runners import Run, python_part, test_run
@@ -39,7 +38,6 @@ DEPTH = 3
 STRESS = frozenset({"stress", "stress-ng"})
 NULL = frozenset({"/dev/null", "$null", "NUL"})
 MOVES = frozenset({"cd", "pushd", "popd"})
-OTHER_MOVES = frozenset({"chdir", "sl", "set-location", "push-location", "pop-location"})
 PARAMETER = re.compile(r"\$(?:\d+|[@*])")
 IDLE = frozenset({":", "true", "false", "[", "[[", "test", "kill", "continue", "$true"})
 WORTH = re.compile(
@@ -55,7 +53,6 @@ class Facts(NamedTuple):
     changed: Callable[[Path], frozenset[str] | None]
     planned: Callable[[Path], frozenset[str]]
     held: Callable[[Path, str], bool]
-    named: tuple[Named, ...] = ()
 
 
 class Place:
@@ -258,7 +255,6 @@ def refusal(
     if found := load(memory):
         return found, LOAD_ADVICE
     places: list[tuple[tuple[int, ...], Place]] = [((), place)]
-    followed = True
     for command in memory.commands:
         while len(places) > 1 and command.scope[: len(places[-1][0])] != places[-1][0]:
             places.pop()
@@ -271,10 +267,6 @@ def refusal(
             places.append((command.scope, place.moved(command.words)))
             continue
         shown = " ".join(command.words)[:200]
-        followed = followed and command.words[0].lower() not in OTHER_MOVES | MOVES
-        named = place.facts.named if followed else ()
-        if named and (found := named_case(command.words, place.cwd, named)):
-            return f"{found}: {shown!r}", ADVICE
         run = test_run(command.words)
         if run and (found := case(run, command, place) or again_case(run, command.words, seen)):
             return f"{found}: {shown!r}", ADVICE

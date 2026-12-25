@@ -2,7 +2,18 @@ from __future__ import annotations
 
 import re
 
-from guard_memory import BLOCK_WORDS, KEYWORDS, Document, Loop, Memory
+from guard_budget import BUDGET, BudgetError
+from guard_memory import (
+    ARITHMETIC,
+    BLOCK_COMMENT,
+    BLOCK_WORDS,
+    HERE_STRING,
+    KEYWORDS,
+    STATE,
+    Document,
+    Loop,
+    Memory,
+)
 from guard_shell import SHELL_RUNNERS
 from guard_wrappers import (
     EVALUATORS,
@@ -22,16 +33,10 @@ VARIABLE = re.compile(r"\$(?:\{(\w+)\}|(\w+))")
 ARRAY = re.compile(r"\$\{(\w+)\[[@*]\]\}")
 EXPANSION = re.compile(r"\$\{[^}]*\}")
 QUOTED_EXPANSION = re.compile(r"\$\{(?:[^}'\"\\]|\\.|'[^']*'|\"[^\"]*\")*\}", re.DOTALL)
-ARITHMETIC = re.compile(
-    r"\$?\(\((?:(?![A-Za-z_]\w*[ \t]+-?[A-Za-z_./])[\w\s$+*/%<>=!&|^~?:;,()\[\]{}#.-])*?\)\)"
-)
 ESCAPED_QUOTE = re.compile(r"\$'((?:[^'\\]|\\.)*)'?", re.DOTALL)
 HEREDOC = re.compile(r"<<-?[ \t]*(?:'([^'\n]*)'|\"([^\"\n]*)\"|(\\?)([^\s'\"<>|;&()]+))")
-HERE_STRING = re.compile(r"@(['\"])[ \t]*\n(.*?)\n\1@", re.DOTALL)
-BLOCK_COMMENT = re.compile(r"<#.*?(?:#>|\Z)", re.DOTALL)
 REDIRECT = re.compile(r"&?[<>]{1,2}[&|]?")
 TICK = chr(96)
-STATE = ("words", "word", "bare", "dropping", "targets", "fresh", "piped", "collected", "braces")
 
 
 class Reader:
@@ -56,7 +61,12 @@ class Reader:
         self.braces = 0
 
     def add(self, text: str, bare: bool = False) -> None:
-        self.word = (self.word or "") + text
+        BUDGET.letters -= len(text) + 1
+        if BUDGET.letters < 0:
+            raise BudgetError
+        word, self.word = self.word or "", None
+        word += text
+        self.word = word
         self.bare = self.bare and bare
 
     def end_word(self) -> None:
@@ -132,14 +142,15 @@ class Reader:
         after_do, memory.after_do = memory.after_do, memory.after_do and not words
         if self.escape == TICK and [word.lower() for word in words] == ["do"]:
             memory.pending = Loop(spins=True, tests_last=True)
-        while words and words[0].lower() in KEYWORDS:
-            if words[0].lower() in {"while", "until"} and not after_do:
+        at = 0
+        while at < len(words) and words[at].lower() in KEYWORDS:
+            if words[at].lower() in {"while", "until"} and not after_do:
                 memory.pending = Loop(spins=True)
                 if self.escape != TICK:
                     memory.open_loop(memory.pending)
                     memory.pending = None
-            words = words[1:]
-        return words
+            at += 1
+        return words[at:]
 
     def command(self, words: list[str]) -> None:
         kept = self.after_keywords(words)
@@ -227,6 +238,9 @@ class Reader:
             self.pieces(value.split())
 
     def expands(self, quoted: bool) -> bool:
+        BUDGET.letters -= 1
+        if BUDGET.letters < 0:
+            raise BudgetError
         letter = self.text[self.at]
         arithmetic = ARITHMETIC.match(self.text, self.at)
         if arithmetic and (letter == "$" or not quoted):

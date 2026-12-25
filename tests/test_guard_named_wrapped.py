@@ -123,9 +123,8 @@ def test_a_fault_in_the_named_checks_keeps_the_other_refusals(
     def fault(*_: object) -> str:
         raise RuntimeError
 
-    monkeypatch.setattr(sys.modules["guard_runs"], "named_case", fault)
-    if name == "named_tests":
-        monkeypatch.setattr(sys.modules["guard_tests"], name, fault)
+    monkeypatch.setattr(sys.modules["guard_marked"], name, fault)
 
+    assert _answer("make e2e", project) == ""
     assert "whole suite" in _answer("uv run pytest", project)
     assert "whole suite" in _answer("python -m unittest", project)

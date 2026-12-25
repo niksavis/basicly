@@ -10,7 +10,6 @@ from collections.abc import Callable
 from functools import cache
 from pathlib import Path
 
-from guard_named import named_tests
 from guard_plain import lifted
 from guard_related import Present, Related, judged, module_test
 from guard_runs import ADVICE, WORTH, Facts, added_refusal
@@ -262,9 +261,10 @@ def lt_directory(command: str, cwd: Path) -> Path:
     while found := LT_LEADING_CD.match(rest):
         try:
             named = shlex.split(found["dir"])
-            cwd = cwd / Path(named[0]).expanduser() if named else cwd
-        except ValueError, RuntimeError:
+        except ValueError:
             return cwd
+        if named:
+            cwd = cwd / Path(named[0]).expanduser()
         rest = rest[found.end() :]
     return cwd
 
@@ -314,15 +314,12 @@ def lt_lifted(command: str, cwd: Path, facts: Facts) -> bool:
 
 
 def local_test_guard_could_fire(payload: dict) -> bool:
-    command = lt_command(payload) or ""
-    text, cwd = flat(command), Path(str(payload.get("cwd") or "."))
-    return (
-        bool(WORTH.search(text))
-        or "pytest" in text
+    text = flat(lt_command(payload) or "")
+    return bool(WORTH.search(text)) or (
+        "pytest" in text
         or "py.test" in text
         or (("npm" in text or "yarn" in text) and "test" in text)
         or ("basicly" in text and ("consumer-proof" in text or "full" in text))
-        or bool(named_tests(cwd))
     )
 
 
@@ -344,9 +341,6 @@ def local_test_guard(payload: dict) -> Outcome | None:
     )
     tool = str(payload.get("tool_name") or payload.get("toolName") or "").lower()
     if not found or (tool == "bash" and lt_lifted(command, cwd, facts)):
-        found, advice = added_refusal(command, tool == "powershell", start, facts)
-    if not found and (named := named_tests(start)):
-        facts = facts._replace(named=(*named, *named_tests(cwd)))
         found, advice = added_refusal(command, tool == "powershell", start, facts)
     if not found:
         return None
