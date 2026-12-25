@@ -1,0 +1,1 @@
+- The Stop hook asks for a reviewer as before, and now names a second way. A session whose role guard forbids agents asks the session that directs it for a review by a worker, and reports that no reviewer ran until one has.
