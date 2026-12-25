@@ -6,6 +6,34 @@ to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## v0.81.5 - 2026-12-25
+
+Delta: v0.81.4..v0.81.5
+
+This release makes cleanup keep more branches. `basicly worktree cleanup` without `--force` now deletes the branch of a lane only when the history of the base holds its last commit. Before, it also deleted an unmerged branch when a later commit had removed the content of its commits. The base is its copy on `origin`, so push the base first (basicly-mp7d44b). The Stop hook asks for a review as before. It now also says what a session does when its role may not start agents (basicly-jnxt0tx).
+
+What you notice after the upgrade: `basicly worktree cleanup` now keeps a branch that landed by a squash or a rebase, because the base does not hold its last commit. `basicly worktree prune` and the close of its record can still delete that branch. Read it with the `git log -p` command from the message, and add `-m` to see the changes of a merge commit. When you need none of it, `basicly worktree cleanup NAME --force` removes the local branch. The branch on `origin` stays. `--force` also discards everything that is still in the folder of the lane, without a copy.
+
+Known limit: a lane is no safe place for work that exists nowhere else. When basicly removes a lane, it can delete such work, also when `git status` in the lane is clean. For example, `basicly worktree cleanup` can remove a lane whose submodule holds a commit that was never pushed. Other commands, the close of a record and a `git pull` in the main checkout can remove a lane too. This is not new in this release.
+
+What to do: push work, or copy it out of the lane, as soon as you want to keep it. Do not wait for the merge or the cleanup. Push the commits of a submodule to the remote of that submodule. Before each `basicly worktree cleanup`, and always before `--force`, run `git status` and `git log` in each submodule of the lane, also in nested ones. The same holds for every other worktree of the repository when its folder was moved or its disk is not mounted: basicly can then drop its staged files and its commits that no branch holds (basicly-qog1f26 and basicly-m6q54g8).
+
+A smaller limit: when `origin/HEAD` names an old default branch, cleanup can delete the local copy of the real one. The branch on `origin` stays, and `git remote set-head origin --auto` corrects the name (basicly-m6q54g8).
+
+This release is tested on Linux, WSL included. Windows and macOS are not tested. The new text of the Stop hook was not tested with a real Codex session.
+
+### Changed
+
+- The Stop hook asks for a reviewer as before, and now names a second way. A session whose role guard forbids agents asks the session that directs it for a review by a worker, and reports that no reviewer ran until one has. (basicly-jnxt0tx)
+
+### Fixed
+
+- `basicly worktree cleanup` without `--force` deletes a lane branch only when the base holds its last commit. The base is its copy on `origin`, so push it first. A branch that landed by a squash or a rebase now stays, and `basicly worktree cleanup NAME --force` removes the local one. (basicly-mp7d44b)
+
+### Platform checks
+
+- macOS not declared in .github/workflows/compatibility.yml
+
 ## v0.81.4 - 2026-12-25
 
 Delta: v0.81.3..v0.81.4
