@@ -9,16 +9,7 @@ from dataclasses import dataclass, replace
 from datetime import UTC, datetime
 from pathlib import Path
 
-from . import (
-    landed,
-    lane_bundle,
-    lane_meta,
-    lane_owner,
-    own_cleanup,
-    removal_log,
-    tracker,
-    worktree,
-)
+from . import lane_bundle, lane_meta, lane_owner, own_cleanup, removal_log, tracker, worktree
 from .checkout import git, git_common_dir, main_checkout, run
 
 PREFIX = "lane sweep"
@@ -93,9 +84,9 @@ def gh_merged_heads(main: Path, branch: str) -> list[str] | None:
         found = json.loads(done.stdout) if done.returncode == 0 else None
     except OSError, ValueError, subprocess.SubprocessError:
         return None
-    if not isinstance(found, list) or not all(isinstance(item, dict) for item in found):
+    if not isinstance(found, list):
         return None
-    return [str(item.get("headRefOid", "")) for item in found]
+    return [str(item.get("headRefOid", "")) for item in found if isinstance(item, dict)]
 
 
 def record_from_name(name: str, ids: Collection[str]) -> str:
@@ -119,7 +110,10 @@ def default_ref(main: Path) -> str:
 
 
 def is_merged(main: Path, head: str, ref: str) -> bool:
-    return landed.judge(main, head, ref, ref).held
+    if _out(["merge-base", "--is-ancestor", head, ref], main)[0] == 0:
+        return True
+    code, text = _out(["cherry", ref, head], main)
+    return code == 0 and not any(line.startswith("+") for line in text.splitlines())
 
 
 def on_trunk(main: Path, head: str, ref: str) -> bool:
@@ -168,14 +162,12 @@ def _squashed(verdict: Verdict, scope: Scope, merged_heads: MergedHeads | None) 
     if verdict.kind != "closed" or merged_heads is None:
         return verdict
     heads = merged_heads(scope.main, verdict.branch)
-    if heads == []:
+    if not heads:
         return verdict
-    shown = scope.ref.removeprefix("refs/remotes/")
-    why = landed.judge(scope.main, verdict.head, scope.ref, shown).why
-    told = "GitHub lists a merged pull request for a branch of this name, but"
-    if heads is None:
-        told = "GitHub gave no clear answer about a merged pull request, and"
-    return replace(verdict, action=KEEP, reason=f"{told} {why}")
+    if verdict.head in heads:
+        return replace(verdict, kind="squash-merged", action=REMOVE)
+    reason = "it moved after its pull request merged"
+    return replace(verdict, kind="squash-merged", action=KEEP, reason=reason)
 
 
 def classify(
@@ -227,11 +219,7 @@ def gate(
 
 
 def guard(verdict: Verdict, scope: Scope, lane: Path | None) -> Verdict:
-    if verdict.action not in DONE:
-        return verdict
-    if needed := landed.base_of(scope.main, verdict.branch):
-        return replace(verdict, action=KEEP, reason=needed)
-    if lane is None or not lane.exists():
+    if verdict.action not in DONE or lane is None or not lane.exists():
         return verdict
     holds = scope.live.get(lane.resolve(), "") or own_cleanup.clean(lane)
     if lane.resolve() == scope.main.resolve():

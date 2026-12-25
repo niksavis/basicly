@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from . import held_branch, lane_lock, removal_log, worktree
+from . import lane_lock, removal_log, worktree
 from .checkout import git, git_common_dir
 
 FOLDER = ".bundles"
@@ -51,28 +51,17 @@ def write(main: Path, branch: str, head: str, base: str) -> tuple[str, str]:
     return f"{root.name}/{FOLDER}/{target.name}", since
 
 
-def _away(main: Path, lane: Path) -> str:
-    if lane.exists():
-        return ""
-    for link in (git_common_dir(main) / "worktrees").glob("*/gitdir"):
-        known = link.parent / link.read_text(encoding="utf-8").strip()
-        if known.parent.resolve() == lane.resolve() and (link.parent / "modules").exists():
-            return (
-                "its folder is missing, and its submodules can hold commits that nothing else keeps"
-            )
-    return ""
-
-
 def drop(main: Path, branch: str, head: str, lane: Path | None) -> str:
-    if lane is not None:
-        if held := _away(main, lane):
-            return held
+    if lane is not None and lane.exists():
         with lane_lock.lifted(main, lane, branch):
             gone = git(["worktree", "remove", str(lane)], cwd=main, check=False)
         if gone.returncode != 0:
             return f"git worktree remove refused: {(gone.stderr or gone.stdout).strip()[:200]}"
-    refused = held_branch.delete_proved(main, branch, head)
-    return f"git did not delete {branch} at {head}: {refused}" if refused else ""
+    ref = f"refs/heads/{branch}"
+    gone = git(["update-ref", "-d", ref, head], cwd=main, check=False)
+    if gone.returncode != 0:
+        return f"git did not delete {branch} at {head}"
+    return ""
 
 
 def forget(main: Path, branch: str) -> None:

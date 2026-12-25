@@ -262,20 +262,22 @@ def test_a_branch_with_no_metadata_and_no_record_is_only_reported(tmp_path: Path
     assert path.exists() and _has_branch(repo, "harness/nobody")
 
 
-def test_a_squash_merged_branch_stays_with_its_folder(tmp_path: Path) -> None:
+def test_a_squash_merged_branch_is_removed_only_at_the_merged_head(tmp_path: Path) -> None:
     repo = make_repo(tmp_path)
-    paths = {"s1": _lane(repo, "s1", "app-9"), "s2": _lane(repo, "s2", "app-9")}
+    _lane(repo, "s1", "app-9")
+    _lane(repo, "s2", "app-9")
     s1 = git(repo.main, "rev-parse", "harness/s1")
     heads = {"harness/s1": [s1], "harness/s2": ["0" * 40]}
 
     verdicts = _sweep(repo, Ledger(app_9="closed"), merged_heads=lambda _m, b: heads[b])
 
-    for name, path in paths.items():
-        found = _one(verdicts, f"harness/{name}")
-        assert (found.kind, found.action) == ("closed", "keep")
-        assert "GitHub lists a merged pull request" in found.reason
-        assert "read it with git log -p" in found.reason and "--force" not in found.reason
-        assert path.exists() and _has_branch(repo, f"harness/{name}")
+    assert (_one(verdicts, "harness/s1").kind, _one(verdicts, "harness/s1").action) == (
+        "squash-merged",
+        "removed",
+    )
+    moved = _one(verdicts, "harness/s2")
+    assert moved.action == "keep" and "moved" in moved.reason
+    assert _has_branch(repo, "harness/s2")
 
 
 def test_without_network_no_pull_request_is_looked_up(
