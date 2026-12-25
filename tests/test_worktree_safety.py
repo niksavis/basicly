@@ -304,6 +304,9 @@ def test_cleanup_refuses_a_checkout_registered_under_a_different_git_branch(
     first = worktree.create("first", repo_root=safety_repo)
     second = worktree.create("second", repo_root=safety_repo)
     _git(first.path, "switch", "-c", "different")
+    (first.path / "work.txt").write_text("work\n", encoding="utf-8")
+    _git(first.path, "add", "work.txt")
+    _git(first.path, "commit", "-q", "-m", "work")
 
     with pytest.raises(SystemExit, match="registered branch"):
         worktree.cleanup(first.name, force=True, repo_root=safety_repo)
