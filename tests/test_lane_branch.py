@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import contextlib
 import os
 import subprocess
 from pathlib import Path
@@ -346,6 +347,29 @@ def test_content_that_no_equal_patch_of_the_base_holds_keeps_the_branch(
     _git(git_repo, "commit", "-q", "-m", "three files")
 
     assert "in no equal patch of main" in _kept(git_repo, head, capsys)
+
+
+@pytest.mark.parametrize(
+    "command", [["bisect", "start", BRANCH, f"{BRANCH}~2"], ["rebase", "-x", "false", "HEAD~2"]]
+)
+def test_a_branch_that_another_folder_bisects_or_rebases_stays(
+    git_repo: Path,
+    lane: worktree.Session,
+    tmp_path: Path,
+    command: list[str],
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    for name in ("one.txt", "two.txt", "three.txt"):
+        _commit(lane.path, name)
+    head = _git(lane.path, "rev-parse", "HEAD")
+    _squash(git_repo)
+    other = tmp_path / "other"
+    _git(git_repo, "worktree", "add", "-q", "--force", str(other), BRANCH)
+    with contextlib.suppress(subprocess.CalledProcessError):
+        _git(other, *command)
+    assert _git(other, "branch", "--show-current") == ""
+
+    assert "another folder uses it" in _kept(git_repo, head, capsys)
 
 
 def test_a_commit_after_the_proof_keeps_the_branch(
