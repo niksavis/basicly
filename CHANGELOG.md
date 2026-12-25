@@ -6,6 +6,10 @@ to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## v0.81.5 - 2026-12-25
+
+Delta: v0.81.4..v0.81.5
+
 This release makes cleanup keep more branches. `basicly worktree cleanup` without `--force` now deletes the branch of a lane only when the history of the base holds its last commit. Before, it also deleted an unmerged branch when a later commit had removed the content of its commits. The base is its copy on `origin`, so push the base first (basicly-mp7d44b). The Stop hook asks for a review as before. It now also says what a session does when its role may not start agents (basicly-jnxt0tx).
 
 What you notice after the upgrade: a branch that landed by a squash or a rebase now stays, because the base does not hold its last commit. Read it with the `git log -p` command from the message. When you need none of it, `basicly worktree cleanup NAME --force` removes the local branch. The branch on `origin` stays. `--force` also discards everything that is still in the folder of the lane.
@@ -21,6 +25,18 @@ Known limits: some cases can still lose work. None of them is new in this releas
 - **The default branch.** When `origin/HEAD` names an old default branch, cleanup can delete the local copy of the real one. No commit is lost. `git remote set-head origin --auto` corrects it (basicly-m6q54g8).
 
 This release is tested on Linux, WSL included. Windows and macOS are not tested. The new text of the Stop hook was not tested with a real Codex session.
+
+### Changed
+
+- The Stop hook asks for a reviewer as before, and now names a second way. A session whose role guard forbids agents asks the session that directs it for a review by a worker, and reports that no reviewer ran until one has. (basicly-jnxt0tx)
+
+### Fixed
+
+- `basicly worktree cleanup` without `--force` deletes a lane branch only when the base holds its last commit. The base is its copy on `origin`, so push it first. A branch that landed by a squash or a rebase now stays, and `basicly worktree cleanup NAME --force` removes the local one. (basicly-mp7d44b)
+
+### Platform checks
+
+- macOS not declared in .github/workflows/compatibility.yml
 
 ## v0.81.4 - 2026-12-25
 

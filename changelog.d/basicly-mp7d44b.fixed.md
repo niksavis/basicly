@@ -1,1 +1,0 @@
-- `basicly worktree cleanup` without `--force` deletes a lane branch only when the base holds its last commit. The base is its copy on `origin`, so push it first. A branch that landed by a squash or a rebase now stays, and `basicly worktree cleanup NAME --force` removes the local one.
