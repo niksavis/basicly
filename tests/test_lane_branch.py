@@ -6,7 +6,7 @@ from pathlib import Path
 
 import pytest
 
-from basicly import worktree
+from basicly import held_branch, worktree
 from tests.test_worktree import _stub_provisioning, git_repo
 
 __all__ = ["_stub_provisioning", "git_repo"]
@@ -182,3 +182,188 @@ def test_a_lane_that_landed_on_origin_is_deleted_with_an_old_local_base(
     _git(lane.path, "push", "-q", "origin", f"{BRANCH}:main")
 
     _gone(git_repo)
+
+
+def _pointer(cwd: Path, name: str, sha: str) -> None:
+    _git(cwd, "update-index", "--add", "--cacheinfo", f"160000,{sha},{name}")
+    _git(cwd, "commit", "-q", "-m", f"point {name} at {sha[:7]}")
+
+
+def test_a_detached_main_checkout_does_not_prove_the_lane(
+    git_repo: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    monkeypatch.chdir(git_repo)
+    _git(git_repo, "checkout", "-q", "--detach")
+    lane = worktree.create("lane")
+    head = _commit(lane.path, "work.txt")
+    _git(git_repo, "checkout", "-q", "--detach", BRANCH)
+
+    assert "names no branch" in _kept(git_repo, head, capsys)
+
+
+@pytest.mark.parametrize("detached", [True, False])
+def test_a_worktree_without_a_record_keeps_a_branch_that_git_does_not_delete(
+    git_repo: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch, detached: bool
+) -> None:
+    monkeypatch.chdir(git_repo)
+    _on_origin(git_repo, tmp_path)
+    folder = tmp_path / "loose"
+    _git(git_repo, "worktree", "add", "-q", "-b", "topic", str(folder), "main")
+    _commit(folder, "first.txt")
+    _git(folder, "push", "-q", "-u", "origin", "topic")
+    head = _commit(folder, "second.txt")
+    _git(git_repo, "checkout", "-q", *(["--detach", "topic"] if detached else ["-b", "trial"]))
+    if not detached:
+        _git(git_repo, "merge", "-q", "topic")
+
+    worktree.cleanup("loose")
+
+    assert _git(git_repo, "rev-parse", "refs/heads/topic") == head
+
+
+def test_a_worktree_without_a_record_keeps_a_branch_that_the_checkout_lacks(
+    git_repo: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.chdir(git_repo)
+    folder = tmp_path / "loose"
+    _git(git_repo, "worktree", "add", "-q", "-b", "topic", str(folder), "main")
+    head = _commit(folder, "work.txt")
+
+    worktree.cleanup("loose")
+
+    assert _git(git_repo, "rev-parse", "refs/heads/topic") == head
+
+
+def test_a_base_that_was_renamed_keeps_the_branch(
+    git_repo: Path, lane: worktree.Session, capsys: pytest.CaptureFixture[str]
+) -> None:
+    head = _commit(lane.path, "work.txt")
+    _squash(git_repo)
+    _git(git_repo, "branch", "-m", "main", "trunk")
+
+    assert "names no branch" in _kept(git_repo, head, capsys)
+
+
+def test_a_hidden_submodule_change_keeps_the_branch(
+    git_repo: Path, lane: worktree.Session, capsys: pytest.CaptureFixture[str]
+) -> None:
+    _git(git_repo, "config", "diff.ignoreSubmodules", "all")
+    _pointer(lane.path, "mod", _git(git_repo, "rev-parse", "HEAD"))
+    (lane.path / "mod").mkdir()
+    head = _commit(lane.path, "work.txt")
+    _git(git_repo, "cherry-pick", BRANCH)
+
+    assert "mod" in _kept(git_repo, head, capsys)
+
+
+def test_an_empty_commit_of_the_base_does_not_stand_for_one_of_the_lane(
+    git_repo: Path, lane: worktree.Session, capsys: pytest.CaptureFixture[str]
+) -> None:
+    _git(lane.path, "commit", "-q", "--allow-empty", "-m", "a note that nothing else holds")
+    head = _git(lane.path, "rev-parse", "HEAD")
+    _git(git_repo, "commit", "-q", "--allow-empty", "-m", "start the checks")
+
+    assert head[:12] in _kept(git_repo, head, capsys)
+
+
+def test_a_file_that_two_merges_add_and_remove_keeps_the_branch(
+    git_repo: Path, lane: worktree.Session, capsys: pytest.CaptureFixture[str]
+) -> None:
+    _commit(git_repo, "one.txt")
+    _git(lane.path, "merge", "-q", "--no-ff", "--no-commit", "main")
+    (lane.path / "merged.txt").write_text("only in the merge\n", encoding="utf-8")
+    _git(lane.path, "add", "merged.txt")
+    _git(lane.path, "commit", "-q", "-m", "merge main")
+    _commit(git_repo, "two.txt")
+    _git(lane.path, "merge", "-q", "--no-ff", "--no-commit", "main")
+    _git(lane.path, "rm", "-q", "-f", "merged.txt")
+    _git(lane.path, "commit", "-q", "-m", "merge main again")
+
+    assert "merged.txt" in _kept(git_repo, _git(lane.path, "rev-parse", "HEAD"), capsys)
+
+
+def test_a_change_and_its_removal_that_both_landed_delete_the_branch(
+    git_repo: Path, lane: worktree.Session
+) -> None:
+    _commit(lane.path, "idea.txt")
+    _drop(lane.path, "idea.txt")
+    _commit(git_repo, "sibling.txt")
+    _git(git_repo, "cherry-pick", f"main..{BRANCH}")
+
+    _gone(git_repo)
+
+
+def test_a_squash_that_only_origin_holds_deletes_the_branch(
+    git_repo: Path, lane: worktree.Session, tmp_path: Path
+) -> None:
+    _on_origin(git_repo, tmp_path)
+    before = _git(git_repo, "rev-parse", "HEAD")
+    _commit(lane.path, "work.txt")
+    _squash(git_repo)
+    _git(git_repo, "push", "-q", "origin", "main")
+    _git(git_repo, "update-ref", "refs/heads/main", before)
+
+    _gone(git_repo)
+
+
+def test_a_deleted_branch_is_not_reported_as_kept(
+    git_repo: Path, lane: worktree.Session, tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    _on_origin(git_repo, tmp_path)
+    _commit(lane.path, "work.txt")
+    _git(lane.path, "push", "-q", "-u", "origin", BRANCH)
+    _git(git_repo, "merge", "-q", "--no-ff", "-m", "land", BRANCH)
+    capsys.readouterr()
+
+    worktree.cleanup("lane")
+
+    printed = capsys.readouterr().out
+    assert f"deleted branch {BRANCH}" in printed
+    assert f"kept branch {BRANCH}" not in printed
+    assert f"origin/{BRANCH}" in printed
+
+
+def test_the_automatic_prune_keeps_a_branch_that_landed_by_content(
+    git_repo: Path, lane: worktree.Session
+) -> None:
+    head = _commit(lane.path, "work.txt")
+    _squash(git_repo)
+
+    worktree.cleanup("lane", local_only=True)
+
+    assert _git(git_repo, "rev-parse", f"refs/heads/{BRANCH}") == head
+
+
+def test_content_that_no_equal_patch_of_the_base_holds_keeps_the_branch(
+    git_repo: Path, lane: worktree.Session, capsys: pytest.CaptureFixture[str]
+) -> None:
+    _commit(lane.path, "work.txt")
+    head = _commit(lane.path, "more.txt")
+    for name in ("work.txt", "more.txt"):
+        (git_repo / name).write_text("work\n", encoding="utf-8")
+    (git_repo / "other.txt").write_text("other\n", encoding="utf-8")
+    _git(git_repo, "add", ".")
+    _git(git_repo, "commit", "-q", "-m", "three files")
+
+    assert "in no equal patch of main" in _kept(git_repo, head, capsys)
+
+
+def test_a_commit_after_the_proof_keeps_the_branch(
+    git_repo: Path,
+    lane: worktree.Session,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    head = _commit(lane.path, "work.txt")
+    _git(git_repo, "merge", "-q", "--no-ff", "-m", "land", BRANCH)
+    later = _git(git_repo, "commit-tree", f"{head}^{{tree}}", "-p", head, "-m", "later work")
+    holding = held_branch.holding_base
+
+    def moved(main: Path, branch: str, base: str | None) -> str:
+        found = holding(main, branch, base)
+        _git(git_repo, "update-ref", f"refs/heads/{BRANCH}", later)
+        return found
+
+    monkeypatch.setattr(held_branch, "holding_base", moved)
+
+    assert "git refused to delete it" in _kept(git_repo, later, capsys)

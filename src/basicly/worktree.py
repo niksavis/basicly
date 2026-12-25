@@ -263,42 +263,35 @@ def stale_sessions(cwd: Path | str | None = None) -> list[Session]:
 unlanded_paths = held_branch.unheld_changes
 
 
-def _kept_for_content(main: Path, branch: str, base: str | None) -> str:
-
-    if not base:
-        return "no session record names its base, and the main checkout does not hold its commits"
-    missing = unlanded_paths(main, base, branch)
-    if missing is None:
-        return f"its content could not be compared with {base}"
-    if missing:
-        return (
-            f"{base} does not hold {len(missing)} path(s) it changed, so this work is not "
-            f"landed and force would discard it: {', '.join(missing)}"
-        )
-    return ""
-
-
 def _reclaim_branch(
     main: Path, branch: str, base: str | None, *, force: bool, purge: bool = True
 ) -> str:
 
     ref = f"refs/heads/{branch}"
-    if git(["show-ref", "--verify", "--quiet", ref], cwd=main, check=False).returncode == 1:
+    known = git(["show-ref", "--verify", "--quiet", ref], cwd=main, check=False).returncode
+    if known == 1:
         return ""
+    if known != 0:
+        return f"git show-ref could not check it (exit {known})"
     head = held_branch.commit_at(main, ref)
     holder = "" if force else held_branch.holding_base(main, branch, base)
+    why = "forced" if force else f"{holder} holds its commits"
     if not force and not holder:
         if not purge:
             return f"{base or 'the main checkout'} does not hold its commits"
-        if kept := _kept_for_content(main, branch, base):
+        content, kept = held_branch.holding_content(main, branch, base)
+        if kept:
             return kept
-    deleted = git(["branch", "-d" if holder else "-D", branch], cwd=main, check=False)
-    if deleted.returncode != 0 and holder and purge:
-        deleted = git(["branch", "-D", branch], cwd=main, check=False)
-    if deleted.returncode != 0:
-        return f"git refused to delete it: {(deleted.stderr or deleted.stdout).strip()}"
-    proved = f"{holder} holds its commits" if holder else f"{base} holds its content"
-    why = "forced" if force else proved
+        why = f"{content} holds its content"
+    proved = head if base and purge and not force else ""
+    refused = "not merged"
+    if force or holder:
+        deleted = git(["branch", "-D" if force else "-d", branch], cwd=main, check=False)
+        refused = (deleted.stderr or deleted.stdout).strip() if deleted.returncode else ""
+    if refused and proved:
+        refused = held_branch.delete_proved(main, branch, proved)
+    if refused:
+        return f"git refused to delete it: {refused}"
     print(f"  deleted branch {branch} (was {head}): {why}")
     return ""
 
@@ -331,7 +324,11 @@ classify_worktree_tree = worktree_contents.classify_worktree_tree
 def _worktree_removal_verdict(worktree: Path) -> RemovalVerdict:
 
     try:
-        proc = git(["status", "--porcelain", "--ignored=matching"], cwd=worktree, check=False)
+        proc = git(
+            ["status", "--porcelain", "--ignored=matching", "--ignore-submodules=none"],
+            cwd=worktree,
+            check=False,
+        )
     except OSError, RuntimeError:
         return RemovalVerdict(
             may_remove=False,
@@ -460,5 +457,7 @@ def cleanup(
     if not kept:
         session_file(name, main).unlink(missing_ok=True)
         print(f"Cleaned up worktree {name!r} (worktree + branch + metadata).")
-    else:
+    elif branch and held_branch.commit_at(main, f"refs/heads/{branch}"):
         print(f"Removed worktree {name!r}; kept branch {branch} and its record ({kept}).")
+    else:
+        print(f"Removed worktree {name!r}; kept the record of {branch} ({kept}).")
