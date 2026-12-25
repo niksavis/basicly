@@ -22,7 +22,7 @@ The new form of a refusal is for Claude Code only; a refusal in Codex and Copilo
 
 - The discard guard now refuses `git reset --hard`, `git stash`, a force push and its other commands also in a loop, a condition, brackets, a function or a script that a heredoc of the same command writes. It also reads the script of `bash -euo pipefail -c`. An approval counts only for a git command that starts a line or follows a separator such as `;`. (basicly-48owx7z)
 
-- `basicly worktree cleanup` now removes a lane whose folder holds another branch, when that branch is merged and the folder is clean. For an unmerged branch or unsaved work in a lane with a lane record, it names the branch and the reason and removes nothing, also with `--force`. A tag with the name of a branch can no longer make cleanup delete unmerged commits. (basicly-b1mahud)
+- `basicly worktree cleanup` now removes a lane whose folder holds another branch, when that branch is merged and the folder is clean. When the folder of a lane with a lane record holds another branch, and that branch is not merged or the folder has unsaved work, cleanup names the branch and the reason and removes nothing, also with `--force`. When the folder holds the own branch of the lane, `--force` discards its unmerged commits and unsaved work, as before. A tag with the name of a branch can no longer make cleanup delete unmerged commits. (basicly-b1mahud)
 
 - A refusal of `guard.py` in Claude Code now shows its reason first. Before, the long hook command stood in front, and a script call could cut the reason off. The guard refuses the same calls, and the settings do not change. (basicly-p2eti4a.68772)
 
