@@ -88,17 +88,41 @@ def prove(
     return Held(held, base)
 
 
+def _unheld(main: Path, head: str, landed: str) -> str:
+    kind = proof(main, head, landed)
+    if kind == "ancestor":
+        return ""
+    merges = git(
+        ["rev-list", "--merges", "--max-count=1", head, f"^{landed}"], cwd=main, check=False
+    )
+    if merges.returncode != 0 or merges.stdout.strip():
+        return f"not its merge commit {merges.stdout.strip()[:12]}"
+    return "" if kind else "not each of its commits"
+
+
+def _claimed(main: Path, branch: str, prefix: str, owned: set[str]) -> str:
+    if branch in owned:
+        return "a lane record names it"
+    if not branch.startswith(prefix):
+        return f"it does not start with {prefix}"
+    if branch in registered_worktrees(main).values():
+        return "another folder uses it"
+    return ""
+
+
 def reclaim(main: Path, held: Held, prefix: str, owned: set[str]) -> str:
     kept = f"kept branch {held.branch}"
-    if held.branch in owned:
-        return f"{kept}: a lane record names it"
-    if not held.branch.startswith(prefix):
-        return f"{kept}: it does not start with {prefix}"
-    head = _commit(main, f"refs/heads/{held.branch}")
-    holders = [shown for shown, sha in _bases(main, held.base).items() if proof(main, head, sha)]
-    if not head or not holders:
-        return f"{kept}: {held.base} holds its content, but not each of its commits"
-    gone = git(["branch", "-D", held.branch], cwd=main, check=False)
+    if claim := _claimed(main, held.branch, prefix, owned):
+        return f"{kept}: {claim}"
+    ref = f"refs/heads/{held.branch}"
+    head = _commit(main, ref)
+    lacks = {shown: _unheld(main, head, sha) for shown, sha in _bases(main, held.base).items()}
+    holder = next((shown for shown, lack in lacks.items() if not lack), "")
+    if not head or not holder:
+        said = "; ".join(f"{shown} holds its content, but {lack}" for shown, lack in lacks.items())
+        return f"{kept}: {said or f'{held.base} names no branch'}"
+    gone = git(["update-ref", "--no-deref", "-d", ref, head], cwd=main, check=False)
     if gone.returncode != 0:
         return f"{kept}: git refused to delete it: {(gone.stderr or gone.stdout).strip()}"
-    return f"deleted branch {held.branch} (was {head[:12]}): {holders[0]} holds its commits"
+    git(["config", "--remove-section", f"branch.{held.branch}"], cwd=main, check=False)
+    return f"deleted branch {held.branch} (was {head[:12]}): {holder} holds its commits"

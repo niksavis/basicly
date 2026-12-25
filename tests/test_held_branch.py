@@ -1,11 +1,13 @@
 from __future__ import annotations
 
+import os
+import subprocess
 from dataclasses import replace
 from pathlib import Path
 
 import pytest
 
-from basicly import worktree
+from basicly import held_branch, worktree
 from tests.test_worktree import (
     _branches,
     _commit_in,
@@ -26,6 +28,14 @@ def _held(repo: Path, monkeypatch: pytest.MonkeyPatch, branch: str = HELD) -> wo
     _git(session.path, "switch", "-q", "-c", branch)
     _commit_in(session.path, "work.txt")
     return session
+
+
+def _read(repo: Path, *args: str) -> str:
+    env = {key: value for key, value in os.environ.items() if not key.startswith("GIT_")}
+    done = subprocess.run(
+        ["git", *args], cwd=repo, check=True, capture_output=True, text=True, env=env
+    )
+    return done.stdout.strip()
 
 
 def _refused(session: worktree.Session, *, force: bool = False) -> str:
@@ -230,3 +240,82 @@ def test_a_folder_with_the_name_of_a_merged_held_branch_does_not_stop_the_proof(
 
     assert not session.path.exists()
     assert HELD not in _branches(git_repo)
+
+
+def test_a_held_branch_with_a_merge_commit_that_the_base_lacks_stays_with_that_reason(
+    git_repo: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    session = _held(git_repo, monkeypatch)
+    for side in ("one", "two"):
+        _git(session.path, "switch", "-q", "-c", side, "main")
+        _commit_in(session.path, f"{side}.txt")
+    _git(git_repo, "cherry-pick", HELD, "one", "two")
+    _git(session.path, "switch", "-q", HELD)
+    _git(session.path, "merge", "-q", "--no-ff", "--no-commit", "one")
+    (session.path / "merge-only.txt").write_text("only here\n", encoding="utf-8")
+    _git(session.path, "add", "merge-only.txt")
+    _git(session.path, "commit", "-q", "-m", "merge one")
+    _git(session.path, "merge", "-q", "--no-ff", "--no-commit", "two")
+    _git(session.path, "rm", "-q", "-f", "merge-only.txt")
+    _git(session.path, "commit", "-q", "-m", "merge two")
+
+    worktree.cleanup("lane")
+
+    assert not session.path.exists()
+    assert HELD in _branches(git_repo)
+    said = capsys.readouterr().out
+    assert f"kept branch {HELD}" in said
+    assert "merge commit" in said
+
+
+def test_a_commit_written_between_the_proof_and_the_delete_keeps_the_held_branch(
+    git_repo: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    session = _held(git_repo, monkeypatch)
+    _git(git_repo, "merge", "-q", "--no-ff", "-m", "land", HELD)
+    tree = _read(git_repo, "rev-parse", f"{HELD}^{{tree}}")
+    late = _read(git_repo, "commit-tree", tree, "-p", HELD, "-m", "late")
+    proof = held_branch.proof
+
+    def proof_then_commit(main: Path, head: str, landed: str) -> str:
+        found = proof(main, head, landed)
+        _git(git_repo, "update-ref", f"refs/heads/{HELD}", late)
+        return found
+
+    monkeypatch.setattr(held_branch, "proof", proof_then_commit)
+
+    worktree.cleanup("lane")
+
+    assert not session.path.exists()
+    assert _read(git_repo, "rev-parse", f"refs/heads/{HELD}") == late
+    assert f"kept branch {HELD}" in capsys.readouterr().out
+
+
+def test_the_settings_of_a_deleted_held_branch_go_with_it(
+    git_repo: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    _held(git_repo, monkeypatch)
+    _git(git_repo, "config", f"branch.{HELD}.description", "second")
+    _git(git_repo, "merge", "-q", "--no-ff", "-m", "land", HELD)
+
+    worktree.cleanup("lane")
+
+    assert HELD not in _branches(git_repo)
+    assert HELD not in _read(git_repo, "config", "--local", "--list")
+
+
+def test_a_merged_held_branch_that_another_folder_uses_stays(
+    git_repo: Path,
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    session = _held(git_repo, monkeypatch)
+    _git(git_repo, "merge", "-q", "--no-ff", "-m", "land", HELD)
+    _git(git_repo, "worktree", "add", "-q", "--force", str(tmp_path / "other"), HELD)
+
+    worktree.cleanup("lane")
+
+    assert not session.path.exists()
+    assert HELD in _branches(git_repo)
+    assert f"kept branch {HELD}" in capsys.readouterr().out
