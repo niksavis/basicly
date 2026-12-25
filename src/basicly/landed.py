@@ -113,7 +113,7 @@ def _decide(
     if missing:
         why = (
             f"{shown} does not hold {len(missing)} path(s) it changed in the version of the "
-            f"branch: {', '.join(missing)}; the work did not land, or {shown} changed it later"
+            f"branch: {', '.join(missing)}; it did not land, or {shown} has other changes there"
         )
         return Verdict("", missing, why)
     if undone:
