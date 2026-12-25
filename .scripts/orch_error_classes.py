@@ -17,7 +17,9 @@ _HOOK_NAME = re.compile(r"hook:\s+([\w-]+)")
 _HOOK_JOB = re.compile(r"^\S*\s*🥊 ([\w./-]+) \(", re.MULTILINE)
 _PRE_HOOK = re.compile(r"(PreToolUse|PostToolUse):(\w+) hook error")
 _GUARD_CHECK = re.compile(r"(?:\]|hook error): ([a-z][a-z-]*|BLOCKED): ")
-_DENIED_CHECK = re.compile(r"Permission denied for [^\s:]+: ([a-z][a-z-]*|BLOCKED): ")
+_DENIED_CHECK = re.compile(
+    r"(?:Error: .+?: )?Permission denied for [^\s:]+: ([a-z][a-z-]*|BLOCKED): "
+)
 _HOOK_SCRIPT = re.compile(r"([\w-]+)\.(?:py|sh|mjs|js)\b")
 _JS_ERROR = re.compile(r"^(ReferenceError|TypeError|SyntaxError|RangeError)\b")
 _REASON = re.compile(r"Reason: \[([^\]]+)\]")

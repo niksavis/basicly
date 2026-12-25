@@ -309,6 +309,7 @@ def test_a_guard_refusal_is_classed_by_its_check_with_and_without_the_hook_comma
         f"PreToolUse:Bash hook error: {reason}",
         f'PreToolUse:Bash hook error: [python3 "hooks/guard.py" claude pre]: {reason}',
         f"Permission denied for Bash: {reason}",
+        f"Error: write docs/x.md: Permission denied for Write: {reason}",
     ]
 
     kinds = {
