@@ -1,0 +1,1 @@
+- `basicly worktree cleanup` without `--force` deletes a lane branch only when the base, local or on `origin`, holds its commits or an equal patch that still stands. Else it keeps the branch and gives the reason, for example when the commits are only on the pushed lane branch. When it deletes a branch, it prints the last commit.
