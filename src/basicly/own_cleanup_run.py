@@ -21,6 +21,7 @@ from . import (
     own_cleanup,
     remote_branches,
     removal_log,
+    stopped_git,
     tracker,
     worktree,
     worktree_preservation,
@@ -137,7 +138,7 @@ def _entry(item: Item, bundles: Mapping[str, str]) -> str:
 
 
 def _drop_branch(main: Path, item: Item) -> str:
-    if stopped := lane_unseen.stopped(main):
+    if stopped := stopped_git.stopped(main):
         return stopped
     ref = f"refs/heads/{item.branch}"
     used = git(["for-each-ref", "--format=%(worktreepath)", ref], cwd=main, check=False)

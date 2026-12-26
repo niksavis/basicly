@@ -13,9 +13,9 @@ from . import (
     lane_bundle,
     lane_meta,
     lane_owner,
-    lane_unseen,
     own_cleanup,
     removal_log,
+    stopped_git,
     tracker,
     worktree,
 )
@@ -230,7 +230,7 @@ def gate(
 def guard(verdict: Verdict, scope: Scope, lane: Path | None) -> Verdict:
     if verdict.action not in DONE:
         return verdict
-    if stopped := lane_unseen.stopped(scope.main):
+    if stopped := stopped_git.stopped(scope.main):
         return replace(verdict, action=KEEP, reason=stopped)
     if lane is None or not lane.exists():
         return verdict

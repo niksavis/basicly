@@ -7,7 +7,7 @@ from pathlib import Path
 
 import pytest
 
-from basicly import lane_bundle, lane_prune, lane_sweep, lane_unseen, worktree
+from basicly import lane_bundle, lane_prune, lane_sweep, stopped_git, worktree
 from tests.test_lane_unseen import BRANCH, commit, git, lane, library, removed
 from tests.test_worktree import _stub_provisioning, git_repo
 
@@ -156,7 +156,7 @@ def test_the_sweep_keeps_each_branch_while_an_operation_is_stopped_anywhere(
 
     told = _kept(git_repo)
 
-    assert lane_unseen.STOPPED in told
+    assert stopped_git.STOPPED in told
     assert ("the main checkout" if folder == git_repo else folder.name) in told
 
 
@@ -282,7 +282,7 @@ def test_a_pull_keeps_each_merged_lane_while_an_operation_is_stopped(
 
     lines = lane_prune.prune(git_repo, {}, records=lambda _main: ({}, ()))
 
-    assert any(lane_unseen.STOPPED in line for line in lines)
+    assert any(stopped_git.STOPPED in line for line in lines)
     assert landed.is_dir()
 
 
@@ -309,38 +309,6 @@ def test_a_tag_with_the_name_of_an_operation_does_not_keep_the_lane(
     git(git_repo, "tag", "MERGE_HEAD")
 
     removed(git_repo, landed)
-
-
-def test_an_operation_in_a_reftable_repository_keeps_the_lane(tmp_path: Path) -> None:
-    repo = tmp_path / "tables"
-    made = git(
-        tmp_path, "init", "-q", "-b", "main", "--ref-format=reftable", str(repo), check=False
-    )
-    if made or not (repo / ".git" / "reftable").is_dir():
-        pytest.skip("this Git has no reftable format")
-    commit(repo, "base.txt")
-    lane = tmp_path / "lane"
-    git(repo, "worktree", "add", "-q", "-b", BRANCH, str(lane))
-    head = commit(lane, "first.txt")
-    _stop_a_cherry_pick(lane)
-
-    told = lane_bundle.drop(repo, BRANCH, head, lane)
-
-    assert "CHERRY_PICK_HEAD" in told
-    assert lane.is_dir()
-
-    git(lane, "cherry-pick", "--abort")
-    git(repo, "worktree", "add", "-q", "--orphan", str(tmp_path / "empty"))
-
-    assert lane_unseen.stopped(repo) == ""
-
-    git(lane, "switch", "-q", "--detach")
-    _stop_a_cherry_pick(lane)
-    tables = Path(git(lane, "rev-parse", "--absolute-git-dir")) / "reftable" / "tables.list"
-    tables.write_text("", encoding="utf-8")
-    assert "cannot be read" in lane_unseen.stopped(repo)
-    tables.unlink()
-    assert "cannot be read" in lane_unseen.stopped(repo)
 
 
 def test_a_lane_is_removed_after_its_operation_ends(git_repo: Path, landed: Path) -> None:

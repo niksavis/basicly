@@ -74,11 +74,10 @@ layers =
     tracker_argv
     dispatch_phase
     runner_envelope
-    held_branch
-    lane_unseen
+    held_branch | lane_unseen
     worktree_preservation | remote_branches
     landed | lane_lock
-    worktree_contents | lane_fork | lane_deps | lane_meta | cleanup_registry
+    worktree_contents | stopped_git | lane_fork | lane_deps | lane_meta | cleanup_registry
     verify_log | install_lane | installed_files | git_launchers
     lefthook_config | lefthook_binary
     lefthook_artifacts | removal_log

@@ -4,7 +4,7 @@ from collections.abc import Callable
 from pathlib import Path
 from typing import TYPE_CHECKING, NamedTuple
 
-from . import lane_unseen
+from . import stopped_git
 from .checkout import git, registered_worktrees
 from .landed import REMOTE, base_of, commit_at, judge
 
@@ -100,7 +100,7 @@ def prove(
 def _in_use(main: Path, branch: str) -> str:
     if branch in registered_worktrees(main).values():
         return "another folder uses it"
-    return lane_unseen.stopped(main)
+    return stopped_git.stopped(main)
 
 
 def delete_proved(main: Path, branch: str, proved: str) -> str:
