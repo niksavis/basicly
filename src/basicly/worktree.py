@@ -15,6 +15,7 @@ from . import (
     lane_hooks,
     lane_lock,
     lane_meta,
+    lane_unseen,
     lefthook_artifacts,
     lefthook_binary,
     remote_branches,
@@ -317,6 +318,11 @@ classify_worktree_tree = worktree_contents.classify_worktree_tree
 
 
 def _worktree_removal_verdict(worktree: Path) -> RemovalVerdict:
+
+    return lane_unseen.judged(_tree_verdict(worktree), worktree)
+
+
+def _tree_verdict(worktree: Path) -> RemovalVerdict:
 
     try:
         proc = git(
