@@ -3,13 +3,13 @@ from __future__ import annotations
 import os
 from typing import TYPE_CHECKING, Any
 
+import pytest
+
 from tests import test_kit_vault_slice as slices
 from tests.test_kit_vault_share import bare
 
 if TYPE_CHECKING:
     from pathlib import Path
-
-    import pytest
 
 __all__ = ["bare"]
 vault_slice = slices.vault_slice
@@ -89,3 +89,24 @@ def test_a_file_that_changed_a_moment_ago_is_read_again(
     slices._short(tmp_path, clone, needs)
 
     assert len(reads) == first + 1
+
+
+@pytest.mark.parametrize("replaced", [False, True])
+def test_a_file_with_other_text_of_the_same_length_and_time_is_not_trusted(
+    tmp_path: Path, bare: Path, replaced: bool
+) -> None:
+    clone, _state = slices._seed(tmp_path, bare, slices._carry(slices.FAMILY))
+    needs = Needs(("acme-a1",))
+    log = clone.folder / vault_view.vault_clone.EVENTS_NAME
+    before = log.stat()
+    assert vault_slice.ahead(clone, slices.WANT, needs)
+    assert slices._cut(tmp_path, clone, needs)
+
+    target = log.with_name("other") if replaced else log
+    target.write_bytes(log.read_bytes().replace(b"acme-b2", b"acme-b9"))
+    os.utime(target, ns=(before.st_atime_ns, before.st_mtime_ns))
+    if replaced:
+        target.replace(log)
+
+    assert log.stat().st_size == before.st_size
+    assert slices._cut(tmp_path, clone, needs) is None
