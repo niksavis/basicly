@@ -3,7 +3,8 @@ from __future__ import annotations
 import inspect
 import json
 import os
-from collections.abc import Sequence
+from collections.abc import Iterator, Sequence
+from contextlib import contextmanager
 from dataclasses import replace
 from pathlib import Path
 from typing import Any
@@ -171,8 +172,8 @@ def check_close(repo_root: Path, record: str, reason: str) -> None:
     events = kit_module.events
     args = ["close", record, "--reason", reason]
     try:
-        adapter, ledger, _context, target = _write_admission(repo_root)
-        with events.LedgerLock(ledger):
+        adapter, ledger, context, target = _write_admission(repo_root)
+        with _locked(events, adapter, ledger, context):
             source = ledger if target is not None else None
             drafts = _admitted(repo_root, args, kit_module, False, source)
             if target is not None:
@@ -194,11 +195,21 @@ def _write_admission(repo_root: Path) -> tuple[Any, Path, Any, Any]:
     return adapter, ledger, context, context.target
 
 
+@contextmanager
+def _locked(events: Any, adapter: Any, ledger: Path, context: Any) -> Iterator[Any]:
+    target = getattr(context, "target", None)
+    renew = getattr(adapter, "renew", None)
+    with events.LedgerLock(ledger) as lock:
+        if target is not None and callable(renew):
+            renew(target, context.source, ledger)
+        yield lock
+
+
 def land_drafts(repo_root: Path, drafts: Sequence[Any], what: str) -> None:
     kit_module = owned_store.kit(repo_root)
     events = kit_module.events
     adapter, ledger, context, target = _write_admission(repo_root)
-    with events.LedgerLock(ledger) as lock:
+    with _locked(events, adapter, ledger, context) as lock:
         refuse_a_write_to_an_absent_record(kit_module, ledger, what, drafts)
         if target is not None:
             adapter.land(adapter.Write(ledger, context, lock, os.environ), drafts)
@@ -236,7 +247,7 @@ def append(repo_root: Path, args: Sequence[str]) -> tuple[list[Any], list[Any]]:
     events = kit_module.events
     try:
         adapter, ledger, context, target = _write_admission(repo_root)
-        with events.LedgerLock(ledger) as lock:
+        with _locked(events, adapter, ledger, context) as lock:
             source = ledger if target is not None else None
             stamped = _admitted(repo_root, args, kit_module, repeat, source)
             if source is not None:
@@ -283,7 +294,7 @@ def create(repo_root: Path, args: Sequence[str]) -> str:
             f"find again"
         )
     try:
-        with events.LedgerLock(ledger) as lock:
+        with _locked(events, adapter, ledger, context) as lock:
             minted = set(events.fold(events.read_events(ledger)[0]).records)
             record = (
                 events.ids.next_child_id(parent, minted)

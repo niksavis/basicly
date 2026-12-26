@@ -1,0 +1,39 @@
+# yaml-language-server: $schema=https://json.schemastore.org/github-workflow.json
+name: tracker-speed
+
+"on":
+  pull_request:
+    branches: [main]
+    paths:
+      - ".basicly/core/kit/tracker/**"
+      - ".scripts/tracker_speed.py"
+      - ".scripts/bulk_load.py"
+      - ".github/workflows/tracker-speed.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  limits:
+    name: Limits with 10,000 records and 50 agents
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 1
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@v7
+      - name: Get the tracker kit of the release before the change
+        run: |
+          git fetch --depth 1 origin tag v0.81.6
+          mkdir -p "$RUNNER_TEMP/before"
+          git archive v0.81.6 .basicly/core/kit | tar -x -C "$RUNNER_TEMP/before"
+      - name: Measure
+        run: >-
+          uv run --no-project --python 3.14 .scripts/tracker_speed.py
+          --before "$RUNNER_TEMP/before/.basicly/core/kit/tracker/cli.py"
+          --gate one_write_no_push_s one_write_mb many_writes_s memory_mb
+          refused events_missing events_twice reads_failed
+          --later basicly-p9fipan.50076
