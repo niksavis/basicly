@@ -22,10 +22,11 @@ def _load(name: str) -> Any:
     return module
 
 
+later = _load("lazily").later
 events = _load("events")
 holders = _load("holders")
 vault_write = _load("vault_write")
-forks = _load("forks")
+forks = later("forks")
 snapshot = _load("snapshot")
 
 

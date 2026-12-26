@@ -28,6 +28,7 @@ def _load(file_name: str, module_name: str) -> Any:
     return module
 
 
+later = _load("lazily.py", "basicly_tracker_kit_lazily").later
 events = _load("events.py", "basicly_tracker_kit_events")
 templates = _load("templates.py", "basicly_tracker_kit_templates")
 parent_progress = _load("parent_progress.py", "basicly_tracker_kit_parent_progress")
@@ -42,7 +43,7 @@ vault_config = _load("vault_config.py", "basicly_tracker_kit_vault_config")
 vault_clone = _load("vault_clone.py", "basicly_tracker_kit_vault_clone")
 vault_queue = _load("vault_queue.py", "basicly_tracker_kit_vault_queue")
 vault_hooks = _load("vault_hooks.py", "basicly_tracker_kit_vault_hooks")
-vault_claim = _load("vault_claim.py", "basicly_tracker_kit_vault_claim")
+vault_claim = later("vault_claim")
 vault_view = _load("vault_view.py", "basicly_tracker_kit_vault_view")
 vault_pending = _load("vault_pending.py", "basicly_tracker_kit_vault_pending")
 

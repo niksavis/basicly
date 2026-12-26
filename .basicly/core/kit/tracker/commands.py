@@ -24,6 +24,7 @@ def _load(file_name: str, module_name: str) -> Any:
     return module
 
 
+later = _load("lazily.py", "basicly_tracker_kit_lazily").later
 parent_progress = _load("parent_progress.py", "basicly_tracker_kit_parent_progress")
 queries = _load("queries.py", "basicly_tracker_kit_queries")
 label_shape = _load("label_shape.py", "basicly_tracker_kit_label_shape")
@@ -33,15 +34,15 @@ recurrence = _load("recurrence.py", "basicly_tracker_kit_recurrence")
 values = _load("values.py", "basicly_tracker_kit_values")
 holders = _load("holders.py", "basicly_tracker_kit_holders")
 pin = _load("pin.py", "basicly_tracker_kit_pin")
-forks = _load("forks.py", "basicly_tracker_kit_forks")
-edges = _load("edges.py", "basicly_tracker_kit_edges")
+forks = later("forks")
+edges = later("edges")
 review = _load("review.py", "basicly_tracker_kit_review")
 claims = _load("claims.py", "basicly_tracker_kit_claims")
 git_layout = _load("git_layout.py", "basicly_tracker_kit_git_layout")
 vault_write = _load("vault_write.py", "basicly_tracker_kit_vault_write")
 vault_hold = _load("vault_hold.py", "basicly_tracker_kit_vault_hold")
 holder_writes = _load("holder_writes.py", "basicly_tracker_kit_holder_writes")
-closing = _load("closing.py", "basicly_tracker_kit_closing")
+closing = later("closing")
 process_write = _load("process_write.py", "basicly_tracker_kit_process_write")
 fork_repair = _load("fork_repair.py", "basicly_tracker_kit_fork_repair")
 differential = queries.differential

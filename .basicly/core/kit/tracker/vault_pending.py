@@ -24,10 +24,11 @@ def _load(name: str) -> Any:
     return module
 
 
+later = _load("lazily").later
 vault_view = _load("vault_view")
 vault_queue = _load("vault_queue")
 vault_grow = _load("vault_grow")
-vault_aside = _load("vault_aside")
+vault_aside = later("vault_aside")
 vault_lists = vault_view.vault_lists
 events = vault_view.events
 KEY_NAME = "pending.key"

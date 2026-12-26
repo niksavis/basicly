@@ -30,14 +30,17 @@ def _load(file_name: str, module_name: str) -> Any:
     return module
 
 
+if __name__ == "__main__":
+    gc.set_threshold(GC_EVERY)
 _load("bootstrap.py", "basicly_tracker_bootstrap").require_runtime()
 _load("search.py", "basicly_tracker_kit_search").early(__name__, sys.argv, os.environ)
+later = _load("lazily.py", "basicly_tracker_kit_lazily").later
 snapshot = _load("snapshot.py", "basicly_tracker_kit_snapshot")
-scheduler = _load("scheduler.py", "basicly_tracker_kit_scheduler")
+scheduler = later("scheduler")
 commands = _load("commands.py", "basicly_tracker_kit_commands")
 queries = _load("queries.py", "basicly_tracker_kit_queries")
 ledger_views = _load("ledger_views.py", "basicly_tracker_kit_ledger_views")
-fsck = _load("fsck.py", "basicly_tracker_kit_fsck")
+fsck = later("fsck")
 ledger_keys = _load("ledger_keys.py", "basicly_tracker_kit_ledger_keys")
 shaping = _load("shaping.py", "basicly_tracker_kit_shaping")
 record_view = _load("record_view.py", "basicly_tracker_kit_record_view")
@@ -50,7 +53,7 @@ vault_config = _load("vault_config.py", "basicly_tracker_kit_vault_config")
 vault_cli = _load("vault_cli.py", "basicly_tracker_kit_vault_cli")
 vault_refusal = _load("vault_refusal.py", "basicly_tracker_kit_vault_refusal")
 pin = _load("pin.py", "basicly_tracker_kit_pin")
-settings = _load("settings.py", "basicly_tracker_kit_settings")
+settings = later("settings")
 refine_sheet = _load("refine_sheet.py", "basicly_tracker_kit_refine_sheet")
 claim_timing = _load("claim_timing.py", "basicly_tracker_kit_claim_timing")
 first_task = _load("first_task.py", "basicly_tracker_kit_first_task")
@@ -411,5 +414,4 @@ def main(argv: Sequence[str] | None = None, *, redact: Callable[[str], str] | No
 
 
 if __name__ == "__main__":
-    gc.set_threshold(GC_EVERY)
     sys.exit(main())

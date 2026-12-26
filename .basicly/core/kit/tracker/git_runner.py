@@ -26,6 +26,7 @@ _SSH_URL = re.compile(rf"ssh://(?:{_USER}@)?{_HOST}(?::[0-9]{{1,5}})?/{_PATH}")
 _SCP_URL = re.compile(rf"{_USER}@{_HOST}:(?!-){_PATH}")
 _FILE_URL = re.compile(r"file:///[^\x00-\x1f\x7f]+")
 _UNSAFE = re.compile(r"[\x00-\x20\x7f]")
+_URL_QUOTED = re.compile(rb"[^A-Za-z0-9_.~/-]")
 
 ONTO_VARIABLE = "BASICLY_VAULT_PUSH_ONTO"
 _REPOSITORY_VARIABLES = (
@@ -103,6 +104,13 @@ def remote_url(value: str, *, allow_file: bool = False) -> str:
         "refused a backlog URL: use an https://, ssh:// or user@host:path address "
         "with no password or token in it"
     )
+
+
+def folder_url(folder: Path) -> str:
+    if sys.platform == "win32":
+        return folder.as_uri()
+    quoted = _URL_QUOTED.sub(lambda hit: b"%%%02X" % ord(hit[0]), os.fsencode(folder))
+    return "file://" + quoted.decode("ascii")
 
 
 def _protocols(allow_file: bool) -> list[str]:
