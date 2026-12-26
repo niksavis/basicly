@@ -137,8 +137,8 @@ def _state(clone: Any, record: str) -> Any:
     return vault_record.state(clone, record)
 
 
-def holder(clone: Any, record: str) -> tuple | None:
-    state = _state(clone, record)
+def holder(clone: Any, record: str, clock: Callable[[], float] | None = None) -> tuple | None:
+    state = vault_record.state(clone, record, clock)
     return None if state is None else state.holder
 
 
@@ -243,7 +243,7 @@ def _decided(ask: Ask, made: str, writer: str) -> bool:
         with events.LedgerLock(ask.clone.folder / "fetch", timeout_s=0):
             if made in vault_clone.valid_ids(ask.clone):
                 return True
-            held = holder(ask.clone, ask.record)
+            held = holder(ask.clone, ask.record, ask.clock)
     except events.LockUnavailableError:
         return False
     if held is None or held == (writer, ask.session):

@@ -2,7 +2,10 @@ from __future__ import annotations
 
 import json
 import os
+import time
+from collections.abc import Callable
 from pathlib import Path
+from types import SimpleNamespace
 from typing import Any
 
 import pytest
@@ -84,6 +87,8 @@ STORES = {
         _event(DEAD, "comment", OTHER, id=""),
         _event(3e3, "unassign", id="1"),
     ],
+    "a list as a kind": [CLAIM, {**CLAIM, "id": "k1", "kind": ["lease"], "fold": True}],
+    "an object as a kind": [CLAIM, {**CLAIM, "id": "k1", "kind": {"claim": 1}}],
     "a number as an id beside the same id as a text": [
         _event(OLD, "claim", OTHER, id=3),
         _event(DEAD, "claim", id="3"),
@@ -110,6 +115,22 @@ def test_a_store_without_damage_is_not_read_whole(
     monkeypatch.setattr(vault_clone, "valid_events", lambda _clone: pytest.fail("read whole"))
 
     assert vault_claim.holder(clone, MINE) == ("w1", "s2")
+
+
+@pytest.mark.parametrize(("changes", "whole"), [(40, 0), (41, 1)])
+def test_a_task_with_very_many_changes_is_read_whole(
+    tmp_path: Path, bare: Path, monkeypatch: pytest.MonkeyPatch, changes: int, whole: int
+) -> None:
+    clone, _state = _machine(tmp_path, bare, "m")
+    turns = [_event(OLD + n, ("claim", "unassign")[n % 2]) for n in range(changes)]
+    _store(clone, _text([*OTHERS, *turns]), changes + 2)
+    shown = _whole(clone)
+    made: list[object] = []
+    read = vault_clone.valid_events
+    monkeypatch.setattr(vault_clone, "valid_events", lambda held: made.append(1) or read(held))
+
+    assert vault_record.state(clone, MINE) == shown
+    assert len(made) == whole
 
 
 @pytest.mark.parametrize("cut", ["start", "middle", "end"])
@@ -216,10 +237,14 @@ def _aged(clone: Any, seconds: float) -> None:
     os.utime(path, ns=(at, at))
 
 
-@pytest.mark.parametrize(("age", "reads"), [(10.0, 1), (-10.0, 3)])
+@pytest.mark.parametrize("wait", [(10.0, time.time, 1), (-10.0, time.time, 3), (10.0, None, 3)])
 def test_a_claim_that_waits_reads_an_unchanged_store_once(
-    tmp_path: Path, bare: Path, monkeypatch: pytest.MonkeyPatch, age: float, reads: int
+    tmp_path: Path,
+    bare: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    wait: tuple[float, Callable[[], float] | None, int],
 ) -> None:
+    age, clock, reads = wait
     clone, _state = _machine(tmp_path, bare, "m")
     _store(clone, _text([CLAIM, *OTHERS]), 3)
     _aged(clone, age)
@@ -227,11 +252,28 @@ def test_a_claim_that_waits_reads_an_unchanged_store_once(
     lines = vault_record._lines
     monkeypatch.setattr(vault_record, "_lines", lambda held: made.append(1) or lines(held))
 
-    shown = [vault_record.state(clone, MINE) for _turn in range(3)]
+    shown = [vault_record.state(clone, MINE, clock) for _turn in range(3)]
 
     assert shown == [_whole(clone)] * 3
     assert len(made) == reads
-    assert vault_record.state(clone, OTHER) == _whole(clone, OTHER)
+    assert vault_record.state(clone, OTHER, clock) == _whole(clone, OTHER)
+
+
+def test_only_the_wait_of_a_claim_uses_an_answer_again(
+    tmp_path: Path, bare: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    clone, _state = _machine(tmp_path, bare, "m")
+    _store(clone, _text([CLAIM, *OTHERS]), 3)
+    _aged(clone, 10.0)
+    made: list[object] = []
+    lines = vault_record._lines
+    monkeypatch.setattr(vault_record, "_lines", lambda held: made.append(1) or lines(held))
+    ask = SimpleNamespace(clone=clone, record=MINE, session="s2", clock=time.time)
+
+    assert [vault_claim._decided(ask, "none", "w1") for _turn in range(3)] == [True] * 3
+    assert len(made) == 1
+    assert vault_claim.holder(clone, MINE) == ("w1", "s1")
+    assert len(made) == 2
 
 
 @pytest.mark.parametrize("form", ["one line more", "the same size", "another file", "gone"])
@@ -240,7 +282,7 @@ def test_a_changed_store_gives_a_new_answer(tmp_path: Path, bare: Path, form: st
     first = _text([CLAIM, *OTHERS])
     _store(clone, first, 3)
     _aged(clone, 10.0)
-    assert vault_record.state(clone, MINE).holder == ("w1", "s1")
+    assert vault_record.state(clone, MINE, time.time).holder == ("w1", "s1")
     path = clone.folder / vault_clone.EVENTS_NAME
     changed = first.replace('"session": "s1"', '"session": "s2"')
 
@@ -257,9 +299,9 @@ def test_a_changed_store_gives_a_new_answer(tmp_path: Path, bare: Path, form: st
         path.unlink()
         (clone.folder / vault_clone.VALID_NAME).unlink()
 
-    assert vault_record.state(clone, MINE) == _whole(clone)
+    assert vault_record.state(clone, MINE, time.time) == _whole(clone)
     held = {"one line more": None, "gone": None}.get(form, ("w1", "s2"))
-    assert vault_claim.holder(clone, MINE) == held
+    assert vault_claim.holder(clone, MINE, time.time) == held
 
 
 @pytest.mark.parametrize("place", ["another machine", "the same machine"])

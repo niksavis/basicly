@@ -4,9 +4,8 @@ import importlib.util
 import json
 import re
 import sys
-import time
 import zlib
-from collections.abc import Iterator
+from collections.abc import Callable, Iterator
 from pathlib import Path
 from typing import Any
 
@@ -36,6 +35,8 @@ _CONFIG = f'"kind": "{vault_fold.CONFIG}"'.encode()
 _CHANGES = frozenset({vault_fold.CLAIM, vault_fold.TAKE, vault_fold.UNASSIGN, vault_fold.STATUS})
 
 
+_MANY = 40
+_NAMES = ("id", "kind", "record")
 _checked: dict[Path, tuple[int, int]] = {}
 _answers: dict[Path, tuple[tuple, dict[str, Any]]] = {}
 
@@ -99,10 +100,15 @@ def _changes(event: dict[str, Any]) -> bool:
 
 def _events(raw: bytes, record: str) -> Iterator[dict[str, Any]]:
     starts = {*_starts(raw, _named("record", record)), *_starts(raw, _CONFIG)}
+    mine = []
     for start in sorted(starts):
         event = json.loads(_line(raw, start))
-        mine = event.get("kind") == vault_fold.CONFIG or event.get("record") == record
-        if mine and (not _changes(event) or _first(raw, start, event)):
+        if event.get("kind") == vault_fold.CONFIG or event.get("record") == record:
+            mine.append((start, event, _changes(event)))
+    if sum(changes for _start, _event, changes in mine) > _MANY:
+        raise _WholeError
+    for start, event, changes in mine:
+        if not changes or _first(raw, start, event):
             yield event
 
 
@@ -111,7 +117,7 @@ def _odd(line: bytes) -> None:
         event = json.loads(line.decode("ascii"))
     except ValueError:
         raise _WholeError from None
-    named = isinstance(event, dict) and isinstance(event.get("id", ""), str)
+    named = isinstance(event, dict) and all(isinstance(event.get(key, ""), str) for key in _NAMES)
     if not named or (json.dumps(event, sort_keys=True) + "\n").encode() != line:
         raise _WholeError
 
@@ -141,12 +147,12 @@ def _lines(clone: Any) -> bytes:
     return raw
 
 
-def _now(clone: Any) -> tuple:
+def _now(clone: Any, clock: Callable[[], float]) -> tuple:
     try:
         at = (clone.folder / vault_clone.EVENTS_NAME).stat()
     except OSError:
         return ()
-    return vault_seen.identity(at) if vault_seen.settled(at.st_mtime_ns, time.time) else ()
+    return vault_seen.identity(at) if vault_seen.settled(at.st_mtime_ns, clock) else ()
 
 
 def _read(clone: Any, record: str) -> Any:
@@ -156,8 +162,10 @@ def _read(clone: Any, record: str) -> Any:
         return vault_fold.fold(vault_clone.valid_events(clone)).records.get(record)
 
 
-def state(clone: Any, record: str) -> Any:
-    now = _now(clone)
+def state(clone: Any, record: str, clock: Callable[[], float] | None = None) -> Any:
+    if clock is None:
+        return _read(clone, record)
+    now = _now(clone, clock)
     then, answers = _answers.get(clone.folder, ((), {}))
     if not now or now != then:
         answers = {}

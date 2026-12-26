@@ -117,7 +117,7 @@ with one of these fields, a close with `--superseded-by`, `undep`, `reparent`, `
 whole store. With 10,000 records such a write takes about 2 s, and
 other writes wait while it holds the lock, about 1.2 s. A claim reads only the lines of its task.
 It takes about 1 s, and most of that is the push. When 50 sessions claim at once, the last answer
-can take 11 s for different tasks and 24 s for one task. A write also reads the whole store when
+can take 17 s for different tasks and 24 s for one task. A write also reads the whole store when
 it finds a line or a state file in a form that the short read does not know. Such a write
 compares its view with the store again while it holds the lock, and builds the view new when a
 write landed in between. Both reads run the same checks and give the same answer.
