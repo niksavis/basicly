@@ -68,13 +68,45 @@ def test_without_a_gate_every_missed_limit_is_printed_and_none_refuses() -> None
     assert [one.split()[2] for one in lines[:-1]] == ["ready_s", "refused"]
 
 
+def _write(seconds: float, answer: str) -> object:
+    return tracker_speed.Ended(0, seconds, answer)
+
+
+NONE = '{"push": "none", "push_s": 0.0}'
+SENT = '{"push": "sent", "push_s": 1.4}'
+TRIED = '{"push": "tried", "push_s": 0.2}'
+
+
+def test_a_slow_write_counts_when_it_says_that_it_did_not_push() -> None:
+    writes = [_write(0.2, NONE), _write(1.7, SENT), _write(0.9, NONE), _write(1.1, TRIED)]
+
+    assert tracker_speed.without_push(writes) == 0.9
+
+
+@pytest.mark.parametrize("answer", ["{}", "refused", '{"push": "maybe", "push_s": 0}'])
+def test_a_write_that_does_not_tell_its_push_leaves_the_number_unmeasured(answer: str) -> None:
+    assert tracker_speed.without_push([_write(0.2, NONE), _write(9.0, answer)]) is None
+
+
+def test_only_writes_that_pushed_leave_the_number_unmeasured() -> None:
+    missed = {**GOOD, "one_write_no_push_s": tracker_speed.without_push([_write(0.2, SENT)])}
+
+    lines, code = tracker_speed.verdict(missed, ["one_write_no_push_s"], "record-1")
+
+    assert code == 1
+    assert lines[0] == "refused: one_write_no_push_s was not measured"
+
+
 @pytest.mark.skipif(sys.platform != "linux", reason="the memory is read from /proc")
 def test_a_small_run_stores_each_write_once(tmp_path: Path) -> None:
     held = bytearray(b"x") * (400 * 1024 * 1024)
-    report = tracker_speed.Bench(tmp_path, tracker_speed.Size(30, 2, 1)).run()
+    report = tracker_speed.Bench(tmp_path, tracker_speed.Size(30, 2, 3)).run()
     assert len(held) > 0
 
     assert report["first_failure"] == ""
+    pushes = [str(one).split(", ")[1] for one in report["each_write_alone"]]
+    assert pushes == ["push sent", "push none", "push none"]
+    assert isinstance(report["one_write_no_push_s"], float)
     counts = ("refused", "events_missing", "events_twice", "reads_failed")
     assert [report[name] for name in counts] == [0, 0, 0, 0]
     assert isinstance(report["memory_mb"], float) and report["memory_mb"] > 1

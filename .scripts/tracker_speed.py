@@ -28,6 +28,7 @@ MEMORY_MB = 4096.0
 ONE_MEMORY_MB = 80.0
 LIMITS: Mapping[str, float] = {
     "one_write_s": ONE_WRITE_S,
+    "one_write_no_push_s": ONE_WRITE_S,
     "one_write_mb": ONE_MEMORY_MB,
     "many_writes_s": MANY_WRITES_S,
     "ready_s": READY_S,
@@ -37,6 +38,7 @@ LIMITS: Mapping[str, float] = {
     "events_twice": 0,
     "reads_failed": 0,
 }
+PUSHES = ("none", "sent", "tried")
 SAMPLE_EVERY_S = 0.05
 CHUNK = 20_000
 WORDS = [
@@ -79,6 +81,27 @@ class Ended:
     code: int
     seconds: float
     answer: str
+
+
+def without_push(writes: Sequence[Ended]) -> float | None:
+    told = [_told(one) for one in writes]
+    if any(push not in PUSHES for push, _took in told):
+        return None
+    kept = [one.seconds for one, (push, _took) in zip(writes, told, strict=True) if push == "none"]
+    return max(kept, default=None)
+
+
+def _told(one: Ended) -> tuple[str, object]:
+    try:
+        said = json.loads(one.answer)
+        return str(said["push"]), said["push_s"]
+    except ValueError, KeyError, TypeError:
+        return "not told", None
+
+
+def _each(writes: Sequence[Ended]) -> list[str]:
+    told = [(one.seconds, *_told(one)) for one in writes]
+    return [f"{seconds} s, push {push}, {took} s" for seconds, push, took in told]
 
 
 def failures(report: Mapping[str, object], names: Iterable[str] = LIMITS) -> list[str]:
@@ -263,7 +286,10 @@ class Bench:
             "events": self.events,
             "first_ready_s": first.seconds,
             "one_write_s": max(one.seconds for one in alone),
-            "each_write_alone_s": [one.seconds for one in alone],
+            "one_write_no_push_s": without_push(alone),
+            "each_write_alone": _each(alone),
+            "each_write_weighed": _each([one for one, _peak in weighed]),
+            "each_write_at_once": _each(many),
             "one_write_mb": max(peak for _one, peak in weighed),
             "many_writes_s": max(one.seconds for one in many),
             "refused": sum(one.code != 0 for one in writes),

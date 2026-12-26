@@ -261,7 +261,7 @@ def _commit_check(args: argparse.Namespace) -> tuple[int, dict[str, object]]:
     return EXIT_OK, {"committer": committer, "ids": commands.claims.named_ids(message, states)}
 
 
-_REFUSABLE: dict[str, Callable[[argparse.Namespace, Callable[[], float]], tuple[int, Any]]] = {
+_REFUSABLE: dict[str, Callable[..., tuple[int, Any]]] = {
     "commit-check": lambda a, _c: _commit_check(a),
     "show": _shown,
     "dor": lambda a, _c: _dor(a),
@@ -291,7 +291,7 @@ def _run_command(
 ) -> tuple[int, Any]:
     if not (args.command == "migrate" and getattr(args, "freeze", False)):
         vault_cli.check_frozen()
-    context = commands.vault_write.WriteContext(redact, clock)
+    context = commands.vault_write.WriteContext(redact, clock, queued={})
     vault_cli.route_ledger_alias(args)
     vault = vault_cli.HANDLERS.get(args.command)
     if args.command == "migrate" or vault is not None:
@@ -326,7 +326,7 @@ def _run_command(
         return EXIT_OK, {
             "record": record,
             "events": [event.id for event in written],
-            **vault_cli.answered(args, clock, record, _owed_of),
+            **vault_cli.answered(args, context, record, _owed_of),
         }
     if (gate := _REFUSABLE.get(args.command)) is not None:
         return gate(args, clock)
@@ -344,7 +344,7 @@ def _run_command(
             "events": [event.id for event in appended],
             "appended": bool(appended),
             **commands.parent_progress.started(appended, record),
-            **vault_cli.answered(args, clock, record, _owed_of),
+            **vault_cli.answered(args, context, record, _owed_of),
         }
     records = queries.listed(args)
     return EXIT_OK, {"count": len(records), "records": records}

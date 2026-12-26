@@ -28,5 +28,6 @@ jobs:
       - name: Measure
         run: >-
           uv run --no-project --python 3.14 .scripts/tracker_speed.py
-          --gate one_write_s one_write_mb memory_mb events_twice reads_failed
+          --gate one_write_no_push_s one_write_mb many_writes_s memory_mb
+          refused events_missing events_twice reads_failed
           --later basicly-p9fipan.50076

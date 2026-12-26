@@ -376,6 +376,7 @@ def land(write: Write, drafts: Sequence[Any], *, repeat: bool = False) -> list:
         queued = vault_queue.write(target.clone, lines, state=target.state, origin=target.origin())
         shared = vault_hooks.due_share(target.clone, target.state, clock, now=target.immediate)
         if isinstance(given, WriteContext) and given.queued is not None:
+            shared = vault_hooks.both(given.queued.get("shared"), shared)
             given.queued.update({**queued, "shared": shared})
     return minted
 

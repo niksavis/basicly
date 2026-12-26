@@ -351,12 +351,12 @@ def presented(
     return vault_write.vault_pending.present(*found, clock=clock, wait=wait), found[0]
 
 
-def answered(
-    args: argparse.Namespace, clock: Clock, record: str, read: Callable[[Path, str], Any]
-) -> Any:
+def answered(args: argparse.Namespace, context: Any, record: str, read: Any) -> Any:
     served = getattr(_SERVED, "folder", None)
-    found = _address(args.directory, "", all_projects=False) if served is None else None
-    return vault_hold.answered(found, record, read, lambda: view_of(args, clock))
+    found = None if served else _address(args.directory, "", all_projects=False)
+    return vault_hooks.told(context.queued) | vault_hold.answered(
+        found, record, read, lambda: view_of(args, context.clock)
+    )
 
 
 def view_of(args: argparse.Namespace, clock: Clock) -> Path:
