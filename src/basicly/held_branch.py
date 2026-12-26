@@ -73,14 +73,6 @@ def _unlanded(main: Path, held: str, base: str | None) -> str:
     return found[-1].why
 
 
-def _stays(held: str, branch: str) -> str:
-    return (
-        f"\nThe folder holds {held!r}, so it stays, also with --force. While it holds {branch}, "
-        "--force can delete an edit that git status does not show, and it can delete that branch "
-        "before it is merged"
-    )
-
-
 def prove(
     main: Path,
     worktree: Path,
@@ -97,8 +89,7 @@ def prove(
         reason = _unlanded(main, held, base)
     verdict = contents(worktree)
     if not reason and not verdict.may_remove:
-        back = _stays(held, branch) if held and branch else ""
-        reason = f"its tree is not clean:\n{verdict.holds}{back}"
+        reason = f"its tree is not clean:\n{verdict.holds}"
     if reason or not held or not base:
         shown = f"its registered branch is {held!r}" if held else "it holds no branch"
         raise SystemExit(f"cleanup refuses {worktree}: {shown}, expected {branch!r}, and {reason}")

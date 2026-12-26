@@ -12,9 +12,7 @@ from .worktree_contents import RemovalVerdict
 PLAIN = ("-c", "core.quotePath=true", "-c", "core.fsmonitor=false")
 SAID = (
     "this lane can hold work that git status does not show, for example in a submodule that was "
-    "checked out here, or in a file marked assume-unchanged or skip-worktree. Without --force "
-    "the lane stays. A cleanup with --force can delete such work, and it can delete the branch "
-    "of the lane before it is merged"
+    "checked out here, or in a file marked assume-unchanged or skip-worktree"
 )
 
 

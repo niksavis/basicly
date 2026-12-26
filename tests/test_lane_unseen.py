@@ -69,8 +69,6 @@ def _refused(lane: Path) -> str:
     assert lane.is_dir()
     told = str(refusal.value)
     assert told.count(WARNED) == 1
-    assert told.index("Without --force the lane stays") < told.index("--force can delete such work")
-    assert told.endswith("it can delete the branch of the lane before it is merged")
     return told
 
 
@@ -225,19 +223,19 @@ def test_submodule_data_that_cannot_be_listed_keeps_the_lane(git_repo: Path, lan
     _refused(lane)
 
 
-def _stays_and_warns(used: Path, held: str) -> None:
+def _stays_with_force(used: Path, held: str) -> None:
     for force in (False, True):
         with pytest.raises(SystemExit) as refusal:
             worktree.cleanup("lane", force=force)
-        told = str(refusal.value)
         assert used.is_dir()
-        assert f"holds {held!r}, so it stays, also with --force" in told
-        assert "--force can delete an edit that git status does not show" in told
+        told = str(refusal.value)
+        assert f"its registered branch is {held!r}" in told
+        assert WARNED in told
 
 
 def test_a_folder_that_holds_another_branch_stays_with_force(used: Path) -> None:
     _git(used, "switch", "-q", "-c", "harness/other")
-    _stays_and_warns(used, "harness/other")
+    _stays_with_force(used, "harness/other")
     _git(used, "switch", "-q", BRANCH)
     worktree.cleanup("lane", force=True)
     assert not used.exists()
@@ -266,7 +264,7 @@ def test_a_hidden_edit_on_another_merged_branch_stays_with_force(
     _git(used, "update-index", flag, "README.md")
     (used / "README.md").write_text("not saved\n", encoding="utf-8")
 
-    _stays_and_warns(used, "harness/other")
+    _stays_with_force(used, "harness/other")
 
     assert (used / "README.md").read_text(encoding="utf-8") == "not saved\n"
 
