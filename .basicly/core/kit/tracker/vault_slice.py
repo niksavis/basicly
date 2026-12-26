@@ -82,7 +82,7 @@ class _Found:
     held: set[str] = field(default_factory=set)
     carried: set[str] = field(default_factory=set)
     around: set[str] = field(default_factory=set)
-    wrappers: set[bytes] = field(default_factory=set)
+    wrappers: list[set[bytes]] = field(default_factory=list)
     file: tuple[int, ...] = ()
 
     def lacks(self, records: Iterable[str]) -> set[bytes]:
@@ -275,16 +275,17 @@ def _proved(store: _Store, needs: Needs) -> _Found:
     wanted, seen, file = _wrappers(store), hashlib.sha256(), _file(store.handle)
     same = bool(file) and all(map(_HEX.fullmatch, wanted))
     if known is not None and same and known.file == file:
-        if not wanted.isdisjoint(known.wrappers) or not _same_template(store, known.carried):
+        used = not all(map(wanted.isdisjoint, known.wrappers))
+        if used or not _same_template(store, known.carried):
             raise _WholeError
         return known
     fresh, around = known is None, set(needs.records) if needs.around else set()
     found = known or _Found(named=needs.names, held=set(needs.records), around=around)
     records = {record.encode() for record in needs.records}
-    wrappers: set[bytes] = set()
+    wrappers: list[set[bytes]] = []
     for at, block in store.blocks():
         seen.update(block)
-        wrappers |= _apart(block, wanted)
+        wrappers.append(_apart(block, wanted))
         if not fresh:
             continue
         if _ESCAPE in block and _ESCAPED.search(block):
