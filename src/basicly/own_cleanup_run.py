@@ -15,6 +15,7 @@ from . import (
     lane_hooks,
     lane_lock,
     lane_owner,
+    lane_unseen,
     lefthook_binary,
     own_backups,
     own_cleanup,
@@ -136,6 +137,8 @@ def _entry(item: Item, bundles: Mapping[str, str]) -> str:
 
 
 def _drop_branch(main: Path, item: Item) -> str:
+    if stopped := lane_unseen.stopped(main):
+        return stopped
     ref = f"refs/heads/{item.branch}"
     used = git(["for-each-ref", "--format=%(worktreepath)", ref], cwd=main, check=False)
     if used.returncode != 0 or used.stdout.strip():
@@ -164,8 +167,7 @@ def _remove(ctx: Context, item: Item) -> str:
             done = git(["worktree", "remove", item.path], cwd=ctx.main, check=False)
         if done.returncode != 0:
             return (done.stderr or done.stdout).strip()
-    lane_lock.release_missing(ctx.main, path, item.branch)
-    git(["worktree", "prune"], cwd=ctx.main, check=False)
+    lane_unseen.forget_missing(ctx.main, [(path, item.branch)])
     if (ctx.main / "lefthook.yml").exists():
         note = worktree.refresh_hooks(ctx.main)
         if note.startswith(lane_hooks.LEFT):

@@ -441,8 +441,7 @@ def cleanup(
             held = held_branch.prove(main, worktree, branch, base, _worktree_removal_verdict)
         force = force and held is None
         _remove_checkout(main, worktree, branch, held, force=force)
-    lane_lock.release_missing(main, worktree, branch)
-    git(["worktree", "prune"], cwd=main, check=False)
+    stopped = lane_unseen.forget_missing(main, [(worktree, branch)], force=force)
 
     if (main / "lefthook.yml").exists():
         print(f"  {refresh_hooks(main)}")
@@ -454,7 +453,7 @@ def cleanup(
 
     if not kept and branch and not local_only:
         kept = remote_branches.reclaim(main, branch, record)
-    if not local_only:
+    if not local_only and not stopped:
         remote_branches.report_extras(main, name, record, list_sessions(main))
     if not kept:
         session_file(name, main).unlink(missing_ok=True)

@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+import contextlib
+import shutil
 from collections.abc import Callable, Iterator
 from pathlib import Path
 
@@ -173,6 +175,82 @@ def test_the_sweep_finds_a_stopped_operation_without_the_lane_folder(
     assert "CHERRY_PICK_HEAD" in _kept(git_repo)
 
 
+def _forget(lane: Path) -> None:
+    (lane / ".git").unlink()
+
+
+LOST: dict[str, Callable[[Path], object]] = {
+    "moved by hand": lambda folder: folder.rename(folder.with_name("moved")),
+    "deleted by hand": shutil.rmtree,
+    "without its .git file": _forget,
+}
+COMMANDS: dict[str, Callable[[Path], object]] = {
+    "sweep": _swept,
+    "cleanup": lambda _repo: worktree.cleanup("lane", missing_ok=True),
+}
+
+
+@pytest.mark.parametrize("command", COMMANDS)
+@pytest.mark.parametrize("lost", LOST)
+@pytest.mark.parametrize("place", ["lane folder on no branch", "elsewhere"])
+def test_no_command_forgets_a_stopped_operation_in_a_folder_that_is_gone(
+    git_repo: Path, landed: Path, place: str, lost: str, command: str
+) -> None:
+    folder = _placed(git_repo, landed, place)
+    if folder != landed:
+        git(landed, "switch", "-q", BRANCH)
+    git(git_repo, "worktree", "unlock", str(landed), check=False)
+    _stop_a_cherry_pick(folder)
+    own = Path(git(folder, "rev-parse", "--absolute-git-dir"))
+    head = git(git_repo, "rev-parse", BRANCH)
+    LOST[lost](folder)
+
+    for _again in range(2):
+        with contextlib.suppress(SystemExit):
+            COMMANDS[command](git_repo)
+
+    assert git(git_repo, "rev-parse", BRANCH) == head
+    assert (own / "CHERRY_PICK_HEAD").exists()
+
+
+@pytest.mark.parametrize("lost", ["moved by hand", "deleted by hand"])
+def test_force_removes_the_lost_lane_and_no_other_stopped_operation(
+    git_repo: Path, landed: Path, lost: str
+) -> None:
+    other = _placed(git_repo, landed, "elsewhere")
+    owners = [Path(git(one, "rev-parse", "--absolute-git-dir")) for one in (landed, other)]
+    for folder in (landed, other):
+        _stop_a_cherry_pick(folder)
+    LOST["deleted by hand"](other)
+    LOST[lost](landed)
+
+    worktree.cleanup("lane", force=True)
+
+    assert git(git_repo, "branch", "--list", BRANCH) == ""
+    assert not owners[0].exists()
+    assert (owners[1] / "CHERRY_PICK_HEAD").exists()
+
+
+def test_cleanup_deletes_no_extra_branch_on_origin_while_an_operation_is_stopped(
+    git_repo: Path, landed: Path, tmp_path: Path
+) -> None:
+    origin = tmp_path / "origin.git"
+    git(tmp_path, "init", "-q", "--bare", "-b", "main", str(origin))
+    git(git_repo, "remote", "add", "origin", str(origin))
+    git(git_repo, "push", "-q", "origin", "main", f"{BRANCH}:{BRANCH}-2")
+    git(git_repo, "fetch", "-q", "origin")
+    other = _placed(git_repo, landed, "elsewhere")
+    git(landed, "switch", "-q", BRANCH)
+    _start_a_bisect(other)
+
+    worktree.cleanup("lane")
+    assert git(origin, "branch", "--list", f"{BRANCH}-2")
+
+    git(other, "bisect", "reset")
+    worktree.cleanup("lane")
+    assert not git(origin, "branch", "--list", f"{BRANCH}-2")
+
+
 def test_the_sweep_keeps_the_branch_when_a_git_folder_cannot_be_read(
     git_repo: Path, landed: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -245,6 +323,11 @@ def test_an_operation_in_a_reftable_repository_keeps_the_lane(tmp_path: Path) ->
 
     assert "CHERRY_PICK_HEAD" in told
     assert lane.is_dir()
+
+    git(lane, "cherry-pick", "--abort")
+    git(repo, "worktree", "add", "-q", "--orphan", str(tmp_path / "empty"))
+
+    assert lane_unseen.stopped(repo) == ""
 
 
 def test_a_lane_is_removed_after_its_operation_ends(git_repo: Path, landed: Path) -> None:

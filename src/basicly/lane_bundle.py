@@ -74,9 +74,9 @@ def forget(main: Path, branch: str) -> None:
 
 
 def stale(main: Path, remover: str) -> list[tuple[str, str]]:
-    for session in worktree.list_sessions(main):
-        lane_lock.release_missing(main, session.path, session.branch)
-    git(["worktree", "prune"], cwd=main, check=False)
+    lane_unseen.forget_missing(
+        main, [(one.path, one.branch) for one in worktree.list_sessions(main)]
+    )
     unlogged = []
     for session in worktree.list_sessions(main):
         if Path(session.worktree_path).exists():

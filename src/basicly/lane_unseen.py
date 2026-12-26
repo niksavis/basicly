@@ -6,6 +6,7 @@ import tempfile
 from dataclasses import replace
 from pathlib import Path
 
+from . import lane_lock
 from .checkout import git, git_common_dir
 from .worktree_contents import RemovalVerdict
 
@@ -41,7 +42,9 @@ def _marks(own: Path, shared: Path) -> list[str]:
     if found or not (shared / "reftable").is_dir():
         return found
     ask = (f"--git-dir={own}", "rev-parse", "--quiet", "--verify", "--symbolic-full-name")
-    _read(own, *ask, "HEAD")
+    own_head = ("symbolic-ref", "--quiet", "HEAD")
+    if git([f"--git-dir={own}", *own_head], cwd=own, check=False).returncode > 1:
+        raise RuntimeError(own)
     asked = {head: git([*ask, head], cwd=own, check=False) for head in HEADS}
     if any(said.returncode not in {0, 1} for said in asked.values()):
         raise RuntimeError(own)
@@ -67,6 +70,19 @@ def stopped(main: Path) -> str:
                 return f"{STOPPED} {where}: {', '.join(found)}"
     except OSError, RuntimeError:
         return f"{STOPPED} {where}: its git folder cannot be read"
+    return ""
+
+
+def forget_missing(main: Path, lanes: list[tuple[Path, str | None]], *, force: bool = False) -> str:
+    told = stopped(main)
+    if told and not force:
+        return told
+    for path, branch in lanes:
+        lane_lock.release_missing(main, path, branch)
+        if told:
+            git(["worktree", "remove", "--force", str(path)], cwd=main, check=False)
+    if not told:
+        git(["worktree", "prune"], cwd=main, check=False)
     return ""
 
 
