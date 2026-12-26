@@ -3,6 +3,7 @@ from __future__ import annotations
 import ast
 import os
 import tempfile
+from collections.abc import Iterable
 from dataclasses import replace
 from pathlib import Path
 
@@ -55,7 +56,22 @@ def _unfinished(lane: Path) -> list[str]:
     ]
 
 
-def needed(main: Path, branch: str) -> str:
+def _held(folders: Iterable[Path]) -> str:
+    for folder in folders:
+        if not os.path.lexists(folder / ".git"):
+            continue
+        try:
+            found = _unfinished(folder)
+        except OSError, RuntimeError:
+            return f"the state of the lane folder {folder.name} cannot be read"
+        if found:
+            return f"{UNFINISHED}: {', '.join(found)}"
+    return ""
+
+
+def needed(main: Path, branch: str, folders: Iterable[Path]) -> str:
+    if held := _held(folders):
+        return held
     shared = git_common_dir(main)
     names = {branch.encode(), f"refs/heads/{branch}".encode()}
     for folder in (shared, *sorted((shared / "worktrees").glob("*"))):

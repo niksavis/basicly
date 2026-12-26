@@ -227,10 +227,16 @@ def gate(
     return replace(verdict, action=f"would-{verdict.action}", reason=reason)
 
 
+def _folders(main: Path, branch: str) -> set[Path]:
+    made = {one.path for one in worktree.list_sessions(main) if one.branch == branch}
+    return made | {worktree.worktrees_root(main) / branch.removeprefix(worktree.BRANCH_PREFIX)}
+
+
 def guard(verdict: Verdict, scope: Scope, lane: Path | None) -> Verdict:
     if verdict.action not in DONE:
         return verdict
-    if needed := lane_unseen.needed(scope.main, verdict.branch):
+    folders = _folders(scope.main, verdict.branch)
+    if needed := lane_unseen.needed(scope.main, verdict.branch, folders):
         return replace(verdict, action=KEEP, reason=needed)
     if lane is None or not lane.exists():
         return verdict
