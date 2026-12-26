@@ -272,6 +272,7 @@ def _reclaim_branch(
         return "" if known == 1 else f"git show-ref could not check it (exit {known})"
     lane = branch.startswith(BRANCH_PREFIX)
     kept = landed.base_of(main, branch) or ("" if lane else landed.default_unknown(main))
+    kept = kept or ("" if force else lane_unseen.stopped(main))
     head = held_branch.commit_at(main, ref)
     holder = ""
     if not force and not kept:

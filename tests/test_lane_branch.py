@@ -421,7 +421,7 @@ def test_a_branch_that_another_folder_bisects_or_rebases_stays(
         _git(other, *command)
     assert _git(other, "branch", "--show-current") == ""
 
-    assert "another folder uses it" in _kept(git_repo, head, capsys)
+    assert "a git operation can be stopped; look in other" in _kept(git_repo, head, capsys)
 
 
 def test_a_commit_after_the_proof_keeps_the_branch(

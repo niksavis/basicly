@@ -1,11 +1,11 @@
 from __future__ import annotations
 
-from collections.abc import Callable
+from collections.abc import Callable, Iterator
 from pathlib import Path
 
 import pytest
 
-from basicly import lane_bundle, lane_sweep, lane_unseen, worktree
+from basicly import lane_bundle, lane_prune, lane_sweep, lane_unseen, worktree
 from tests.test_lane_unseen import BRANCH, commit, git, lane, library, removed
 from tests.test_worktree import _stub_provisioning, git_repo
 
@@ -110,53 +110,97 @@ def _bisect_to_another_commit(lane: Path) -> None:
     git(lane, "bisect", "start", "HEAD", "HEAD~2")
 
 
-@pytest.mark.parametrize(
-    "stop", [_rebase_without_a_switch_back, _rebase_a_later_branch, _bisect_to_another_commit]
-)
-@pytest.mark.parametrize("elsewhere", [False, True])
-def test_the_sweep_keeps_a_branch_that_a_folder_on_no_branch_still_needs(
-    git_repo: Path, landed: Path, stop: Callable[[Path], None], elsewhere: bool
-) -> None:
-    head = git(landed, "rev-parse", "HEAD")
-    folder = git_repo.parent / "elsewhere" if elsewhere else landed
-    if elsewhere:
-        git(landed, "switch", "-q", "--detach")
-        git(git_repo, "worktree", "add", "-q", str(folder), BRANCH)
-    stop(folder)
-    assert git(folder, "branch", "--show-current") == ""
+STOPS = {
+    **STOPPED,
+    "rebase-merge": _rebase_without_a_switch_back,
+    "rebase of a later branch": _rebase_a_later_branch,
+    "bisect away": _bisect_to_another_commit,
+}
 
-    verdict = _swept(git_repo)
 
+PLACES = ("lane folder on no branch", "lane folder on topic", "elsewhere", "the main checkout")
+
+
+def _placed(repo: Path, lane: Path, place: str) -> Path:
+    if place == "lane folder on topic":
+        git(lane, "switch", "-q", "-c", "topic")
+    else:
+        git(lane, "switch", "-q", "--detach")
+    if place == "elsewhere":
+        git(repo, "worktree", "add", "-q", "--detach", str(repo.parent / place), BRANCH)
+        return repo.parent / place
+    if place == "the main checkout":
+        git(repo, "switch", "-q", "--detach", BRANCH)
+        return repo
+    return lane
+
+
+def _kept(repo: Path) -> str:
+    head = git(repo, "rev-parse", BRANCH)
+    verdict = _swept(repo)
     assert verdict.action == lane_sweep.KEEP
-    assert ("in elsewhere" if elsewhere else lane_unseen.UNFINISHED) in verdict.reason
-    assert git(git_repo, "rev-parse", BRANCH) == head
+    assert git(repo, "rev-parse", BRANCH) == head
+    assert worktree.list_sessions(repo)
+    return verdict.reason
 
 
-@pytest.mark.parametrize("move", [("switch", "-q", "--detach"), ("switch", "-q", "-c", "topic")])
-@pytest.mark.parametrize("mark", ["MERGE_HEAD", "CHERRY_PICK_HEAD", "REVERT_HEAD", "rebase-apply"])
-def test_the_sweep_keeps_the_branch_of_a_lane_folder_that_moved_off_it(
-    git_repo: Path, landed: Path, mark: str, move: tuple[str, ...]
+@pytest.mark.parametrize("place", PLACES)
+@pytest.mark.parametrize("stop", STOPS)
+def test_the_sweep_keeps_each_branch_while_an_operation_is_stopped_anywhere(
+    git_repo: Path, landed: Path, stop: str, place: str
 ) -> None:
-    head = git(landed, "rev-parse", "HEAD")
-    git(landed, *move)
-    STOPPED[mark](landed)
+    folder = _placed(git_repo, landed, place)
+    STOPS[stop](folder)
 
-    verdict = _swept(git_repo)
+    told = _kept(git_repo)
 
-    assert verdict.action == lane_sweep.KEEP
-    assert mark in verdict.reason
-    assert git(git_repo, "rev-parse", BRANCH) == head
-    assert worktree.list_sessions(git_repo)
+    assert lane_unseen.STOPPED in told
+    assert ("the main checkout" if folder == git_repo else folder.name) in told
 
 
-def test_the_sweep_keeps_the_branch_when_the_lane_folder_cannot_be_read(
-    git_repo: Path, landed: Path
+@pytest.mark.parametrize("change", ["move", "lose .git"])
+def test_the_sweep_finds_a_stopped_operation_without_the_lane_folder(
+    git_repo: Path, landed: Path, change: str
 ) -> None:
     git(landed, "switch", "-q", "--detach")
-    (landed / ".git").write_text("gitdir: nowhere\n", encoding="utf-8")
+    _stop_a_cherry_pick(landed)
+    if change == "move":
+        git(git_repo, "worktree", "unlock", str(landed), check=False)
+        git(git_repo, "worktree", "move", str(landed), str(git_repo.parent / "new place"))
+    else:
+        (landed / ".git").unlink()
 
-    assert _swept(git_repo).action == lane_sweep.KEEP
-    assert git(git_repo, "rev-parse", BRANCH)
+    assert "CHERRY_PICK_HEAD" in _kept(git_repo)
+
+
+def test_the_sweep_keeps_the_branch_when_a_git_folder_cannot_be_read(
+    git_repo: Path, landed: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    git(landed, "switch", "-q", "--detach")
+    own = Path(git(landed, "rev-parse", "--absolute-git-dir"))
+    listed = Path.iterdir
+
+    def refuse(folder: Path) -> Iterator[Path]:
+        if folder == own:
+            raise PermissionError(folder)
+        return listed(folder)
+
+    monkeypatch.setattr(Path, "iterdir", refuse)
+
+    assert "cannot be read" in _kept(git_repo)
+
+
+def test_a_pull_keeps_each_merged_lane_while_an_operation_is_stopped(
+    git_repo: Path, landed: Path
+) -> None:
+    git(git_repo, "update-ref", "refs/remotes/origin/main", "main")
+    git(git_repo, "worktree", "add", "-q", "--detach", str(git_repo.parent / "elsewhere"), BRANCH)
+    _start_a_bisect(git_repo.parent / "elsewhere")
+
+    lines = lane_prune.prune(git_repo, {}, records=lambda _main: ({}, ()))
+
+    assert any(lane_unseen.STOPPED in line for line in lines)
+    assert landed.is_dir()
 
 
 def test_the_sweep_removes_the_branch_of_an_idle_folder_that_moved_off_it(

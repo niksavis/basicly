@@ -3,7 +3,6 @@ from __future__ import annotations
 import ast
 import os
 import tempfile
-from collections.abc import Iterable
 from dataclasses import replace
 from pathlib import Path
 
@@ -17,13 +16,7 @@ SAID = (
 )
 UNFINISHED = "this lane holds an unfinished git operation or its saved edits"
 MARKS = ("rebase-merge", "rebase-apply", "sequencer", "BISECT_LOG", "BISECT_START")
-USED = "a stopped rebase or bisect can still need this branch; end it first, in"
-USERS = (
-    "rebase-merge/head-name",
-    "rebase-merge/update-refs",
-    "rebase-apply/head-name",
-    "BISECT_START",
-)
+STOPPED = "a sweep deletes no branch while a git operation can be stopped; look in"
 HEADS = ("MERGE_HEAD", "CHERRY_PICK_HEAD", "REVERT_HEAD", "MERGE_AUTOSTASH")
 
 
@@ -42,13 +35,16 @@ def _own_folder(lane: Path) -> Path:
     return Path(_read(lane, "rev-parse", "--absolute-git-dir")[0])
 
 
-def _unfinished(lane: Path) -> list[str]:
-    own = _own_folder(lane)
-    found = [mark for mark in (*MARKS, *HEADS) if os.path.lexists(own / mark)]
-    if found:
+def _marks(own: Path, shared: Path) -> list[str]:
+    held = {path.name for path in own.iterdir()}
+    found = [mark for mark in (*MARKS, *HEADS) if mark in held]
+    if found or not (shared / "reftable").is_dir():
         return found
-    ask = ("rev-parse", "--quiet", "--verify", "--symbolic-full-name")
-    asked = {head: git([*ask, head], cwd=lane, check=False) for head in HEADS}
+    ask = (f"--git-dir={own}", "rev-parse", "--quiet", "--verify", "--symbolic-full-name")
+    _read(own, *ask, "HEAD")
+    asked = {head: git([*ask, head], cwd=own, check=False) for head in HEADS}
+    if any(said.returncode not in {0, 1} for said in asked.values()):
+        raise RuntimeError(own)
     return [
         head
         for head, said in asked.items()
@@ -56,34 +52,21 @@ def _unfinished(lane: Path) -> list[str]:
     ]
 
 
-def _held(folders: Iterable[Path]) -> str:
-    for folder in folders:
-        if not os.path.lexists(folder / ".git"):
-            continue
-        try:
-            found = _unfinished(folder)
-        except OSError, RuntimeError:
-            return f"the state of the lane folder {folder.name} cannot be read"
-        if found:
-            return f"{UNFINISHED}: {', '.join(found)}"
-    return ""
-
-
-def needed(main: Path, branch: str, folders: Iterable[Path]) -> str:
-    if held := _held(folders):
-        return held
+def stopped(main: Path) -> str:
     shared = git_common_dir(main)
-    names = {branch.encode(), f"refs/heads/{branch}".encode()}
-    for folder in (shared, *sorted((shared / "worktrees").glob("*"))):
-        for user in USERS:
-            try:
-                held = (folder / user).read_bytes().splitlines()
-            except FileNotFoundError, NotADirectoryError:
+    made = shared / "worktrees"
+    where = "the main checkout"
+    try:
+        names = sorted(path.name for path in made.iterdir()) if os.path.lexists(made) else []
+        if found := _marks(shared, shared):
+            return f"{STOPPED} {where}: {', '.join(found)}"
+        for where in names:
+            if (made / where).is_file():
                 continue
-            except OSError:
-                held = list(names)
-            if names.intersection(held):
-                return f"{USED} {'the main checkout' if folder == shared else folder.name}"
+            if found := _marks(made / where, shared):
+                return f"{STOPPED} {where}: {', '.join(found)}"
+    except OSError, RuntimeError:
+        return f"{STOPPED} {where}: its git folder cannot be read"
     return ""
 
 
@@ -130,7 +113,7 @@ def _marked_edit(tree: Path) -> bool:
 
 def reason(lane: Path) -> str:
     try:
-        found = _unfinished(lane)
+        found = _marks(_own_folder(lane), git_common_dir(lane))
         told = [f"{UNFINISHED}: {', '.join(found)}"] if found else []
         if _submodule_used(lane) or _marked_edit(lane):
             told.append(SAID)
