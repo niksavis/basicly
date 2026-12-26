@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import json
+import os
 from pathlib import Path
 from typing import Any
 
@@ -207,6 +208,58 @@ def test_a_line_of_another_shape_is_read_alone(
     monkeypatch.setattr(vault_clone, "valid_events", lambda _clone: pytest.fail("read whole"))
 
     assert {record: vault_record.state(clone, record) for record in whole} == whole
+
+
+def _aged(clone: Any, seconds: float) -> None:
+    path = clone.folder / vault_clone.EVENTS_NAME
+    at = path.stat().st_mtime_ns - int(seconds * 1e9)
+    os.utime(path, ns=(at, at))
+
+
+@pytest.mark.parametrize(("age", "reads"), [(10.0, 1), (-10.0, 3)])
+def test_a_claim_that_waits_reads_an_unchanged_store_once(
+    tmp_path: Path, bare: Path, monkeypatch: pytest.MonkeyPatch, age: float, reads: int
+) -> None:
+    clone, _state = _machine(tmp_path, bare, "m")
+    _store(clone, _text([CLAIM, *OTHERS]), 3)
+    _aged(clone, age)
+    made: list[object] = []
+    lines = vault_record._lines
+    monkeypatch.setattr(vault_record, "_lines", lambda held: made.append(1) or lines(held))
+
+    shown = [vault_record.state(clone, MINE) for _turn in range(3)]
+
+    assert shown == [_whole(clone)] * 3
+    assert len(made) == reads
+    assert vault_record.state(clone, OTHER) == _whole(clone, OTHER)
+
+
+@pytest.mark.parametrize("form", ["one line more", "the same size", "another file", "gone"])
+def test_a_changed_store_gives_a_new_answer(tmp_path: Path, bare: Path, form: str) -> None:
+    clone, _state = _machine(tmp_path, bare, "m")
+    first = _text([CLAIM, *OTHERS])
+    _store(clone, first, 3)
+    _aged(clone, 10.0)
+    assert vault_record.state(clone, MINE).holder == ("w1", "s1")
+    path = clone.folder / vault_clone.EVENTS_NAME
+    changed = first.replace('"session": "s1"', '"session": "s2"')
+
+    if form == "one line more":
+        _store(clone, first + _text([_event(DEAD, "unassign")]), 4)
+    elif form == "the same size":
+        path.write_text(changed, encoding="utf-8", newline="\n")
+    elif form == "another file":
+        other = path.with_name("other")
+        other.write_text(changed, encoding="utf-8", newline="\n")
+        other.replace(path)
+        _aged(clone, 5.0)
+    else:
+        path.unlink()
+        (clone.folder / vault_clone.VALID_NAME).unlink()
+
+    assert vault_record.state(clone, MINE) == _whole(clone)
+    held = {"one line more": None, "gone": None}.get(form, ("w1", "s2"))
+    assert vault_claim.holder(clone, MINE) == held
 
 
 @pytest.mark.parametrize("place", ["another machine", "the same machine"])

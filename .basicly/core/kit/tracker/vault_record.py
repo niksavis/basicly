@@ -4,6 +4,7 @@ import importlib.util
 import json
 import re
 import sys
+import time
 import zlib
 from collections.abc import Iterator
 from pathlib import Path
@@ -29,12 +30,14 @@ def _load(name: str) -> Any:
 
 vault_clone = _load("vault_clone")
 vault_fold = _load("vault_fold")
+vault_seen = _load("vault_seen")
 
 _CONFIG = f'"kind": "{vault_fold.CONFIG}"'.encode()
 _CHANGES = frozenset({vault_fold.CLAIM, vault_fold.TAKE, vault_fold.UNASSIGN, vault_fold.STATUS})
 
 
 _checked: dict[Path, tuple[int, int]] = {}
+_answers: dict[Path, tuple[tuple, dict[str, Any]]] = {}
 
 
 class _WholeError(Exception):
@@ -138,8 +141,27 @@ def _lines(clone: Any) -> bytes:
     return raw
 
 
-def state(clone: Any, record: str) -> Any:
+def _now(clone: Any) -> tuple:
+    try:
+        at = (clone.folder / vault_clone.EVENTS_NAME).stat()
+    except OSError:
+        return ()
+    return vault_seen.identity(at) if vault_seen.settled(at.st_mtime_ns, time.time) else ()
+
+
+def _read(clone: Any, record: str) -> Any:
     try:
         return vault_fold.fold(_events(_lines(clone), record)).records.get(record)
     except _WholeError:
         return vault_fold.fold(vault_clone.valid_events(clone)).records.get(record)
+
+
+def state(clone: Any, record: str) -> Any:
+    now = _now(clone)
+    then, answers = _answers.get(clone.folder, ((), {}))
+    if not now or now != then:
+        answers = {}
+        _answers[clone.folder] = now, answers
+    if record not in answers:
+        answers[record] = _read(clone, record)
+    return answers[record]
