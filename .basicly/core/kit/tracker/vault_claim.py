@@ -36,6 +36,7 @@ vault_clone = _load("vault_clone.py", "basicly_tracker_kit_vault_clone")
 vault_queue = _load("vault_queue.py", "basicly_tracker_kit_vault_queue")
 vault_share = _load("vault_share.py", "basicly_tracker_kit_vault_share")
 vault_fold = _load("vault_fold.py", "basicly_tracker_kit_vault_fold")
+vault_record = _load("vault_record.py", "basicly_tracker_kit_vault_record")
 
 DEADLINE = 30.0
 PROBE = 5.0
@@ -133,7 +134,7 @@ def _new_session(record: str, vault: str) -> dict[str, object]:
 
 
 def _state(clone: Any, record: str) -> Any:
-    return vault_fold.fold(vault_clone.valid_events(clone)).records.get(record)
+    return vault_record.state(clone, record)
 
 
 def holder(clone: Any, record: str) -> tuple | None:
