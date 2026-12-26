@@ -425,6 +425,9 @@ CONFIG_SCHEMA: dict[str, Table] = {
         arrays={
             "consumers": Table(
                 keys=frozenset({"name", "ci", "path"}),
+                tables={
+                    "hook_repair": Table(keys=frozenset({"command", "refusal", "removed", "run"}))
+                },
                 arrays={"split": Table(keys=frozenset({"command", "shard", "rest", "files"}))},
             )
         }

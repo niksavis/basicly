@@ -5,6 +5,7 @@ from dataclasses import dataclass, replace
 from pathlib import Path
 
 from basicly import verify_shard
+from basicly.consumer_proof_hook import Repair
 
 CONFIG_FILE = "basicly.toml"
 SECTION = f"{CONFIG_FILE} [[release.consumers]]"
@@ -31,6 +32,7 @@ class Consumer:
     ci: tuple[Argv, ...]
     path: str = ""
     splits: tuple[Split, ...] = ()
+    hook_repair: Repair | None = None
 
 
 def _argv(value: object) -> Argv | None:
@@ -64,6 +66,19 @@ def _split(name: str, entry: object, ci: tuple[Argv, ...]) -> Split:
     return Split(command, shard, rest, files)
 
 
+def _repair(name: str, entry: object) -> Repair:
+    table = entry if isinstance(entry, dict) else {}
+    command, refusal = (str(table.get(key, "")).strip() for key in ("command", "refusal"))
+    removed, run = _argv(table.get("removed")), _argvs(table.get("run"))
+    known = set(table) == {"command", "refusal", "removed", "run"}
+    if not (known and command and refusal and removed and run):
+        raise ProofError(
+            f"{SECTION} {name}: hook_repair needs command and refusal as text, removed as a list "
+            "of files and run as a list of argv lists"
+        )
+    return Repair(command, refusal, removed, run)
+
+
 def consumers(repo_root: Path) -> list[Consumer]:
     path = repo_root / CONFIG_FILE
     if not path.is_file():
@@ -82,7 +97,8 @@ def consumers(repo_root: Path) -> list[Consumer]:
         splits = tuple(_split(name, item, ci) for item in entry.get("split", []))
         if len({split.command for split in splits}) != len(splits):
             raise ProofError(f"{SECTION} {name}: two splits name the same command")
-        found.append(Consumer(name, ci, path, splits))
+        repair = _repair(name, entry["hook_repair"]) if "hook_repair" in entry else None
+        found.append(Consumer(name, ci, path, splits, repair))
     return found
 
 
