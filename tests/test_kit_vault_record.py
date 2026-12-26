@@ -69,7 +69,15 @@ STORES = {
     ],
     "a kind of a newer version": [CLAIM, _event(DEAD, "lease", fold=True)],
     "a ledger line": [CLAIM, _event(DEAD, "ledger", ledger={"record": MINE, "kind": "note"})],
+    "a kind of a newer version on a used id": [
+        CLAIM,
+        _event(DEAD, "lease", fold=True, id=CLAIM["id"]),
+    ],
     "an event without an id": [CLAIM, _event(DEAD, "unassign", id="")],
+    "an event without an id beside a bare number": [
+        {**CLAIM, "id": "1"},
+        _event(DEAD, "unassign", id=""),
+    ],
 }
 
 
