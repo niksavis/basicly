@@ -29,18 +29,19 @@ def _load(file_name: str, module_name: str) -> Any:
     return module
 
 
+later = _load("lazily.py", "basicly_tracker_kit_lazily").later
 vault_shapes = _load("vault_shapes.py", "basicly_tracker_kit_vault_shapes")
 vault_fold = _load("vault_fold.py", "basicly_tracker_kit_vault_fold")
 vault_clone = _load("vault_clone.py", "basicly_tracker_kit_vault_clone")
 vault_queue = _load("vault_queue.py", "basicly_tracker_kit_vault_queue")
-vault_orch = _load("vault_orch.py", "basicly_tracker_kit_vault_orch")
+vault_orch = later("vault_orch")
 vault_share = _load("vault_share.py", "basicly_tracker_kit_vault_share")
-vault_repair = _load("vault_repair.py", "basicly_tracker_kit_vault_repair")
+vault_repair = later("vault_repair")
 vault_hooks = _load("vault_hooks.py", "basicly_tracker_kit_vault_hooks")
-vault_claim = _load("vault_claim.py", "basicly_tracker_kit_vault_claim")
-vault_commit_hook = _load("vault_commit_hook.py", "basicly_tracker_kit_vault_commit_hook")
+vault_claim = later("vault_claim")
+vault_commit_hook = later("vault_commit_hook")
 vault_config = _load("vault_config.py", "basicly_tracker_kit_vault_config")
-vault_init = _load("vault_init.py", "basicly_tracker_kit_vault_init")
+vault_init = later("vault_init")
 vault_push_hooks = _load("vault_push_hooks.py", "basicly_tracker_kit_vault_push_hooks")
 vault_view = _load("vault_view.py", "basicly_tracker_kit_vault_view")
 vault_write = _load("vault_write.py", "basicly_tracker_kit_vault_write")

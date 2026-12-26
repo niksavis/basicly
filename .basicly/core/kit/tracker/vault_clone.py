@@ -99,7 +99,7 @@ def vault_source(text: str) -> tuple[str, bool]:
 
     path = _local_path(text)
     if path.is_dir():
-        return path.resolve().as_uri(), True
+        return git_runner.folder_url(path.resolve()), True
     try:
         return git_runner.remote_url(text), False
     except git_runner.GitValueError:

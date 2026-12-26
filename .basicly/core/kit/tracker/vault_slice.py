@@ -33,6 +33,7 @@ vault_pending = _load("vault_pending")
 vault_view = vault_pending.vault_view
 vault_grow = vault_pending.vault_grow
 vault_queue = vault_pending.vault_queue
+vault_seen = vault_pending.vault_seen
 vault_lists = vault_pending.vault_lists
 vault_template = vault_view.vault_template
 templates = vault_view.templates
@@ -44,9 +45,6 @@ TAIL_MAX = 2_000_000
 RECORDS_MAX = 200
 ROUNDS_MAX = 12
 FEW = 8
-SETTLED_NS = 100_000_000
-COARSE_NS = 3_000_000_000
-SECOND_NS = 1_000_000_000
 _OWNER = re.compile(rb'^[^\n]*"record": "([^"]*)"', re.MULTILINE)
 _NAMED = re.compile(rb'"record": "([^"]+)"')
 _WRAPPER = re.compile(rb'"id": ("[0-9a-f]{32}")')
@@ -258,18 +256,6 @@ def _apart(block: bytes, wanted: set[bytes]) -> set[bytes]:
     return held
 
 
-def _file(handle: BinaryIO) -> tuple[int, ...]:
-    at = os.fstat(handle.fileno())
-    return at.st_dev, at.st_ino, at.st_size, at.st_mtime_ns, at.st_ctime_ns
-
-
-def _settled(store: _Store, changed: int) -> bool:
-    if store.clock is None:
-        return False
-    settled = SETTLED_NS if changed % SECOND_NS else COARSE_NS
-    return int(store.clock() * SECOND_NS) - changed >= settled
-
-
 def _queued(store: _Store) -> bytes:
     lines = (json.dumps(line, sort_keys=True, ensure_ascii=False) for line in store.pending)
     return "".join(line + "\n" for line in lines).encode("utf-8", vault_queue.KEEP_BYTES)
@@ -279,8 +265,9 @@ def _proved(store: _Store, needs: Needs) -> _Found:
     key = (store.digest, store.want.prefix, store.known)
     known = _PROVED.found if _PROVED.key == key else None
     known = known if known is not None and known.serves(needs) else None
-    wanted, seen, file = _wrappers(store), hashlib.sha256(), _file(store.handle)
-    settled = _settled(store, file[3])
+    wanted, seen = _wrappers(store), hashlib.sha256()
+    file = vault_seen.identity(os.fstat(store.handle.fileno()))
+    settled = store.clock is not None and vault_seen.settled(file[3], store.clock)
     same = all(map(_HEX.fullmatch, wanted))
     if known is not None and same and known.file == file:
         if not wanted.isdisjoint(known.wrappers) or not _same_template(store, known.carried):
