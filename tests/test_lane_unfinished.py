@@ -231,24 +231,29 @@ def test_force_removes_the_lost_lane_and_no_other_stopped_operation(
     assert (owners[1] / "CHERRY_PICK_HEAD").exists()
 
 
-def test_cleanup_deletes_no_extra_branch_on_origin_while_an_operation_is_stopped(
-    git_repo: Path, landed: Path, tmp_path: Path
+@pytest.mark.parametrize("gone", [False, True])
+def test_cleanup_deletes_no_branch_on_origin_while_an_operation_is_stopped(
+    git_repo: Path, landed: Path, tmp_path: Path, gone: bool
 ) -> None:
     origin = tmp_path / "origin.git"
     git(tmp_path, "init", "-q", "--bare", "-b", "main", str(origin))
     git(git_repo, "remote", "add", "origin", str(origin))
-    git(git_repo, "push", "-q", "origin", "main", f"{BRANCH}:{BRANCH}-2")
+    git(git_repo, "push", "-q", "origin", "main", BRANCH, f"{BRANCH}:{BRANCH}-2")
     git(git_repo, "fetch", "-q", "origin")
     other = _placed(git_repo, landed, "elsewhere")
     git(landed, "switch", "-q", BRANCH)
     _start_a_bisect(other)
+    if gone:
+        git(git_repo, "worktree", "unlock", str(landed), check=False)
+        git(git_repo, "worktree", "remove", str(landed))
+        git(git_repo, "branch", "-D", BRANCH)
 
     worktree.cleanup("lane")
-    assert git(origin, "branch", "--list", f"{BRANCH}-2")
+    assert len(git(origin, "branch", "--list", f"{BRANCH}*").splitlines()) == 2
 
     git(other, "bisect", "reset")
     worktree.cleanup("lane")
-    assert not git(origin, "branch", "--list", f"{BRANCH}-2")
+    assert not git(origin, "branch", "--list", f"{BRANCH}*")
 
 
 def test_the_sweep_keeps_the_branch_when_a_git_folder_cannot_be_read(
@@ -328,6 +333,14 @@ def test_an_operation_in_a_reftable_repository_keeps_the_lane(tmp_path: Path) ->
     git(repo, "worktree", "add", "-q", "--orphan", str(tmp_path / "empty"))
 
     assert lane_unseen.stopped(repo) == ""
+
+    git(lane, "switch", "-q", "--detach")
+    _stop_a_cherry_pick(lane)
+    tables = Path(git(lane, "rev-parse", "--absolute-git-dir")) / "reftable" / "tables.list"
+    tables.write_text("", encoding="utf-8")
+    assert "cannot be read" in lane_unseen.stopped(repo)
+    tables.unlink()
+    assert "cannot be read" in lane_unseen.stopped(repo)
 
 
 def test_a_lane_is_removed_after_its_operation_ends(git_repo: Path, landed: Path) -> None:

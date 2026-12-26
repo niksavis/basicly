@@ -42,9 +42,8 @@ def _marks(own: Path, shared: Path) -> list[str]:
     if found or not (shared / "reftable").is_dir():
         return found
     ask = (f"--git-dir={own}", "rev-parse", "--quiet", "--verify", "--symbolic-full-name")
-    own_head = ("symbolic-ref", "--quiet", "HEAD")
-    if git([f"--git-dir={own}", *own_head], cwd=own, check=False).returncode > 1:
-        raise RuntimeError(own)
+    if git([*ask, "HEAD"], cwd=own, check=False).returncode:
+        _read(own, f"--git-dir={own}", "symbolic-ref", "HEAD")
     asked = {head: git([*ask, head], cwd=own, check=False) for head in HEADS}
     if any(said.returncode not in {0, 1} for said in asked.values()):
         raise RuntimeError(own)

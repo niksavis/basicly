@@ -447,6 +447,7 @@ def cleanup(
         print(f"  {refresh_hooks(main)}")
 
     kept = _reclaim_branch(main, branch, base, force=force, purge=not local_only) if branch else ""
+    kept = kept or stopped
     if held:
         owned = {item.branch for item in list_sessions(main)} | {held.base}
         print(f"  {held_branch.reclaim(main, held, BRANCH_PREFIX, owned)}")
