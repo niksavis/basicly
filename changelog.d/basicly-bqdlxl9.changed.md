@@ -1,0 +1,1 @@
+- Nine skills (`swarm`, `council`, `hill-climb`, `falsify-first`, `root-cause`, `blast-radius`, `test-discipline`, `plain-english`, `interface-facts`) and the agents `reviewer` and `researcher` name no path, command, skill or agent that only a repository with basicly has. You can copy them into another repository.
