@@ -130,9 +130,9 @@ def repository(root, name, rel, vault, env):
     (code / "README.md").write_text("# Proof\n", encoding="utf-8")
     run(["git", "add", "README.md"], code)
     run(["git", "commit", "-q", "-m", "start"], code)
-    install(rel, code, env)
     link = f'vault = "{vault.as_posix()}"\nprefix = "load"\n'
     (code / ".basicly-tracker.toml").write_text(link, encoding="utf-8")
+    install(rel, code, env)
     if not same_kit(rel, code):
         PROBLEMS.append(f"{name}: the installed kit is not the kit of {rel.name}")
     return code
@@ -150,6 +150,14 @@ def landed(vault, events):
     for one in ids:
         count[one] = count.get(one, 0) + 1
     return {event: count.get(event, 0) for event in events}
+
+
+def stored(vault, text):
+    env = {key: value for key, value in os.environ.items() if not key.startswith("GIT_")}
+    found = subprocess.run(
+        ["git", "grep", "-q", "-F", f'"{text}"', "main", "--"], cwd=vault, env=env, check=False
+    )
+    return found.returncode == 0
 
 
 def burst(calls):
@@ -188,7 +196,17 @@ def scenario(label, vault, callers, readers):
         (one, ("comment", f"load-{n:05d}", "--text", f"{label} {n}")) for n, one in enumerate(turn)
     ])
     print("  writes at once:", summary(wrote))
-    bad += [f"write refused ({one[0].name}): {one[5][-300:]}" for one in wrote if one[2]]
+    tired = [
+        one
+        for one in wrote
+        if one[2] and one[0].name == "0.81.6" and "another writer holds" in one[5]
+    ]
+    print(f"  writes that 0.81.6 refused after its wait of 5 s: {len(tired)}")
+    bad += [
+        f"write refused ({one[0].name}): {one[5][-300:]}"
+        for one in wrote
+        if one[2] and one not in tired
+    ]
 
     many = burst([
         (one, ("claim", f"load-{98 - n:05d}", "--session", f"many-{n}"))
@@ -222,6 +240,9 @@ def scenario(label, vault, callers, readers):
             bad.append(f"sync of {one.name}: {text[-300:]}")
     events = [str(e) for one in wrote if not one[2] for e in one[3].get("events", [])]
     claims = [str(one[3]["claim"]) for one in [*many, *won] if one[3].get("claim")]
+    kept = [one[1][3] for one in tired if stored(vault, one[1][3])]
+    if kept:
+        bad.append(f"refused and stored all the same: {kept}")
     if len(set(claims)) != len(claims):
         bad.append("two answers name one claim")
     count = landed(vault, [*events, *claims])
@@ -318,6 +339,12 @@ class Stage:
             self.still_held(name, caller)
         scenario(f"{kind} repository, {entry}", vault, [caller], self.view(name, vault)[1:])
 
+    def before(self):
+        vault = self.store("before")
+        code = repository(self.root, "before", self.old, vault, self.env)
+        caller = Caller("0.81.6", kit(code), code, self.root / "state-before", self.env)
+        scenario("control: 0.81.6 alone", vault, [caller], self.view("before", vault))
+
     def mixed(self, where):
         name = where.replace(" ", "-")
         vault = self.store(name)
@@ -358,6 +385,7 @@ def main():
                 for entry in ("kit", "command"):
                     stage.alone(kind, entry)
         if PART != "alone":
+            stage.before()
             stage.mixed("one computer")
             stage.mixed("two computers")
     print(f"all in {time.monotonic() - began:.0f} s")
