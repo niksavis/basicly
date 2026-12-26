@@ -10,11 +10,9 @@ to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 Delta: v0.81.6..v0.81.7
 
-Delta: v0.81.6..v0.81.7
-
 This release makes the task list fast when it is big. All numbers are for a vault with 10,000 records, measured in six runs on GitHub with the code of this release. A write without a push takes 0.27 to 0.36 s, not about 3 s, and 50 writes at once are all stored after 5.1 to 7.1 s (basicly-p9fipan.66270). One claim takes 0.7 to 1.0 s, not about 3 s. When 50 sessions claim at once, the last answer comes after 17 to 22 s, and exactly one session holds a task that all of them want (basicly-3zz2mt4). Cleanup also keeps the work of a stopped rebase, merge or cherry-pick (basicly-c2xqzvq).
 
-What you notice after the upgrade: the answer of a write names its push in `push` and `push_s`. The files of the vault keep their form, so 0.81.6 and 0.81.7 can use one vault at the same time, and you can upgrade the computers in any order. While a git operation is stopped in any worktree, `basicly worktree cleanup` without `--force` and the sweeps delete no branch and name that worktree. Finish or abort the operation, then run the cleanup again.
+What you notice after the upgrade: the answer of a write names its push in `push` and `push_s`. The files of the vault keep their form, so 0.81.6 and 0.81.7 can use one vault at the same time, and you can upgrade the computers in any order. In a test with 25 sessions of each version, no claim was lost and no task had two holders. When many sessions write at once, 0.81.6 can still refuse a write after it waited 5 s for the lock. It says so and stores nothing. Run the write again, or upgrade that computer. While a git operation is stopped in any worktree, `basicly worktree cleanup` without `--force` and the sweeps delete no branch and name that worktree. Finish or abort the operation, then run the cleanup again.
 
 Limits that this release does not reach yet (basicly-p9fipan.50076):
 
