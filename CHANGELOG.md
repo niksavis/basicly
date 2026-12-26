@@ -6,6 +6,10 @@ to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## v0.81.6 - 2026-12-26
+
+Delta: v0.81.5..v0.81.6
+
 This release makes cleanup keep more work that `git status` does not show. `basicly worktree cleanup` without `--force` and the sweep of merged lanes now keep a lane in which a submodule was checked out, and a lane with an edit of a file marked `assume-unchanged` or `skip-worktree` (basicly-qog1f26). Nine skills and two agents now work when you copy them into a repository without basicly (basicly-bqdlxl9). The skill `cli-tools` names six more tools and no longer names `sd`, `xh` and `typos` (basicly-5rj8ssb).
 
 What you notice after the upgrade: cleanup keeps more lanes and says why. A lane in which a submodule was checked out stays until you remove it yourself. First push what you want to keep, also from the submodule. Then `basicly worktree cleanup NAME --force` removes the lane. `--force` also discards everything that is still in the folder of the lane, without a copy.
@@ -19,6 +23,20 @@ The safe way: do not leave such an operation stopped. Finish or abort it in ever
 What to do: push work, or copy it out of the lane, as soon as you want to keep it. Do not wait for the merge or the cleanup. The same holds for every other worktree of the repository when its folder was moved or its disk is not mounted: basicly can then drop its staged files and its commits that no branch holds (basicly-m6q54g8).
 
 This release is tested on Linux, WSL included. Windows and macOS are not tested. No text of this release was tested with a real Codex session.
+
+### Changed
+
+- The skill `cli-tools` names six more tools: `gh`, `gitleaks`, `hyperfine`, `duckdb`, `podman` and `actionlint`. Its table no longer names `sd`, `xh` and `typos`; `sed` replaces text and `curl` calls an HTTP API. It also shows two short forms for a search in long lines and for the structure of a large code file. (basicly-5rj8ssb)
+
+- Nine skills (`swarm`, `council`, `hill-climb`, `falsify-first`, `root-cause`, `blast-radius`, `test-discipline`, `plain-english`, `interface-facts`) and the agents `reviewer` and `researcher` now work when you copy them into a repository without basicly. Where they name another basicly agent, they also name a general-purpose agent to use without it. (basicly-bqdlxl9)
+
+### Fixed
+
+- `basicly worktree cleanup` without `--force` keeps a lane in which a submodule was checked out, as `git worktree remove` does. It also keeps a lane with an edit of a file marked `assume-unchanged` or `skip-worktree`. `git status` does not show such work, and before, the cleanup deleted it. (basicly-qog1f26)
+
+### Platform checks
+
+- macOS not declared in .github/workflows/compatibility.yml
 
 ## v0.81.5 - 2026-12-25
 

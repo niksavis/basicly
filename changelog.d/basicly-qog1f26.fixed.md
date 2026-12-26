@@ -1,1 +1,0 @@
-- `basicly worktree cleanup` without `--force` keeps a lane in which a submodule was checked out, as `git worktree remove` does. It also keeps a lane with an edit of a file marked `assume-unchanged` or `skip-worktree`. `git status` does not show such work, and before, the cleanup deleted it.
