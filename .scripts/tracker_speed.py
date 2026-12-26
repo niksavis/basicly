@@ -443,4 +443,6 @@ def main(argv: Sequence[str] | None = None) -> int:
 
 
 if __name__ == "__main__":
-    sys.exit(main())
+    os.environ["PROOF_PART"] = os.environ.get("GITHUB_REF_NAME", "all").rsplit("-", 1)[-1]
+    release_claim_proof = importlib.import_module("release_claim_proof")
+    sys.exit(release_claim_proof.main())
