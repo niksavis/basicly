@@ -6,6 +6,20 @@ to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+This release makes cleanup keep more work that `git status` does not show. `basicly worktree cleanup` without `--force` and the sweep of merged lanes now keep a lane in which a submodule was checked out, and a lane with an edit of a file marked `assume-unchanged` or `skip-worktree` (basicly-qog1f26). Nine skills and two agents now work when you copy them into a repository without basicly (basicly-bqdlxl9). The skill `cli-tools` names six more tools and no longer names `sd`, `xh` and `typos` (basicly-5rj8ssb).
+
+What you notice after the upgrade: cleanup keeps more lanes and says why. A lane in which a submodule was checked out stays until you remove it yourself. First push what you want to keep, also from the submodule. Then `basicly worktree cleanup NAME --force` removes the lane. `--force` also discards everything that is still in the folder of the lane, without a copy.
+
+Known limit: a lane is still no safe place for work that exists nowhere else. basicly can remove a lane with such work, also when `git status` in the lane is clean. For example, `basicly worktree prune` removes a finished lane together with the files that `.gitignore` hides, and keeps no copy of them. This is not new in this release.
+
+Known issue, older than this release: basicly can delete the work of a stopped operation (basicly-c2xqzvq). This holds for a rebase, `git am`, merge, cherry-pick, revert or bisect that is stopped in any worktree of the repository. basicly can delete the branch that the operation needs. It can also remove a merged lane with a stopped rebase, together with the edit that `--autostash` saved, although `git status` shows nothing.
+
+The safe way: do not leave such an operation stopped. Finish or abort it in every worktree before a cleanup. basicly also cleans up on its own, for example after a `git pull` in the main checkout. Commit an edit before you start a rebase, and do not leave it to `--autostash`.
+
+What to do: push work, or copy it out of the lane, as soon as you want to keep it. Do not wait for the merge or the cleanup. The same holds for every other worktree of the repository when its folder was moved or its disk is not mounted: basicly can then drop its staged files and its commits that no branch holds (basicly-m6q54g8).
+
+This release is tested on Linux, WSL included. Windows and macOS are not tested. No text of this release was tested with a real Codex session.
+
 ## v0.81.5 - 2026-12-25
 
 Delta: v0.81.4..v0.81.5
