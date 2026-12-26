@@ -130,3 +130,38 @@ def test_a_whole_read_reads_a_settled_file_no_second_time_under_the_lock(
 
     assert holds.vault_pending.vault_queue.QUEUE_NAME in reads
     assert (shared in reads) is not settled
+
+
+@pytest.mark.parametrize("when", ["before", "after"])
+@pytest.mark.usefixtures("settled")
+def test_a_push_that_ends_during_the_check_of_the_files_hides_no_write(
+    tmp_path: Path, bare: Path, monkeypatch: pytest.MonkeyPatch, when: str
+) -> None:
+    shop, pushed = holds._shop(tmp_path, bare), []
+    seen = holds.vault_pending.vault_seen
+    recall = seen.recall
+
+    def beside(shop: holds.Shop) -> None:
+        holds._update(shop, "bare", fields={"external_ref": "gh-1"})
+        monkeypatch.setattr(seen, "recall", and_a_push)
+
+    def push() -> None:
+        holds._share(_target(shop).clone, _target(shop).state)
+        pushed.append(len(holds.base._queued(shop.repo)))
+
+    def and_a_push(path: Path, name: str) -> Any:
+        if name != holds.vault_pending.DIGEST or pushed:
+            return recall(path, name)
+        if when == "before":
+            push()
+        found = recall(path, name)
+        if when == "after":
+            push()
+        return found
+
+    _landing_beside(monkeypatch, shop, beside)
+
+    with pytest.raises((holds.events.LedgerError, ValueError), match="gh-1"):
+        holds._update(shop, "story", fields={"external_ref": "gh-1"})
+
+    assert pushed == [0]

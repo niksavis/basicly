@@ -115,11 +115,11 @@ def _key(shape: str, queued: bytes, shared: bytes) -> str:
 
 
 def _unchanged(folder: Path, clone: Any, shape: str) -> bool:
+    queued = _bytes(clone.folder / vault_queue.QUEUE_NAME)
     digest = vault_seen.recall(clone.folder / vault_view.vault_clone.EVENTS_NAME, DIGEST)
     if digest is None:
         return False
-    key = _key(shape, _bytes(clone.folder / vault_queue.QUEUE_NAME), digest[0])
-    return _bytes(folder / KEY_NAME) == key.encode()
+    return _bytes(folder / KEY_NAME) == _key(shape, queued, digest[0]).encode()
 
 
 def _whole(source: Any) -> Any:

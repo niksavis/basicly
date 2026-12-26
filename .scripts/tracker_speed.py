@@ -233,6 +233,10 @@ def _memory_kb(sessions: set[int]) -> int:
     return total
 
 
+def _megabytes(peak_kb: int) -> float | None:
+    return round(peak_kb / 1024, 1) if peak_kb else None
+
+
 class Bench:
     def __init__(self, root: Path, size: Size, before: Path | None = None) -> None:
         self.root, self.size, self.before = root, size, before
@@ -362,7 +366,7 @@ class Bench:
             "ready_s": max(one.seconds for one in reads),
             "each_ready_s": sorted(one.seconds for one in reads),
             "reads_failed": sum(one.code != 0 for one in reads),
-            "memory_mb": round(self.peak_kb / 1024, 1),
+            "memory_mb": _megabytes(self.peak_kb),
             "first_failure": bad,
         }
 

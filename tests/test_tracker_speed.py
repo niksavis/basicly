@@ -106,6 +106,15 @@ def test_a_refused_slow_write_leaves_its_time_unmeasured() -> None:
     assert tracker_speed._longest([]) is None
 
 
+def test_a_memory_that_no_sample_could_read_is_refused_as_not_measured() -> None:
+    unread = {**GOOD, "memory_mb": tracker_speed._megabytes(0)}
+
+    lines, code = tracker_speed.verdict(unread, ["memory_mb"], "record-1")
+
+    assert (code, lines[0]) == (1, "refused: memory_mb was not measured")
+    assert tracker_speed._megabytes(2048) == 2.0
+
+
 @pytest.mark.skipif(sys.platform != "linux", reason="the memory is read from /proc")
 def test_a_small_run_stores_each_write_once(tmp_path: Path) -> None:
     held = bytearray(b"x") * (400 * 1024 * 1024)
