@@ -13,7 +13,7 @@ PLAIN = ("-c", "core.quotePath=true", "-c", "core.fsmonitor=false")
 SAID = (
     "this lane can hold work that git cannot prove as saved, for example in a submodule that "
     "was checked out here, or in a file marked assume-unchanged or skip-worktree. Look into the "
-    "lane and save what you need first, because --force removes the lane and discards all of this"
+    "lane and save what you need first. A removal with --force discards all of this"
 )
 
 

@@ -89,7 +89,9 @@ def prove(
         reason = _unlanded(main, held, base)
     verdict = contents(worktree)
     if not reason and not verdict.may_remove:
-        reason = f"its tree is not clean:\n{verdict.holds}"
+        back = f"\n--force removes nothing while the folder holds {held!r}" if held else ""
+        back += f"; run git switch {branch} in it first" if back and branch else ""
+        reason = f"its tree is not clean:\n{verdict.holds}{back}"
     if reason or not held or not base:
         shown = f"its registered branch is {held!r}" if held else "it holds no branch"
         raise SystemExit(f"cleanup refuses {worktree}: {shown}, expected {branch!r}, and {reason}")

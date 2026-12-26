@@ -225,6 +225,21 @@ def test_submodule_data_that_cannot_be_listed_keeps_the_lane(git_repo: Path, lan
     _refused(lane)
 
 
+def test_force_needs_the_branch_of_the_lane_in_a_folder_that_holds_another(used: Path) -> None:
+    _git(used, "switch", "-q", "-c", "harness/other")
+    for force in (False, True):
+        with pytest.raises(SystemExit) as refusal:
+            worktree.cleanup("lane", force=force)
+        told = str(refusal.value)
+        assert used.is_dir()
+        assert WARNED in told
+        assert "--force removes nothing while the folder holds 'harness/other'" in told
+        assert told.endswith(f"run git switch {BRANCH} in it first")
+    _git(used, "switch", "-q", BRANCH)
+    worktree.cleanup("lane", force=True)
+    assert not used.exists()
+
+
 def test_force_removes_a_lane_whose_submodule_was_checked_out(
     used: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
