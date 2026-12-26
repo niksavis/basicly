@@ -48,7 +48,8 @@ def refused(ended: Sequence[Ended]) -> int:
 
 def lost(ended: Sequence[Ended], stored: Mapping[str, int]) -> int:
     landed = [str(_said(one).get("claim")) for one in ended if _landed(one)]
-    return sum(stored.get(name) != 1 for name in landed)
+    doubled = len(landed) - len(set(landed))
+    return doubled + sum(stored.get(name) != 1 for name in landed)
 
 
 def same_wrong(ended: Sequence[Ended], sessions: Sequence[str]) -> int:

@@ -55,6 +55,10 @@ def test_a_landed_claim_must_be_in_the_store_exactly_once() -> None:
     assert claim_speed.lost(ended, {"e1": 1, "e2": 2}) == 2
 
 
+def test_two_answers_with_one_claim_count_as_one_lost_claim() -> None:
+    assert claim_speed.lost([WON, WON, _ended(0, claim="e2")], {"e1": 1, "e2": 1}) == 1
+
+
 def test_a_claim_that_the_shared_store_does_not_hold_is_lost_also_for_one_task() -> None:
     runs = claim_speed.Runs(
         lambda argv: _ended(0, claim=argv[1]),
