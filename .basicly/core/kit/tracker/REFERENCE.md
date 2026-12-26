@@ -114,8 +114,9 @@ to a claim or an unassign has no `push`.
 `undep`, `reparent`, a start with `--status in_progress`, a change of `external_ref` or
 `issue_type`, a close with `--superseded-by`, and each write in a repository with
 `overseer_check` still read the whole store. A write also reads the whole store when it finds a
-line or a state file in a form that the short read does not know. Both reads run the same checks
-and give the same answer.
+line or a state file in a form that the short read does not know. Such a write
+compares its view with the store again while it holds the lock, and builds the view new when a
+write landed in between. Both reads run the same checks and give the same answer.
 
 Own pending events appear immediately in show, list, ready and the board, with
 `sharing: pending` and a visible `pending` label. Another clone sees them after sharing.

@@ -55,6 +55,7 @@ def held(admitted: tuple[Path, Any, Any], needs: Any) -> Iterator[Held]:
             return
     view = vault_write.view_of(target, source)
     with events.LedgerLock(view) as lock:
+        vault_write.renew(target, source, view)
         yield Held(view, given, lock)
 
 

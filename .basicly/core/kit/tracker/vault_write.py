@@ -197,6 +197,12 @@ def view_of(target: Target, ledger: Path) -> Path:
         return vault_pending.present(target.clone, want, clock=target.clock)
 
 
+def renew(target: Target, ledger: Path, view: Path) -> None:
+    want = want_of(target, ledger)
+    with unread():
+        vault_pending.renew(view, target.clone, want)
+
+
 def born_records(target: Target) -> set[str]:
     found = vault_clone.valid_events(target.clone)
     found += vault_queue.pending(target.clone.folder / vault_queue.QUEUE_NAME)

@@ -196,7 +196,7 @@ def durable(path: Path, text: str, *, append: bool = False, errors: str = "stric
             stream.flush()
             os.fsync(stream.fileno())
         if not append:
-            target.replace(path)
+            events.replace_file(target, path)
     except BaseException:
         if not append:
             target.unlink(missing_ok=True)

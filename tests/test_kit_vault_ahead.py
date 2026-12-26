@@ -1,15 +1,13 @@
 from __future__ import annotations
 
 import os
-from typing import TYPE_CHECKING, Any
+from pathlib import Path
+from typing import Any
 
 import pytest
 
 from tests import test_kit_vault_slice as slices
 from tests.test_kit_vault_share import bare
-
-if TYPE_CHECKING:
-    from pathlib import Path
 
 __all__ = ["bare"]
 vault_slice = slices.vault_slice
@@ -91,6 +89,22 @@ def test_a_file_that_changed_a_moment_ago_is_read_again(
     assert len(reads) == first + 1
 
 
+def test_a_file_with_a_time_in_whole_seconds_is_trusted_later(
+    tmp_path: Path, bare: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    clone, _state = slices._seed(tmp_path, bare, slices._carry(slices.FAMILY))
+    log = clone.folder / vault_view.vault_clone.EVENTS_NAME
+    changed = 1_790_000_000 * vault_slice.SECOND_NS
+    monkeypatch.setattr(vault_slice.time, "time_ns", lambda: changed + 2 * vault_slice.SECOND_NS)
+
+    os.utime(log, ns=(changed, changed))
+    with log.open("rb") as handle:
+        assert not vault_slice._file(handle)
+    os.utime(log, ns=(changed + 1_000_000, changed + 1_000_000))
+    with log.open("rb") as handle:
+        assert vault_slice._file(handle)
+
+
 @pytest.mark.parametrize("replaced", [False, True])
 def test_a_file_with_other_text_of_the_same_length_and_time_is_not_trusted(
     tmp_path: Path, bare: Path, replaced: bool
@@ -110,3 +124,23 @@ def test_a_file_with_other_text_of_the_same_length_and_time_is_not_trusted(
 
     assert log.stat().st_size == before.st_size
     assert slices._cut(tmp_path, clone, needs) is None
+
+
+def test_a_new_long_file_waits_for_a_reader_that_holds_the_old_one(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    log, replace, tries = tmp_path / "valid.jsonl", Path.replace, []
+    log.write_text("old", encoding="utf-8")
+
+    def held(source: Path, target: Path) -> Path:
+        tries.append(target)
+        if len(tries) < 3:
+            raise PermissionError(13, "the file is open in another process")
+        return replace(source, target)
+
+    monkeypatch.setattr(Path, "replace", held)
+    vault_view.vault_clone.durable(log, "new")
+
+    assert log.read_text(encoding="utf-8") == "new"
+    assert len(tries) == 3
+    assert [one.name for one in tmp_path.iterdir()] == ["valid.jsonl"]

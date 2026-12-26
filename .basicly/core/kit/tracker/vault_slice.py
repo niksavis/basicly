@@ -46,6 +46,8 @@ RECORDS_MAX = 200
 ROUNDS_MAX = 12
 FEW = 8
 SETTLED_NS = 100_000_000
+COARSE_NS = 3_000_000_000
+SECOND_NS = 1_000_000_000
 _OWNER = re.compile(rb'^[^\n]*"record": "([^"]*)"', re.MULTILINE)
 _NAMED = re.compile(rb'"record": "([^"]+)"')
 _WRAPPER = re.compile(rb'"id": ("[0-9a-f]{32}")')
@@ -258,7 +260,8 @@ def _apart(block: bytes, wanted: set[bytes]) -> set[bytes]:
 
 def _file(handle: BinaryIO) -> tuple[int, ...]:
     at = os.fstat(handle.fileno())
-    if time.time_ns() - at.st_mtime_ns < SETTLED_NS:
+    settled = SETTLED_NS if at.st_mtime_ns % SECOND_NS else COARSE_NS
+    if time.time_ns() - at.st_mtime_ns < settled:
         return ()
     return at.st_dev, at.st_ino, at.st_size, at.st_mtime_ns, at.st_ctime_ns
 

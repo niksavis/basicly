@@ -148,20 +148,35 @@ def _stored(folder: Path, clone: Any, want: Any, *, clock: Callable[[], float], 
         vault_lists.use(folder)
         if not ready or _bytes(marker) != key.encode():
             key, raw, pending = _current(clone, shape)
-        before = _bytes(marker).decode("utf-8")
-        if before == key:
-            return folder
         source = vault_grow.Source(want, shape, raw, pending, projection)
-        with vault_view.named_errors(clone):
-            built = vault_grow.grown(folder, before, source) or _whole(source)
-        state = folder / vault_grow.STATE_NAME
-        state.unlink(missing_ok=True)
-        _write(folder, built, template)
-        vault_view.vault_clone.durable(marker, key)
-        if built.plain:
-            vault_view.vault_clone.durable(state, vault_grow.state_of(source, built, key))
-    vault_lists.sweep(folder)
+        built = _brought_up(folder, clone, template, source, key)
+    if built:
+        vault_lists.sweep(folder)
     return folder
+
+
+def _brought_up(folder: Path, clone: Any, template: Any, source: Any, key: str) -> bool:
+    marker, state = folder / KEY_NAME, folder / vault_grow.STATE_NAME
+    before = _bytes(marker).decode("utf-8")
+    if before == key:
+        return False
+    with vault_view.named_errors(clone):
+        built = vault_grow.grown(folder, before, source) or _whole(source)
+    state.unlink(missing_ok=True)
+    _write(folder, built, template)
+    vault_view.vault_clone.durable(marker, key)
+    if built.plain:
+        vault_view.vault_clone.durable(state, vault_grow.state_of(source, built, key))
+    return True
+
+
+def renew(folder: Path, clone: Any, want: Any) -> None:
+    with vault_view.named_errors(clone):
+        template = vault_view.template_in(want, clone)
+        shape = _shape(template)
+        key, raw, pending = _current(clone, shape)
+    source = vault_grow.Source(want, shape, raw, pending, projection)
+    _brought_up(folder, clone, template, source, key)
 
 
 def typed_ledger(directory: Path | str) -> str:
