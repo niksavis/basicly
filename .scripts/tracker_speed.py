@@ -1,0 +1,297 @@
+from __future__ import annotations
+
+import argparse
+import importlib.util
+import json
+import os
+import random
+import re
+import subprocess  # nosec B404
+import sys
+import tempfile
+import threading
+import time
+from collections.abc import Iterable, Mapping, Sequence
+from concurrent.futures import ThreadPoolExecutor
+from dataclasses import asdict, dataclass
+from pathlib import Path
+from types import ModuleType
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+
+import bulk_load
+
+ONE_WRITE_S = 0.5
+MANY_WRITES_S = 10.0
+READY_S = 1.0
+MEMORY_MB = 4096.0
+ONE_MEMORY_MB = 80.0
+LIMITS: Mapping[str, float] = {
+    "one_write_s": ONE_WRITE_S,
+    "one_write_mb": ONE_MEMORY_MB,
+    "many_writes_s": MANY_WRITES_S,
+    "ready_s": READY_S,
+    "memory_mb": MEMORY_MB,
+    "refused": 0,
+    "events_missing": 0,
+    "events_twice": 0,
+    "reads_failed": 0,
+}
+SAMPLE_EVERY_S = 0.05
+CHUNK = 20_000
+WORDS = [
+    "lease",
+    "queue",
+    "vault",
+    "worker",
+    "panel",
+    "record",
+    "branch",
+    "merge",
+    "budget",
+    "claim",
+    "window",
+    "parser",
+]
+
+
+@dataclass(frozen=True)
+class Size:
+    records: int = 10_000
+    sessions: int = 50
+    alone: int = 5
+
+
+@dataclass(frozen=True)
+class Ended:
+    code: int
+    seconds: float
+    answer: str
+    peak_mb: float
+
+
+def failures(report: Mapping[str, object], names: Iterable[str] = LIMITS) -> list[str]:
+    found = []
+    for name in names:
+        limit = LIMITS[name]
+        value = report.get(name)
+        if not isinstance(value, (int, float)):
+            found.append(f"{name} was not measured")
+        elif value > limit:
+            found.append(f"{name} is {value}, the limit is {limit}")
+    return found
+
+
+def _tracker() -> ModuleType:
+    spec = importlib.util.spec_from_file_location("tracker_speed_kit", bulk_load.KIT_CLI)
+    if spec is None or spec.loader is None:
+        raise ValueError("the speed test needs the standalone tracker cli")
+    cli = importlib.util.module_from_spec(spec)
+    sys.modules[spec.name] = cli
+    spec.loader.exec_module(cli)
+    return cli
+
+
+def _record(events: ModuleType, rng: random.Random, number: int) -> list:
+    name = f"load-{number:05d}"
+
+    def text(count: int) -> str:
+        return " ".join(rng.choices(WORDS, k=count))
+
+    def draft(kind: str, **payload: str) -> object:
+        return events.Draft(name, kind, payload)
+
+    made = [
+        draft("created", title=f"Task {number} {text(6)}", issue_type="task"),
+        draft("status", status="open"),
+        draft("field", name="description", value=f"## Context\n\n{text(35)}"),
+        draft("field", name="acceptance_criteria", value=f"- {text(15)}"),
+        draft("note", text=text(25)),
+    ]
+    if number and rng.random() < 0.2:
+        target = f"load-{rng.randrange(number):05d}"
+        made.append(events.Draft(name, "edge", {"from": name, "to": target, "type": "blocks"}))
+    if rng.random() < 0.75 and number >= 100:
+        made += [
+            draft("note", text=text(25)),
+            draft("field", name="close_resolution", value="completed"),
+            draft("status", status="closed"),
+        ]
+    return made
+
+
+def seed(root: Path, vault: Path, records: int) -> int:
+    cli = _tracker()
+    rng = random.Random(7)  # nosec B311
+    drafts = [one for number in range(records) for one in _record(cli.events, rng, number)]
+    made = cli.events.append(root / "source-ledger", drafts)
+    native, state = cli.vault_cli, root / "publisher"
+    clone = native.vault_clone.locate(state, str(vault))
+    origin = native.vault_queue.Origin("fixture", False, time.time)
+    for start in range(0, len(made), CHUNK):
+        lines = [
+            {"kind": "ledger", "record": one.record, "ledger": json.loads(cli.events.to_json(one))}
+            for one in made[start : start + CHUNK]
+        ]
+        native.vault_queue.write(clone, lines, state=state, origin=origin)
+        shared = native.vault_share.share(clone, state, plan=native.vault_share.Plan(time.time))
+        if shared.get("pending") != 0:
+            raise ValueError(f"the seed could not share its events: {shared}")
+    return len(made)
+
+
+def _memory_kb(sessions: set[int]) -> int:
+    total = 0
+    for stat in Path("/proc").glob("[0-9]*/stat"):
+        try:
+            fields = stat.read_text(encoding="utf-8").rpartition(")")[2].split()
+            if int(fields[3]) in sessions:
+                shares = stat.with_name("smaps_rollup").read_text(encoding="utf-8")
+                total += int(shares.partition("\nPss:")[2].split()[0])
+        except OSError, ValueError, IndexError:
+            continue
+    return total
+
+
+def _ended(child: subprocess.Popen[str]) -> tuple[int, float]:
+    if sys.platform == "win32":
+        return child.wait(), 0.0
+    _, status, used = os.wait4(child.pid, 0)
+    child.returncode = os.waitstatus_to_exitcode(status)
+    return child.returncode, round(used.ru_maxrss / 1024, 1)
+
+
+class Bench:
+    def __init__(self, root: Path, size: Size) -> None:
+        self.root, self.size = root, size
+        self.vault = bulk_load.make_vault(root)
+        self.events = seed(root, self.vault, size.records)
+        self.state = root / "machine"
+        self.code = root / "code"
+        self.code.mkdir()
+        link = f'vault = "{self.vault.as_posix()}"\nprefix = "load"\n'
+        (self.code / ".basicly-tracker.toml").write_text(link, encoding="utf-8")
+        self.env = {
+            **bulk_load.child_env(os.environ),
+            "HOME": str(root / "home"),
+            "BASICLY_TRACKER_STATE": str(self.state),
+        }
+        self.running: set[int] = set()
+        self.peak_kb = 0
+
+    def kit(self, verb: str, *argv: str) -> Ended:
+        command = [sys.executable, str(bulk_load.KIT_CLI), verb, ".basicly/ledger", *argv]
+        started = time.monotonic()
+        with subprocess.Popen(  # nosec B603
+            command,
+            cwd=self.code,
+            env=self.env,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.STDOUT,
+            text=True,
+            start_new_session=True,
+        ) as child:
+            self.running.add(child.pid)
+            said = child.stdout.read() if child.stdout else ""
+            code, peak_mb = _ended(child)
+        self.running.discard(child.pid)
+        return Ended(code, round(time.monotonic() - started, 3), said, peak_mb)
+
+    def at_once(self, calls: Sequence[tuple[str, ...]]) -> list[Ended]:
+        gate, stop = threading.Barrier(len(calls)), threading.Event()
+
+        def one(argv: tuple[str, ...]) -> Ended:
+            gate.wait()
+            return self.kit(*argv)
+
+        def sample() -> None:
+            while not stop.wait(SAMPLE_EVERY_S):
+                self.peak_kb = max(self.peak_kb, _memory_kb(set(self.running)))
+
+        watcher = threading.Thread(target=sample)
+        watcher.start()
+        with ThreadPoolExecutor(max_workers=len(calls)) as pool:
+            ended = list(pool.map(one, calls))
+        stop.set()
+        watcher.join()
+        return ended
+
+    def run(self) -> dict[str, object]:
+        size = self.size
+        first = self.kit("ready", "--limit", "20")
+        alone = [
+            self.kit("comment", f"load-{n:05d}", "--text", f"alone {n}") for n in range(size.alone)
+        ]
+        many = self.at_once([
+            ("comment", f"load-{n + size.alone:05d}", "--text", f"at once {n}")
+            for n in range(size.sessions)
+        ])
+        self.kit("ready", "--limit", "20")
+        reads = self.at_once([("ready", "--limit", "20")] * size.sessions)
+        told = [event for one in (*alone, *many) if one.code == 0 for event in _events(one.answer)]
+        stored = self._stored(told)
+        bad = next((one.answer[-400:] for one in (first, *alone, *many, *reads) if one.code), "")
+        return {
+            **asdict(size),
+            "events": self.events,
+            "first_ready_s": first.seconds,
+            "one_write_s": max(one.seconds for one in alone),
+            "each_write_alone_s": [one.seconds for one in alone],
+            "one_write_mb": max(one.peak_mb for one in alone),
+            "many_writes_s": max(one.seconds for one in many),
+            "refused": sum(one.code != 0 for one in (*alone, *many)),
+            "events_missing": len(alone) + len(many) - len(set(told) & stored.keys()),
+            "events_twice": sum(count > 1 for count in stored.values()),
+            "ready_s": max(one.seconds for one in reads),
+            "each_ready_s": sorted(one.seconds for one in reads),
+            "reads_failed": sum(one.code != 0 for one in reads),
+            "memory_mb": round(self.peak_kb / 1024, 1),
+            "first_failure": bad,
+        }
+
+    def _stored(self, told: Sequence[str]) -> dict[str, int]:
+        found = dict.fromkeys(told, 0)
+        folder = self.state / "vaults"
+        text = "\n".join(
+            path.read_text(encoding="utf-8")
+            for path in folder.glob("*/**/*.jsonl")
+            if path.name in {"valid.jsonl", "queue.jsonl"}
+        )
+        for event in found:
+            found[event] = len(re.findall(rf'"id": ?"{re.escape(event)}"', text))
+        return {event: count for event, count in found.items() if count}
+
+
+def _events(answer: str) -> list[str]:
+    try:
+        return [str(one) for one in json.loads(answer).get("events", [])]
+    except ValueError, AttributeError:
+        return []
+
+
+def main(argv: Sequence[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(description="measure the four limits of the tracker kit")
+    parser.add_argument("--records", type=int, default=Size.records)
+    parser.add_argument("--sessions", type=int, default=Size.sessions)
+    parser.add_argument(
+        "--gate",
+        nargs="*",
+        choices=list(LIMITS),
+        help="exit 1 when one of these limits is not reached; no name means all of them",
+    )
+    args = parser.parse_args(argv)
+    started = time.monotonic()
+    with tempfile.TemporaryDirectory(prefix="tracker-speed-") as folder:
+        bench = Bench(Path(folder), Size(args.records, args.sessions))
+        seeded = round(time.monotonic() - started, 1)
+        report = bench.run()
+    report |= {"seed_s": seeded, "all_s": round(time.monotonic() - started, 1)}
+    report["failures"] = failures(report)
+    print(json.dumps(report, indent=2))
+    if args.gate is None:
+        return 0
+    return 1 if failures(report, args.gate or LIMITS) else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
