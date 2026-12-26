@@ -122,5 +122,10 @@ def test_a_small_run_stores_each_write_once(tmp_path: Path) -> None:
         whole, lock = report[f"{name}_s"], report[f"{name}_lock_s"]
         assert isinstance(whole, float) and isinstance(lock, float)
         assert 0 < lock < 60
+    for name in ("claims_refused", "claims_lost", "same_claim_wrong"):
+        assert report[name] == 0
+    for name in ("one_claim_s", "one_claim_before_s", "claims_s", "claims_answer_s"):
+        seconds = report[name]
+        assert isinstance(seconds, float) and 0 < seconds < 60
     assert isinstance(report["memory_mb"], float) and report["memory_mb"] > 1
     assert isinstance(report["one_write_mb"], float) and 1 < report["one_write_mb"] < 200

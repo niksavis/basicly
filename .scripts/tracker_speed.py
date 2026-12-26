@@ -20,6 +20,8 @@ from types import ModuleType
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 import bulk_load
+import claim_speed
+from claim_speed import Ended
 
 ONE_WRITE_S = 0.5
 MANY_WRITES_S = 10.0
@@ -38,6 +40,7 @@ LIMITS: Mapping[str, float] = {
     "events_missing": 0,
     "events_twice": 0,
     "reads_failed": 0,
+    **claim_speed.LIMITS,
 }
 PUSHES = ("none", "sent", "tried")
 SAMPLE_EVERY_S = 0.05
@@ -102,13 +105,6 @@ class Size:
     alone: int = 5
     weighed: int = 2
     slow: int = 3
-
-
-@dataclass(frozen=True)
-class Ended:
-    code: int
-    seconds: float
-    answer: str
 
 
 def without_push(writes: Sequence[Ended]) -> float | None:
@@ -247,6 +243,7 @@ class Bench:
         self.env = {
             **bulk_load.child_env(os.environ),
             "HOME": str(root / "home"),
+            "BASICLY_HOLDER": "Bench",
             "BASICLY_TRACKER_STATE": str(self.state),
         }
         self.running: set[int] = set()
@@ -303,6 +300,18 @@ class Bench:
         }
         return report, [*now, *old]
 
+    def claims(self) -> tuple[dict[str, object], list[Ended]]:
+        def older(argv: Sequence[str]) -> Ended:
+            self.cli = self.before or self.cli
+            ended = self.kit(*argv)
+            self.cli = bulk_load.KIT_CLI
+            return ended
+
+        runs = claim_speed.Runs(
+            lambda argv: self.kit(*argv), older if self.before else None, self.at_once, self._stored
+        )
+        return claim_speed.report(runs, self.size.records, self.size.sessions)
+
     def at_once(self, calls: Sequence[tuple[str, ...]]) -> list[Ended]:
         gate, stop = threading.Barrier(len(calls)), threading.Event()
 
@@ -342,11 +351,13 @@ class Bench:
         told = [event for one in writes if one.code == 0 for event in _events(one.answer)]
         stored = self._stored(told)
         slow, slow_writes = self.slow_report()
-        asked = (first, *writes, *reads, *slow_writes)
+        claims, claimed = self.claims()
+        asked = (first, *writes, *reads, *slow_writes, *claimed)
         bad = next((one.answer[-400:] for one in asked if one.code), "")
         return {
             **asdict(size),
             **slow,
+            **claims,
             "events": self.events,
             "first_ready_s": first.seconds,
             "one_write_s": max(one.seconds for one in alone),
@@ -387,7 +398,7 @@ def _events(answer: str) -> list[str]:
 
 
 def main(argv: Sequence[str] | None = None) -> int:
-    parser = argparse.ArgumentParser(description="measure the four limits of the tracker kit")
+    parser = argparse.ArgumentParser(description="measure the limits of the tracker kit")
     parser.add_argument("--records", type=int, default=Size.records)
     parser.add_argument("--sessions", type=int, default=Size.sessions)
     parser.add_argument(

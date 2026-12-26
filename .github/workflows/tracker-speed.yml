@@ -7,6 +7,7 @@ name: tracker-speed
     paths:
       - ".basicly/core/kit/tracker/**"
       - ".scripts/tracker_speed.py"
+      - ".scripts/claim_speed.py"
       - ".scripts/bulk_load.py"
       - ".github/workflows/tracker-speed.yml"
   workflow_dispatch:
@@ -36,4 +37,5 @@ jobs:
           --before "$RUNNER_TEMP/before/.basicly/core/kit/tracker/cli.py"
           --gate one_write_no_push_s one_write_mb many_writes_s memory_mb
           refused events_missing events_twice reads_failed
+          claims_answer_s claims_refused claims_lost same_claim_wrong
           --later basicly-p9fipan.50076

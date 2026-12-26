@@ -1,0 +1,1 @@
+- With a vault, a claim reads only the lines of its task. With 10,000 records one claim takes about 0.6 s, not 2.5 s. The first valid claim still wins, and each other session still gets the name of the holder.

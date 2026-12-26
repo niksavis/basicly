@@ -6,7 +6,7 @@ from typing import Any
 
 import pytest
 
-from tests.test_kit_vault_claim import _machine, bare, vault_claim
+from tests.test_kit_vault_claim import _ask, _machine, bare, vault_claim
 
 __all__ = ["bare"]
 vault_clone = vault_claim.vault_clone
@@ -44,6 +44,7 @@ STORES = {
     "no line": [],
     "only others": OTHERS,
     "held": [*OTHERS, CLAIM],
+    "a claim that ran out": [_event(1.0, "claim"), _event(DEAD, "comment", text="years later")],
     "released": [CLAIM, *OTHERS, _event(DEAD, "unassign")],
     "released by another session": [CLAIM, _event(DEAD, "unassign", session="s2")],
     "given to another": [CLAIM, _event(DEAD, "unassign", payload={"to": ["w2", "s2"]})],
@@ -106,3 +107,47 @@ def test_a_broken_line_of_any_task_is_refused_as_before(
         _whole(clone)
     with pytest.raises(json.JSONDecodeError):
         vault_record.state(clone, MINE)
+
+
+@pytest.mark.parametrize("place", ["another machine", "the same machine"])
+def test_a_claim_that_lands_just_before_the_lock_keeps_the_task(
+    tmp_path: Path, bare: Path, monkeypatch: pytest.MonkeyPatch, place: str
+) -> None:
+    clone, state = _machine(tmp_path, bare, "m")
+    rival = (clone, state) if place == "the same machine" else _machine(tmp_path, bare, "rival")
+    whole = vault_claim.vault_share.share
+    landed: list[Any] = []
+
+    def late(*args: Any, **options: Any) -> Any:
+        if not landed:
+            landed.append(None)
+            landed[0] = vault_claim.claim(_ask(*rival, "rival", MINE))
+        return whole(*args, **options)
+
+    monkeypatch.setattr(vault_claim.vault_share, "share", late)
+
+    shown = vault_claim.claim(_ask(clone, state, "s1", MINE))
+
+    winners = [one["exit"] for one in (shown, landed[0])].count(vault_claim.LANDED)
+    assert winners == 1
+    held = _whole(clone).holder
+    assert vault_record.state(clone, MINE) == _whole(clone)
+    loser = landed[0] if shown["exit"] == vault_claim.LANDED else shown
+    assert loser["exit"] == vault_claim.LOST
+    assert loser["holder"]["session"] == held[1]
+
+
+def test_a_whole_claim_reads_the_store_whole_no_time(
+    tmp_path: Path, bare: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    clone, state = _machine(tmp_path, bare, "m")
+    vault_claim.claim(_ask(clone, state, "s1", OTHER))
+    reads: list[object] = []
+    whole = vault_clone.valid_events
+    monkeypatch.setattr(vault_clone, "valid_events", lambda held: reads.append(1) or whole(held))
+
+    won = vault_claim.claim(_ask(clone, state, "s1", MINE))
+    lost = vault_claim.claim(_ask(clone, state, "s2", MINE))
+
+    assert (won["exit"], lost["exit"]) == (vault_claim.LANDED, vault_claim.LOST)
+    assert reads == []
