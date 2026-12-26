@@ -116,9 +116,12 @@ def test_a_memory_that_no_sample_could_read_is_refused_as_not_measured() -> None
 
 
 @pytest.mark.skipif(sys.platform != "linux", reason="the memory is read from /proc")
-def test_a_small_run_stores_each_write_once(tmp_path: Path) -> None:
+def test_a_small_run_stores_each_write_once(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
     held = bytearray(b"x") * (400 * 1024 * 1024)
-    report = tracker_speed.Bench(tmp_path, tracker_speed.Size(30, 2, 3), SCRIPT_KIT).run()
+    bench = tracker_speed.Bench(tmp_path, tracker_speed.Size(30, 2, 3), SCRIPT_KIT)
+    report = bench.run()
     assert len(held) > 0
 
     assert report["first_failure"] == ""
@@ -138,3 +141,9 @@ def test_a_small_run_stores_each_write_once(tmp_path: Path) -> None:
         assert isinstance(seconds, float) and 0 < seconds < 60
     assert isinstance(report["memory_mb"], float) and report["memory_mb"] > 1
     assert isinstance(report["one_write_mb"], float) and 1 < report["one_write_mb"] < 200
+
+    waits = tracker_speed._events(bench.kit("comment", "load-00003", "--text", "waits").answer)
+    assert list(bench._stored(waits).values()) == [1]
+    assert bench._landed(waits) == {}
+    monkeypatch.setattr(tracker_speed.claim_speed, "report", lambda runs, *_: runs.stored(waits))
+    assert bench.claims() == {}

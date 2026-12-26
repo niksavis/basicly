@@ -55,6 +55,19 @@ def test_a_landed_claim_must_be_in_the_store_exactly_once() -> None:
     assert claim_speed.lost(ended, {"e1": 1, "e2": 2}) == 2
 
 
+def test_a_claim_that_the_shared_store_does_not_hold_is_lost_also_for_one_task() -> None:
+    runs = claim_speed.Runs(
+        lambda argv: _ended(0, claim=argv[1]),
+        None,
+        lambda calls: [_ended(0, claim=argv[1]) for argv in calls],
+        lambda names: {name: 1 for name in names if name != "load-00097"},
+    )
+
+    found, _asked = claim_speed.report(runs, 100, 1)
+
+    assert (found["claims_refused"], found["claims_lost"]) == (0, 1)
+
+
 def test_a_refused_single_claim_leaves_its_time_unmeasured() -> None:
     runs = claim_speed.Runs(
         lambda _argv: _ended(5),

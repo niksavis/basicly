@@ -81,14 +81,15 @@ def report(runs: Runs, records: int, sessions: int) -> tuple[dict[str, object], 
     names = [f"same-{n}" for n in range(sessions)]
     same = runs.at_once([_claim(top - 3, name) for name in names])
     longest = max(one.seconds for one in many)
-    made = [str(_said(one).get("claim")) for one in [alone, *many] if _landed(one)]
+    ended = [alone, *many, *same]
+    made = [str(_said(one).get("claim")) for one in ended if _landed(one)]
     found: dict[str, object] = {
         "one_claim_s": None if refused([alone]) else alone.seconds,
         "one_claim_before_s": before.seconds if before and not before.code else None,
         "claims_s": longest,
         "claims_answer_s": max(longest, *(one.seconds for one in same)),
         "claims_refused": refused([alone, *many]),
-        "claims_lost": lost([alone, *many], runs.stored(made)),
+        "claims_lost": lost(ended, runs.stored(made)),
         "same_claim_wrong": same_wrong(same, names),
         "each_claim_alone": _each([alone, *([before] if before else [])]),
         "each_claim_at_once": _each(many),

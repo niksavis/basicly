@@ -11,6 +11,7 @@ import sys
 import tempfile
 import threading
 import time
+from collections import Counter
 from collections.abc import Iterable, Mapping, Sequence
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import asdict, dataclass, replace
@@ -312,7 +313,7 @@ class Bench:
             return ended
 
         runs = claim_speed.Runs(
-            lambda argv: self.kit(*argv), older if self.before else None, self.at_once, self._stored
+            lambda argv: self.kit(*argv), older if self.before else None, self.at_once, self._landed
         )
         return claim_speed.report(runs, self.size.records, self.size.sessions)
 
@@ -380,6 +381,18 @@ class Bench:
             "memory_mb": _megabytes(self.peak_kb),
             "first_failure": bad,
         }
+
+    def _landed(self, told: Sequence[str]) -> dict[str, int]:
+        shown = subprocess.run(  # nosec B603 B607
+            ["git", "grep", "-h", "-o", "-E", '"id": ?"[0-9a-f]+"', "main", "--"],
+            cwd=self.vault,
+            env=self.env,
+            stdout=subprocess.PIPE,
+            text=True,
+            check=True,
+        ).stdout
+        count = Counter(line.split('"')[3] for line in shown.splitlines())
+        return {event: count[event] for event in told if count[event]}
 
     def _stored(self, told: Sequence[str]) -> dict[str, int]:
         found = dict.fromkeys(told, 0)
