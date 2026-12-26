@@ -2,7 +2,9 @@ from __future__ import annotations
 
 import importlib.util
 import json
+import re
 import sys
+import zlib
 from collections.abc import Iterator
 from pathlib import Path
 from typing import Any
@@ -32,8 +34,32 @@ _CONFIG = f'"kind": "{vault_fold.CONFIG}"'.encode()
 _CHANGES = frozenset({vault_fold.CLAIM, vault_fold.TAKE, vault_fold.UNASSIGN, vault_fold.STATUS})
 
 
+_checked: dict[Path, tuple[int, int]] = {}
+
+
 class _WholeError(Exception):
     pass
+
+
+def _some(value: bytes) -> bytes:
+    return rb"(?:" + value + rb"(?:, " + value + rb")*+)?+"
+
+
+def _line_form() -> re.Pattern[bytes]:
+    plain = rb'"[\x20\x21\x23-\x5b\x5d-\x7f]*+"'
+    text = rb'"(?:[\x20\x21\x23-\x5b\x5d-\x7f]++|\\(?:["\\/bfnrt]|u[0-9a-fA-F]{4}))*+"'
+    number = rb"-?(?:0|[1-9][0-9]{0,30}+)(?:\.[0-9]{1,30}+)?+(?:e[-+]?[0-9]{1,3}+)?+"
+    value = flat = text + rb"|" + number + rb"|true|false|null"
+    for _depth in range(2):
+        inner = rb"(?:" + value + rb")"
+        pairs, items = _some(plain + rb": " + inner), _some(inner)
+        value = flat + rb"|\{" + pairs + rb"\}|\[" + items + rb"\]"
+    known = rb'(?!"(?:id|kind|record)": (?!' + plain + rb"))"
+    pair = known + plain + rb": (?:" + value + rb")"
+    return re.compile(rb"(?:\{" + _some(pair) + rb"\}\n)*+")
+
+
+_FORM = _line_form()
 
 
 def _named(key: str, value: str) -> bytes:
@@ -55,7 +81,7 @@ def _line(raw: bytes, start: int) -> bytes:
 
 def _first(raw: bytes, start: int, event: dict[str, Any]) -> bool:
     name = event.get("id")
-    if not isinstance(name, str) or not name:
+    if not isinstance(name, str) or not name or name.isdigit():
         raise _WholeError
     first = raw.rfind(b"\n", 0, max(raw.find(_named("id", name)), 0)) + 1
     if first != start and _line(raw, first) != _line(raw, start):
@@ -77,15 +103,38 @@ def _events(raw: bytes, record: str) -> Iterator[dict[str, Any]]:
             yield event
 
 
+def _odd(line: bytes) -> None:
+    try:
+        event = json.loads(line.decode("ascii"))
+    except ValueError:
+        raise _WholeError from None
+    named = isinstance(event, dict) and isinstance(event.get("id", ""), str)
+    if not named or (json.dumps(event, sort_keys=True) + "\n").encode() != line:
+        raise _WholeError
+
+
+def _check(raw: bytes, start: int) -> None:
+    at = start
+    while (at := _FORM.match(raw, at).end()) < len(raw):
+        end = raw.find(b"\n", at) + 1 or len(raw)
+        _odd(raw[at:end])
+        at = end
+
+
+def _known(path: Path, raw: bytes) -> int:
+    size, summed = _checked.get(path, (0, 0))
+    same = size <= len(raw) and zlib.crc32(memoryview(raw)[:size]) == summed
+    return size if same else 0
+
+
 def _lines(clone: Any) -> bytes:
     path = clone.folder / vault_clone.EVENTS_NAME
     raw = path.read_bytes() if path.exists() else b""
     names = clone.folder / vault_clone.VALID_NAME
-    count = raw.count(b"\n")
-    known = names.read_bytes().count(b"\n") if names.exists() else 0
-    whole = count == raw.count(b"}\n") == known and count == (b"\n" + raw).count(b"\n{")
-    if not whole or (raw and not raw.endswith(b"\n")):
+    if raw.count(b"\n") != (names.read_bytes().count(b"\n") if names.exists() else 0):
         raise _WholeError
+    _check(raw, _known(path, raw))
+    _checked[path] = len(raw), zlib.crc32(raw)
     return raw
 
 

@@ -78,6 +78,15 @@ STORES = {
         {**CLAIM, "id": "1"},
         _event(DEAD, "unassign", id=""),
     ],
+    "an event of another task without an id beside a bare number": [
+        CLAIM,
+        _event(DEAD, "comment", OTHER, id=""),
+        _event(3e3, "unassign", id="1"),
+    ],
+    "a number as an id beside the same id as a text": [
+        _event(OLD, "claim", OTHER, id=3),
+        _event(DEAD, "claim", id="3"),
+    ],
 }
 
 
@@ -115,6 +124,89 @@ def test_a_broken_line_of_any_task_is_refused_as_before(
         _whole(clone)
     with pytest.raises(json.JSONDecodeError):
         vault_record.state(clone, MINE)
+
+
+BREAKS = {
+    "the quote of the name of the record field is gone": ('"record": "', '"record: "'),
+    "a zero byte in the name of the record field": ('"record": "', f'"rec{chr(0)}rd": "'),
+    "the id of the task lost its end": (f'"record": "{MINE}"', f'"record": "{MINE}'),
+    "a comma is gone": (', "session"', ' "session"'),
+    "a number starts with a zero": ('"at": ', '"at": 0'),
+    "a line sign inside a text": ('"writer": "w1"', f'"writer": "w{chr(0x2028)}1"'),
+    "a carriage return between two fields": (', "session"', f',{chr(13)} "session"'),
+}
+
+
+@pytest.mark.parametrize("name", BREAKS)
+@pytest.mark.parametrize("hit", [MINE, OTHER])
+def test_damage_inside_a_line_is_refused_as_before(
+    tmp_path: Path, bare: Path, name: str, hit: str
+) -> None:
+    clone, _state = _machine(tmp_path, bare, "m")
+    good, bad = BREAKS[name]
+    lines = [_text([one]) for one in (*OTHERS, CLAIM, _event(DEAD, "comment"))]
+    at = next(n for n, line in enumerate(lines) if f'"record": "{hit}"' in line)
+    good, bad = good.replace(MINE, hit), bad.replace(MINE, hit)
+    assert good in lines[at]
+    lines[at] = lines[at].replace(good, bad, 1)
+    _store(clone, "".join(lines), len(lines))
+
+    with pytest.raises(json.JSONDecodeError):
+        _whole(clone)
+    with pytest.raises(json.JSONDecodeError):
+        vault_record.state(clone, MINE)
+
+
+def test_damage_between_two_reads_of_one_command_is_refused(tmp_path: Path, bare: Path) -> None:
+    clone, _state = _machine(tmp_path, bare, "m")
+    text = _text([CLAIM, *OTHERS])
+    _store(clone, text, 3)
+    assert vault_record.state(clone, MINE).holder == ("w1", "s1")
+    more = _text([_event(DEAD, "unassign")])
+
+    _store(clone, text + more, 4)
+    assert vault_record.state(clone, MINE).holder is None
+    broken = text.replace('"record": "', '"record"; "', 1) + more
+    assert len(broken) == len(text + more)
+    _store(clone, broken, 4)
+
+    with pytest.raises(json.JSONDecodeError):
+        vault_record.state(clone, MINE)
+
+
+ESCAPED = {
+    "record": [CLAIM],
+    "kind": STORES["own words"],
+    "id": [_event(OLD, "claim", OTHER, "s9", id=CLAIM["id"]), CLAIM],
+}
+
+
+@pytest.mark.parametrize("field", ESCAPED)
+def test_a_field_that_another_writer_escaped_gives_the_same_holder(
+    tmp_path: Path, bare: Path, field: str
+) -> None:
+    clone, _state = _machine(tmp_path, bare, "m")
+    text, first = _text(ESCAPED[field]), ESCAPED[field][0][field][0]
+    escaped = f'"{field}": "{chr(92)}u{ord(first):04x}'
+    changed = text.replace(f'"{field}": "{first}', escaped, 1)
+    assert escaped in changed
+    _store(clone, changed, len(ESCAPED[field]))
+
+    assert (_whole(clone) is None) == (field == "id")
+    assert vault_record.state(clone, MINE) == _whole(clone)
+
+
+def test_a_line_of_another_shape_is_read_alone(
+    tmp_path: Path, bare: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    clone, _state = _machine(tmp_path, bare, "m")
+    deep = {"a": [{"b": [{"c": [{"d": chr(127)}]}]}], 'a "key"': 1e-7, "id": 5}
+    named = _event(DEAD, "claim", f"acme-{chr(233)}1", "s3")
+    _store(clone, _text([_event(OLD, "comment", OTHER, payload=deep), CLAIM, named]), 3)
+    whole = {record: _whole(clone, record) for record in (MINE, OTHER, named["record"])}
+    monkeypatch.setattr(vault_clone, "valid_events", lambda _clone: pytest.fail("read whole"))
+
+    assert {record: vault_record.state(clone, record) for record in whole} == whole
 
 
 @pytest.mark.parametrize("place", ["another machine", "the same machine"])
