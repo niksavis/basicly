@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import os
+import time
 from pathlib import Path
 from typing import Any
 
@@ -35,7 +36,7 @@ def test_a_file_that_did_not_change_is_read_once_and_a_changed_one_again(
     clone, state = slices._seed(tmp_path, bare, slices._carry(slices.FAMILY))
     needs = Needs(("acme-a1",), around=True, names=True)
     reads = _counted(monkeypatch)
-    assert vault_slice.ahead(clone, slices.WANT, needs)
+    assert vault_slice.ahead(clone, slices.WANT, needs, time.time)
     first = len(reads)
 
     slices._queue(clone, state, slices._status("acme-a1", "blocked", 4))
@@ -82,7 +83,7 @@ def test_a_file_that_changed_a_moment_ago_is_read_again(
     reads = _counted(monkeypatch)
     needs = Needs(("acme-a1",))
 
-    assert vault_slice.ahead(clone, slices.WANT, needs)
+    assert vault_slice.ahead(clone, slices.WANT, needs, time.time)
     first = len(reads)
     slices._short(tmp_path, clone, needs)
 
@@ -94,15 +95,19 @@ def test_a_file_with_a_time_in_whole_seconds_is_trusted_later(
 ) -> None:
     clone, _state = slices._seed(tmp_path, bare, slices._carry(slices.FAMILY))
     log = clone.folder / vault_view.vault_clone.EVENTS_NAME
-    changed = 1_790_000_000 * vault_slice.SECOND_NS
-    monkeypatch.setattr(vault_slice.time, "time_ns", lambda: changed + 2 * vault_slice.SECOND_NS)
+    reads = _counted(monkeypatch)
+    needs = Needs(("acme-a1",))
 
-    os.utime(log, ns=(changed, changed))
-    with log.open("rb") as handle:
-        assert not vault_slice._file(handle)
-    os.utime(log, ns=(changed + 1_000_000, changed + 1_000_000))
-    with log.open("rb") as handle:
-        assert vault_slice._file(handle)
+    def read_again(changed: int) -> bool:
+        os.utime(log, ns=(changed, changed))
+        slices._nothing_known()
+        assert vault_slice.ahead(clone, slices.WANT, needs, lambda: 1_790_000_002.0)
+        first = len(reads)
+        slices._short(tmp_path, clone, needs)
+        return len(reads) > first
+
+    assert read_again(1_790_000_000 * vault_slice.SECOND_NS)
+    assert not read_again(1_790_000_000 * vault_slice.SECOND_NS + 1_000_000)
 
 
 @pytest.mark.parametrize("replaced", [False, True])
@@ -113,7 +118,7 @@ def test_a_file_with_other_text_of_the_same_length_and_time_is_not_trusted(
     needs = Needs(("acme-a1",))
     log = clone.folder / vault_view.vault_clone.EVENTS_NAME
     before = log.stat()
-    assert vault_slice.ahead(clone, slices.WANT, needs)
+    assert vault_slice.ahead(clone, slices.WANT, needs, time.time)
     assert slices._cut(tmp_path, clone, needs)
 
     target = log.with_name("other") if replaced else log

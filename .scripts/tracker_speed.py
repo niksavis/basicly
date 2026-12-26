@@ -29,6 +29,7 @@ ONE_MEMORY_MB = 80.0
 LIMITS: Mapping[str, float] = {
     "one_write_s": ONE_WRITE_S,
     "one_write_no_push_s": ONE_WRITE_S,
+    "slow_write_s": ONE_WRITE_S,
     "one_write_mb": ONE_MEMORY_MB,
     "many_writes_s": MANY_WRITES_S,
     "ready_s": READY_S,
@@ -67,6 +68,32 @@ print(used.ru_maxrss)
 sys.exit(child.returncode)
 """
 
+HOLD = """
+import importlib.util, sys, time
+cli = sys.argv[2]
+sys.argv = sys.argv[2:]
+spec = importlib.util.spec_from_file_location("held_kit", cli)
+kit = importlib.util.module_from_spec(spec)
+sys.modules["held_kit"] = kit
+spec.loader.exec_module(kit)
+lock = sys.modules["basicly_tracker_kit_events"].LedgerLock
+enter, leave = lock.__enter__, lock.__exit__
+since, held = {}, [0.0]
+def entered(self):
+    got = enter(self)
+    since[id(self)] = time.monotonic()
+    return got
+def left(self, *why):
+    done = leave(self, *why)
+    held.append(time.monotonic() - since.pop(id(self)))
+    return done
+lock.__enter__, lock.__exit__ = entered, left
+code = kit.main()
+print()
+print(round(max(held), 3))
+sys.exit(code)
+"""
+
 
 @dataclass(frozen=True)
 class Size:
@@ -74,6 +101,7 @@ class Size:
     sessions: int = 50
     alone: int = 5
     weighed: int = 2
+    slow: int = 3
 
 
 @dataclass(frozen=True)
@@ -89,6 +117,12 @@ def without_push(writes: Sequence[Ended]) -> float | None:
         return None
     kept = [one.seconds for one, (push, _took) in zip(writes, told, strict=True) if push == "none"]
     return max(kept, default=None)
+
+
+def _longest(ended: Sequence[Ended]) -> float | None:
+    if any(one.code for one in ended):
+        return None
+    return max((one.seconds for one in ended), default=None)
 
 
 def _told(one: Ended) -> tuple[str, object]:
@@ -200,8 +234,9 @@ def _memory_kb(sessions: set[int]) -> int:
 
 
 class Bench:
-    def __init__(self, root: Path, size: Size) -> None:
-        self.root, self.size = root, size
+    def __init__(self, root: Path, size: Size, before: Path | None = None) -> None:
+        self.root, self.size, self.before = root, size, before
+        self.cli = bulk_load.KIT_CLI
         self.vault = bulk_load.make_vault(root)
         self.events = seed(root, self.vault, size.records)
         self.state = root / "machine"
@@ -218,7 +253,7 @@ class Bench:
         self.peak_kb = 0
 
     def kit(self, verb: str, *argv: str, starter: Sequence[str] = ()) -> Ended:
-        kit = [sys.executable, str(bulk_load.KIT_CLI), verb, ".basicly/ledger"]
+        kit = [sys.executable, str(self.cli), verb, ".basicly/ledger"]
         command = [*starter, *kit, *argv]
         started = time.monotonic()
         with subprocess.Popen(  # nosec B603
@@ -241,6 +276,32 @@ class Bench:
         ended = self.kit(verb, *argv, starter=starter)
         answer, _, peak_kb = ended.answer.rstrip().rpartition("\n")
         return replace(ended, answer=answer), round(int(peak_kb) / 1024, 1)
+
+    def slow(self, cli: Path) -> tuple[list[Ended], float | None]:
+        self.cli = cli
+        self.kit("comment", "load-00000", "--text", "before the slow writes")
+        change = ("update", "load-00001", "--field")
+        ended = [
+            self.kit(*change, f"external_ref=gh-{time.time_ns()}") for _ in range(self.size.slow)
+        ]
+        starter = [sys.executable, "-c", HOLD]
+        held = self.kit(*change, f"external_ref=gh-{time.time_ns()}", starter=starter)
+        self.cli = bulk_load.KIT_CLI
+        lock = None if held.code else float(held.answer.rstrip().rpartition("\n")[2])
+        return [*ended, held], lock
+
+    def slow_report(self) -> tuple[dict[str, object], list[Ended]]:
+        now, lock = self.slow(bulk_load.KIT_CLI)
+        old, old_lock = self.slow(self.before) if self.before else ([], None)
+        report = {
+            "slow_write_s": _longest(now[:-1]),
+            "slow_write_lock_s": lock,
+            "slow_write_before_s": _longest(old[:-1]),
+            "slow_write_before_lock_s": old_lock,
+            "each_slow_write": [one.seconds for one in now[:-1]],
+            "each_slow_write_before": [one.seconds for one in old[:-1]],
+        }
+        return report, [*now, *old]
 
     def at_once(self, calls: Sequence[tuple[str, ...]]) -> list[Ended]:
         gate, stop = threading.Barrier(len(calls)), threading.Event()
@@ -280,9 +341,12 @@ class Bench:
         writes = [*alone, *(one for one, _peak in weighed), *many]
         told = [event for one in writes if one.code == 0 for event in _events(one.answer)]
         stored = self._stored(told)
-        bad = next((one.answer[-400:] for one in (first, *writes, *reads) if one.code), "")
+        slow, slow_writes = self.slow_report()
+        asked = (first, *writes, *reads, *slow_writes)
+        bad = next((one.answer[-400:] for one in asked if one.code), "")
         return {
             **asdict(size),
+            **slow,
             "events": self.events,
             "first_ready_s": first.seconds,
             "one_write_s": max(one.seconds for one in alone),
@@ -335,10 +399,11 @@ def main(argv: Sequence[str] | None = None) -> int:
     parser.add_argument(
         "--later", default="", help="the record that repairs the limits outside the gate"
     )
+    parser.add_argument("--before", type=Path, help="the cli.py of an older kit to compare with")
     args = parser.parse_args(argv)
     started = time.monotonic()
     with tempfile.TemporaryDirectory(prefix="tracker-speed-") as folder:
-        bench = Bench(Path(folder), Size(args.records, args.sessions))
+        bench = Bench(Path(folder), Size(args.records, args.sessions), args.before)
         seeded = round(time.monotonic() - started, 1)
         report = bench.run()
     report |= {"seed_s": seeded, "all_s": round(time.monotonic() - started, 1)}

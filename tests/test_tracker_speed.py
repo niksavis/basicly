@@ -20,6 +20,7 @@ def _load(path: Path) -> ModuleType:
 
 
 tracker_speed = _load(SCRIPT)
+SCRIPT_KIT = tracker_speed.bulk_load.KIT_CLI
 GOOD = dict(tracker_speed.LIMITS)
 
 
@@ -97,10 +98,18 @@ def test_only_writes_that_pushed_leave_the_number_unmeasured() -> None:
     assert lines[0] == "refused: one_write_no_push_s was not measured"
 
 
+def test_a_refused_slow_write_leaves_its_time_unmeasured() -> None:
+    good, refused = _write(1.4, NONE), tracker_speed.Ended(1, 0.1, "refused")
+
+    assert tracker_speed._longest([good, _write(1.6, NONE)]) == 1.6
+    assert tracker_speed._longest([good, refused]) is None
+    assert tracker_speed._longest([]) is None
+
+
 @pytest.mark.skipif(sys.platform != "linux", reason="the memory is read from /proc")
 def test_a_small_run_stores_each_write_once(tmp_path: Path) -> None:
     held = bytearray(b"x") * (400 * 1024 * 1024)
-    report = tracker_speed.Bench(tmp_path, tracker_speed.Size(30, 2, 3)).run()
+    report = tracker_speed.Bench(tmp_path, tracker_speed.Size(30, 2, 3), SCRIPT_KIT).run()
     assert len(held) > 0
 
     assert report["first_failure"] == ""
@@ -109,5 +118,9 @@ def test_a_small_run_stores_each_write_once(tmp_path: Path) -> None:
     assert isinstance(report["one_write_no_push_s"], float)
     counts = ("refused", "events_missing", "events_twice", "reads_failed")
     assert [report[name] for name in counts] == [0, 0, 0, 0]
+    for name in ("slow_write", "slow_write_before"):
+        whole, lock = report[f"{name}_s"], report[f"{name}_lock_s"]
+        assert isinstance(whole, float) and isinstance(lock, float)
+        assert 0 < lock < 60
     assert isinstance(report["memory_mb"], float) and report["memory_mb"] > 1
     assert isinstance(report["one_write_mb"], float) and 1 < report["one_write_mb"] < 200

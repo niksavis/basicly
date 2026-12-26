@@ -111,9 +111,11 @@ A write that finds its last share 180 s old or older also pushes the waiting lin
 command waits for that push. The answer to a write names it: `push` is `none`, `sent` or `tried`
 (the lines stay in the queue), and `push_s` is the time that the command spent on it. The answer
 to a claim or an unassign has no `push`.
-`undep`, `reparent`, a start with `--status in_progress`, a change of `external_ref` or
-`issue_type`, a close with `--superseded-by`, and each write in a repository with
-`overseer_check` still read the whole store. A write also reads the whole store when it finds a
+A start with `--status in_progress`, a change of `issue_type` or `external_ref`, a `create`
+with one of these fields, a close with `--superseded-by`, `undep`, `reparent`, `delete`,
+`migrate-fields`, `claim`, and each write in a repository with `overseer_check` still read the
+whole store. With 10,000 records such a write takes about 1.5 s and a claim about 2.5 s, and
+other writes wait while it holds the lock. A write also reads the whole store when it finds a
 line or a state file in a form that the short read does not know. Such a write
 compares its view with the store again while it holds the lock, and builds the view new when a
 write landed in between. Both reads run the same checks and give the same answer.

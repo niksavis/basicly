@@ -7,7 +7,6 @@ import os
 import re
 import sys
 import threading
-import time
 from collections.abc import Callable, Iterable, Iterator, Mapping, Sequence
 from dataclasses import dataclass, field
 from functools import partial
@@ -113,6 +112,7 @@ class _Store:
     template: dict[str, object]
     tail: bytes
     pending: Sequence[Mapping[str, object]]
+    clock: Callable[[], float] | None = None
 
     def blocks(self) -> Iterator[tuple[int, bytes]]:
         self.handle.seek(0)
@@ -260,10 +260,14 @@ def _apart(block: bytes, wanted: set[bytes]) -> set[bytes]:
 
 def _file(handle: BinaryIO) -> tuple[int, ...]:
     at = os.fstat(handle.fileno())
-    settled = SETTLED_NS if at.st_mtime_ns % SECOND_NS else COARSE_NS
-    if time.time_ns() - at.st_mtime_ns < settled:
-        return ()
     return at.st_dev, at.st_ino, at.st_size, at.st_mtime_ns, at.st_ctime_ns
+
+
+def _settled(store: _Store, changed: int) -> bool:
+    if store.clock is None:
+        return False
+    settled = SETTLED_NS if changed % SECOND_NS else COARSE_NS
+    return int(store.clock() * SECOND_NS) - changed >= settled
 
 
 def _queued(store: _Store) -> bytes:
@@ -276,7 +280,8 @@ def _proved(store: _Store, needs: Needs) -> _Found:
     known = _PROVED.found if _PROVED.key == key else None
     known = known if known is not None and known.serves(needs) else None
     wanted, seen, file = _wrappers(store), hashlib.sha256(), _file(store.handle)
-    same = bool(file) and all(map(_HEX.fullmatch, wanted))
+    settled = _settled(store, file[3])
+    same = all(map(_HEX.fullmatch, wanted))
     if known is not None and same and known.file == file:
         if not wanted.isdisjoint(known.wrappers) or not _same_template(store, known.carried):
             raise _WholeError
@@ -296,7 +301,7 @@ def _proved(store: _Store, needs: Needs) -> _Found:
         _gather(found, at, block, records, needs)
     if seen.hexdigest() != store.digest or not _same_template(store, found.carried):
         raise _WholeError
-    found.wrappers, found.file = wrappers, file
+    found.wrappers, found.file = wrappers, file if settled else ()
     _PROVED.key, _PROVED.found = key, found
     return found
 
@@ -399,7 +404,13 @@ def ready(clone: Any, want: Any, clock: Callable[[], float]) -> Path:
     return folder
 
 
-def _read(clone: Any, want: Any, needs: Needs, use: Callable[[_Store, Needs], object]) -> bool:
+def _read(
+    clone: Any,
+    want: Any,
+    needs: Needs,
+    use: Callable[[_Store, Needs], object],
+    clock: Callable[[], float] | None = None,
+) -> bool:
     if not all(map(ids.is_record_id, needs.records)):
         return False
     try:
@@ -409,14 +420,15 @@ def _read(clone: Any, want: Any, needs: Needs, use: Callable[[_Store, Needs], ob
         with (clone.folder / vault_view.vault_clone.EVENTS_NAME).open("rb") as handle:
             known = held["known"]
             tail = _tail(handle, known)
-            use(_Store(handle, want, known, held["digest"], template, tail, pending), needs)
+            store = _Store(handle, want, known, held["digest"], template, tail, pending, clock)
+            use(store, needs)
     except OSError, ValueError, events.LedgerError, _WholeError:
         return False
     return True
 
 
-def ahead(clone: Any, want: Any, needs: Needs) -> bool:
-    return _read(clone, want, needs, _chosen)
+def ahead(clone: Any, want: Any, needs: Needs, clock: Callable[[], float]) -> bool:
+    return _read(clone, want, needs, _chosen, clock)
 
 
 def cut(folder: Path, clone: Any, want: Any, needs: Needs) -> bool:
