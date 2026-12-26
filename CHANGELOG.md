@@ -10,13 +10,13 @@ to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 Delta: v0.81.5..v0.81.6
 
-This release makes cleanup keep more work that `git status` does not show. `basicly worktree cleanup` without `--force` and the sweep of merged lanes now keep a lane in which a submodule was checked out, and a lane with an edit of a file marked `assume-unchanged` or `skip-worktree` (basicly-qog1f26). Nine skills and two agents now work when you copy them into a repository without basicly (basicly-bqdlxl9). The skill `cli-tools` names six more tools and no longer names `sd`, `xh` and `typos` (basicly-5rj8ssb).
+This release makes cleanup keep more work that `git status` does not show. `basicly worktree cleanup` without `--force` and the sweep of merged lanes now keep a lane in which a submodule was checked out, and a lane with an edit of a file marked `assume-unchanged` or `skip-worktree` (basicly-qog1f26). Nine skills and two agents work when you copy them into a repository without basicly; five of these skills changed for this (basicly-bqdlxl9). Copy `swarm` together with `council`, `hill-climb` and `root-cause`, because these three use its scripts. The skill `cli-tools` names six more tools and no longer names `sd`, `xh` and `typos` (basicly-5rj8ssb).
 
-What you notice after the upgrade: cleanup keeps more lanes and says why. A lane in which a submodule was checked out stays until you remove it yourself. First push what you want to keep, also from the submodule. Then `basicly worktree cleanup NAME --force` removes the lane. `--force` also discards everything that is still in the folder of the lane, without a copy.
+What you notice after the upgrade: cleanup keeps more lanes and says why. A lane in which a submodule was checked out stays until you remove it yourself. First push what you want to keep, also from the submodule. Git does not commit an edit of a file marked `assume-unchanged` or `skip-worktree`, and does not always say so. `git ls-files -v` marks such a file with a small letter or with `S`. Copy it out of the lane. Then, when the lane is on its own branch, `basicly worktree cleanup NAME --force` removes the lane and its local branch. It keeps no copy of what is still in the folder, and none of commits that you did not push. `basicly worktree prune` reports such a lane as failed and exits with code 1.
 
 Known limit: a lane is still no safe place for work that exists nowhere else. basicly can remove a lane with such work, also when `git status` in the lane is clean. For example, `basicly worktree prune` removes a finished lane together with the files that `.gitignore` hides, and keeps no copy of them. This is not new in this release.
 
-Known issue, older than this release: basicly can delete the work of a stopped operation (basicly-c2xqzvq). This holds for a rebase, `git am`, merge, cherry-pick, revert or bisect that is stopped in any worktree of the repository. basicly can delete the branch that the operation needs. It can also remove a merged lane with a stopped rebase, together with the edit that `--autostash` saved, although `git status` shows nothing.
+Known issue, older than this release: basicly can delete the work of a stopped operation (basicly-c2xqzvq). This holds for a rebase, `git am`, merge, cherry-pick, revert or bisect that is stopped in any worktree of the repository. basicly can delete the branch that the operation needs. It can also remove a merged lane with a stopped rebase, together with the edit that `--autostash` saved. `git status` does not show that edit.
 
 The safe way: do not leave such an operation stopped. Finish or abort it in every worktree before a cleanup. basicly also cleans up on its own, for example after a `git pull` in the main checkout. Commit an edit before you start a rebase, and do not leave it to `--autostash`.
 
@@ -28,7 +28,7 @@ This release is tested on Linux, WSL included. Windows and macOS are not tested.
 
 - The skill `cli-tools` names six more tools: `gh`, `gitleaks`, `hyperfine`, `duckdb`, `podman` and `actionlint`. Its table no longer names `sd`, `xh` and `typos`; `sed` replaces text and `curl` calls an HTTP API. It also shows two short forms for a search in long lines and for the structure of a large code file. (basicly-5rj8ssb)
 
-- Nine skills (`swarm`, `council`, `hill-climb`, `falsify-first`, `root-cause`, `blast-radius`, `test-discipline`, `plain-english`, `interface-facts`) and the agents `reviewer` and `researcher` now work when you copy them into a repository without basicly. Where they name another basicly agent, they also name a general-purpose agent to use without it. (basicly-bqdlxl9)
+- Nine skills (`swarm`, `council`, `hill-climb`, `falsify-first`, `root-cause`, `blast-radius`, `test-discipline`, `plain-english`, `interface-facts`) and the agents `reviewer` and `researcher` work when you copy them into a repository without basicly. Copy `swarm` together with `council`, `hill-climb` and `root-cause`, because these three use its scripts. Where they name another basicly agent, they also name a general-purpose agent to use without it. (basicly-bqdlxl9)
 
 ### Fixed
 
