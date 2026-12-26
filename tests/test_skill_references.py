@@ -141,7 +141,7 @@ def _cli_tools_rows() -> dict[str, list[str]]:
         for line in cli_tools.instructions.splitlines()
         if line.lstrip().startswith("|")
     ]
-    return {row[1].strip("`").split()[0]: row for row in rows[2:]}
+    return {row[0]: row for row in rows[2:]}
 
 
 def _commands(reference: str) -> list[str]:
@@ -151,16 +151,26 @@ def _commands(reference: str) -> list[str]:
 
 
 @pytest.mark.parametrize(
-    "tool",
-    ["gh", "gitleaks", "hyperfine", "duckdb", "podman", "actionlint", "sed", "curl"],
+    ("task", "tool"),
+    [
+        ("GitHub pull requests, runs and releases", "gh"),
+        ("Find secrets before a commit", "gitleaks"),
+        ("Compare the run time of commands", "hyperfine"),
+        ("Query CSV, JSON or Parquet files with SQL", "duckdb"),
+        ("Run a container", "podman"),
+        ("Check GitHub workflow files", "actionlint"),
+        ("Replace text in files", "sed"),
+        ("Call an HTTP API", "curl"),
+    ],
 )
-def test_the_cli_tools_table_gives_each_installed_tool_a_task_and_a_fallback(tool: str) -> None:
-    row = _cli_tools_rows()[tool]
+def test_the_cli_tools_table_gives_each_task_a_tool_and_a_fallback(task: str, tool: str) -> None:
+    row = _cli_tools_rows()[task]
+    assert row[1].strip("`").split()[0] == tool
     assert len(row) == 4
     assert all(row)
 
 
-def test_the_cli_tools_skill_names_no_tool_that_is_no_longer_installed() -> None:
+def test_the_cli_tools_skill_names_no_dropped_tool() -> None:
     folder = REPO_ROOT / ".claude" / "skills" / "cli-tools"
     named = {
         path.name: found
@@ -173,7 +183,10 @@ def test_the_cli_tools_skill_names_no_tool_that_is_no_longer_installed() -> None
 def test_each_gitleaks_command_hides_the_secret_that_it_finds() -> None:
     commands = [line for line in _commands("gitleaks") if "gitleaks " in line]
     assert len(commands) >= 4
-    assert not [line for line in commands if "--redact" not in line]
+    for line in commands:
+        words = line.split()
+        assert "--redact" in words
+        assert not {"-v", "--verbose"} & set(words)
 
 
 def test_the_sed_reference_edits_in_place_with_gnu_sed_and_on_macos() -> None:

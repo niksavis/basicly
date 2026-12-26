@@ -7,7 +7,7 @@ Replace text in files. Linux has GNU sed and macOS has a different sed, so some 
 - **Preview with `-n` and the `p` flag before you write.** It prints only the changed lines and writes nothing.
 - **Give `-i` its suffix in the form that fits the system.** GNU sed takes `-i` alone. The sed of macOS needs a suffix, and `''` means no backup. `-i.bak`, with no space, works with both and keeps a backup.
 - **Use `-E` for groups and `+`.** Without it, `+` and `( )` are plain text on macOS.
-- **Escape `. * [ ] ^ $` and `\` in a literal pattern, and `&` and `\` in the replacement.** For a path, use another delimiter such as `#`.
+- **Escape `. * [ ] ^ $` and `\` in a literal pattern, and `&` and `\` in the replacement.** With `-E`, escape `+ ? ( ) { }` and `|` too. For a path, use another delimiter such as `#`.
 - **Select the files first with `rg -l0` or `fd -0`.** A wide file list changes many files at once.
 - **Do not trust exit code 0.** sed returns 0 also when nothing matched. Count the matches.
 
