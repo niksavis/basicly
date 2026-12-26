@@ -6,7 +6,7 @@ import tempfile
 from dataclasses import replace
 from pathlib import Path
 
-from .checkout import git
+from .checkout import git, git_common_dir
 from .worktree_contents import RemovalVerdict
 
 PLAIN = ("-c", "core.quotePath=true", "-c", "core.fsmonitor=false")
@@ -16,6 +16,13 @@ SAID = (
 )
 UNFINISHED = "this lane holds an unfinished git operation or its saved edits"
 MARKS = ("rebase-merge", "rebase-apply", "sequencer", "BISECT_LOG", "BISECT_START")
+USED = "a stopped rebase or bisect can still need this branch; end it first, in"
+USERS = (
+    "rebase-merge/head-name",
+    "rebase-merge/update-refs",
+    "rebase-apply/head-name",
+    "BISECT_START",
+)
 HEADS = ("MERGE_HEAD", "CHERRY_PICK_HEAD", "REVERT_HEAD", "MERGE_AUTOSTASH")
 
 
@@ -39,8 +46,29 @@ def _unfinished(lane: Path) -> list[str]:
     found = [mark for mark in (*MARKS, *HEADS) if os.path.lexists(own / mark)]
     if found:
         return found
-    asked = ((head, ["rev-parse", "--quiet", "--verify", head]) for head in HEADS)
-    return [head for head, ask in asked if git(ask, cwd=lane, check=False).returncode == 0]
+    ask = ("rev-parse", "--quiet", "--verify", "--symbolic-full-name")
+    asked = {head: git([*ask, head], cwd=lane, check=False) for head in HEADS}
+    return [
+        head
+        for head, said in asked.items()
+        if said.returncode == 0 and not said.stdout.startswith("refs/")
+    ]
+
+
+def needed(main: Path, branch: str) -> str:
+    shared = git_common_dir(main)
+    names = {branch.encode(), f"refs/heads/{branch}".encode()}
+    for folder in (shared, *sorted((shared / "worktrees").glob("*"))):
+        for user in USERS:
+            try:
+                held = (folder / user).read_bytes().splitlines()
+            except FileNotFoundError, NotADirectoryError:
+                continue
+            except OSError:
+                held = list(names)
+            if names.intersection(held):
+                return f"{USED} {'the main checkout' if folder == shared else folder.name}"
+    return ""
 
 
 def _submodule_used(lane: Path) -> bool:

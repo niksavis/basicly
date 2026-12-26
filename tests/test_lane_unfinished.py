@@ -1,0 +1,169 @@
+from __future__ import annotations
+
+from collections.abc import Callable
+from pathlib import Path
+
+import pytest
+
+from basicly import lane_bundle, lane_sweep, worktree
+from tests.test_lane_unseen import BRANCH, commit, git, lane, library, removed
+from tests.test_worktree import _stub_provisioning, git_repo
+
+__all__ = ["_stub_provisioning", "git_repo", "lane", "library"]
+
+UNFINISHED = "an unfinished git operation or its saved edits"
+
+
+@pytest.fixture
+def landed(git_repo: Path, lane: Path) -> Path:
+    commit(lane, "first.txt")
+    commit(lane, "second.txt")
+    git(git_repo, "merge", "-q", "--no-ff", "-m", "land the lane", BRANCH)
+    return lane
+
+
+def _stop_a_rebase(lane: Path) -> None:
+    git(lane, "rebase", "--autostash", "--exec", "exit 1", "HEAD~1", check=False)
+    git(lane, "checkout", "-q", BRANCH)
+
+
+def _stop_an_am(lane: Path) -> None:
+    patch = git(lane, "format-patch", "--stdout", "-1", "HEAD")
+    git(lane, "am", check=False, typed=f"{patch}\n")
+
+
+def _stop_a_merge(lane: Path) -> None:
+    git(lane, "merge", "--autostash", "--no-ff", "--no-commit", "-s", "ours", "main")
+
+
+def _stop_a_cherry_pick(lane: Path) -> None:
+    git(lane, "cherry-pick", "HEAD", check=False)
+
+
+def _stop_a_revert(lane: Path) -> None:
+    git(lane, "revert", "--no-commit", "HEAD")
+    git(lane, "checkout", "-q", "HEAD", "--", ".")
+
+
+def _start_a_bisect(lane: Path) -> None:
+    git(lane, "bisect", "start")
+
+
+STOPPED = {
+    "rebase-merge": _stop_a_rebase,
+    "rebase-apply": _stop_an_am,
+    "MERGE_HEAD": _stop_a_merge,
+    "CHERRY_PICK_HEAD": _stop_a_cherry_pick,
+    "REVERT_HEAD": _stop_a_revert,
+    "BISECT_LOG": _start_a_bisect,
+}
+
+
+@pytest.mark.parametrize("mark", STOPPED)
+def test_a_lane_with_an_unfinished_operation_is_kept(landed: Path, mark: str) -> None:
+    STOPPED[mark](landed)
+    assert git(landed, "status", "--porcelain", "--ignored=matching") == ""
+
+    with pytest.raises(SystemExit) as refusal:
+        worktree.cleanup("lane")
+
+    assert landed.is_dir()
+    assert mark in str(refusal.value)
+    assert UNFINISHED in str(refusal.value)
+
+
+@pytest.mark.parametrize("stop", [_stop_a_rebase, _stop_a_merge])
+def test_a_lane_whose_edit_is_only_in_an_autostash_is_kept(
+    git_repo: Path, landed: Path, stop: Callable[[Path], None]
+) -> None:
+    (landed / "README.md").write_text("not saved\n", encoding="utf-8")
+    stop(landed)
+    assert "not saved" not in (landed / "README.md").read_text(encoding="utf-8")
+    assert git(landed, "status", "--porcelain") == ""
+
+    with pytest.raises(SystemExit):
+        worktree.cleanup("lane")
+    told = lane_bundle.drop(git_repo, BRANCH, git(landed, "rev-parse", "HEAD"), landed)
+
+    assert UNFINISHED in told
+    assert landed.is_dir()
+
+
+def _swept(repo: Path) -> lane_sweep.Verdict:
+    git(repo, "update-ref", "refs/remotes/origin/main", "main")
+    options = lane_sweep.Options([BRANCH], records=lambda _main: {}, merged_heads=None)
+    (verdict,) = [one for one in lane_sweep.sweep(repo, {}, options) if one.branch == BRANCH]
+    return verdict
+
+
+def _rebase_without_a_switch_back(lane: Path) -> None:
+    git(lane, "rebase", "--exec", "exit 1", "HEAD~1", check=False)
+
+
+def _rebase_a_later_branch(lane: Path) -> None:
+    git(lane, "checkout", "-q", "-b", "later")
+    commit(lane, "third.txt")
+    git(lane, "rebase", "--update-refs", "--exec", "exit 1", "HEAD~2", check=False)
+
+
+def _bisect_to_another_commit(lane: Path) -> None:
+    git(lane, "bisect", "start", "HEAD", "HEAD~2")
+
+
+@pytest.mark.parametrize(
+    "stop", [_rebase_without_a_switch_back, _rebase_a_later_branch, _bisect_to_another_commit]
+)
+def test_the_sweep_keeps_a_branch_that_a_folder_on_no_branch_still_needs(
+    git_repo: Path, landed: Path, stop: Callable[[Path], None]
+) -> None:
+    head = git(landed, "rev-parse", "HEAD")
+    stop(landed)
+    assert git(landed, "branch", "--show-current") == ""
+
+    verdict = _swept(git_repo)
+
+    assert verdict.action == lane_sweep.KEEP
+    assert "a stopped rebase or bisect" in verdict.reason
+    assert git(git_repo, "rev-parse", BRANCH) == head
+
+
+def test_the_sweep_removes_the_lane_after_the_rebase_ends(git_repo: Path, landed: Path) -> None:
+    _rebase_without_a_switch_back(landed)
+    git(landed, "rebase", "--continue")
+
+    assert _swept(git_repo).action == "removed"
+    assert not landed.exists()
+
+
+def test_a_tag_with_the_name_of_an_operation_does_not_keep_the_lane(
+    git_repo: Path, landed: Path
+) -> None:
+    git(git_repo, "tag", "MERGE_HEAD")
+
+    removed(git_repo, landed)
+
+
+def test_an_operation_in_a_reftable_repository_keeps_the_lane(tmp_path: Path) -> None:
+    repo = tmp_path / "tables"
+    made = git(
+        tmp_path, "init", "-q", "-b", "main", "--ref-format=reftable", str(repo), check=False
+    )
+    if made or not (repo / ".git" / "reftable").is_dir():
+        pytest.skip("this Git has no reftable format")
+    commit(repo, "base.txt")
+    lane = tmp_path / "lane"
+    git(repo, "worktree", "add", "-q", "-b", BRANCH, str(lane))
+    head = commit(lane, "first.txt")
+    _stop_a_cherry_pick(lane)
+
+    told = lane_bundle.drop(repo, BRANCH, head, lane)
+
+    assert "CHERRY_PICK_HEAD" in told
+    assert lane.is_dir()
+
+
+def test_a_lane_is_removed_after_its_operation_ends(git_repo: Path, landed: Path) -> None:
+    _stop_a_rebase(landed)
+    git(landed, "rebase", "--abort")
+
+    removed(git_repo, landed)
