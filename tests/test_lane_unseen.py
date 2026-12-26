@@ -4,6 +4,7 @@ import os
 import shutil
 import subprocess
 import tempfile
+from collections.abc import Callable
 from pathlib import Path
 
 import pytest
@@ -16,13 +17,16 @@ __all__ = ["_stub_provisioning", "git_repo"]
 BRANCH = "harness/lane"
 MODULE = "vendor/lib"
 WARNED = "can hold work that git status does not show"
+UNFINISHED = "an unfinished git operation or its saved edits"
 
 
-def _git(cwd: Path, *args: str) -> str:
+def _git(cwd: Path, *args: str, check: bool = True, typed: str = "") -> str:
     env = {key: value for key, value in os.environ.items() if not key.startswith("GIT_")}
     named = ["-c", "user.name=t", "-c", "user.email=t@example.invalid"]
     argv = ["git", *named, "-c", "protocol.file.allow=always", *args]
-    done = subprocess.run(argv, cwd=cwd, check=True, capture_output=True, text=True, env=env)
+    done = subprocess.run(
+        argv, cwd=cwd, check=check, capture_output=True, text=True, env=env, input=typed
+    )
     return done.stdout.strip()
 
 
@@ -342,3 +346,85 @@ def test_the_sweep_keeps_a_lane_whose_submodule_was_checked_out(git_repo: Path, 
 
     assert WARNED in told
     assert used.is_dir()
+
+
+@pytest.fixture
+def landed(git_repo: Path, lane: Path) -> Path:
+    _commit(lane, "first.txt")
+    _commit(lane, "second.txt")
+    _git(git_repo, "merge", "-q", "--no-ff", "-m", "land the lane", BRANCH)
+    return lane
+
+
+def _stop_a_rebase(lane: Path) -> None:
+    _git(lane, "rebase", "--autostash", "--exec", "exit 1", "HEAD~1", check=False)
+    _git(lane, "checkout", "-q", BRANCH)
+
+
+def _stop_an_am(lane: Path) -> None:
+    patch = _git(lane, "format-patch", "--stdout", "-1", "HEAD")
+    _git(lane, "am", check=False, typed=f"{patch}\n")
+
+
+def _stop_a_merge(lane: Path) -> None:
+    _git(lane, "merge", "--autostash", "--no-ff", "--no-commit", "-s", "ours", "main")
+
+
+def _stop_a_cherry_pick(lane: Path) -> None:
+    _git(lane, "cherry-pick", "HEAD", check=False)
+
+
+def _stop_a_revert(lane: Path) -> None:
+    _git(lane, "revert", "--no-commit", "HEAD")
+    _git(lane, "checkout", "-q", "HEAD", "--", ".")
+
+
+def _start_a_bisect(lane: Path) -> None:
+    _git(lane, "bisect", "start")
+
+
+STOPPED = {
+    "rebase-merge": _stop_a_rebase,
+    "rebase-apply": _stop_an_am,
+    "MERGE_HEAD": _stop_a_merge,
+    "CHERRY_PICK_HEAD": _stop_a_cherry_pick,
+    "REVERT_HEAD": _stop_a_revert,
+    "BISECT_LOG": _start_a_bisect,
+}
+
+
+@pytest.mark.parametrize("mark", STOPPED)
+def test_a_lane_with_an_unfinished_operation_is_kept(landed: Path, mark: str) -> None:
+    STOPPED[mark](landed)
+    assert _git(landed, "status", "--porcelain", "--ignored=matching") == ""
+
+    with pytest.raises(SystemExit) as refusal:
+        worktree.cleanup("lane")
+
+    assert landed.is_dir()
+    assert mark in str(refusal.value)
+    assert UNFINISHED in str(refusal.value)
+
+
+@pytest.mark.parametrize("stop", [_stop_a_rebase, _stop_a_merge])
+def test_a_lane_whose_edit_is_only_in_an_autostash_is_kept(
+    git_repo: Path, landed: Path, stop: Callable[[Path], None]
+) -> None:
+    (landed / "README.md").write_text("not saved\n", encoding="utf-8")
+    stop(landed)
+    assert "not saved" not in (landed / "README.md").read_text(encoding="utf-8")
+    assert _git(landed, "status", "--porcelain") == ""
+
+    with pytest.raises(SystemExit):
+        worktree.cleanup("lane")
+    told = lane_bundle.drop(git_repo, BRANCH, _git(landed, "rev-parse", "HEAD"), landed)
+
+    assert UNFINISHED in told
+    assert landed.is_dir()
+
+
+def test_a_lane_is_removed_after_its_operation_ends(git_repo: Path, landed: Path) -> None:
+    _stop_a_rebase(landed)
+    _git(landed, "rebase", "--abort")
+
+    _removed(git_repo, landed)

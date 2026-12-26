@@ -1,0 +1,1 @@
+- `basicly worktree cleanup` without `--force` and the sweep of merged lanes now keep a lane with an unfinished rebase, `git am`, merge, cherry-pick, revert or bisect. Before, a stopped rebase with a saved autostash could lose the edit, because `git status` did not show it.

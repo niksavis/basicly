@@ -14,6 +14,9 @@ SAID = (
     "this lane can hold work that git status does not show, for example in a submodule that was "
     "checked out here, or in a file marked assume-unchanged or skip-worktree"
 )
+UNFINISHED = "this lane holds an unfinished git operation or its saved edits"
+MARKS = ("rebase-merge", "rebase-apply", "sequencer", "BISECT_LOG", "BISECT_START")
+HEADS = ("MERGE_HEAD", "CHERRY_PICK_HEAD", "REVERT_HEAD", "MERGE_AUTOSTASH")
 
 
 def _read(folder: Path, *args: str) -> list[str]:
@@ -27,8 +30,21 @@ def _plain(shown: str) -> str:
     return os.fsdecode(ast.literal_eval(f"b{shown}")) if shown.startswith('"') else shown
 
 
+def _own_folder(lane: Path) -> Path:
+    return Path(_read(lane, "rev-parse", "--absolute-git-dir")[0])
+
+
+def _unfinished(lane: Path) -> list[str]:
+    own = _own_folder(lane)
+    found = [mark for mark in (*MARKS, *HEADS) if os.path.lexists(own / mark)]
+    if found:
+        return found
+    asked = ((head, ["rev-parse", "--quiet", "--verify", head]) for head in HEADS)
+    return [head for head, ask in asked if git(ask, cwd=lane, check=False).returncode == 0]
+
+
 def _submodule_used(lane: Path) -> bool:
-    if os.path.lexists(Path(_read(lane, "rev-parse", "--absolute-git-dir")[0]) / "modules"):
+    if os.path.lexists(_own_folder(lane) / "modules"):
         return True
     rows = [row.partition("\t") for row in _read(lane, "ls-files", "--stage")]
     folders = [lane / _plain(shown) for entry, _, shown in rows if entry.startswith("160000 ")]
@@ -70,7 +86,11 @@ def _marked_edit(tree: Path) -> bool:
 
 def reason(lane: Path) -> str:
     try:
-        return SAID if _submodule_used(lane) or _marked_edit(lane) else ""
+        found = _unfinished(lane)
+        told = [f"{UNFINISHED}: {', '.join(found)}"] if found else []
+        if _submodule_used(lane) or _marked_edit(lane):
+            told.append(SAID)
+        return "\n".join(told)
     except OSError, RuntimeError, ValueError:
         return SAID
 
