@@ -1,1 +1,1 @@
-- With a vault, a claim reads only the lines of its task. With 10,000 records one claim takes about 1 s, not 3 s, and the last of 50 claims at once is done after about 15 s for different tasks and 20 s for one task. The first valid claim still wins, and each other session still gets the name of the holder.
+- With a vault, a claim reads only the lines of its task. With 10,000 records one claim takes about 1 s, not 3 s, and the last of 50 claims at once is done after about 20 s. The first valid claim still wins, and each other session still gets the name of the holder.
