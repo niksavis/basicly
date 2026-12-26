@@ -13,7 +13,8 @@ PLAIN = ("-c", "core.quotePath=true", "-c", "core.fsmonitor=false")
 SAID = (
     "this lane can hold work that git cannot prove as saved, for example in a submodule that "
     "was checked out here, or in a file marked assume-unchanged or skip-worktree. Look into the "
-    "lane and save what you need first. A removal with --force discards all of this"
+    "lane and save what you need first. A removal with --force discards all of this, "
+    "and it can delete the branch of the lane before it is merged"
 )
 
 
@@ -58,6 +59,8 @@ def _marked_edit(tree: Path) -> bool:
         (scratch / "commondir").write_text(f"{shared.resolve()}\n", encoding="utf-8")
         place = (f"--git-dir={scratch}", f"--work-tree={tree}")
         _read(tree, *place, "read-tree", "--no-sparse-checkout", "HEAD")
+        if marked.difference(_read(tree, *place, "ls-files")):
+            return True
         git([*PLAIN, *place, "update-index", "-q", "--refresh"], cwd=tree, check=False)
         shape = ("--name-status", "--no-renames", "--ignore-submodules=none")
         edits = [row.split("\t", 1) for row in _read(tree, *place, "diff-files", *shape)]

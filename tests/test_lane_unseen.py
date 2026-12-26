@@ -70,7 +70,7 @@ def _refused(lane: Path) -> str:
     told = str(refusal.value)
     assert told.count(WARNED) == 1
     assert told.index("save what you need first") < told.index("--force")
-    assert told.endswith("discards all of this")
+    assert told.endswith("it can delete the branch of the lane before it is merged")
     return told
 
 
@@ -234,10 +234,37 @@ def test_force_needs_the_branch_of_the_lane_in_a_folder_that_holds_another(used:
         assert used.is_dir()
         assert WARNED in told
         assert "--force removes nothing while the folder holds 'harness/other'" in told
-        assert told.endswith(f"run git switch {BRANCH} in it first")
+        assert f"; run git switch {BRANCH} in it first. " in told
+        assert told.endswith(f"also deletes {BRANCH}, with each commit that is not merged")
     _git(used, "switch", "-q", BRANCH)
     worktree.cleanup("lane", force=True)
     assert not used.exists()
+
+
+def test_the_refusal_makes_a_renamed_branch_of_the_lane_again(used: Path) -> None:
+    _git(used, "branch", "-m", "harness/other")
+    with pytest.raises(SystemExit) as refusal:
+        worktree.cleanup("lane", force=True)
+    assert f"; run git switch -c {BRANCH} in it first. " in str(refusal.value)
+    _git(used, "switch", "-q", "-c", BRANCH)
+    worktree.cleanup("lane", force=True)
+    assert not used.exists()
+
+
+def test_the_refusal_names_a_branch_of_the_lane_that_another_folder_uses(
+    git_repo: Path, used: Path
+) -> None:
+    _git(used, "switch", "-q", "-c", "harness/other")
+    before = _git(git_repo, "branch", "--show-current")
+    _git(git_repo, "switch", "-q", BRANCH)
+    with pytest.raises(SystemExit) as refusal:
+        worktree.cleanup("lane", force=True)
+    assert f"another folder uses {BRANCH}; switch that folder" in str(refusal.value)
+    assert "git switch" not in str(refusal.value)
+    _git(git_repo, "switch", "-q", before)
+    with pytest.raises(SystemExit) as refusal:
+        worktree.cleanup("lane", force=True)
+    assert f"run git switch {BRANCH} in it first" in str(refusal.value)
 
 
 def test_force_removes_a_lane_whose_submodule_was_checked_out(
@@ -261,6 +288,20 @@ def test_an_edit_that_git_status_hides_keeps_the_lane(lane: Path, flag: str) -> 
     _refused(lane)
 
     assert (lane / "README.md").read_text(encoding="utf-8") == "not saved\n"
+
+
+@HIDING
+@pytest.mark.parametrize("add", [("add", "--intent-to-add"), ("add",)])
+def test_a_new_file_that_git_status_hides_keeps_the_lane(
+    lane: Path, flag: str, add: tuple[str, ...]
+) -> None:
+    (lane / "new é.txt").write_text("not saved\n", encoding="utf-8")
+    _git(lane, *add, "new é.txt")
+    _git(lane, "update-index", flag, "new é.txt")
+
+    _refused(lane)
+
+    assert (lane / "new é.txt").read_text(encoding="utf-8") == "not saved\n"
 
 
 @HIDING

@@ -73,6 +73,17 @@ def _unlanded(main: Path, held: str, base: str | None) -> str:
     return found[-1].why
 
 
+def _way_back(main: Path, held: str, branch: str, used: bool) -> str:
+    said = f"\n--force removes nothing while the folder holds {held!r}"
+    if used:
+        return (
+            f"{said}, and another folder uses {branch}; switch that folder to another branch first"
+        )
+    make = "" if commit_at(main, f"refs/heads/{branch}") else "-c "
+    lost = f"--force then also deletes {branch}, with each commit that is not merged"
+    return f"{said}; run git switch {make}{branch} in it first. {lost}"
+
+
 def prove(
     main: Path,
     worktree: Path,
@@ -89,8 +100,8 @@ def prove(
         reason = _unlanded(main, held, base)
     verdict = contents(worktree)
     if not reason and not verdict.may_remove:
-        back = f"\n--force removes nothing while the folder holds {held!r}" if held else ""
-        back += f"; run git switch {branch} in it first" if back and branch else ""
+        used = branch in registered.values()
+        back = _way_back(main, held, branch, used) if held and branch else ""
         reason = f"its tree is not clean:\n{verdict.holds}{back}"
     if reason or not held or not base:
         shown = f"its registered branch is {held!r}" if held else "it holds no branch"
