@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import os
 import time
 from collections.abc import Callable
 from dataclasses import dataclass
@@ -35,9 +36,13 @@ FIXED = vault_write.WriteContext(None, lambda: NOW)
 _environment = base._environment
 
 
+def _nothing_known() -> None:
+    vault_slice._PROVED.key, vault_slice._PROVED.found = ("", "", 0), None
+
+
 @pytest.fixture(autouse=True)
 def _nothing_proved() -> None:
-    vault_slice._PROVED.key, vault_slice._PROVED.found = ("", ""), None
+    _nothing_known()
 
 
 def _edge(record: str, target: str, kind: str, seq: int) -> dict[str, object]:
@@ -78,12 +83,17 @@ def _whole(clone: Any) -> Path:
     return vault_pending.present(clone, WANT, clock=time.time)
 
 
+def _aged(clone: Any) -> None:
+    os.utime(clone.folder / vault_view.vault_clone.EVENTS_NAME, (NOW - 9, NOW - 9))
+
+
 def _seed(tmp_path: Path, bare: Path, drafts: list[dict[str, object]]) -> tuple[Any, Path]:
     clone, state = _machine(tmp_path, bare, "m1")
     _queue(clone, state, drafts)
     _share(clone, state)
     clone, state = _machine(tmp_path, bare, "writer")
     _whole(clone)
+    _aged(clone)
     return clone, state
 
 
@@ -120,6 +130,7 @@ def test_the_short_read_shows_each_record_as_the_whole_view_after_each_step(
             _queue(clone, state, drafts)
         if at == 6:
             _share(clone, state)
+            _aged(clone)
         asked = ["acme-a1", "acme-b2", "acme-c3", *(["acme-d4"] if at > 2 else [])]
         cuts = {name: _short(tmp_path, clone, Needs((name,), around=True)) for name in asked}
         plain = {name: _short(tmp_path, clone, Needs((name,))) for name in asked}
@@ -362,7 +373,7 @@ def test_blocks_of_any_size_give_the_same_short_read(
     expected = _lines(_short(tmp_path, clone, needs))
     for size in (1, 300, 5_000):
         monkeypatch.setattr(vault_slice, "BLOCK", size)
-        vault_slice._PROVED.key = ("", "")
+        vault_slice._PROVED.key = ("", "", 0)
         assert _lines(_short(tmp_path, clone, needs)) == expected
 
 
@@ -375,6 +386,6 @@ def test_many_records_at_once_are_read_as_one_by_one(
     needs = Needs(("acme-a1", "acme-b2", "acme-c3"))
     expected = _lines(_short(tmp_path, clone, needs))
     monkeypatch.setattr(vault_slice, "FEW", 1)
-    vault_slice._PROVED.key = ("", "")
+    vault_slice._PROVED.key = ("", "", 0)
 
     assert _lines(_short(tmp_path, clone, needs)) == expected

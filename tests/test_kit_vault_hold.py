@@ -15,7 +15,7 @@ import pytest
 
 from tests import test_kit_vault_slice as slices
 from tests import test_kit_vault_write as base
-from tests.test_kit_vault_share import bare
+from tests.test_kit_vault_share import _share, bare
 from tests.test_kit_vault_view import _carry, _ev
 from tests.tracker_process_fixture import recorded_review, review_payload
 
@@ -210,7 +210,7 @@ def _run(
     shop: Shop, call: Callable[[Shop], object], patch: pytest.MonkeyPatch, *, short: bool
 ) -> Run:
     run, cut = Run(), vault_slice.cut
-    vault_slice._PROVED.key = ("", "")
+    vault_slice._PROVED.key = ("", "", 0)
 
     def cutting(*given: Any) -> bool:
         run.cuts.append(cut(*given))
@@ -315,19 +315,32 @@ def test_a_template_with_an_overseer_check_is_left_to_the_whole_read(
     assert len(seen) == 1
 
 
+@pytest.mark.parametrize("landed", ["waits", "is shared", "is in a new view", "replaced the file"])
 def test_a_write_that_lands_before_the_lock_is_seen_by_the_checks(
-    tmp_path: Path, bare: Path, monkeypatch: pytest.MonkeyPatch
+    tmp_path: Path, bare: Path, monkeypatch: pytest.MonkeyPatch, landed: str
 ) -> None:
     shop = _shop(tmp_path, bare)
     repo = shop.repo
-    ready = vault_slice.ready
+    ahead = vault_slice.ahead
 
-    def and_another_write(*given: Any) -> Path:
-        folder = ready(*given)
+    def and_another_write(*given: Any) -> bool:
+        slices._aged(repo.clone)
+        read = ahead(*given)
         _queue(repo.clone, repo.state, _carry([_ev(shop["story"], "tombstone", {}, 9)]))
-        return folder
+        if landed != "waits":
+            _share(repo.clone, repo.state)
+        if landed == "is in a new view":
+            folder = vault_slice.vault_lists.folder(repo.clone.folder, "pending", given[1].prefix)
+            note = folder / vault_slice.vault_grow.STATE_NAME
+            before = note.read_bytes()
+            vault_pending.present(repo.clone, given[1], clock=time.time)
+            assert note.read_bytes() != before
+        if landed == "replaced the file":
+            log = repo.clone.folder / vault_view.vault_clone.EVENTS_NAME
+            vault_view.vault_clone.durable(log, log.read_text(encoding="utf-8"))
+        return read
 
-    monkeypatch.setattr(vault_slice, "ready", and_another_write)
+    monkeypatch.setattr(vault_slice, "ahead", and_another_write)
 
     with pytest.raises(commands.TrackerCommandError, match="holds no record"):
         SHORT["comment"](shop)

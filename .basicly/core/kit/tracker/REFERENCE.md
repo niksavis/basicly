@@ -102,8 +102,10 @@ deadline options belong on the native form. `unassign --take` keeps its explicit
 `close --resolution cancelled --reason ...` so the history remains.
 
 An ordinary write reads only the lines that its checks need: its own record, the linked
-records and the lines that still wait in the queue. It reads them once, while it holds the lock
-of the view, so it sees each write that landed before it. The report after `update`, `review` and
+records and the lines that still wait in the queue. It reads the long file before it takes the
+lock of the view. While it holds the lock, it reads the lines that landed later, and it reads
+the whole file again when the file changed. So it sees each write that landed before it, and other
+writes wait only for the short part. The report after `update`, `review` and
 `confirm` reads these lines again after the write, so it shows what landed in between.
 A write that finds its last share 180 s old or older also pushes the waiting lines, and the
 command waits for that push. The answer to a write names it: `push` is `none`, `sent` or `tried`

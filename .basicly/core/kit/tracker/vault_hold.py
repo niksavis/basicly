@@ -64,6 +64,7 @@ def _sliced(stack: ExitStack, target: Any, source: Path, needs: Any) -> tuple[Pa
     try:
         with vault_write.unread():
             shared = vault_slice.ready(target.clone, want, target.clock)
+            vault_slice.ahead(target.clone, want, needs)
         lock = stack.enter_context(events.LedgerLock(shared, timeout_s=wait))
         vault_slice.vault_lists.use(shared)
         scratch = stack.enter_context(tempfile.TemporaryDirectory(dir=target.clone.folder))

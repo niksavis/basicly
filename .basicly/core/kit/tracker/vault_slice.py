@@ -3,11 +3,14 @@ from __future__ import annotations
 import hashlib
 import importlib.util
 import json
+import os
 import re
 import sys
 import threading
+import time
 from collections.abc import Callable, Iterable, Iterator, Mapping, Sequence
 from dataclasses import dataclass, field
+from functools import partial
 from pathlib import Path
 from typing import Any, BinaryIO
 
@@ -42,6 +45,7 @@ TAIL_MAX = 2_000_000
 RECORDS_MAX = 200
 ROUNDS_MAX = 12
 FEW = 8
+SETTLED_NS = 100_000_000
 _OWNER = re.compile(rb'^[^\n]*"record": "([^"]*)"', re.MULTILINE)
 _NAMED = re.compile(rb'"record": "([^"]+)"')
 _WRAPPER = re.compile(rb'"id": ("[0-9a-f]{32}")')
@@ -77,14 +81,21 @@ class _Found:
     named: bool = False
     held: set[str] = field(default_factory=set)
     carried: set[str] = field(default_factory=set)
+    around: set[str] = field(default_factory=set)
+    wrappers: set[bytes] = field(default_factory=set)
+    file: tuple[int, ...] = ()
 
     def lacks(self, records: Iterable[str]) -> set[bytes]:
         absent = {name for name in records if self.named and name.encode() not in self.names}
         return {name.encode() for name in set(records) - self.held - absent}
 
+    def serves(self, needs: Needs) -> bool:
+        linked = not needs.around or self.around.issuperset(needs.records)
+        return linked and (self.named or not needs.names) and not self.lacks(needs.records)
+
 
 class _Memory(threading.local):
-    key: tuple[str, str] = ("", "")
+    key: tuple[str, str, int] = ("", "", 0)
     found: _Found | None = None
 
 
@@ -237,11 +248,19 @@ def _wrappers(store: _Store) -> set[bytes]:
     return {json.dumps(line["id"]).encode() for line in (*lines, *store.pending)}
 
 
-def _apart(block: bytes, wanted: set[bytes]) -> bool:
-    if len(wanted) > FEW and not wanted.isdisjoint(_WRAPPER.findall(block)):
-        return False
-    single = wanted if len(wanted) <= FEW else {one for one in wanted if not _HEX.fullmatch(one)}
-    return not any(b'"id": ' + one in block for one in single)
+def _apart(block: bytes, wanted: set[bytes]) -> set[bytes]:
+    held = set(_WRAPPER.findall(block))
+    other = [one for one in wanted if not _HEX.fullmatch(one)]
+    if not wanted.isdisjoint(held) or any(b'"id": ' + one in block for one in other):
+        raise _WholeError
+    return held
+
+
+def _file(handle: BinaryIO) -> tuple[int, ...]:
+    at = os.fstat(handle.fileno())
+    if time.time_ns() - at.st_mtime_ns < SETTLED_NS:
+        return ()
+    return at.st_dev, at.st_ino, at.st_size, at.st_mtime_ns, at.st_ctime_ns
 
 
 def _queued(store: _Store) -> bytes:
@@ -250,17 +269,22 @@ def _queued(store: _Store) -> bytes:
 
 
 def _proved(store: _Store, needs: Needs) -> _Found:
-    key = (store.digest, store.want.prefix)
+    key = (store.digest, store.want.prefix, store.known)
     known = _PROVED.found if _PROVED.key == key else None
-    extra = needs.around or (needs.names and not (known and known.named))
-    fresh = known is None or bool(extra or known.lacks(needs.records))
-    found = _Found(named=needs.names, held=set(needs.records)) if known is None or fresh else known
-    wanted, seen = _wrappers(store), hashlib.sha256()
+    known = known if known is not None and known.serves(needs) else None
+    wanted, seen, file = _wrappers(store), hashlib.sha256(), _file(store.handle)
+    same = bool(file) and all(map(_HEX.fullmatch, wanted))
+    if known is not None and same and known.file == file:
+        if not wanted.isdisjoint(known.wrappers) or not _same_template(store, known.carried):
+            raise _WholeError
+        return known
+    fresh, around = known is None, set(needs.records) if needs.around else set()
+    found = known or _Found(named=needs.names, held=set(needs.records), around=around)
     records = {record.encode() for record in needs.records}
+    wrappers: set[bytes] = set()
     for at, block in store.blocks():
         seen.update(block)
-        if not _apart(block, wanted):
-            raise _WholeError
+        wrappers |= _apart(block, wanted)
         if not fresh:
             continue
         if _ESCAPE in block and _ESCAPED.search(block):
@@ -269,6 +293,7 @@ def _proved(store: _Store, needs: Needs) -> _Found:
         _gather(found, at, block, records, needs)
     if seen.hexdigest() != store.digest or not _same_template(store, found.carried):
         raise _WholeError
+    found.wrappers, found.file = wrappers, file
     _PROVED.key, _PROVED.found = key, found
     return found
 
@@ -330,13 +355,16 @@ def _closed(store: _Store, proved: _Found, found: _Found, needs: Needs) -> set[s
     raise _WholeError
 
 
-def _written(folder: Path, store: _Store, needs: Needs) -> None:
-    want = store.want
+def _chosen(store: _Store, needs: Needs) -> tuple[_Found, set[str]]:
     proved = _proved(store, needs)
     found = _joined(proved, _later(store, needs))
-    held = {
-        name for name in _closed(store, proved, found, needs) if vault_view._in_scope(name, want)
-    }
+    closed = _closed(store, proved, found, needs)
+    return found, {name for name in closed if vault_view._in_scope(name, store.want)}
+
+
+def _written(folder: Path, store: _Store, needs: Needs) -> None:
+    want = store.want
+    found, held = _chosen(store, needs)
     lines = [json.loads(found.lines[at]) for at in sorted(found.lines)]
     published = [line for line in lines if line["record"] in held]
     waiting = [line for line in store.pending if line["record"] in held]
@@ -368,7 +396,7 @@ def ready(clone: Any, want: Any, clock: Callable[[], float]) -> Path:
     return folder
 
 
-def cut(folder: Path, clone: Any, want: Any, needs: Needs) -> bool:
+def _read(clone: Any, want: Any, needs: Needs, use: Callable[[_Store, Needs], object]) -> bool:
     if not all(map(ids.is_record_id, needs.records)):
         return False
     try:
@@ -378,11 +406,18 @@ def cut(folder: Path, clone: Any, want: Any, needs: Needs) -> bool:
         with (clone.folder / vault_view.vault_clone.EVENTS_NAME).open("rb") as handle:
             known = held["known"]
             tail = _tail(handle, known)
-            store = _Store(handle, want, known, held["digest"], template, tail, pending)
-            _written(folder, store, needs)
+            use(_Store(handle, want, known, held["digest"], template, tail, pending), needs)
     except OSError, ValueError, events.LedgerError, _WholeError:
         return False
     return True
+
+
+def ahead(clone: Any, want: Any, needs: Needs) -> bool:
+    return _read(clone, want, needs, _chosen)
+
+
+def cut(folder: Path, clone: Any, want: Any, needs: Needs) -> bool:
+    return _read(clone, want, needs, partial(_written, folder))
 
 
 def names(folder: Path) -> set[str] | None:
