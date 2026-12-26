@@ -1,0 +1,1 @@
+- The skill `cli-tools` names six more tools: `gh`, `gitleaks`, `hyperfine`, `duckdb`, `podman` and `actionlint`. Its table no longer names `sd`, `xh` and `typos`; `sed` replaces text and `curl` calls an HTTP API. It also shows two short forms for a search in long lines and for the structure of a large code file.

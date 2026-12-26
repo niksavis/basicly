@@ -129,9 +129,70 @@ def test_the_cli_tools_table_links_every_reference_it_ships() -> None:
     linked = set(re.findall(r"\]\((references/[a-z-]+\.md)\)", cli_tools.instructions))
 
     assert shipped == linked
-    assert len(shipped) == 22
+    assert len(shipped) == 21
     assert {resource for resource, _ in cli_tools.resource_technologies} <= shipped
     assert not [s.slug for s in discover_skills(REPO_ROOT) if s.slug.startswith("tool-")]
+
+
+def _cli_tools_rows() -> dict[str, list[str]]:
+    cli_tools = next(skill for skill in discover_skills(REPO_ROOT) if skill.slug == "cli-tools")
+    rows = [
+        [cell.strip() for cell in line.strip().strip("|").split("|")]
+        for line in cli_tools.instructions.splitlines()
+        if line.lstrip().startswith("|")
+    ]
+    return {row[0]: row for row in rows[2:]}
+
+
+def _commands(reference: str) -> list[str]:
+    text = (REPO_ROOT / f".claude/skills/cli-tools/references/{reference}.md").read_text("utf-8")
+    blocks = re.findall(r"```bash\n(.*?)```", text, re.DOTALL)
+    return [line for block in blocks for line in block.splitlines() if line]
+
+
+@pytest.mark.parametrize(
+    ("task", "tool"),
+    [
+        ("GitHub pull requests, runs and releases", "gh"),
+        ("Find secrets before a commit", "gitleaks"),
+        ("Compare the run time of commands", "hyperfine"),
+        ("Query CSV, JSON or Parquet files with SQL", "duckdb"),
+        ("Run a container", "podman"),
+        ("Check GitHub workflow files", "actionlint"),
+        ("Replace text in files", "sed"),
+        ("Call an HTTP API", "curl"),
+    ],
+)
+def test_the_cli_tools_table_gives_each_task_a_tool_and_a_fallback(task: str, tool: str) -> None:
+    row = _cli_tools_rows()[task]
+    assert row[1].strip("`").split()[0] == tool
+    assert len(row) == 4
+    assert all(row)
+
+
+def test_the_cli_tools_skill_names_no_dropped_tool() -> None:
+    folder = REPO_ROOT / ".claude" / "skills" / "cli-tools"
+    named = {
+        path.name: found
+        for path in folder.rglob("*.md")
+        if (found := re.findall(r"\b(?:sd|xh|typos)\b", path.read_text(encoding="utf-8")))
+    }
+    assert not named
+
+
+def test_each_gitleaks_command_hides_the_secret_that_it_finds() -> None:
+    commands = [line for line in _commands("gitleaks") if "gitleaks " in line]
+    assert len(commands) >= 4
+    for line in commands:
+        words = line.split()
+        assert "--redact" in words
+        assert not {"-v", "--verbose"} & set(words)
+
+
+def test_the_sed_reference_edits_in_place_with_gnu_sed_and_on_macos() -> None:
+    commands = _commands("sed")
+    assert any("sed -i.bak " in line for line in commands)
+    assert any("sed -i '' " in line for line in commands)
 
 
 @pytest.mark.parametrize("host_root", [".agents/skills", ".claude/skills"])
