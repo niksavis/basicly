@@ -6,7 +6,7 @@ import subprocess  # nosec B404
 from collections.abc import Callable, Mapping
 from pathlib import Path
 
-from . import cleanup_registry, lane_sweep, own_cleanup, removal_log, worktree
+from . import cleanup_registry, lane_sweep, own_cleanup, removal_log, stopped_git, worktree
 from .checkout import git, git_common_dir, main_checkout, registered_worktrees, run
 
 REMOTE = "origin"
@@ -143,6 +143,9 @@ def prune(
         record = lane_record(lane, bound, ids) or named_record(main, lane, chain, ids)
         if record:
             lines.append(f"{PREFIX}: kept {lane.name}: its record {record} is open")
+            continue
+        if stopped := stopped_git.stopped(main):
+            lines.append(f"{PREFIX}: kept {lane.name}: {stopped}")
             continue
         head = own_cleanup.branch_head(main, lane.branch)
         try:

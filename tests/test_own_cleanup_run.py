@@ -180,3 +180,21 @@ def test_keeps_a_branch_that_moves_while_its_worktree_is_removed(main, tmp_path,
     lines = cleanup(main, tmp_path / "home")
     assert any(f"kept branch harness/lane: git did not delete it at {head}" in x for x in lines)
     assert branch_exists(main, "lane")
+
+
+@pytest.mark.usefixtures("ledger")
+@pytest.mark.parametrize("gone", [False, True])
+def test_keeps_each_branch_while_an_operation_is_stopped_in_another_worktree(main, tmp_path, gone):
+    _path, head = make_lane(main, "lane")
+    land(main, head)
+    other = tmp_path / "other"
+    git(["worktree", "add", "-q", "--detach", str(other), "main"], cwd=main)
+    git(["bisect", "start"], cwd=other)
+    if gone:
+        other.rename(tmp_path / "moved")
+
+    lines = cleanup(main, tmp_path / "home")
+
+    told = [line for line in lines if line.startswith("kept branch harness/lane: ")]
+    assert "look in other: BISECT_LOG" in " ".join(told)
+    assert branch_exists(main, "lane")

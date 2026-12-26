@@ -4,7 +4,8 @@ from collections.abc import Callable
 from pathlib import Path
 from typing import TYPE_CHECKING, NamedTuple
 
-from .checkout import git, git_common_dir, registered_worktrees
+from . import stopped_git
+from .checkout import git, registered_worktrees
 from .landed import REMOTE, base_of, commit_at, judge
 
 if TYPE_CHECKING:
@@ -96,29 +97,17 @@ def prove(
     return Held(held, base)
 
 
-def _in_use(main: Path, branch: str) -> bool:
+def _in_use(main: Path, branch: str) -> str:
     if branch in registered_worktrees(main).values():
-        return True
-    common = git_common_dir(main)
-    marks = ("rebase-merge/head-name", "rebase-merge/update-refs", "rebase-apply/head-name")
-    files = (
-        folder / mark
-        for folder in (common, *common.glob("worktrees/*"))
-        for mark in (*marks, "BISECT_START")
-    )
-    return any(
-        {branch, f"refs/heads/{branch}"}
-        & set(path.read_text(encoding="utf-8", errors="replace").splitlines())
-        for path in files
-        if path.is_file()
-    )
+        return "another folder uses it"
+    return stopped_git.stopped(main)
 
 
 def delete_proved(main: Path, branch: str, proved: str) -> str:
     if needed := base_of(main, branch):
         return needed
-    if _in_use(main, branch):
-        return "another folder uses it"
+    if used := _in_use(main, branch):
+        return used
     command = ["update-ref", "--no-deref", "-d", f"refs/heads/{branch}", proved]
     gone = git(command, cwd=main, check=False)
     if gone.returncode != 0:

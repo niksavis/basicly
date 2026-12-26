@@ -9,7 +9,16 @@ from dataclasses import dataclass, replace
 from datetime import UTC, datetime
 from pathlib import Path
 
-from . import lane_bundle, lane_meta, lane_owner, own_cleanup, removal_log, tracker, worktree
+from . import (
+    lane_bundle,
+    lane_meta,
+    lane_owner,
+    own_cleanup,
+    removal_log,
+    stopped_git,
+    tracker,
+    worktree,
+)
 from .checkout import git, git_common_dir, main_checkout, run
 
 PREFIX = "lane sweep"
@@ -219,7 +228,11 @@ def gate(
 
 
 def guard(verdict: Verdict, scope: Scope, lane: Path | None) -> Verdict:
-    if verdict.action not in DONE or lane is None or not lane.exists():
+    if verdict.action not in DONE:
+        return verdict
+    if stopped := stopped_git.stopped(scope.main):
+        return replace(verdict, action=KEEP, reason=stopped)
+    if lane is None or not lane.exists():
         return verdict
     holds = scope.live.get(lane.resolve(), "") or own_cleanup.clean(lane)
     if lane.resolve() == scope.main.resolve():

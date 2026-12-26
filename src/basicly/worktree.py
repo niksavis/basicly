@@ -19,6 +19,7 @@ from . import (
     lefthook_artifacts,
     lefthook_binary,
     remote_branches,
+    stopped_git,
     tracker_paths,
     verify_log,
     worktree_contents,
@@ -272,6 +273,7 @@ def _reclaim_branch(
         return "" if known == 1 else f"git show-ref could not check it (exit {known})"
     lane = branch.startswith(BRANCH_PREFIX)
     kept = landed.base_of(main, branch) or ("" if lane else landed.default_unknown(main))
+    kept = kept or ("" if force else stopped_git.stopped(main))
     head = held_branch.commit_at(main, ref)
     holder = ""
     if not force and not kept:
@@ -440,20 +442,20 @@ def cleanup(
             held = held_branch.prove(main, worktree, branch, base, _worktree_removal_verdict)
         force = force and held is None
         _remove_checkout(main, worktree, branch, held, force=force)
-    lane_lock.release_missing(main, worktree, branch)
-    git(["worktree", "prune"], cwd=main, check=False)
+    stopped = lane_unseen.forget_missing(main, [(worktree, branch)], force=force)
 
     if (main / "lefthook.yml").exists():
         print(f"  {refresh_hooks(main)}")
 
     kept = _reclaim_branch(main, branch, base, force=force, purge=not local_only) if branch else ""
+    kept = kept or stopped
     if held:
         owned = {item.branch for item in list_sessions(main)} | {held.base}
         print(f"  {held_branch.reclaim(main, held, BRANCH_PREFIX, owned)}")
 
     if not kept and branch and not local_only:
         kept = remote_branches.reclaim(main, branch, record)
-    if not local_only:
+    if not local_only and not stopped:
         remote_branches.report_extras(main, name, record, list_sessions(main))
     if not kept:
         session_file(name, main).unlink(missing_ok=True)

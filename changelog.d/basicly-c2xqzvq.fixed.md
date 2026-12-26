@@ -1,0 +1,1 @@
+- While a rebase, `git am`, merge, cherry-pick, revert or bisect is stopped in any worktree of the repository, a sweep of merged lanes now deletes no branch, and `basicly worktree cleanup` without `--force` keeps the lane with it. Before, a stopped rebase could lose its autostash edit or its branch, because `git status` did not show it.
