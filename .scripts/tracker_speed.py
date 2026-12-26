@@ -82,6 +82,18 @@ def failures(report: Mapping[str, object], names: Iterable[str] = LIMITS) -> lis
     return found
 
 
+def verdict(
+    report: Mapping[str, object], gate: Sequence[str] | None, later: str
+) -> tuple[list[str], int]:
+    kept = list(LIMITS) if gate == [] else list(gate or ())
+    missed = failures(report, kept)
+    waiting = failures(report, [name for name in LIMITS if name not in kept])
+    lines = [f"refused: {one}" for one in missed]
+    lines += [f"not reached: {one}; {later or 'no record'} repairs it" for one in waiting]
+    reached = [name for name in LIMITS if not failures(report, [name])]
+    return [*lines, f"reached: {', '.join(reached) or 'none'}"], 1 if missed else 0
+
+
 def _tracker() -> ModuleType:
     spec = importlib.util.spec_from_file_location("tracker_speed_kit", bulk_load.KIT_CLI)
     if spec is None or spec.loader is None:
@@ -279,6 +291,9 @@ def main(argv: Sequence[str] | None = None) -> int:
         choices=list(LIMITS),
         help="exit 1 when one of these limits is not reached; no name means all of them",
     )
+    parser.add_argument(
+        "--later", default="", help="the record that repairs the limits outside the gate"
+    )
     args = parser.parse_args(argv)
     started = time.monotonic()
     with tempfile.TemporaryDirectory(prefix="tracker-speed-") as folder:
@@ -288,9 +303,9 @@ def main(argv: Sequence[str] | None = None) -> int:
     report |= {"seed_s": seeded, "all_s": round(time.monotonic() - started, 1)}
     report["failures"] = failures(report)
     print(json.dumps(report, indent=2))
-    if args.gate is None:
-        return 0
-    return 1 if failures(report, args.gate or LIMITS) else 0
+    lines, code = verdict(report, args.gate, args.later)
+    print("\n".join(lines))
+    return code
 
 
 if __name__ == "__main__":

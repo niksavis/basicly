@@ -114,9 +114,8 @@ def _moved(before: Any, after: Any) -> set[str]:
 def resolve(directory: Path | str, record: str, *, context: Any = None) -> list:
 
     commands = _load("commands")
-    admitted, context = vault_write.admission(directory, context, commands.environment())
-    ledger = commands._ledger(admitted)
-    with events.LedgerLock(ledger) as lock:
+    with commands.writing(directory, context) as held:
+        ledger = held.ledger
         state = commands._require(ledger, record)
         found = forks.of_record(events.canonical_order(events.read_events(ledger)[0]), record)
         told = _split_copies(ledger, record)
@@ -131,7 +130,7 @@ def resolve(directory: Path | str, record: str, *, context: Any = None) -> list:
         if told:
             note = {"text": f"resolve kept {'; '.join(told)}"}
             drafts.append(events.Draft(record, events.KIND_COMMENT, note))
-        appended = commands._append(ledger, drafts, context, lock, repeat=True)
+        appended = commands._landed(held, drafts, repeat=True)
         if not appended:
             raise commands.TrackerCommandError(
                 f"resolve {record} appended nothing, so the fork stays"

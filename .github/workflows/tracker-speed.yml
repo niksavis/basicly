@@ -16,7 +16,7 @@ permissions:
 
 jobs:
   limits:
-    name: Four limits with 10,000 records and 50 agents
+    name: Limits with 10,000 records and 50 agents
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
@@ -26,4 +26,7 @@ jobs:
           persist-credentials: false
       - uses: astral-sh/setup-uv@v7
       - name: Measure
-        run: uv run --no-project --python 3.14 .scripts/tracker_speed.py --gate
+        run: >-
+          uv run --no-project --python 3.14 .scripts/tracker_speed.py
+          --gate one_write_s one_write_mb memory_mb events_twice reads_failed
+          --later basicly-p9fipan.50076

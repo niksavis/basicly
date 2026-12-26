@@ -326,7 +326,7 @@ def _run_command(
         return EXIT_OK, {
             "record": record,
             "events": [event.id for event in written],
-            **_owed_of(vault_cli.view_of(args, clock), record),
+            **vault_cli.answered(args, clock, record, _owed_of),
         }
     if (gate := _REFUSABLE.get(args.command)) is not None:
         return gate(args, clock)
@@ -344,7 +344,7 @@ def _run_command(
             "events": [event.id for event in appended],
             "appended": bool(appended),
             **commands.parent_progress.started(appended, record),
-            **_owed_of(vault_cli.view_of(args, clock), record),
+            **vault_cli.answered(args, clock, record, _owed_of),
         }
     records = queries.listed(args)
     return EXIT_OK, {"count": len(records), "records": records}

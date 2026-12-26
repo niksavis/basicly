@@ -1,0 +1,1 @@
+- In a repository with a vault, a tracker write such as `comment`, `update`, `create`, `dep`, `review` or `close` now reads only the lines that its checks need, once, in place of the whole store several times. A refused write now names the ledger folder in its commands, not an internal view folder. Many writes at the same time can still be refused.

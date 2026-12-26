@@ -101,6 +101,16 @@ deadline options belong on the native form. `unassign --take` keeps its explicit
 `assign` names `claim`; retired conflict/loss forms name `fsck --repair`; `delete` names
 `close --resolution cancelled --reason ...` so the history remains.
 
+An ordinary write reads only the lines that its checks need: its own record, the linked
+records and the lines that still wait in the queue. It reads them once, while it holds the lock
+of the view, so it sees each write that landed before it. The report after `update`, `review` and
+`confirm` reads these lines again after the write, so it shows what landed in between.
+`undep`, `reparent`, a start with `--status in_progress`, a change of `external_ref` or
+`issue_type`, a close with `--superseded-by`, and each write in a repository with
+`overseer_check` still read the whole store. A write also reads the whole store when it finds a
+line or a state file in a form that the short read does not know. Both reads run the same checks
+and give the same answer.
+
 Own pending events appear immediately in show, list, ready and the board, with
 `sharing: pending` and a visible `pending` label. Another clone sees them after sharing.
 Sharing deduplicates the event ids and clears that label. Reads retain the normal fetch age.
