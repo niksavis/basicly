@@ -4,20 +4,36 @@ import json
 import os
 import subprocess  # nosec B404
 import sys
+import threading
 from pathlib import Path
+from types import ModuleType
 
 import pytest
 
 from tests import test_kit_vault_cli_wiring as wiring
 from tests.test_kit_vault_share import bare
+from tests.test_kit_vault_view import _load
 
 __all__ = ["bare"]
 _environment = wiring._environment
 CLI = wiring.CLI
 LEDGER = wiring.LEDGER
 git_runner = wiring.vault_clone.git_runner
-AT_ONCE = "import importlib.util as u; u.LazyLoader = lambda loader: loader; "
+KEY = "basicly_tracker_kit_lazily"
+AT_ONCE = f"""
+import importlib.util, sys
+spec = importlib.util.spec_from_file_location({KEY!r}, sys.argv[1].replace("cli.py", "lazily.py"))
+lazily = sys.modules[{KEY!r}] = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(lazily)
+later = lazily.later
+def at_once(name):
+    module = later(name)
+    module.__file__
+    return module
+lazily.later = at_once
+"""
 RUN = "import runpy, sys; sys.argv = sys.argv[1:]; runpy.run_path(sys.argv[0], run_name='__main__')"
+NAME = "basicly_tracker_kit_probe"
 UNUSED = ("urllib.request", "http.client", "ssl", "statistics", "html", "traceback")
 WRONG = [
     ["comment", LEDGER, "acme-nothere", "--text", "x"],
@@ -96,6 +112,63 @@ def test_a_wrong_input_gets_the_same_refusal_when_a_module_loads_later(
             crashed.append(wrong)
 
     assert (accepted, different, crashed) == ([], [], [])
+
+
+@pytest.fixture
+def lazily(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> ModuleType:
+    module = _load("lazily_under_test", "lazily.py")
+    monkeypatch.setattr(module, "_HERE", tmp_path)
+    monkeypatch.delitem(sys.modules, NAME, raising=False)
+    monkeypatch.setitem(sys.modules, "loads_of_probe", [])  # type: ignore[arg-type]
+    return module
+
+
+def _probe(folder: Path, text: str) -> list[str]:
+    counted = "import sys\nsys.modules['loads_of_probe'].append(__name__)\n"
+    (folder / "probe.py").write_text(counted + text, encoding="utf-8")
+    return sys.modules["loads_of_probe"]  # type: ignore[return-value]
+
+
+def test_a_module_is_loaded_once_when_it_is_used(tmp_path: Path, lazily: ModuleType) -> None:
+    loads = _probe(tmp_path, "value = 5\n")
+    module = lazily.later("probe")
+    assert (loads, lazily.later("probe") is module) == ([], True)
+
+    assert (module.value, module.value, loads) == (5, 5, [NAME])
+    assert type(module) is ModuleType
+
+
+def test_a_module_stays_usable_after_another_one_took_its_name(
+    tmp_path: Path, lazily: ModuleType, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    _probe(tmp_path, "value = 5\n")
+    module = lazily.later("probe")
+    monkeypatch.setitem(sys.modules, NAME, ModuleType(NAME))
+
+    assert module.value == 5
+
+
+def test_a_module_that_fails_to_load_names_its_own_error_each_time(
+    tmp_path: Path, lazily: ModuleType
+) -> None:
+    _probe(tmp_path, "raise ValueError('the reason')\n")
+    module = lazily.later("probe")
+
+    for _ in range(2):
+        with pytest.raises(ValueError, match="the reason"):
+            _ = module.value
+
+
+def test_two_threads_see_a_module_only_when_it_is_whole(tmp_path: Path, lazily: ModuleType) -> None:
+    loads = _probe(tmp_path, "import time\ntime.sleep(0.05)\nvalue = 5\n")
+    module, found = lazily.later("probe"), []
+    threads = [threading.Thread(target=lambda: found.append(module.value)) for _ in range(4)]
+    for thread in threads:
+        thread.start()
+    for thread in threads:
+        thread.join()
+
+    assert (found, loads) == ([5, 5, 5, 5], [NAME])
 
 
 @pytest.mark.skipif(sys.platform == "win32", reason="the folder names are POSIX names")

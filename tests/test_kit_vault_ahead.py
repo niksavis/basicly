@@ -79,7 +79,7 @@ def test_a_file_that_changed_a_moment_ago_is_read_again(
 ) -> None:
     clone, _state = slices._seed(tmp_path, bare, slices._carry(slices.FAMILY))
     os.utime(clone.folder / vault_view.vault_clone.EVENTS_NAME)
-    monkeypatch.setattr(vault_slice, "SETTLED_NS", 3_600_000_000_000)
+    monkeypatch.setattr(vault_slice.vault_seen, "SETTLED_NS", 3_600_000_000_000)
     reads = _counted(monkeypatch)
     needs = Needs(("acme-a1",))
 
@@ -97,6 +97,7 @@ def test_a_file_with_a_time_in_whole_seconds_is_trusted_later(
     log = clone.folder / vault_view.vault_clone.EVENTS_NAME
     reads = _counted(monkeypatch)
     needs = Needs(("acme-a1",))
+    second = vault_slice.vault_seen.SECOND_NS
 
     def read_again(changed: int) -> bool:
         os.utime(log, ns=(changed, changed))
@@ -106,8 +107,8 @@ def test_a_file_with_a_time_in_whole_seconds_is_trusted_later(
         slices._short(tmp_path, clone, needs)
         return len(reads) > first
 
-    assert read_again(1_790_000_000 * vault_slice.SECOND_NS)
-    assert not read_again(1_790_000_000 * vault_slice.SECOND_NS + 1_000_000)
+    assert read_again(1_790_000_000 * second)
+    assert not read_again(1_790_000_000 * second + 1_000_000)
 
 
 @pytest.mark.parametrize("replaced", [False, True])

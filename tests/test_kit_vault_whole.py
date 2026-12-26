@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+import os
+import time
 from collections.abc import Callable
 from pathlib import Path
 from typing import Any
@@ -11,6 +13,15 @@ from tests.test_kit_vault_share import bare
 
 __all__ = ["bare"]
 _environment = holds._environment
+CLOCKS = {"a file that changed a moment ago": lambda: holds.NOW, "a settled file": None}
+
+
+@pytest.fixture(params=CLOCKS)
+def settled(request: pytest.FixtureRequest, monkeypatch: pytest.MonkeyPatch) -> bool:
+    clock = CLOCKS[request.param]
+    context = holds.vault_write.WriteContext(None, clock or (lambda: time.time() + 5))
+    monkeypatch.setattr(holds, "FIXED", context)
+    return clock is None
 
 
 def _move(shop: holds.Shop, name: str, parent: str) -> list:
@@ -48,6 +59,7 @@ def _landing_beside(
     return queued
 
 
+@pytest.mark.usefixtures("settled")
 @pytest.mark.parametrize("name", BESIDE)
 def test_a_whole_read_refuses_what_a_write_beside_it_made_wrong(
     tmp_path: Path, bare: Path, monkeypatch: pytest.MonkeyPatch, name: str
@@ -66,6 +78,7 @@ def test_a_whole_read_refuses_what_a_write_beside_it_made_wrong(
     assert queued == [len(holds.base._queued(shop.repo))]
 
 
+@pytest.mark.usefixtures("settled")
 def test_a_whole_read_numbers_its_event_after_a_write_beside_it(
     tmp_path: Path, bare: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -76,3 +89,44 @@ def test_a_whole_read_numbers_its_event_after_a_write_beside_it(
 
     first, second = (line["ledger"]["seq"] for line in holds.base._queued(shop.repo))
     assert second == first + 1
+
+
+def _target(shop: holds.Shop) -> Any:
+    return holds.vault_write.target_of(shop.repo.ledger, os.environ, time.time)
+
+
+@pytest.mark.usefixtures("settled")
+def test_a_whole_read_sees_a_write_beside_it_that_is_already_shared(
+    tmp_path: Path, bare: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    shop, numbers = holds._shop(tmp_path, bare), []
+
+    def shared(shop: holds.Shop) -> None:
+        holds.SHORT["update"](shop)
+        numbers.append(holds.base._queued(shop.repo)[-1]["ledger"]["seq"])
+        holds._share(_target(shop).clone, _target(shop).state)
+
+    left = _landing_beside(monkeypatch, shop, shared)
+    holds.WHOLE["name an outside reference"](shop)
+
+    assert left == [0]
+    assert [line["ledger"]["seq"] for line in holds.base._queued(shop.repo)] == [numbers[0] + 1]
+
+
+def test_a_whole_read_reads_a_settled_file_no_second_time_under_the_lock(
+    tmp_path: Path, bare: Path, monkeypatch: pytest.MonkeyPatch, settled: bool
+) -> None:
+    shop, reads, read_bytes = holds._shop(tmp_path, bare), [], Path.read_bytes
+    shared = holds.vault_view.vault_clone.EVENTS_NAME
+
+    def counted(path: Path) -> bytes:
+        reads.append(path.name)
+        return read_bytes(path)
+
+    _landing_beside(
+        monkeypatch, shop, lambda _shop: monkeypatch.setattr(Path, "read_bytes", counted)
+    )
+    holds.WHOLE["name an outside reference"](shop)
+
+    assert holds.vault_pending.vault_queue.QUEUE_NAME in reads
+    assert (shared in reads) is not settled
