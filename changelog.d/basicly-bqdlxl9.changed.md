@@ -1,1 +1,0 @@
-- Nine skills (`swarm`, `council`, `hill-climb`, `falsify-first`, `root-cause`, `blast-radius`, `test-discipline`, `plain-english`, `interface-facts`) and the agents `reviewer` and `researcher` now work when you copy them into a repository without basicly. Where they name another basicly agent, they also name a general-purpose agent to use without it.
