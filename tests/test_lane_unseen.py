@@ -234,7 +234,7 @@ def test_force_needs_the_branch_of_the_lane_in_a_folder_that_holds_another(used:
         assert used.is_dir()
         assert WARNED in told
         assert "--force removes nothing while the folder holds 'harness/other'" in told
-        assert f"; run git switch {BRANCH} in it first. " in told
+        assert f"let the folder hold the branch {BRANCH} again. " in told
         assert told.endswith(f"also deletes {BRANCH}, with each commit that is not merged")
     _git(used, "switch", "-q", BRANCH)
     worktree.cleanup("lane", force=True)
@@ -245,7 +245,7 @@ def test_the_refusal_makes_a_renamed_branch_of_the_lane_again(used: Path) -> Non
     _git(used, "branch", "-m", "harness/other")
     with pytest.raises(SystemExit) as refusal:
         worktree.cleanup("lane", force=True)
-    assert f"; run git switch -c {BRANCH} in it first. " in str(refusal.value)
+    assert f"let the folder hold the branch {BRANCH} again. " in str(refusal.value)
     _git(used, "switch", "-q", "-c", BRANCH)
     worktree.cleanup("lane", force=True)
     assert not used.exists()
@@ -259,12 +259,11 @@ def test_the_refusal_names_a_branch_of_the_lane_that_another_folder_uses(
     _git(git_repo, "switch", "-q", BRANCH)
     with pytest.raises(SystemExit) as refusal:
         worktree.cleanup("lane", force=True)
-    assert f"another folder uses {BRANCH}; switch that folder" in str(refusal.value)
-    assert "git switch" not in str(refusal.value)
+    assert f"{BRANCH} again, which another folder uses now. " in str(refusal.value)
     _git(git_repo, "switch", "-q", before)
     with pytest.raises(SystemExit) as refusal:
         worktree.cleanup("lane", force=True)
-    assert f"run git switch {BRANCH} in it first" in str(refusal.value)
+    assert f"{BRANCH} again. " in str(refusal.value)
 
 
 def test_force_removes_a_lane_whose_submodule_was_checked_out(
@@ -277,6 +276,30 @@ def test_force_removes_a_lane_whose_submodule_was_checked_out(
 
 
 HIDING = pytest.mark.parametrize("flag", ["--assume-unchanged", "--skip-worktree"])
+
+
+@HIDING
+def test_the_steps_of_the_refusal_free_a_folder_with_a_hidden_edit(
+    git_repo: Path, used: Path, flag: str
+) -> None:
+    _git(used, "switch", "-q", "-c", "harness/other")
+    (used / "README.md").write_text("other\n", encoding="utf-8")
+    _git(used, "commit", "-qam", "other")
+    _git(git_repo, "merge", "-q", "--ff-only", "harness/other")
+    _git(used, "update-index", flag, "README.md")
+    (used / "README.md").write_text("not saved\n", encoding="utf-8")
+    with pytest.raises(SystemExit) as refusal:
+        worktree.cleanup("lane", force=True)
+    told = str(refusal.value)
+    edits, marks = told.index("discard each edit"), told.index("clear the mark of each hidden")
+    assert edits < marks < told.index(f"hold the branch {BRANCH} again")
+
+    _git(used, "update-index", flag.replace("--", "--no-"), "README.md")
+    _git(used, "commit", "-qam", "saved")
+    _git(used, "switch", "-q", BRANCH)
+    worktree.cleanup("lane", force=True)
+
+    assert not used.exists()
 
 
 @HIDING
