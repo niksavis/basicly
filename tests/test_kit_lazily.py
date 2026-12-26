@@ -118,7 +118,8 @@ def test_a_wrong_input_gets_the_same_refusal_when_a_module_loads_later(
 def lazily(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> ModuleType:
     module = _load("lazily_under_test", "lazily.py")
     monkeypatch.setattr(module, "_HERE", tmp_path)
-    monkeypatch.delitem(sys.modules, NAME, raising=False)
+    monkeypatch.setitem(sys.modules, NAME, module)
+    del sys.modules[NAME]
     monkeypatch.setitem(sys.modules, "loads_of_probe", [])  # type: ignore[arg-type]
     return module
 
