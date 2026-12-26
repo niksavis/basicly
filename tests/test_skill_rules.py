@@ -51,8 +51,8 @@ def test_harness_loop_keeps_its_destructive_rules() -> None:
 
 def test_swarm_keeps_the_general_purpose_model_rule() -> None:
     assert (
-        "For a general-purpose agent, pass `model`, because the tier hook denies that call "
-        "without it" in _text("swarm")
+        "For a general-purpose agent, pass `model`, because a call without it can be refused"
+        in _text("swarm")
     )
 
 
