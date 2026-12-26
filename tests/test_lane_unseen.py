@@ -15,7 +15,7 @@ __all__ = ["_stub_provisioning", "git_repo"]
 
 BRANCH = "harness/lane"
 MODULE = "vendor/lib"
-WARNED = "can hold work that git cannot prove as saved"
+WARNED = "can hold work that git status does not show"
 
 
 def _git(cwd: Path, *args: str) -> str:
@@ -69,7 +69,7 @@ def _refused(lane: Path) -> str:
     assert lane.is_dir()
     told = str(refusal.value)
     assert told.count(WARNED) == 1
-    assert told.index("save what you need first") < told.index("--force")
+    assert told.index("Without --force the lane stays") < told.index("--force can delete such work")
     assert told.endswith("it can delete the branch of the lane before it is merged")
     return told
 
@@ -225,45 +225,22 @@ def test_submodule_data_that_cannot_be_listed_keeps_the_lane(git_repo: Path, lan
     _refused(lane)
 
 
-def test_force_needs_the_branch_of_the_lane_in_a_folder_that_holds_another(used: Path) -> None:
-    _git(used, "switch", "-q", "-c", "harness/other")
+def _stays_and_warns(used: Path, held: str) -> None:
     for force in (False, True):
         with pytest.raises(SystemExit) as refusal:
             worktree.cleanup("lane", force=force)
         told = str(refusal.value)
         assert used.is_dir()
-        assert WARNED in told
-        assert "--force removes nothing while the folder holds 'harness/other'" in told
-        assert f"let the folder hold the branch {BRANCH} again. " in told
-        assert told.endswith(f"also deletes {BRANCH}, with each commit that is not merged")
+        assert f"holds {held!r}, so it stays, also with --force" in told
+        assert "--force can delete an edit that git status does not show" in told
+
+
+def test_a_folder_that_holds_another_branch_stays_with_force(used: Path) -> None:
+    _git(used, "switch", "-q", "-c", "harness/other")
+    _stays_and_warns(used, "harness/other")
     _git(used, "switch", "-q", BRANCH)
     worktree.cleanup("lane", force=True)
     assert not used.exists()
-
-
-def test_the_refusal_makes_a_renamed_branch_of_the_lane_again(used: Path) -> None:
-    _git(used, "branch", "-m", "harness/other")
-    with pytest.raises(SystemExit) as refusal:
-        worktree.cleanup("lane", force=True)
-    assert f"let the folder hold the branch {BRANCH} again. " in str(refusal.value)
-    _git(used, "switch", "-q", "-c", BRANCH)
-    worktree.cleanup("lane", force=True)
-    assert not used.exists()
-
-
-def test_the_refusal_names_a_branch_of_the_lane_that_another_folder_uses(
-    git_repo: Path, used: Path
-) -> None:
-    _git(used, "switch", "-q", "-c", "harness/other")
-    before = _git(git_repo, "branch", "--show-current")
-    _git(git_repo, "switch", "-q", BRANCH)
-    with pytest.raises(SystemExit) as refusal:
-        worktree.cleanup("lane", force=True)
-    assert f"{BRANCH} again, which another folder uses now. " in str(refusal.value)
-    _git(git_repo, "switch", "-q", before)
-    with pytest.raises(SystemExit) as refusal:
-        worktree.cleanup("lane", force=True)
-    assert f"{BRANCH} again. " in str(refusal.value)
 
 
 def test_force_removes_a_lane_whose_submodule_was_checked_out(
@@ -279,7 +256,7 @@ HIDING = pytest.mark.parametrize("flag", ["--assume-unchanged", "--skip-worktree
 
 
 @HIDING
-def test_the_steps_of_the_refusal_free_a_folder_with_a_hidden_edit(
+def test_a_hidden_edit_on_another_merged_branch_stays_with_force(
     git_repo: Path, used: Path, flag: str
 ) -> None:
     _git(used, "switch", "-q", "-c", "harness/other")
@@ -288,18 +265,10 @@ def test_the_steps_of_the_refusal_free_a_folder_with_a_hidden_edit(
     _git(git_repo, "merge", "-q", "--ff-only", "harness/other")
     _git(used, "update-index", flag, "README.md")
     (used / "README.md").write_text("not saved\n", encoding="utf-8")
-    with pytest.raises(SystemExit) as refusal:
-        worktree.cleanup("lane", force=True)
-    told = str(refusal.value)
-    edits, marks = told.index("discard each edit"), told.index("clear the mark of each hidden")
-    assert edits < marks < told.index(f"hold the branch {BRANCH} again")
 
-    _git(used, "update-index", flag.replace("--", "--no-"), "README.md")
-    _git(used, "commit", "-qam", "saved")
-    _git(used, "switch", "-q", BRANCH)
-    worktree.cleanup("lane", force=True)
+    _stays_and_warns(used, "harness/other")
 
-    assert not used.exists()
+    assert (used / "README.md").read_text(encoding="utf-8") == "not saved\n"
 
 
 @HIDING

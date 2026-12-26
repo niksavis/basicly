@@ -73,13 +73,11 @@ def _unlanded(main: Path, held: str, base: str | None) -> str:
     return found[-1].why
 
 
-def _way_back(main: Path, held: str, branch: str) -> str:
-    used = ", which another folder uses now" if _in_use(main, branch) else ""
+def _stays(held: str, branch: str) -> str:
     return (
-        f"\n--force removes nothing while the folder holds {held!r}. Commit or discard each edit "
-        "there and clear the mark of each hidden file. Then let the folder hold the branch "
-        f"{branch} again{used}. --force then also deletes {branch}, with each commit that is not "
-        "merged"
+        f"\nThe folder holds {held!r}, so it stays, also with --force. While it holds {branch}, "
+        "--force can delete an edit that git status does not show, and it can delete that branch "
+        "before it is merged"
     )
 
 
@@ -99,7 +97,7 @@ def prove(
         reason = _unlanded(main, held, base)
     verdict = contents(worktree)
     if not reason and not verdict.may_remove:
-        back = _way_back(main, held, branch) if held and branch else ""
+        back = _stays(held, branch) if held and branch else ""
         reason = f"its tree is not clean:\n{verdict.holds}{back}"
     if reason or not held or not base:
         shown = f"its registered branch is {held!r}" if held else "it holds no branch"
