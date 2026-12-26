@@ -15,6 +15,7 @@ __all__ = ["_stub_provisioning", "git_repo"]
 
 BRANCH = "harness/lane"
 MODULE = "vendor/lib"
+WARNED = "can hold work that git cannot prove as saved"
 
 
 def _git(cwd: Path, *args: str) -> str:
@@ -66,7 +67,11 @@ def _refused(lane: Path) -> str:
     with pytest.raises(SystemExit) as refusal:
         worktree.cleanup("lane")
     assert lane.is_dir()
-    return str(refusal.value)
+    told = str(refusal.value)
+    assert told.count(WARNED) == 1
+    assert told.index("save what you need first") < told.index("--force")
+    assert told.endswith("discards all of this")
+    return told
 
 
 def _removed(repo: Path, lane: Path) -> None:
@@ -92,44 +97,43 @@ def test_a_lane_whose_submodule_was_never_checked_out_is_removed(
 def test_a_submodule_that_was_checked_out_keeps_the_lane(used: Path) -> None:
     told = _refused(used)
 
-    assert f"submodule {MODULE} " in told
-    assert "commit and push" in told
-    assert told.index("commit and push") < told.index("--force")
+    assert "uncommitted changes" not in told
+    assert MODULE not in told
 
 
-def _sweep(repo: Path, lane: Path) -> str:
-    return lane_bundle.drop(repo, BRANCH, _git(lane, "rev-parse", "HEAD"), lane)
-
-
-@pytest.mark.parametrize("swept", [False, True])
-def test_a_lane_with_several_reasons_names_each_and_then_force(
-    git_repo: Path, used: Path, swept: bool
-) -> None:
+def test_uncommitted_changes_answer_first_and_the_warning_follows(used: Path) -> None:
     head = _leave_a_topic(used / MODULE)
     _git(used, "update-index", "--skip-worktree", "README.md")
     (used / "README.md").write_text("not saved\n", encoding="utf-8")
     (used / "scratch.txt").write_text("not saved\n", encoding="utf-8")
 
-    told = _sweep(git_repo, used) if swept else _refused(used)
+    told = _refused(used)
 
-    reasons = (f"submodule {MODULE} ", "README.md has an edit", "scratch.txt", "--force")
-    places = [told.index(reason) for reason in reasons]
+    places = [told.index(part) for part in ("uncommitted changes", "scratch.txt", WARNED)]
     assert places == sorted(places)
-    assert told.count("--force") == 1
-    assert "discards all of this" in told
     assert _git(used / MODULE, "rev-parse", "topic") == head
 
 
-def test_a_check_that_fails_does_not_hide_the_submodule(
-    used: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+def test_a_plain_edit_beside_a_marked_file_gets_no_warning(lane: Path) -> None:
+    _git(lane, "update-index", "--skip-worktree", "README.md")
+    (lane / "base.txt").write_text("base\n", encoding="utf-8")
+    _git(lane, "add", "base.txt")
+    _git(lane, "commit", "-q", "-m", "add base.txt")
+    (lane / "base.txt").write_text("not saved\n", encoding="utf-8")
+
+    with pytest.raises(SystemExit, match=r"uncommitted changes[^\0]*base\.txt") as refusal:
+        worktree.cleanup("lane")
+
+    assert WARNED not in str(refusal.value)
+
+
+def test_a_check_that_fails_keeps_the_lane(
+    lane: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    _git(used, "update-index", "--skip-worktree", "README.md")
+    _git(lane, "update-index", "--skip-worktree", "README.md")
     monkeypatch.setattr(tempfile, "tempdir", str(tmp_path / "missing"))
 
-    told = _refused(used)
-
-    assert f"submodule {MODULE} " in told
-    assert "could not list" in told
+    _refused(lane)
 
 
 def test_a_landed_pointer_to_an_unpushed_submodule_commit_keeps_the_lane(
@@ -138,7 +142,7 @@ def test_a_landed_pointer_to_an_unpushed_submodule_commit_keeps_the_lane(
     head = _commit(used / MODULE, "local.txt")
     _land_pointer(git_repo, used)
 
-    assert f"submodule {MODULE} " in _refused(used)
+    _refused(used)
     assert _git(used / MODULE, "rev-parse", "HEAD") == head
 
 
@@ -148,7 +152,7 @@ def test_an_edit_that_a_stopped_rebase_in_a_submodule_holds_keeps_the_lane(used:
         _git(used / MODULE, "rebase", "-q", "--autostash", "-x", "false", "HEAD~1")
     assert _git(used, "status", "--porcelain") == ""
 
-    assert f"submodule {MODULE} " in _refused(used)
+    _refused(used)
 
 
 def test_an_unpushed_commit_below_a_repository_inside_the_folder_keeps_the_lane(
@@ -164,7 +168,7 @@ def test_an_unpushed_commit_below_a_repository_inside_the_folder_keeps_the_lane(
     _git(lane, "add", "own")
     _land_pointer(git_repo, lane)
 
-    assert "submodule own " in _refused(lane)
+    _refused(lane)
 
 
 @pytest.mark.parametrize("leave", [("rm", "-q"), ("submodule", "--quiet", "deinit", "-f")])
@@ -178,27 +182,21 @@ def test_a_submodule_without_a_folder_keeps_the_lane_and_its_commit_can_be_pushe
     store = git_repo / ".git" / "worktrees" / "lane" / "modules" / MODULE
     way = (f"--git-dir={store}", f"--work-tree={store}")
 
-    told = _refused(used)
+    _refused(used)
 
-    assert f"submodule {MODULE} " in told
-    assert f"`git {' '.join(way)}`" in told
     _git(git_repo, *way, "push", "-q", "origin", "topic")
     assert _git(library, "rev-parse", "topic") == head
 
 
-def test_a_damaged_submodule_keeps_the_lane_and_is_named(git_repo: Path, used: Path) -> None:
+def test_a_damaged_submodule_keeps_the_lane(git_repo: Path, used: Path) -> None:
     store = git_repo / ".git" / "worktrees" / "lane" / "modules" / MODULE
     (store / "HEAD").write_text("damaged\n", encoding="utf-8")
 
-    told = _refused(used)
-
-    assert f"submodule {MODULE} cannot be read" in told
-    assert str(used) in told
-    assert "Run git" not in told
+    _refused(used)
 
 
 @pytest.mark.parametrize("lost", [("HEAD",), ("objects",), ("HEAD", "objects")])
-def test_submodule_data_that_cannot_be_read_gets_no_invented_name(
+def test_submodule_data_that_cannot_be_read_keeps_the_lane(
     git_repo: Path, used: Path, lost: tuple[str, ...]
 ) -> None:
     _git(used, "submodule", "--quiet", "deinit", "-f", MODULE)
@@ -207,12 +205,7 @@ def test_submodule_data_that_cannot_be_read_gets_no_invented_name(
         part = store / name
         shutil.rmtree(part) if part.is_dir() else part.unlink()
 
-    told = _refused(used)
-
-    assert "submodule data of this lane cannot be read" in told
-    assert str(used) in told
-    assert f"submodule {MODULE}" not in told
-    assert "--git-dir" not in told
+    _refused(used)
 
 
 def test_a_file_in_the_folder_of_a_submodule_without_a_checkout_keeps_the_lane(
@@ -221,9 +214,7 @@ def test_a_file_in_the_folder_of_a_submodule_without_a_checkout_keeps_the_lane(
     (lane / MODULE / "new.txt").write_text("not saved\n", encoding="utf-8")
     assert _git(lane, "status", "--porcelain") == ""
 
-    told = _refused(lane)
-
-    assert f"submodule {MODULE} holds files" in told
+    _refused(lane)
     (lane / MODULE / "new.txt").unlink()
     _removed(git_repo, lane)
 
@@ -231,7 +222,7 @@ def test_a_file_in_the_folder_of_a_submodule_without_a_checkout_keeps_the_lane(
 def test_submodule_data_that_cannot_be_listed_keeps_the_lane(git_repo: Path, lane: Path) -> None:
     (git_repo / ".git" / "worktrees" / "lane" / "modules").write_text("", encoding="utf-8")
 
-    assert "could not list" in _refused(lane)
+    _refused(lane)
 
 
 def test_force_removes_a_lane_whose_submodule_was_checked_out(
@@ -240,7 +231,7 @@ def test_force_removes_a_lane_whose_submodule_was_checked_out(
     worktree.cleanup("lane", force=True)
 
     assert not used.exists()
-    assert f"submodule {MODULE} " in capsys.readouterr().out
+    assert WARNED in capsys.readouterr().out
 
 
 HIDING = pytest.mark.parametrize("flag", ["--assume-unchanged", "--skip-worktree"])
@@ -252,9 +243,8 @@ def test_an_edit_that_git_status_hides_keeps_the_lane(lane: Path, flag: str) -> 
     (lane / "README.md").write_text("not saved\n", encoding="utf-8")
     assert _git(lane, "status", "--porcelain") == ""
 
-    told = _refused(lane)
+    _refused(lane)
 
-    assert "README.md" in told
     assert (lane / "README.md").read_text(encoding="utf-8") == "not saved\n"
 
 
@@ -266,7 +256,7 @@ def test_a_folder_in_place_of_a_marked_file_keeps_the_lane(lane: Path, flag: str
     (lane / "README.md" / "new.txt").write_text("not saved\n", encoding="utf-8")
     assert _git(lane, "status", "--porcelain") == ""
 
-    assert "README.md" in _refused(lane)
+    _refused(lane)
 
 
 @HIDING
@@ -297,12 +287,12 @@ def test_the_sweep_keeps_a_lane_with_an_edit_that_git_status_hides(
 
     told = lane_bundle.drop(git_repo, BRANCH, _git(lane, "rev-parse", "HEAD"), lane)
 
-    assert "README.md" in told
+    assert WARNED in told
     assert lane.is_dir()
 
 
-def test_the_sweep_names_a_submodule_that_was_checked_out(git_repo: Path, used: Path) -> None:
+def test_the_sweep_keeps_a_lane_whose_submodule_was_checked_out(git_repo: Path, used: Path) -> None:
     told = lane_bundle.drop(git_repo, BRANCH, _git(used, "rev-parse", "HEAD"), used)
 
-    assert f"submodule {MODULE} " in told
+    assert WARNED in told
     assert used.is_dir()
