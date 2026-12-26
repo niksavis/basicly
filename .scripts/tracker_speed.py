@@ -13,7 +13,7 @@ import threading
 import time
 from collections.abc import Iterable, Mapping, Sequence
 from concurrent.futures import ThreadPoolExecutor
-from dataclasses import asdict, dataclass
+from dataclasses import asdict, dataclass, replace
 from pathlib import Path
 from types import ModuleType
 
@@ -55,11 +55,23 @@ WORDS = [
 ]
 
 
+WEIGH = """
+import os, subprocess, sys
+child = subprocess.Popen(sys.argv[1:])
+_, status, used = os.wait4(child.pid, 0)
+child.returncode = os.waitstatus_to_exitcode(status)
+print()
+print(used.ru_maxrss)
+sys.exit(child.returncode)
+"""
+
+
 @dataclass(frozen=True)
 class Size:
     records: int = 10_000
     sessions: int = 50
     alone: int = 5
+    weighed: int = 2
 
 
 @dataclass(frozen=True)
@@ -67,7 +79,6 @@ class Ended:
     code: int
     seconds: float
     answer: str
-    peak_mb: float
 
 
 def failures(report: Mapping[str, object], names: Iterable[str] = LIMITS) -> list[str]:
@@ -165,14 +176,6 @@ def _memory_kb(sessions: set[int]) -> int:
     return total
 
 
-def _ended(child: subprocess.Popen[str]) -> tuple[int, float]:
-    if sys.platform == "win32":
-        return child.wait(), 0.0
-    _, status, used = os.wait4(child.pid, 0)
-    child.returncode = os.waitstatus_to_exitcode(status)
-    return child.returncode, round(used.ru_maxrss / 1024, 1)
-
-
 class Bench:
     def __init__(self, root: Path, size: Size) -> None:
         self.root, self.size = root, size
@@ -191,8 +194,9 @@ class Bench:
         self.running: set[int] = set()
         self.peak_kb = 0
 
-    def kit(self, verb: str, *argv: str) -> Ended:
-        command = [sys.executable, str(bulk_load.KIT_CLI), verb, ".basicly/ledger", *argv]
+    def kit(self, verb: str, *argv: str, starter: Sequence[str] = ()) -> Ended:
+        kit = [sys.executable, str(bulk_load.KIT_CLI), verb, ".basicly/ledger"]
+        command = [*starter, *kit, *argv]
         started = time.monotonic()
         with subprocess.Popen(  # nosec B603
             command,
@@ -205,9 +209,15 @@ class Bench:
         ) as child:
             self.running.add(child.pid)
             said = child.stdout.read() if child.stdout else ""
-            code, peak_mb = _ended(child)
+            code = child.wait()
         self.running.discard(child.pid)
-        return Ended(code, round(time.monotonic() - started, 3), said, peak_mb)
+        return Ended(code, round(time.monotonic() - started, 3), said)
+
+    def weighed(self, verb: str, *argv: str) -> tuple[Ended, float]:
+        starter = [sys.executable, "-c", WEIGH]
+        ended = self.kit(verb, *argv, starter=starter)
+        answer, _, peak_kb = ended.answer.rstrip().rpartition("\n")
+        return replace(ended, answer=answer), round(int(peak_kb) / 1024, 1)
 
     def at_once(self, calls: Sequence[tuple[str, ...]]) -> list[Ended]:
         gate, stop = threading.Barrier(len(calls)), threading.Event()
@@ -234,25 +244,30 @@ class Bench:
         alone = [
             self.kit("comment", f"load-{n:05d}", "--text", f"alone {n}") for n in range(size.alone)
         ]
+        weighed = [
+            self.weighed("comment", f"load-{n:05d}", "--text", f"weighed {n}")
+            for n in range(size.weighed)
+        ]
         many = self.at_once([
             ("comment", f"load-{n + size.alone:05d}", "--text", f"at once {n}")
             for n in range(size.sessions)
         ])
         self.kit("ready", "--limit", "20")
         reads = self.at_once([("ready", "--limit", "20")] * size.sessions)
-        told = [event for one in (*alone, *many) if one.code == 0 for event in _events(one.answer)]
+        writes = [*alone, *(one for one, _peak in weighed), *many]
+        told = [event for one in writes if one.code == 0 for event in _events(one.answer)]
         stored = self._stored(told)
-        bad = next((one.answer[-400:] for one in (first, *alone, *many, *reads) if one.code), "")
+        bad = next((one.answer[-400:] for one in (first, *writes, *reads) if one.code), "")
         return {
             **asdict(size),
             "events": self.events,
             "first_ready_s": first.seconds,
             "one_write_s": max(one.seconds for one in alone),
             "each_write_alone_s": [one.seconds for one in alone],
-            "one_write_mb": max(one.peak_mb for one in alone),
+            "one_write_mb": max(peak for _one, peak in weighed),
             "many_writes_s": max(one.seconds for one in many),
-            "refused": sum(one.code != 0 for one in (*alone, *many)),
-            "events_missing": len(alone) + len(many) - len(set(told) & stored.keys()),
+            "refused": sum(one.code != 0 for one in writes),
+            "events_missing": len(writes) - len(set(told) & stored.keys()),
             "events_twice": sum(count > 1 for count in stored.values()),
             "ready_s": max(one.seconds for one in reads),
             "each_ready_s": sorted(one.seconds for one in reads),

@@ -70,10 +70,12 @@ def test_without_a_gate_every_missed_limit_is_printed_and_none_refuses() -> None
 
 @pytest.mark.skipif(sys.platform != "linux", reason="the memory is read from /proc")
 def test_a_small_run_stores_each_write_once(tmp_path: Path) -> None:
+    held = bytearray(b"x") * (400 * 1024 * 1024)
     report = tracker_speed.Bench(tmp_path, tracker_speed.Size(30, 2, 1)).run()
+    assert len(held) > 0
 
     assert report["first_failure"] == ""
     counts = ("refused", "events_missing", "events_twice", "reads_failed")
     assert [report[name] for name in counts] == [0, 0, 0, 0]
     assert isinstance(report["memory_mb"], float) and report["memory_mb"] > 1
-    assert isinstance(report["one_write_mb"], float) and report["one_write_mb"] > 1
+    assert isinstance(report["one_write_mb"], float) and 1 < report["one_write_mb"] < 200
