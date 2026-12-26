@@ -22,6 +22,7 @@ from guard_commands import (
 )
 from guard_git import discard_guard, discard_guard_could_fire
 from guard_github import DELETE_CHECK
+from guard_marked import marked
 from guard_nested import nested
 from guard_paths import credential_read_guard, protect_generated, protect_generated_could_fire
 from guard_redaction import token_redaction
@@ -164,6 +165,7 @@ def evaluate(checks: tuple[Check, ...], payload: dict) -> Outcome:
             outs.append(outcome.out)
             errs.append(outcome.err)
     code = code if code or stopped else nested(checks, payload, errs)
+    code = code if code or stopped else marked(checks, payload, errs)
     try:
         out = combine_output(outs)
     except ValueError:
