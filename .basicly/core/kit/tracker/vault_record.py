@@ -35,7 +35,8 @@ _CONFIG = f'"kind": "{vault_fold.CONFIG}"'.encode()
 _CHANGES = frozenset({vault_fold.CLAIM, vault_fold.TAKE, vault_fold.UNASSIGN, vault_fold.STATUS})
 
 
-_MANY = 40
+_FEW = 5
+_ID = b'"id": "'
 _NAMES = ("id", "kind", "record")
 _checked: dict[Path, tuple[int, int]] = {}
 _answers: dict[Path, tuple[tuple, dict[str, Any]]] = {}
@@ -83,11 +84,25 @@ def _line(raw: bytes, start: int) -> bytes:
     return raw[start:] if end < 0 else raw[start:end]
 
 
-def _first(raw: bytes, start: int, event: dict[str, Any]) -> bool:
+def _name(event: dict[str, Any]) -> bytes:
     name = event.get("id")
     if not isinstance(name, str) or not name or name.isdigit():
         raise _WholeError
-    first = raw.rfind(b"\n", 0, max(raw.find(_named("id", name)), 0)) + 1
+    return _named("id", name)
+
+
+def _seats(raw: bytes, names: set[bytes]) -> dict[bytes, int]:
+    seen: dict[bytes, int] = {}
+    at = raw.find(_ID) if len(names) > _FEW else -1
+    while at >= 0:
+        end = raw.find(b'"', at + len(_ID))
+        seen.setdefault(raw[at : end + 1], at)
+        at = raw.find(_ID, end)
+    return {name: seen[name] if name in seen else raw.find(name) for name in names}
+
+
+def _first(raw: bytes, start: int, seat: int) -> bool:
+    first = raw.rfind(b"\n", 0, max(seat, 0)) + 1
     if first != start and _line(raw, first) != _line(raw, start):
         raise _WholeError
     return first == start
@@ -100,15 +115,15 @@ def _changes(event: dict[str, Any]) -> bool:
 
 def _events(raw: bytes, record: str) -> Iterator[dict[str, Any]]:
     starts = {*_starts(raw, _named("record", record)), *_starts(raw, _CONFIG)}
-    mine = []
+    mine: dict[int, dict[str, Any]] = {}
     for start in sorted(starts):
         event = json.loads(_line(raw, start))
         if event.get("kind") == vault_fold.CONFIG or event.get("record") == record:
-            mine.append((start, event, _changes(event)))
-    if sum(changes for _start, _event, changes in mine) > _MANY:
-        raise _WholeError
-    for start, event, changes in mine:
-        if not changes or _first(raw, start, event):
+            mine[start] = event
+    names = {start: _name(event) for start, event in mine.items() if _changes(event)}
+    seats = _seats(raw, {*names.values()})
+    for start, event in mine.items():
+        if start not in names or _first(raw, start, seats[names[start]]):
             yield event
 
 
@@ -124,9 +139,12 @@ def _odd(line: bytes) -> None:
 
 def _check(raw: bytes, start: int) -> None:
     at = start
-    while (at := _FORM.match(raw, at).end()) < len(raw):
+    while at < len(raw):
+        good = _FORM.match(raw, at)
+        at = good.end() if good else at
         end = raw.find(b"\n", at) + 1 or len(raw)
-        _odd(raw[at:end])
+        if at < len(raw):
+            _odd(raw[at:end])
         at = end
 
 

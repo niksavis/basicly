@@ -117,20 +117,27 @@ def test_a_store_without_damage_is_not_read_whole(
     assert vault_claim.holder(clone, MINE) == ("w1", "s2")
 
 
-@pytest.mark.parametrize(("changes", "whole"), [(40, 0), (41, 1)])
-def test_a_task_with_very_many_changes_is_read_whole(
-    tmp_path: Path, bare: Path, monkeypatch: pytest.MonkeyPatch, changes: int, whole: int
+@pytest.mark.parametrize("changes", [4, 6, 60])
+@pytest.mark.parametrize("form", ["plain", "twice", "two texts", "escaped", "in another task"])
+def test_a_task_with_many_changes_is_not_read_whole(
+    tmp_path: Path, bare: Path, monkeypatch: pytest.MonkeyPatch, changes: int, form: str
 ) -> None:
     clone, _state = _machine(tmp_path, bare, "m")
     turns = [_event(OLD + n, ("claim", "unassign")[n % 2]) for n in range(changes)]
-    _store(clone, _text([*OTHERS, *turns]), changes + 2)
+    last = _event(3e3, "claim", session="s7")
+    named = {"twice": turns[0]["id"], "two texts": turns[0]["id"], "escaped": 'a "b" ' + chr(233)}
+    last["id"] = named.get(form, last["id"])
+    first = [_event(DEAD, "comment", OTHER, id=last["id"])] if form == "in another task" else []
+    lines = [*OTHERS, *first, *turns, turns[0] if form == "twice" else last]
+    _store(clone, _text(lines), len(lines))
     shown = _whole(clone)
     made: list[object] = []
     read = vault_clone.valid_events
     monkeypatch.setattr(vault_clone, "valid_events", lambda held: made.append(1) or read(held))
 
     assert vault_record.state(clone, MINE) == shown
-    assert len(made) == whole
+    assert len(made) == (form in ("two texts", "in another task"))
+    assert (shown.holder == ("w1", "s7")) == (form in ("plain", "escaped"))
 
 
 @pytest.mark.parametrize("cut", ["start", "middle", "end"])
