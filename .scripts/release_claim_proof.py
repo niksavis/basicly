@@ -87,6 +87,8 @@ class Caller:
 def release(root, name, source):
     home = root / f"env-{name}"
     run(["uv", "venv", "-q", "--python", "3.14", home], root)
+    if not PLAIN:
+        run([sys.executable, "src/basicly/lefthook_artifacts.py", "--download"], source)
     target = ["uv", "pip", "install", "-q", "--python", home / "bin/python"]
     run([*target, source / "packages/basicly-tracker", *([] if PLAIN else [source])], root)
     return Release(name, source, home / "bin")
