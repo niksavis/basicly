@@ -6,6 +6,23 @@ to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+Delta: v0.81.6..v0.81.7
+
+This release makes the task list fast when it is big. All numbers are for a vault with 10,000 records, measured in six runs on GitHub with the code of this release. A write without a push takes 0.27 to 0.36 s, not about 3 s, and 50 writes at once are all stored after 5.1 to 7.1 s (basicly-p9fipan.66270). One claim takes 0.7 to 1.0 s, not about 3 s. When 50 sessions claim at once, the last answer comes after 17 to 22 s, and exactly one session holds a task that all of them want (basicly-3zz2mt4). Cleanup also keeps the work of a stopped rebase, merge or cherry-pick (basicly-c2xqzvq).
+
+What you notice after the upgrade: the answer of a write names its push in `push` and `push_s`. The files of the vault keep their form, so 0.81.6 and 0.81.7 can use one vault at the same time, and you can upgrade the computers in any order. While a git operation is stopped in any worktree, `basicly worktree cleanup` without `--force` and the sweeps delete no branch and name that worktree. Finish or abort the operation, then run the cleanup again.
+
+Limits that this release does not reach yet (basicly-p9fipan.50076):
+
+- A write that also pushes, about one in 180 s, takes 0.59 to 0.74 s. One of three earlier runs took 1.9 s. The limit is 0.5 s.
+- A start by update, retype, outside reference, supersede, `undep`, `reparent`, delete and migrate take 1.5 to 2.6 s. The limit is 0.5 s. For about 0.8 to 1.3 s of this time, other writes wait.
+- The ready list takes 3.6 to 4.8 s while 50 sessions read it. The limit is 1.0 s.
+- The last of 50 different claims at once is done after 11.8 to 20.4 s. The target is 10 s.
+
+Known limit: a lane is still no safe place for work that exists nowhere else. basicly can remove a lane with such work, also when `git status` in the lane is clean. For example, `basicly worktree prune` removes a finished lane together with the files that `.gitignore` hides, and keeps no copy of them. When the folder of a worktree was moved or its disk is not mounted, basicly can drop its staged files and its commits that no branch holds (basicly-m6q54g8). Push work, or copy it out of the lane, as soon as you want to keep it.
+
+This release is tested on Linux, WSL included. Windows and macOS are not tested by hand. No text of this release was tested with a real Codex session.
+
 ## v0.81.6 - 2026-12-26
 
 Delta: v0.81.5..v0.81.6
