@@ -4,7 +4,7 @@ from collections.abc import Callable
 from pathlib import Path
 from typing import TYPE_CHECKING, NamedTuple
 
-from . import stopped_git
+from . import lane_lock, stopped_git
 from .checkout import git, registered_worktrees
 from .landed import REMOTE, base_of, commit_at, judge
 
@@ -93,7 +93,11 @@ def prove(
         reason = f"its tree is not clean:\n{verdict.holds}"
     if reason or not held or not base:
         shown = f"its registered branch is {held!r}" if held else "it holds no branch"
-        raise SystemExit(f"cleanup refuses {worktree}: {shown}, expected {branch!r}, and {reason}")
+        locked = lane_lock.refusal(main, worktree, branch)
+        also = f"\nworktree {worktree.name!r} is {locked}" if locked else ""
+        raise SystemExit(
+            f"cleanup refuses {worktree}: {shown}, expected {branch!r}, and {reason}{also}"
+        )
     return Held(held, base)
 
 

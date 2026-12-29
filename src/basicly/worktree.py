@@ -18,6 +18,7 @@ from . import (
     lane_unseen,
     lefthook_artifacts,
     lefthook_binary,
+    live_process,
     remote_branches,
     stopped_git,
     tracker_paths,
@@ -386,16 +387,11 @@ def _assert_removable_checkout(
             f"cleanup refuses {worktree}: its registered branch is {registered[target]!r}, "
             f"expected {branch!r}"
         )
-    if lane_lock.held_by_other(main, worktree, branch):
-        if moved := lane_lock.mismatch(main, worktree, branch):
-            raise SystemExit(f"worktree {worktree.name!r} is {moved}")
-        raise SystemExit(
-            f"worktree {worktree.name!r} is locked; finish its active session, then "
-            "unlock it explicitly before cleanup"
-        )
+    if locked := lane_lock.refusal(main, worktree, branch):
+        raise SystemExit(f"worktree {worktree.name!r} is {locked}")
 
 
-def _remove_checkout(
+def remove_checkout(
     main: Path, worktree: Path, branch: str | None, held: held_branch.Held | None, *, force: bool
 ) -> None:
     _assert_removable_checkout(main, worktree, branch, held)
@@ -438,10 +434,13 @@ def cleanup(
     base = record.base if record else None
     held = None
     if worktree.exists():
+        live_process.refuse(worktree)
         if not local_only:
             held = held_branch.prove(main, worktree, branch, base, _worktree_removal_verdict)
         force = force and held is None
-        _remove_checkout(main, worktree, branch, held, force=force)
+        remove_checkout(main, worktree, branch, held, force=force)
+    elif locked := lane_lock.refusal(main, worktree, branch):
+        raise SystemExit(f"worktree {name!r} is {locked}")
     stopped = lane_unseen.forget_missing(main, [(worktree, branch)], force=force)
 
     if (main / "lefthook.yml").exists():

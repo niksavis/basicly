@@ -30,8 +30,8 @@ from .checkout import git, git_common_dir, main_checkout
 from .own_cleanup import Context, Item
 
 KNOWN_LIMIT = (
-    "known limit: a live session is seen only through the worktree lock "
-    "and the working folder in the orch session store"
+    "known limit: a live session is seen through the worktree lock and the working folder "
+    "in the orch session store, and on Linux also through the working folder of each process"
 )
 NO_SESSION = (
     "basicly cleanup needs the session id: run it inside an agent session, "
