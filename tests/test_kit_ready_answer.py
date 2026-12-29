@@ -10,9 +10,11 @@ from pathlib import Path
 import pytest
 
 from tests.kit_deployment_helpers import KIT_RELATIVE, REPO_ROOT, _load
+from tests.tracker_process_fixture import recorded_review
 
 CLI = REPO_ROOT / KIT_RELATIVE / "cli.py"
 answers = _load(REPO_ROOT / KIT_RELATIVE / "ready_answer.py", "ready_answer_test")
+cli = _load(CLI, "ready_answer_test_cli")
 MARK = "from the stored answer"
 TRIGGER = "When a record is open, I want it listed, so I can pick it."
 SHAPED = ("--description", TRIGGER, "--acceptance", "- it is seen", "--requirements", "- none")
@@ -47,6 +49,7 @@ class _Project:
         names = ("--title", title, "--prefix", "one", *SHAPED)
         done = self.run("create", str(self.ledger), *names)
         assert "refused" not in done, done
+        recorded_review(cli, self.ledger, json.loads(done)["record"])
 
     def ready(self) -> str:
         return self.run("ready", str(self.ledger), "--limit", "20")
@@ -68,7 +71,8 @@ class _Project:
 
 
 @pytest.fixture
-def project(tmp_path: Path) -> _Project:
+def project(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> _Project:
+    monkeypatch.setenv("BASICLY_TRACKER_STATE", str(tmp_path / "state"))
     made = _Project(tmp_path)
     made.create("the first task")
     return made
@@ -84,13 +88,14 @@ def test_a_list_after_a_new_record_shows_it(project: _Project) -> None:
 
 @pytest.mark.parametrize("change", ["same size and time", "new file", "settings", "shorter"])
 def test_a_changed_input_ends_the_stored_answer(project: _Project, change: str) -> None:
-    project.settle()
+    assert "the first task" in project.settle()
     events = next(project.ledger.glob("events*.jsonl"))
     if change == "same size and time":
         at, raw = events.stat(), events.read_bytes()
         events.write_bytes(raw.replace(b"the first task", b"the other task"))
         os.utime(events, ns=(at.st_atime_ns, at.st_mtime_ns))
         assert events.stat().st_size == at.st_size
+        assert "the first task" not in project.ready()
     elif change == "new file":
         (project.ledger / "a-new-file").write_text("", encoding="utf-8")
     elif change == "settings":
