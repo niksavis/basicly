@@ -47,6 +47,11 @@ def _lock(main: Path, path: Path) -> _Lock | None:
     return None
 
 
+def _recorded(main: Path, lock: _Lock, branch: str | None) -> bool:
+    meta = lane_meta.read(main, branch) if branch and lock.on_branch else None
+    return meta is not None and lock.reason == f"{MARK}{meta.record}"
+
+
 def _free(main: Path, lock: _Lock, branch: str | None) -> bool:
     if branch is None or not lock.on_branch:
         return False
@@ -54,8 +59,7 @@ def _free(main: Path, lock: _Lock, branch: str | None) -> bool:
         return live_process.ended(int(session[1]))
     if not lock.reason.startswith(MARK):
         return False
-    meta = lane_meta.read(main, branch)
-    return meta is None or lock.reason == f"{MARK}{meta.record}"
+    return lane_meta.read(main, branch) is None or _recorded(main, lock, branch)
 
 
 def held_by_other(main: Path, path: Path, branch: str | None) -> bool:
@@ -110,5 +114,5 @@ def _lock_again(main: Path, path: Path, reason: str) -> None:
 
 def release_missing(main: Path, path: Path, branch: str | None) -> None:
     lock = _lock(main, path)
-    if not path.exists() and lock is not None and _free(main, lock, branch):
+    if not path.exists() and lock is not None and _recorded(main, lock, branch):
         git(["worktree", "unlock", str(path)], cwd=main)

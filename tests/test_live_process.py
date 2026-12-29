@@ -100,7 +100,7 @@ def test_the_lock_of_a_live_session_holds_a_merged_lane(tmp_path: Path) -> None:
 
 
 @procfs
-@pytest.mark.parametrize("first", ["bwrap\n", None])
+@pytest.mark.parametrize("first", ["bwrap\n", "init.sh\n", "systemd-x\n", None])
 def test_a_process_list_of_a_sandbox_proves_no_ended_session(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, first: str | None
 ) -> None:
@@ -258,27 +258,79 @@ def test_a_pipe_behind_the_clean_up_in_the_lane_does_not_hold_it(tmp_path: Path)
     assert not path.exists(), done.stdout + done.stderr
 
 
+CLEAN = '"$0" -c "$1" worktree cleanup u12-beside'
+WORK = '(cd "$2" && exec sleep 60) & echo $! > "$3"; sleep 0.2; '
+STOP = 'kill "$(cat "$3")"'
+
+
 @procfs
-def test_work_that_the_same_script_started_earlier_in_the_lane_holds_it(tmp_path: Path) -> None:
+@pytest.mark.parametrize(
+    "script",
+    [
+        f"{WORK}{CLEAN} 2>&1 | cat; {STOP}",
+        f"{{ {WORK}{CLEAN}; {STOP}; }} 2>&1 | cat",
+        f"{{ {WORK}echo; }} | {CLEAN} 2>&1; {STOP}",
+    ],
+    ids=["before", "same-pipe", "into"],
+)
+def test_work_that_the_same_script_started_earlier_in_the_lane_holds_it(
+    tmp_path: Path, script: str
+) -> None:
     repo = make_repo(tmp_path)
     path = _landed(repo, "u12-beside")
     start = "from basicly.entry import main; raise SystemExit(main())"
-    script = (
-        '(cd "$2" && exec sleep 60) & made=$!; sleep 0.2; '
-        '"$0" -c "$1" worktree cleanup u12-beside 2>&1 | cat; kill $made'
-    )
+    noted, said = tmp_path / "pid", tmp_path / "said"
 
-    done = subprocess.run(
-        ["sh", "-c", script, sys.executable, start, str(path)],
-        cwd=repo.main,
-        capture_output=True,
-        text=True,
-        check=False,
-        start_new_session=True,
-    )
+    with said.open("w", encoding="utf-8") as out:
+        subprocess.run(
+            ["sh", "-c", script, sys.executable, start, path, noted],
+            cwd=repo.main,
+            stdout=out,
+            stderr=out,
+            check=False,
+            start_new_session=True,
+        )
 
-    assert "sleep (pid " in done.stdout, done.stdout + done.stderr
+    assert f"sleep (pid {noted.read_text().strip()})" in said.read_text(encoding="utf-8")
     assert path.exists()
+
+
+@procfs
+@pytest.mark.parametrize("lock", ["ended", "lost"])
+@pytest.mark.parametrize("command", ["cleanup", "prune"])
+def test_a_moved_lane_on_its_branch_keeps_its_staged_work(
+    tmp_path: Path, lock: str, command: str
+) -> None:
+    repo = make_repo(tmp_path)
+    reason = f"claude session x (pid {_ended()})" if lock == "ended" else OWN
+    path = _landed(repo, "u13-moved", reason)
+    (path / "draft.txt").write_text("staged", encoding="utf-8")
+    git(path, "add", "draft.txt")
+    (path / "draft.txt").write_text("later", encoding="utf-8")
+    moved = path.rename(tmp_path / "elsewhere")
+
+    if command == "cleanup":
+        _clean_up(repo, "u13-moved")
+    else:
+        _sweep(repo)
+    git(repo.main, "worktree", "repair", str(moved))
+
+    assert git(moved, "show", ":draft.txt").strip() == "staged"
+    assert "harness/u13-moved" in repo.branches()
+
+
+@procfs
+@pytest.mark.parametrize("inner", ["", "inner"])
+def test_a_process_that_reached_the_lane_by_another_path_holds_it(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, inner: str
+) -> None:
+    lane = tmp_path / "lane"
+    (lane / "inner").mkdir(parents=True)
+    monkeypatch.setattr(Path, "readlink", lambda _self: Path("/mnt/elsewhere"))
+
+    with _worker(lane / inner) as pid:
+        assert live_process.inside(lane).endswith(f"(pid {pid})")
+        assert live_process.inside(tmp_path / "lane" / "inner", {pid}) == ""
 
 
 @procfs

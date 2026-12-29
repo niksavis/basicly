@@ -6,7 +6,7 @@ from contextlib import suppress
 from pathlib import Path
 
 PROC = Path("/proc")
-HOST_STARTERS = ("systemd", "init")
+HOST_STARTERS = frozenset({"systemd", "init"})
 
 
 def _stat(pid: int) -> list[str]:
@@ -29,7 +29,7 @@ def ended(pid: int) -> bool:
         first = (PROC / "1" / "comm").read_text(encoding="utf-8", errors="replace")
     except OSError:
         return False
-    return first.startswith(HOST_STARTERS) and not alive(pid)
+    return first.strip() in HOST_STARTERS and not alive(pid)
 
 
 def _pipes(pid: int, *numbers: int) -> set[str]:
@@ -40,7 +40,7 @@ def _pipes(pid: int, *numbers: int) -> set[str]:
     return {one for one in found if one.startswith("pipe:")}
 
 
-def _piped() -> set[int]:
+def _readers() -> set[int]:
     group, own = _stat(os.getpid())[2], os.getpid()
     ends = {}
     for entry in PROC.glob("[0-9]*"):
@@ -50,8 +50,8 @@ def _piped() -> set[int]:
                 ends[pid] = (_pipes(pid, 0), _pipes(pid, 1, 2))
     found, todo = {own}, [own]
     while todo:
-        read, written = ends.get(todo.pop(), (set(), set()))
-        near = {pid for pid, (into, out) in ends.items() if into & written or out & read}
+        _, written = ends.get(todo.pop(), (set(), set()))
+        near = {pid for pid, (read, _) in ends.items() if read & written}
         todo.extend(near - found)
         found |= near
     return found
@@ -67,7 +67,23 @@ def callers() -> frozenset[int]:
             pid = int(_stat(pid)[1])
         except OSError, ValueError:
             break
-    return frozenset(found | _piped())
+    return frozenset(found | _readers())
+
+
+def _identity(path: Path) -> tuple[int, int]:
+    found = path.stat()
+    return found.st_dev, found.st_ino
+
+
+def _works_in(cwd: Path, target: Path) -> bool:
+    if cwd.readlink().is_relative_to(target):
+        return True
+    wanted, here = _identity(target), cwd
+    last, now = None, _identity(here)
+    while now not in (wanted, last):
+        here = here / ".."
+        last, now = now, _identity(here)
+    return now == wanted
 
 
 def inside(folder: Path, skip: Collection[int] = ()) -> str:
@@ -77,7 +93,7 @@ def inside(folder: Path, skip: Collection[int] = ()) -> str:
         try:
             if int(entry.name) in ignored:
                 continue
-            if not (entry / "cwd").readlink().is_relative_to(target):
+            if not _works_in(entry / "cwd", target):
                 continue
             name = (entry / "comm").read_text(encoding="utf-8", errors="replace").strip()
         except OSError, ValueError:
