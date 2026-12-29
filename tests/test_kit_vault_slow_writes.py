@@ -147,6 +147,68 @@ def test_a_slow_write_never_builds_the_whole_view(
     assert cases.SHORT[name](shop)
 
 
+def _real_claim(tmp_path: Path, bare: Path) -> tuple[Shop, Any]:
+    shop, context = cases.shop(tmp_path, bare), base.CONTEXT
+    commands.claim(shop.repo.ledger, shop["planned"], "someone", context=context)
+    base._share(shop.repo)
+    shared = shop.repo.clone.folder / vault_view.vault_clone.EVENTS_NAME
+    os.utime(shared, (time.time() - 9, time.time() - 9))
+    return shop, context
+
+
+def _start(shop: Shop, context: Any) -> list:
+    return commands.update(shop.repo.ledger, shop["planned"], status="in_progress", context=context)
+
+
+def test_a_start_reads_the_shared_claims_before_its_lock_and_not_under_it(
+    tmp_path: Path, bare: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    shop, context = _real_claim(tmp_path, bare)
+    view = vault_slice.vault_lists.folder(
+        shop.repo.clone.folder, vault_slice.vault_lists.PENDING, "acme"
+    )
+    lock, judge = events.LedgerLock, commands.vault_write.vault_claim.vault_record.vault_judge
+    lines, seen = judge.lines, []
+
+    def locked(*given: Any, **options: Any) -> Any:
+        seen.append("lock" if given[0] == view else "other lock")
+        return lock(*given, **options)
+
+    def read(*given: Any, **options: Any) -> Any:
+        seen.append("claims")
+        return lines(*given, **options)
+
+    monkeypatch.setattr(events, "LedgerLock", locked)
+    monkeypatch.setattr(judge, "lines", read)
+
+    assert _start(shop, context)
+    assert seen.count("claims") == 1
+    assert "lock" in seen[seen.index("claims") :]
+
+
+def test_a_start_refuses_when_its_claim_ended_after_it_read_the_claims(
+    tmp_path: Path, bare: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    shop, context = _real_claim(tmp_path, bare)
+    claims = commands.vault_write.vault_claim
+    holder, seen = claims.holder, []
+
+    def and_the_claim_ends(*given: Any, **options: Any) -> Any:
+        found = holder(*given, **options)
+        if not seen:
+            seen.append(found)
+            commands.unassign(shop.repo.ledger, shop["planned"], "someone", context=context)
+            base._share(shop.repo)
+        return found
+
+    monkeypatch.setattr(claims, "holder", and_the_claim_ends)
+
+    with pytest.raises(REFUSED, match="canonical vault claim"):
+        _start(shop, context)
+    assert seen[0] is not None
+    assert _states(shop)[shop["planned"]].status != "in_progress"
+
+
 @pytest.mark.parametrize("name", ["start a parent", "name an odd reference"])
 def test_a_write_on_the_whole_read_waits_for_the_lock_as_long_as_the_others(
     tmp_path: Path, bare: Path, monkeypatch: pytest.MonkeyPatch, name: str

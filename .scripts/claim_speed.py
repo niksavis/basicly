@@ -97,3 +97,14 @@ def report(runs: Runs, records: int, sessions: int) -> tuple[dict[str, object], 
         "each_same_claim": _each(same),
     }
     return found, [alone, *([before] if before else []), *many]
+
+
+def start(kit: Callable[..., Ended], starter: Sequence[str]) -> tuple[dict[str, object], Ended]:
+    record, asked = "load-00000", "The start is measured."
+    check = {"criterion": asked, "command": ["measure"], "expected": asked}
+    kit("update", record, "--field", f"acceptance_criteria={asked}")
+    kit("review", record, "--evidence", json.dumps({"checks": [check]}))
+    kit("claim", record, "--session", "starter")
+    ended = kit("update", record, "--status", "in_progress", starter=starter)
+    lock = None if ended.code else float(ended.answer.rstrip().rpartition("\n")[2])
+    return {"start_s": None if ended.code else ended.seconds, "start_lock_s": lock}, ended

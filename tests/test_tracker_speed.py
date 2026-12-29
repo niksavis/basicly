@@ -134,6 +134,9 @@ def test_a_small_run_stores_each_write_once(
         whole, lock = report[f"{name}_s"], report[f"{name}_lock_s"]
         assert isinstance(whole, float) and isinstance(lock, float)
         assert 0 < lock < 60
+    whole, lock = report["start_s"], report["start_lock_s"]
+    assert isinstance(whole, float) and isinstance(lock, float)
+    assert 0 < lock < whole < 60
     for name in ("claims_refused", "claims_lost", "same_claim_wrong"):
         assert report[name] == 0
     for name in ("one_claim_s", "one_claim_before_s", "claims_s", "claims_answer_s"):
