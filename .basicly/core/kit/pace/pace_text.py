@@ -49,15 +49,27 @@ def crowd(p: Pace, working: int) -> str:
     return f"{fit} of {working} sessions {verb}, the others end their item and rest"
 
 
+def by_week(host: Host) -> bool:
+    by = host.decision.by
+    return host.decision.advice == plan.HOLD and by is not None and by.long
+
+
+def fit(host: Host) -> int | None:
+    chosen = host.decision
+    if chosen.crowd is None or chosen.advice == plan.FINISH:
+        return None
+    return plan.sessions_fit(chosen.crowd, host.working)
+
+
 def meaning(host: Host) -> str:
-    chosen, by = host.decision, host.decision.by
-    if chosen.advice is None or by is None:
+    chosen = host.decision
+    if chosen.advice is None or chosen.by is None:
         return UNKNOWN
-    weekly = chosen.advice == plan.HOLD and by.long
+    weekly = by_week(host)
     told = HOLD_LONG if weekly else MEANING[chosen.advice]
     if chosen.crowd is None or chosen.advice == plan.FINISH:
         return told
-    if weekly and (host.working == 1 or plan.sessions_fit(chosen.crowd, host.working) is None):
+    if weekly and (host.working == 1 or fit(host) is None):
         return told
     return f"{told}: {crowd(chosen.crowd, host.working)}"
 
@@ -203,7 +215,7 @@ def _host(host: Host, now: int) -> dict[str, Any]:
         "advice_basis": basis,
         "decided_by": label(by.window.minutes) if by is not None else None,
         "sessions_at_work": host.working or None,
-        "sessions_fit": plan.sessions_fit(chosen.crowd, host.working) if chosen.crowd else None,
+        "sessions_fit": fit(host),
         "windows": [_window(p, host, now) for p in host.paces],
     }
 

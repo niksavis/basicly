@@ -11,7 +11,7 @@ from typing import TYPE_CHECKING, Any
 import pace_plan as plan
 import pace_resume
 import pace_state
-from pace_text import meaning, when
+from pace_text import by_week, fit, meaning, when
 from pace_windows import CYCLE_APART_S, label
 
 if TYPE_CHECKING:
@@ -94,21 +94,36 @@ def guard(host: Host, seen: object, now: int, settings: Settings) -> tuple[list[
     return parts, kept
 
 
+def shared(host: Host) -> int | None:
+    return fit(host) if host.working > 1 else None
+
+
+def is_order(host: Host, memory: Memory) -> bool:
+    if host.decision.advice != (memory.get("advice") or plan.START):
+        return True
+    if by_week(host) != (memory.get("by_week") is True):
+        return True
+    fits, heard = shared(host), memory.get("fit")
+    return fits is not None and not (isinstance(heard, int) and heard <= fits)
+
+
 def compare(host: Host, memory: Memory, now: int, settings: Settings) -> tuple[str, Memory]:
     chosen = host.decision
     before = memory.get("advice")
+    told = {name: memory.get(name) for name in ("advice", "by_week", "fit")}
     parts = []
+    if chosen.advice is not None and chosen.by is not None and is_order(host, memory):
+        changed = f" (before: {before})" if before not in {None, chosen.advice} else ""
+        parts.append(f"{chosen.advice}{changed}: {meaning(host)} ({state(chosen.by, now)})")
+        told = {"by_week": by_week(host), "fit": shared(host)}
     if chosen.advice is not None and chosen.by is not None:
-        if chosen.advice != (before or plan.START):
-            changed = f" (before: {before})" if before else ""
-            parts.append(f"{chosen.advice}{changed}: {meaning(host)} ({state(chosen.by, now)})")
-        before = chosen.advice
+        told["advice"] = chosen.advice
     reached, kept = guard(host, memory.get("guard"), now, settings)
     parts += reached
     again, noted = pace_resume.note(host, memory.get("resume"), now, settings)
     parts += [again] if again else []
     line = f"Usage pace of {host.name}: {'; '.join(parts)}" if parts else ""
-    return line, {"advice": before, "guard": kept, "resume": noted}
+    return line, {**told, "guard": kept, "resume": noted}
 
 
 def _age(path: Path) -> float:

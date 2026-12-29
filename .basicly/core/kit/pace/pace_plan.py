@@ -118,6 +118,10 @@ def sessions_fit(p: Pace, working: int) -> int | None:
     return max(1, int(working * p.allowed / p.burn))
 
 
+def room(p: Pace) -> float:
+    return (p.allowed or 0.0) / p.burn if p.burn else 0.0
+
+
 def advise_long(used: float, projected: float | None, stop: float, settings: Settings) -> str:
     if used >= stop:
         return FINISH
@@ -192,5 +196,5 @@ def decide(paces: list[Pace], now: int, settings: Settings) -> Decision:
     blocked = next((p for p in paces if hidden(p, settings)), None)
     if advice == START and blocked is not None:
         return Decision(binding=counted, blocked=blocked)
-    crowd = next((p for p in (by, *counted) if p.over), None)
+    crowd = min((p for p in counted if p.over), key=room, default=None)
     return Decision(advice, by, counted, crowd=crowd)

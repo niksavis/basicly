@@ -113,6 +113,9 @@ names the command that works.
 hook events `UserPromptSubmit` and `PostToolUse` of Claude Code and Codex. It prints a line in these cases:
 
 - The advice is not the one that this session heard last. A first `start` prints nothing.
+- The advice is `hold` as before, but now the weekly window decides it, or no longer decides it.
+  The two give different work.
+- Fewer sessions fit than this session heard last. A larger number prints nothing.
 - A window longer than one day reaches `weekly_guard`. This comes once for each such window.
 
 ```text

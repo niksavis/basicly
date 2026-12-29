@@ -76,7 +76,8 @@ def test_each_session_hears_the_same_change(machine: Machine) -> None:
     _five(machine, 91.0)
 
     assert "hold" in _ask(machine, name="one")
-    assert "hold" in _ask(machine, name="two")
+    assert "1 of 2 sessions fits" in _ask(machine, name="two")
+    assert "hold: go on with small tasks" in _ask(machine, name="one")
     assert (_ask(machine, name="one"), _ask(machine, name="two")) == ("", "")
 
 
@@ -285,6 +286,67 @@ def test_a_busy_5_hour_window_does_not_hide_the_hold_of_the_week(machine: Machin
     assert f"{told} (weekly: 94.0% used" in first
     assert f"{told}: 3 of 5 sessions fit, the others end their item and rest" in last
     assert machine.host("claude")["sessions_fit"] == 3
+
+
+def test_a_hold_that_moves_to_the_week_and_back_is_heard(machine: Machine) -> None:
+    small, stop = "go on with small tasks", "hold: complete the running task, start nothing new"
+    week = NOW + 2 * DAY
+    machine.claude(window(90.0, NOW + 2 * HOUR), window(63.0, week))
+    assert small in _ask(machine)
+
+    machine.claude(window(92.0, NOW + 2 * HOUR), window(65.0, week))
+    assert f"{stop} (weekly: 65.0% used" in _ask(machine)
+    assert _ask(machine) == ""
+
+    machine.claude(window(92.0, NOW + 2 * HOUR), window(65.0, NOW + DAY))
+    assert small in _ask(machine)
+    assert _ask(machine) == ""
+
+
+def test_a_session_hears_when_fewer_sessions_fit_than_it_heard(machine: Machine) -> None:
+    def used(half_hour_ago: float, percent: float) -> None:
+        marks = [(NOW - 30 * 60, half_hour_ago), (NOW, percent)]
+        machine.claude(five=window(percent, NOW + 2 * HOUR, *marks))
+
+    used(40.0, 60.0)
+    assert "one session works, it goes on without helpers" in _ask(machine, name="1")
+    assert "2 of 5 sessions fit" in [_ask(machine, name=name) for name in "2345"][-1]
+    assert "2 of 5 sessions fit" in _ask(machine, name="1")
+
+    used(58.0, 78.0)
+    assert "fewer: too many work at the same time: 1 of 5 sessions fits" in _ask(machine, name="1")
+    used(40.0, 60.0)
+    assert _ask(machine, name="1") == ""
+
+
+def test_finish_names_no_number_of_sessions_in_the_text_and_in_the_json(machine: Machine) -> None:
+    marks = [(NOW - 30 * 60, 70.0), (NOW, 96.0)]
+    machine.claude(five=window(96.0, NOW + 2 * HOUR, *marks))
+    for name in "12345":
+        _ask(machine, name=name)
+
+    found = machine.host("claude")
+    assert (found["advice"], found["sessions_fit"]) == ("finish", None)
+
+
+def test_the_tightest_of_two_short_windows_names_the_number() -> None:
+    plan = cli.pace_plan
+    paces = [
+        plan.Pace(
+            plan.Window(minutes, 60.0, NOW + HOUR, NOW, ()),
+            60.0,
+            burn,
+            "recent",
+            200.0,
+            plan.FEWER,
+            over=True,
+            allowed=20.0,
+        )
+        for minutes, burn in ((300, 40.0), (600, 100.0))
+    ]
+
+    crowd = plan.decide(paces, NOW, Settings()).crowd
+    assert crowd is not None and crowd.window.minutes == 600
 
 
 def test_a_week_at_its_stop_does_not_say_that_the_limit_is_minutes_away(machine: Machine) -> None:
