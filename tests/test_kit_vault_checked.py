@@ -255,7 +255,7 @@ ASKED = ["a", "b", "ab", "bc", "abc", "n-1", "n-1\nn-10", "", " a", "n-", "a\r",
 
 
 @pytest.mark.parametrize("end", ["\n", "\r\n", ""])
-@pytest.mark.parametrize("more", [0, vault_clone.FEW_NAMES])
+@pytest.mark.parametrize("more", [0, vault_clone.vault_shapes.FEW_NAMES])
 def test_the_search_for_an_id_gives_the_same_answer_as_the_whole_list(
     tmp_path: Path, bare: Path, end: str, more: int
 ) -> None:

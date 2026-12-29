@@ -3,6 +3,7 @@ from __future__ import annotations
 import importlib.util
 import json
 import sys
+from collections.abc import Collection
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
@@ -42,6 +43,7 @@ QUARANTINED = "quarantined"
 AFTER_STOP = "after-ended"
 
 _ZERO = "0" * 40
+FEW_NAMES = 50
 
 
 @dataclass(frozen=True)
@@ -257,4 +259,16 @@ def report(vault: Path | str, ref: str = "HEAD") -> dict[str, object]:
             for verdict in verdicts
         ],
         "events": len(valid_events(verdicts)),
+    }
+
+
+def listed(path: Path, names: Collection[str]) -> set[str]:
+    raw = path.read_bytes() if path.exists() else b""
+    if len(names) > FEW_NAMES or b"\r" in raw:
+        return set(raw.decode("utf-8").split()).intersection(names)
+    held = b"\n" + raw + b"\n"
+    return {
+        name
+        for name in names
+        if name.split() == [name] and b"\n" + name.encode("utf-8", "surrogatepass") + b"\n" in held
     }
