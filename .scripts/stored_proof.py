@@ -27,7 +27,12 @@ say = functools.partial(print, flush=True)
 
 def older(folder: Path) -> Path:
     git = ["git", "-C", str(bulk_load.KIT_CLI.parents[4])]
-    subprocess.run([*git, "fetch", "--quiet", "--depth", "1", "origin", "tag", OLD], check=True)  # nosec B603
+    if subprocess.run(
+        [*git, "rev-parse", "-q", "--verify", f"refs/tags/{OLD}"], check=False
+    ).returncode:  # nosec B603
+        if not (bulk_load.KIT_CLI.parents[4] / ".git" / "shallow").is_file():
+            sys.exit(f"{OLD} is not here: get it with git fetch origin tag {OLD}")
+        subprocess.run([*git, "fetch", "--quiet", "--depth", "1", "origin", "tag", OLD], check=True)  # nosec B603
     packed = subprocess.run(  # nosec B603
         [*git, "archive", OLD, ".basicly/core/kit"], check=True, stdout=subprocess.PIPE
     ).stdout

@@ -3,7 +3,6 @@ from __future__ import annotations
 import importlib.util
 import json
 import sys
-from collections.abc import Collection
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
@@ -42,8 +41,7 @@ ARCHIVED = "archive"
 QUARANTINED = "quarantined"
 AFTER_STOP = "after-ended"
 
-ZERO = "0" * 40
-FEW_NAMES = 50
+_ZERO = "0" * 40
 
 
 @dataclass(frozen=True)
@@ -103,10 +101,7 @@ def _changes(vault: Path, commit: str, parent: str | None) -> list[Change]:
 
     base = [parent, commit] if parent else ["--root", commit]
     raw = _git(vault, "diff-tree", "-r", "--no-renames", "--no-commit-id", "--raw", "-z", *base)
-    return changes_of(raw.split("\0"))
-
-
-def changes_of(fields: list[str]) -> list[Change]:
+    fields = raw.split("\0")
     changes = []
     for index in range(0, len(fields) - 1, 2):
         meta = fields[index].lstrip(":").split()
@@ -116,38 +111,11 @@ def changes_of(fields: list[str]) -> list[Change]:
     return changes
 
 
-def listed(path: Path, names: Collection[str]) -> set[str]:
-    raw = path.read_bytes() if path.exists() else b""
-    if len(names) > FEW_NAMES or b"\r" in raw:
-        return set(raw.decode("utf-8").split()).intersection(names)
-    held = b"\n" + raw + b"\n"
-    return {
-        name
-        for name in names
-        if name.split() == [name] and b"\n" + name.encode("utf-8", "surrogatepass") + b"\n" in held
-    }
-
-
 def _blob(vault: Path, sha: str) -> str:
-    return "" if sha == ZERO else _git(vault, "cat-file", "blob", sha)
+    return "" if sha == _ZERO else _git(vault, "cat-file", "blob", sha)
 
 
-class Source:
-    def __init__(self, vault: Path) -> None:
-        self.vault = vault
-
-    def changes(self, commit: str, parent: str | None) -> list[Change]:
-        return _changes(self.vault, commit, parent)
-
-    def added(self, change: Change) -> str:
-        old = _blob(self.vault, change.old)
-        new = _blob(self.vault, change.new)
-        if not new.startswith(old):
-            raise ShapeError("batch: an existing line was changed or removed")
-        return new[len(old) :]
-
-
-def segment_owner(path: str) -> str | None:
+def _segment_owner(path: str) -> str | None:
 
     parts = path.split("/")
     if len(parts) != 3 or parts[0] != LOG_ROOT or parts[1] == ARCHIVE:
@@ -171,9 +139,9 @@ def _lines(text: str, rule: str) -> list[dict]:
     return parsed
 
 
-def _batch_events(source: Source, changes: list[Change]) -> tuple:
+def _batch_events(vault: Path, changes: list[Change]) -> tuple:
 
-    owners = {segment_owner(change.path) for change in changes}
+    owners = {_segment_owner(change.path) for change in changes}
     if None in owners or len(owners) != 1:
         raise ShapeError("batch: a batch appends to one writer's segments under log/ only")
     writer = next(iter(owners))
@@ -185,7 +153,11 @@ def _batch_events(source: Source, changes: list[Change]) -> tuple:
     for change in sorted(changes, key=lambda item: item.path):
         if change.status not in ("A", "M"):
             raise ShapeError("batch: a batch never deletes or renames a segment")
-        lines = _lines(source.added(change), "batch")
+        old = _blob(vault, change.old)
+        new = _blob(vault, change.new)
+        if not new.startswith(old):
+            raise ShapeError("batch: an existing line was changed or removed")
+        lines = _lines(new[len(old) :], "batch")
         if change.status == "A":
             if (
                 not lines
@@ -205,40 +177,38 @@ def _batch_events(source: Source, changes: list[Change]) -> tuple:
 
 def _is_archive(changes: list[Change]) -> bool:
 
-    gone = sorted(c.old for c in changes if c.status == "D" and segment_owner(c.path))
+    gone = sorted(c.old for c in changes if c.status == "D" and _segment_owner(c.path))
     moved = sorted(
         c.new for c in changes if c.status == "A" and c.path.startswith(f"{LOG_ROOT}/{ARCHIVE}/")
     )
     return bool(gone) and len(gone) + len(moved) == len(changes) and gone == moved
 
 
-def _shape(source: Source, commit: str, parents: list[str] | None = None) -> Verdict:
+def _shape(vault: Path, commit: str, parents: list[str] | None = None) -> Verdict:
 
-    parents = _parents(source.vault, commit) if parents is None else parents
+    parents = _parents(vault, commit) if parents is None else parents
     if not parents:
-        changes = source.changes(commit, None)
+        changes = _changes(vault, commit, None)
         added = {c.path for c in changes if c.status == "A"}
         if len(added) != len(changes) or added != GENESIS_FILES:
             raise ShapeError("genesis: it adds exactly vault.toml, FORMAT.md, reader.py, README.md")
         return Verdict(commit, GENESIS)
     if len(parents) > 1:
         raise ShapeError("merge: a vault takes only single-parent commits")
-    changes = source.changes(commit, parents[0])
+    changes = _changes(vault, commit, parents[0])
     if not changes:
         raise ShapeError("empty: a commit changes nothing")
     if all(c.path in FORMAT_FILES and c.status in ("A", "M") for c in changes):
         return Verdict(commit, FORMAT)
     if _is_archive(changes):
         return Verdict(commit, ARCHIVED)
-    return Verdict(commit, BATCH, events=_batch_events(source, changes))
+    return Verdict(commit, BATCH, events=_batch_events(vault, changes))
 
 
-def classify(
-    vault: Path, commit: str, *, parents: list[str] | None = None, source: Source | None = None
-) -> Verdict:
+def classify(vault: Path, commit: str, *, parents: list[str] | None = None) -> Verdict:
 
     try:
-        return _shape(source or Source(vault), commit, parents)
+        return _shape(vault, commit, parents)
     except ShapeError as exc:
         return Verdict(commit, QUARANTINED, rule=str(exc))
 

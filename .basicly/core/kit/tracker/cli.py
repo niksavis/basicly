@@ -32,6 +32,8 @@ def _load(file_name: str, module_name: str) -> Any:
 
 if __name__ == "__main__":
     gc.set_threshold(GC_EVERY)
+ready_answer = _load("ready_answer.py", "basicly_tracker_kit_ready_answer")
+ready_answer.early(__name__, sys.argv, os.environ)
 _load("bootstrap.py", "basicly_tracker_bootstrap").require_runtime()
 _load("search.py", "basicly_tracker_kit_search").early(__name__, sys.argv, os.environ)
 later = _load("lazily.py", "basicly_tracker_kit_lazily").later
@@ -406,10 +408,7 @@ def main(argv: Sequence[str] | None = None, *, redact: Callable[[str], str] | No
     with commands.vault_write.given_session(os.environ, getattr(args, "session", None)):
         code, report = invoke(args, redact)
     claim_timing.add_total(report, _STARTED)
-    reconfigure = getattr(sys.stdout, "reconfigure", None)
-    if reconfigure is not None:
-        reconfigure(encoding="utf-8")
-    print(json.dumps(report, sort_keys=True, indent=2, ensure_ascii=False))
+    ready_answer.show(report, events._publish_text if code == EXIT_OK else None)
     return code
 
 

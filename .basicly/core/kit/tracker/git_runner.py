@@ -145,7 +145,7 @@ def _group_options() -> dict[str, Any]:
     return {"start_new_session": True}
 
 
-def _stop(process: subprocess.Popen[Any]) -> None:
+def _stop(process: subprocess.Popen[str]) -> None:
     if sys.platform == "win32":
         process.kill()
     else:
@@ -176,49 +176,32 @@ def run(
     allow_file: bool = False,
     env: Mapping[str, str] | None = None,
 ) -> str:
-    form = {"stdin": subprocess.DEVNULL, "encoding": "utf-8", "errors": "replace"}
-    child = _child_env(env, allow_file, Path(cwd))
-    config = _protocol_config(allow_file)
-    return _finished(args, config, timeout, {**form, "env": child, "cwd": str(cwd)})
-
-
-def feed(
-    args: Sequence[str], cwd: Path, given: bytes, *, timeout: float = DEFAULT_TIMEOUT
-) -> bytes:
-    child = _child_env(None, False, Path(cwd))
-    form = {"stdin": subprocess.PIPE, "env": child, "cwd": str(cwd)}
-    return _finished(args, _protocol_config(False), timeout, form, given)
-
-
-def _finished(
-    args: Sequence[str],
-    config: list[str],
-    timeout: float,
-    form: dict[str, Any],
-    given: bytes | None = None,
-) -> Any:
     if not args or not all(isinstance(arg, str) for arg in args):
         raise GitValueError("refused git arguments: pass a non-empty list of strings")
     verb = _verb(args)
-    argv = ["git", *config, *args]
+    argv = ["git", *_protocol_config(allow_file), *args]
     try:
-        process: subprocess.Popen[Any] = subprocess.Popen(  # nosec B603
+        process = subprocess.Popen(  # nosec B603
             argv,
+            cwd=str(cwd),
+            env=_child_env(env, allow_file, Path(cwd)),
+            stdin=subprocess.DEVNULL,
             stdout=subprocess.PIPE,
             stderr=subprocess.PIPE,
-            **form,
+            text=True,
+            encoding="utf-8",
+            errors="replace",
             **_group_options(),
         )
     except OSError as exc:
         raise GitMissingError("git could not be started: install git and put it on PATH") from exc
     try:
-        stdout, stderr = process.communicate(given, timeout=timeout)
+        stdout, stderr = process.communicate(timeout=timeout)
     except subprocess.TimeoutExpired:
         _stop(process)
         raise GitTimeoutError(
             f"git {verb} did not finish within {round(timeout, 2):g} s and was stopped"
         ) from None
     if process.returncode != 0:
-        said = stderr if isinstance(stderr, str) else stderr.decode("utf-8", "replace")
-        raise GitCommandError(verb, process.returncode, said)
+        raise GitCommandError(verb, process.returncode, stderr)
     return stdout
