@@ -7,12 +7,12 @@ Python 3.14 standard library, no network, no subprocess and no credential file.
 ```console
 $ python3 .basicly/kit/pace/cli.py
 claude
-  5-hour: 50.0% used, burn 12.4%/h (last 60 min), 74.9% at the reset 13:08 UTC (in 2h00m), read 1m ago
+  5-hour: 50.0% used, burn 12.4%/h (last 30 min), 74.9% at the reset 13:08 UTC (in 2h00m), read 1m ago
   weekly: 30.0% used, burn 0.4%/h (window average), 70.0% at the reset 2026-12-20 11:08 UTC (in 4d00h), read 1m ago
-  advice: start: more work fits (decided by the 5-hour window)
+  advice: start: one more session or helper fits (decided by the 5-hour window)
 codex
   weekly: 70.0% used, burn 0.6%/h (window average), 98.0% at the reset 2026-12-18 11:08 UTC (in 2d00h), read 10m ago
-  advice: hold: do not start more work (decided by the weekly window)
+  advice: hold: complete the running task, start nothing new (decided by the weekly window)
 ```
 
 The numbers in this example are invented.
@@ -116,7 +116,7 @@ hook events `UserPromptSubmit` and `PostToolUse` of Claude Code and Codex. It pr
 - A window longer than one day reaches `weekly_guard`. This comes once for each such window.
 
 ```text
-Usage pace of claude: hold (before: start): do not start more work (5-hour: 91.0% used, 107.5% at the reset, resets 13:10 UTC (in 1h02m))
+Usage pace of claude: hold (before: start): go on with small tasks, start nothing beside them: 1 of 3 sessions fits, the others end their item and rest (5-hour: 91.0% used, 107.5% at the reset, resets 13:10 UTC (in 1h02m))
 ```
 
 A third line asks for one resume, see "Go on after the reset".
@@ -212,7 +212,7 @@ unknown length`.
 
 | Window | Burn |
 | --- | --- |
-| at most one day long | the rise over the last 60 minutes, when readings span at least 15 minutes; else the window average. The percent at the start of the hour comes from the readings before and after it |
+| at most one day long | the rise over the last 30 minutes, when readings span at least 15 minutes; else the window average. The percent at the start of the 30 minutes comes from the readings before and after it |
 | longer than one day | the window average |
 
 The window average is the used percent divided by the time since the window started. It is
@@ -223,8 +223,8 @@ used percent plus the burn times the hours to the reset.
 **The average of a weekly window counts nights and breaks.** Early in the week it can be too high
 or too low. For this reason a longer window says `finish` only from its used percent.
 
-**The projection of a window of at most one day is only shown. It does not change the advice.** A
-worker that stops because of it leaves percent unused at the reset.
+**The goal is `target` percent at the reset.** Work that is too slow leaves percent unused. Work
+that is too fast ends at the limit before the reset, and the sessions then wait.
 
 ## The rule for the advice
 
@@ -232,7 +232,20 @@ worker that stops because of it leaves percent unused at the reset.
 | --- | --- | --- |
 | `finish` | the used percent is at or above `wrap_up`, or the window reaches `target` before its reset and within `save_s` | the used percent is at or above `weekly_stop` |
 | `hold` | the used percent is at or above `hold` | the used percent or the projection is at or above `hold` |
-| `start` | else | else |
+| `fewer` | the projection is more than 5 percent above `target` | never |
+| `steady` | the projection is at most 5 percent below or above `target` | never |
+| `start` | else, also without a projection | else |
+
+The first row that is true decides.
+
+**`fewer` never means that all stop.** The line says how many sessions fit: the sessions at work
+times the allowed burn divided by the burn, rounded down and at least 1. The allowed burn is the
+percent left up to `target` divided by the hours to the reset. A session that works alone goes on
+without helpers. A `hold` with the same projection names this number too.
+
+A session is at work when the hook checked it in the last 15 minutes. The count does not see
+helpers, other machines and sessions without the hook. Without a count, the line has no number.
+Each session reads the same line, so a person or one leading agent says who goes on.
 
 The time to `target` comes from the burn of the last `save_s` seconds, so it ends soon after all
 workers stop. When the readings of that time span less than a third of it, the burn of the table
@@ -243,9 +256,11 @@ decides and the line says so.
 
 **`advice_cases.json` holds readings with the advice that they must give, at the default
 settings.** Another program that computes the advice can test against this file. `readings` holds
-pairs of a time and a used percent, and each time is in seconds since 1970.
+pairs of a time and a used percent, and each time is in seconds since 1970. `sessions` is the number
+of sessions at work and `sessions_fit` the number that fits.
 
-The host gets one advice, the most careful one of the windows that count:
+The host gets one advice, the most careful one of the windows that count. The order is `start`,
+`steady`, `hold`, `fewer`, `finish`:
 
 - A window of at most one day always counts.
 - **The weekly guard:** a longer window counts from `weekly_guard` percent used on. Below that it

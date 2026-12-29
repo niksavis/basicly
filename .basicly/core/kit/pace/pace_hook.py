@@ -11,7 +11,7 @@ from typing import TYPE_CHECKING, Any
 import pace_plan as plan
 import pace_resume
 import pace_state
-from pace_text import MEANING, when
+from pace_text import meaning, when
 from pace_windows import CYCLE_APART_S, label
 
 if TYPE_CHECKING:
@@ -28,6 +28,7 @@ STEP_S = 60
 KEEP_S = 8 * 24 * 3600
 WAIT_S = 1.0
 STALE_S = 10
+AT_WORK_S = 900
 
 Memory = dict[str, Any]
 
@@ -100,9 +101,7 @@ def compare(host: Host, memory: Memory, now: int, settings: Settings) -> tuple[s
     if chosen.advice is not None and chosen.by is not None:
         if chosen.advice != (before or plan.START):
             changed = f" (before: {before})" if before else ""
-            parts.append(
-                f"{chosen.advice}{changed}: {MEANING[chosen.advice]} ({state(chosen.by, now)})"
-            )
+            parts.append(f"{chosen.advice}{changed}: {meaning(host)} ({state(chosen.by, now)})")
         before = chosen.advice
     reached, kept = guard(host, memory.get("guard"), now, settings)
     parts += reached
@@ -117,6 +116,20 @@ def _age(path: Path) -> float:
         return time.time() - path.stat().st_mtime
     except OSError:
         return 0.0
+
+
+def at_work(where: Path, host: str, now: int) -> int:
+    found = set()
+    try:
+        held = list((where / FOLDER).glob(f"{host}-*"))
+    except OSError:
+        return 0
+    for path in held:
+        checked = recall(path).get("checked_at") if path.suffix == ".json" else None
+        recent = isinstance(checked, int) and 0 <= now - checked <= AT_WORK_S
+        if recent or (path.suffix == ".lock" and _age(path) <= STALE_S):
+            found.add(path.stem)
+    return len(found)
 
 
 def prune(where: Path) -> None:

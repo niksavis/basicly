@@ -29,6 +29,9 @@ def test_the_shared_readings_give_the_shared_advice(case: dict[str, Any]) -> Non
 
     assert (found.advice or "unknown") == case["advice"]
     assert (found.by.window.minutes if found.by else None) == case["decided_by"]
+    if "sessions" in case:
+        assert found.by is not None
+        assert plan.sessions_fit(found.by, case["sessions"]) == case["sessions_fit"]
 
 
 def test_the_shared_file_names_the_default_settings() -> None:

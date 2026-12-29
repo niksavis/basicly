@@ -1,1 +1,1 @@
-- `basicly-pace` says `hold` for a usage window of at most one day only from its used percent. Its projection stopped workers while percent was left. `finish` now means: save first, then go on in small steps.
+- `basicly-pace` now aims at 100 percent at the reset. For a window of at most one day it compares the burn of the last 30 minutes with the percent left. New advice: `steady` (start nothing beside it) and `fewer` (how many sessions fit). `finish` now means: save first, then go on in small steps. `status` names the version of an older copy.

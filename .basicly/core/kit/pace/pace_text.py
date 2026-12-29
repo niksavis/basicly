@@ -15,10 +15,13 @@ WINDOW_LINES = 4
 UNKNOWN = "unknown"
 DAY_S = 24 * 3600
 MEANING = {
-    plan.START: "more work fits",
-    plan.HOLD: "do not start more work",
+    plan.START: "one more session or helper fits",
+    plan.STEADY: "go on and take the next task, start nothing beside it",
+    plan.HOLD: "go on with small tasks, start nothing beside them",
+    plan.FEWER: "too many work at the same time",
     plan.FINISH: "save the work first, then go on in small steps while percent is left",
 }
+HOLD_LONG = "complete the running task, start nothing new"
 REFRESH = {
     "claude": "send one message in Claude Code",
     "codex": "run one Codex turn",
@@ -33,6 +36,28 @@ class Host:
     max_age_s: int
     missing: str = ""
     fix: str = ""
+    working: int = 0
+
+
+def crowd(p: Pace, working: int) -> str:
+    fit = plan.sessions_fit(p, working)
+    if working == 1:
+        return "one session works, it goes on without helpers"
+    if fit is None:
+        return "a session that works alone goes on without helpers"
+    verb = "fits" if fit == 1 else "fit"
+    return f"{fit} of {working} sessions {verb}, the others end their item and rest"
+
+
+def meaning(host: Host) -> str:
+    chosen, by = host.decision, host.decision.by
+    if chosen.advice is None or by is None:
+        return UNKNOWN
+    if chosen.advice == plan.HOLD and by.long:
+        return HOLD_LONG
+    told = MEANING[chosen.advice]
+    crowded = by.over and chosen.advice in {plan.HOLD, plan.FEWER}
+    return f"{told}: {crowd(by, host.working)}" if crowded else told
 
 
 def span(seconds: float) -> str:
@@ -108,11 +133,11 @@ def advice_line(host: Host) -> str:
         alone = ", its last reading is old and its percent cannot fall before the reset"
     else:
         alone = ""
-        if chosen.by.long and not chosen.by.by_speed:
-            alone = ", from the used percent alone"
-        elif chosen.by.by_speed and not chosen.by.long:
+        if chosen.by.by_speed and chosen.advice == plan.FINISH:
             alone = ", its limit is minutes away"
-    return f"  advice: {chosen.advice}: {MEANING[chosen.advice]} ({by}{alone})"
+        elif chosen.by.projected is None:
+            alone = ", from the used percent alone"
+    return f"  advice: {chosen.advice}: {meaning(host)} ({by}{alone})"
 
 
 def text(hosts: list[Host], now: int) -> str:
@@ -175,6 +200,8 @@ def _host(host: Host, now: int) -> dict[str, Any]:
         "advice": chosen.advice,
         "advice_basis": basis,
         "decided_by": label(by.window.minutes) if by is not None else None,
+        "sessions_at_work": host.working or None,
+        "sessions_fit": plan.sessions_fit(by, host.working) if by is not None else None,
         "windows": [_window(p, host, now) for p in host.paces],
     }
 

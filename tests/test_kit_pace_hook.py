@@ -42,12 +42,18 @@ def _five(machine: Machine, used: float, seven: dict[str, object] | None = None)
     machine.claude(five=window(used, NOW + 2 * HOUR), seven=seven)
 
 
+SMALL = (
+    "go on with small tasks, start nothing beside them: "
+    "one session works, it goes on without helpers"
+)
+
+
 def test_one_line_at_each_change_and_nothing_without_one(machine: Machine) -> None:
     _five(machine, 10.0)
     assert _ask(machine) == ""
 
     _five(machine, 91.0)
-    assert "hold (before: start): do not start more work (5-hour: 91.0% used" in _ask(machine)
+    assert "hold (before: start): " + SMALL + " (5-hour: 91.0% used" in _ask(machine)
     assert _ask(machine) == ""
 
     _five(machine, 96.0)
@@ -55,7 +61,7 @@ def test_one_line_at_each_change_and_nothing_without_one(machine: Machine) -> No
     assert _ask(machine) == ""
 
     _five(machine, 10.0)
-    assert "start (before: finish): more work fits" in _ask(machine)
+    assert "start (before: finish): one more session or helper fits" in _ask(machine)
 
 
 def test_the_first_advice_of_a_session_is_shown_when_it_is_not_start(machine: Machine) -> None:
@@ -252,10 +258,17 @@ def test_a_new_session_removes_only_files_without_a_change_for_8_days(machine: M
     assert (old.exists(), recent.exists()) == (False, True)
 
 
-def test_show_does_not_read_the_session_files(machine: Machine) -> None:
-    _five(machine, 91.0)
-    before = machine.show()
+def test_the_text_names_how_many_of_the_sessions_at_work_fit(machine: Machine) -> None:
+    marks = [(NOW - 30 * 60, 60.0), (NOW, 78.0)]
+    machine.claude(five=window(78.0, NOW + 2 * HOUR, *marks))
+    assert "a session that works alone goes on without helpers" in machine.show()
 
-    _ask(machine)
+    first = _ask(machine, name="1")
+    last = [_ask(machine, name=name) for name in "2345"][-1]
+    _ask(machine, name="old", now=NOW - 16 * 60)
 
-    assert machine.show() == before
+    assert "one session works, it goes on without helpers" in first
+    told = "1 of 5 sessions fits, the others end their item and rest"
+    assert told in last and told in machine.show()
+    found = machine.host("claude")
+    assert (found["sessions_at_work"], found["sessions_fit"]) == (5, 1)

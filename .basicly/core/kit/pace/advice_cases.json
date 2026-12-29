@@ -12,7 +12,7 @@
   "now": 1798550000,
   "cases": [
     {
-      "name": "78 percent, 37 percent per hour, 2 h 42 min to the reset: more work fits",
+      "name": "5 sessions, 78 percent, 37 percent per hour, 2 h 42 min to the reset: 1 fits",
       "windows": [
         {
           "minutes": 300,
@@ -34,11 +34,13 @@
           "readings": []
         }
       ],
-      "advice": "start",
+      "sessions": 5,
+      "advice": "fewer",
+      "sessions_fit": 1,
       "decided_by": 300
     },
     {
-      "name": "68 percent at 34 percent per hour",
+      "name": "68 percent at 34 percent per hour, one session works alone",
       "windows": [
         {
           "minutes": 300,
@@ -59,7 +61,9 @@
           "readings": []
         }
       ],
-      "advice": "start",
+      "sessions": 1,
+      "advice": "fewer",
+      "sessions_fit": 1,
       "decided_by": 300
     },
     {
@@ -134,7 +138,9 @@
           "readings": []
         }
       ],
+      "sessions": 5,
       "advice": "finish",
+      "sessions_fit": 1,
       "decided_by": 300
     },
     {
@@ -159,11 +165,13 @@
           "readings": []
         }
       ],
-      "advice": "start",
+      "sessions": 5,
+      "advice": "steady",
+      "sessions_fit": null,
       "decided_by": 300
     },
     {
-      "name": "all workers stopped 15 minutes ago at 86 percent",
+      "name": "two of three workers stopped 15 minutes ago at 86 percent",
       "windows": [
         {
           "minutes": 300,
@@ -184,7 +192,9 @@
           "readings": []
         }
       ],
-      "advice": "start",
+      "sessions": 3,
+      "advice": "fewer",
+      "sessions_fit": 1,
       "decided_by": 300
     },
     {
@@ -282,6 +292,101 @@
       ],
       "advice": "unknown",
       "decided_by": null
+    },
+    {
+      "name": "40 percent at 27 percent per hour, 2 h to the reset: 94 percent",
+      "windows": [
+        {
+          "minutes": 300,
+          "used_percent": 40.0,
+          "resets_at": 1798557200,
+          "read_at": 1798550000,
+          "readings": [
+            [1798548200, 26.5],
+            [1798550000, 40.0]
+          ]
+        }
+      ],
+      "sessions": 5,
+      "advice": "start",
+      "sessions_fit": null,
+      "decided_by": 300
+    },
+    {
+      "name": "the same with 27.5 percent per hour: 95 percent",
+      "windows": [
+        {
+          "minutes": 300,
+          "used_percent": 40.0,
+          "resets_at": 1798557200,
+          "read_at": 1798550000,
+          "readings": [
+            [1798548200, 26.25],
+            [1798550000, 40.0]
+          ]
+        }
+      ],
+      "sessions": 5,
+      "advice": "steady",
+      "sessions_fit": null,
+      "decided_by": 300
+    },
+    {
+      "name": "the same with 32.5 percent per hour: 105 percent",
+      "windows": [
+        {
+          "minutes": 300,
+          "used_percent": 40.0,
+          "resets_at": 1798557200,
+          "read_at": 1798550000,
+          "readings": [
+            [1798548200, 23.75],
+            [1798550000, 40.0]
+          ]
+        }
+      ],
+      "sessions": 5,
+      "advice": "steady",
+      "sessions_fit": null,
+      "decided_by": 300
+    },
+    {
+      "name": "the same with 34 percent per hour: 108 percent, 4 of 5 fit",
+      "windows": [
+        {
+          "minutes": 300,
+          "used_percent": 40.0,
+          "resets_at": 1798557200,
+          "read_at": 1798550000,
+          "readings": [
+            [1798548200, 23.0],
+            [1798550000, 40.0]
+          ]
+        }
+      ],
+      "sessions": 5,
+      "advice": "fewer",
+      "sessions_fit": 4,
+      "decided_by": 300
+    },
+    {
+      "name": "too fast and no count of the sessions",
+      "windows": [
+        {
+          "minutes": 300,
+          "used_percent": 40.0,
+          "resets_at": 1798557200,
+          "read_at": 1798550000,
+          "readings": [
+            [1798548200, 23.0],
+            [1798550000, 40.0]
+          ]
+        }
+      ],
+      "sessions": 0,
+      "advice": "fewer",
+      "sessions_fit": null,
+      "decided_by": 300
     }
   ]
 }

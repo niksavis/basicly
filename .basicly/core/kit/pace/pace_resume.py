@@ -64,7 +64,7 @@ def find(host: Host, now: int, settings: Settings) -> tuple[Pace | None, str | N
 
 
 def stopped(p: Pace, host: Host) -> bool:
-    return not p.long and p in host.decision.binding and p.advice != plan.START
+    return not p.long and p in host.decision.binding and p.advice not in {plan.START, plan.STEADY}
 
 
 def resume_at(resets_at: int) -> int:
