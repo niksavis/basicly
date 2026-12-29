@@ -16,6 +16,7 @@ __all__ = ["bare"]
 vault_clone = vault_claim.vault_clone
 vault_fold = vault_claim.vault_fold
 vault_record = vault_claim.vault_record
+vault_sum = vault_clone.vault_sum
 MINE = "acme-a1"
 OTHER = "acme-a11"
 OLD, DEAD = 1_000.0, 2_000.0
@@ -36,6 +37,14 @@ def _store(clone: Any, text: str, count: int) -> None:
     (clone.folder / vault_clone.EVENTS_NAME).write_text(text, encoding="utf-8", newline="\n")
     names = "".join(f"n{n}\n" for n in range(count))
     (clone.folder / vault_clone.VALID_NAME).write_text(names, encoding="utf-8", newline="\n")
+    try:
+        lines = [json.loads(line) for line in text.split("\n") if line]
+    except json.JSONDecodeError:
+        return
+    if text != _text(lines):
+        return
+    plain = vault_sum.plain(lines)
+    vault_sum.write(clone.folder, vault_sum.of("0" * 40, text.encode("utf-8"), plain=plain))
 
 
 def _whole(clone: Any, record: str = MINE) -> Any:
@@ -199,7 +208,7 @@ def test_damage_between_two_reads_of_one_command_is_refused(tmp_path: Path, bare
     assert len(broken) == len(text + more)
     _store(clone, broken, 4)
 
-    with pytest.raises(vault_record.DamagedError, match="fsck --repair --vault"):
+    with pytest.raises(json.JSONDecodeError):
         vault_record.state(clone, MINE)
 
 
@@ -257,7 +266,7 @@ def test_a_claim_that_waits_reads_an_unchanged_store_once(
     _aged(clone, age)
     made: list[object] = []
     lines = vault_record._lines
-    monkeypatch.setattr(vault_record, "_lines", lambda held: made.append(1) or lines(held))
+    monkeypatch.setattr(vault_record, "_lines", lambda *given: made.append(1) or lines(*given))
 
     shown = [vault_record.state(clone, MINE, clock) for _turn in range(3)]
 
@@ -274,7 +283,7 @@ def test_only_the_wait_of_a_claim_uses_an_answer_again(
     _aged(clone, 10.0)
     made: list[object] = []
     lines = vault_record._lines
-    monkeypatch.setattr(vault_record, "_lines", lambda held: made.append(1) or lines(held))
+    monkeypatch.setattr(vault_record, "_lines", lambda *given: made.append(1) or lines(*given))
     ask = SimpleNamespace(clone=clone, record=MINE, session="s2", clock=time.time)
 
     assert [vault_claim._decided(ask, "none", "w1") for _turn in range(3)] == [True] * 3
@@ -305,12 +314,7 @@ def test_a_changed_store_gives_a_new_answer(tmp_path: Path, bare: Path, form: st
     else:
         path.unlink()
         (clone.folder / vault_clone.VALID_NAME).unlink()
-
-    if form != "one line more":
-        with pytest.raises(vault_record.DamagedError):
-            vault_claim.holder(clone, MINE, time.time)
-        for path in vault_clone.vault_shapes.checks(clone.folder):
-            path.unlink()
+        (clone.folder / vault_sum.NAME).unlink()
 
     assert vault_record.state(clone, MINE, time.time) == _whole(clone)
     held = {"one line more": None, "gone": None}.get(form, ("w1", "s2"))

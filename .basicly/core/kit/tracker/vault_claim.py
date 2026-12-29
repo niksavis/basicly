@@ -55,6 +55,10 @@ UNREACHABLE = 5
 INTERNAL = 6
 YOURS = 7
 
+BUSY = (
+    "another command brings the local copy of the shared events up to date and did not end "
+    "within the limit of this claim; nothing was written"
+)
 Clock = Callable[[], float]
 _INTERNAL = (
     OSError,
@@ -133,12 +137,15 @@ def _new_session(record: str, vault: str) -> dict[str, object]:
     return {"exit": FIX, "record": record, "fix": f"{_unnamed(command)}, {keep}", "next": command}
 
 
-def _state(clone: Any, record: str) -> Any:
-    return vault_record.state(clone, record)
-
-
-def holder(clone: Any, record: str, clock: Callable[[], float] | None = None) -> tuple | None:
-    state = vault_record.state(clone, record, clock)
+def holder(
+    clone: Any,
+    record: str,
+    clock: Callable[[], float] | None = None,
+    *,
+    wait: float | None = None,
+    locked: bool = False,
+) -> tuple | None:
+    state = vault_record.state(clone, record, clock, wait=wait, locked=locked)
     return None if state is None else state.holder
 
 
@@ -163,13 +170,6 @@ def _released_here(clone: Any, record: str) -> bool:
     )
 
 
-def _lost(clone: Any, record: str) -> dict[str, object] | None:
-    state = _state(clone, record)
-    if state is None or state.holder is None:
-        return None
-    return _held_elsewhere(record, clone.url, state.holder, state.name)
-
-
 def _unsettled(record: str, vault: str, why: str) -> dict[str, object]:
     return {
         "exit": UNSETTLED,
@@ -180,6 +180,11 @@ def _unsettled(record: str, vault: str, why: str) -> dict[str, object]:
             f"claim {record} --vault {vault}",
         ],
     }
+
+
+def _busy(ask: Ask) -> dict[str, object]:
+    again = shlex.join(["claim", ask.record, "--vault", ask.clone.url])
+    return {**_unsettled(ask.record, ask.clone.url, BUSY), "next": [again]}
 
 
 def _check(ask: Ask, budget: _Budget, writer: str) -> dict[str, object] | None:
@@ -203,16 +208,22 @@ def _check(ask: Ask, budget: _Budget, writer: str) -> dict[str, object] | None:
         git_runner.GitTimeoutError,
     ):
         fetched = {"fetched": False}
+    except events.LockUnavailableError:
+        return _busy(ask)
     budget.add("fetch_lock_wait_s", fetched.get("fetch_lock_wait_s"))
     if not fetched.get("fetched"):
         return {"exit": UNREACHABLE, "record": ask.record, "check": check}
-    held = holder(clone, ask.record)
+    try:
+        state = vault_record.state(clone, ask.record, wait=budget.left())
+    except events.LockUnavailableError:
+        return _busy(ask)
+    held = None if state is None else state.holder
     if held == (writer, ask.session):
         mine = {"writer": writer, "session": ask.session, "name": ask.name}
         return {"exit": YOURS, "record": ask.record, "holder": mine}
-    if held is None or _released_here(clone, ask.record):
+    if state is None or held is None or _released_here(clone, ask.record):
         return None
-    return _lost(clone, ask.record)
+    return _held_elsewhere(ask.record, clone.url, held, state.name)
 
 
 def _recorded_takeover(folder: Path) -> float:
@@ -243,7 +254,7 @@ def _decided(ask: Ask, made: str, writer: str) -> bool:
         with events.LedgerLock(ask.clone.folder / "fetch", timeout_s=0):
             if vault_clone.landed(ask.clone, [made]):
                 return True
-            held = holder(ask.clone, ask.record, ask.clock)
+            held = holder(ask.clone, ask.record, ask.clock, locked=True)
     except events.LockUnavailableError:
         return False
     if held is None or held == (writer, ask.session):
@@ -377,16 +388,17 @@ def _land(ask: Ask, budget: _Budget, writer: str, fetched_left: float) -> dict[s
     fresh = fetched_left - budget.left() < FRESH
     try:
         joined = _share_or_join(ask, budget, made, fresh)
+        state = vault_record.state(clone, record, wait=budget.left())
     except (
         vault_share.DeadlineError,
         git_runner.GitTimeoutError,
         events.LockUnavailableError,
     ) as exc:
         return {**_unsettled(record, clone.url, str(exc)), "claim": made}
-    held = holder(clone, record)
+    held = None if state is None else state.holder
     if held == (writer, ask.session):
         return {"exit": LANDED, "record": record, "claim": made, "joined": joined}
-    if held is None:
+    if state is None or held is None:
         return {**_unsettled(record, clone.url, "the claim has not landed yet"), "claim": made}
     if _released_here(clone, record):
         why = f"this clone's release of {record} is not shared yet"
@@ -395,7 +407,7 @@ def _land(ask: Ask, budget: _Budget, writer: str, fetched_left: float) -> dict[s
             "claim": made,
             "next": [vault_queue.share_command(clone.url)],
         }
-    return _lost(clone, record) or _held_elsewhere(record, clone.url, held)
+    return _held_elsewhere(record, clone.url, held, state.name)
 
 
 def _attempt(ask: Ask, budget: _Budget) -> dict[str, object]:
