@@ -387,7 +387,7 @@ def test_a_claim_that_cannot_save_its_result_stops_and_queues_nothing(
     assert _claim(clone, state, TASKS[1])["exit"] == 0
 
 
-def test_the_results_of_many_claims_become_one(tmp_path: Path, bare: Path) -> None:
+def test_the_next_claim_makes_one_of_many_results(tmp_path: Path, bare: Path) -> None:
     clone, state = _machine(tmp_path, bare, "m")
     _claim(clone, state, TASKS[0])
     _read_all(clone)
@@ -396,9 +396,10 @@ def test_the_results_of_many_claims_become_one(tmp_path: Path, bare: Path) -> No
         path = clone.folder / f"{vault_clone.vault_shapes.CHECKED_NAME}.{n:032x}"
         path.write_text(good, encoding="utf-8")
 
+    _claim(clone, state, TASKS[1])
     _read_all(clone)
 
-    assert _stored(clone).read_text(encoding="utf-8") == good
+    assert json.loads(_stored(clone).read_text(encoding="utf-8"))["lines"] == 2
 
 
 def test_a_claim_removes_the_old_part_files_of_killed_claims_only(
