@@ -64,7 +64,7 @@ flag `init` says the block is available and where to read it.
 | `comments` | 12 | `.claude/skills/comments`, `.agents/skills/comments` | none |
 | `tracker` | 24 | `.claude/skills/tracker`, `.agents/skills/tracker` | `.gitattributes` gains `events-*.jsonl` and `pending-*.jsonl`, each `-text merge=union`; `.gitignore` gains the snapshot, checkpoint and vendored-cache paths; an optional read-only `post-merge` reminder reports pending shards |
 | `tier` | 7 | `.claude/skills/tier`, `.agents/skills/tier` | a `PreToolUse`/`Agent` hook in `.claude/settings.json`, pointing at the vendored hook |
-| `pace` | 16 | `.claude/skills/pace`, `.agents/skills/pace` | none; `init --host` sets up one user, see below |
+| `pace` | 18 | `.claude/skills/pace`, `.agents/skills/pace` | none; `init --host` sets up one user, see below |
 
 [measured 2026-09-16, `pace` 2026-12-16, by installing each kit from its own built wheel into a
 fresh `git init` directory]
@@ -225,7 +225,7 @@ with `--user`, or vendor the kit into that repository first.
 ## `basicly-pace`
 
 Shows how fast each usage window of the host fills, and gives one advice per host: `start`,
-`hold` or `finish`. It reads only numbers that the host wrote on this machine. It uses no
+`steady`, `fewer`, `hold` or `finish`. It reads only numbers that the host wrote on this machine. It uses no
 network and reads no credential file.
 
 | Command | Behaviour |
@@ -236,7 +236,7 @@ network and reads no credential file.
 | `basicly-pace hook --host claude` | Read the hook JSON of the host on stdin and print one line for the agent when the advice changes. `codex` is the other value |
 | `basicly-pace init --host claude` | Show what this user needs for the host, then write it: the hook, the status line around the own one, the skill and the kit. `--yes` writes without a question. Exit 3 when nothing was written. `codex` is the other value |
 | `basicly-pace uninstall --host claude` | Remove exactly that. The settings file is then the same byte for byte |
-| `basicly-pace status --host claude` | Exit 0 when the host is installed and current |
+| `basicly-pace status --host claude` | Exit 0 when the copy of this user is the same as this command. Else exit 1 with both versions and the command that repairs it |
 | `basicly-pace settings` | Print each setting in use and the path of the settings file. A wrong file ends with exit 2 and names the key |
 | `basicly-pace record --host claude` | Read the status line JSON of Claude Code on stdin, save the numbers and print nothing |
 

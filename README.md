@@ -102,13 +102,13 @@ startup file, such as `~/.bashrc` or `~/.zshrc`. Put the version you installed i
 the [releases page](https://github.com/niksavis/basicly/releases) lists each version:
 
 ```sh
-basicly() { uvx --python '>=3.14' --from https://github.com/niksavis/basicly/releases/download/v0.81.7/basicly-0.81.7-py3-none-any.whl basicly "$@"; }
+basicly() { uvx --python '>=3.14' --from https://github.com/niksavis/basicly/releases/download/v0.81.8/basicly-0.81.8-py3-none-any.whl basicly "$@"; }
 ```
 
 In PowerShell, add this function to your profile:
 
 ```powershell
-function basicly { uvx --python '>=3.14' --from https://github.com/niksavis/basicly/releases/download/v0.81.7/basicly-0.81.7-py3-none-any.whl basicly @args }
+function basicly { uvx --python '>=3.14' --from https://github.com/niksavis/basicly/releases/download/v0.81.8/basicly-0.81.8-py3-none-any.whl basicly @args }
 ```
 
 After you edit a rule in `.basicly-local/`, write the instruction files again, then check
@@ -146,12 +146,12 @@ no dependencies. The packages need Python 3.14 or later, which `uv` installs whe
 | [`basicly-board`](packages/basicly-board) | a web page and an HTTP API for the tracker, on your own computer. It needs the tracker kit |
 | [`basicly-comments`](packages/basicly-comments) | a gate that refuses a prose comment in a code file, and a tool that removes such comments safely |
 | [`basicly-tier`](packages/basicly-tier) | a model tier (`low`, `medium`, `high`, `maximum`) that a subagent names instead of a model. The kit maps each tier to a model |
-| [`basicly-pace`](packages/basicly-pace) | the pace of each usage window of Claude Code and Codex, and one advice: start more work, hold, or finish and save |
+| [`basicly-pace`](packages/basicly-pace) | the pace of each usage window of Claude Code and Codex, and one advice: start more work, go on alone, use fewer sessions, hold, or finish and save |
 
 For example, to add the tracker:
 
 ```sh
-uv tool install 'git+https://github.com/niksavis/basicly@v0.81.7#subdirectory=packages/basicly-tracker'
+uv tool install 'git+https://github.com/niksavis/basicly@v0.81.8#subdirectory=packages/basicly-tracker'
 basicly-tracker init
 ```
 
@@ -161,7 +161,7 @@ reference below gives the commands of the other four kits.
 
 ## Next release
 
-v0.81.7 is the current release. v0.69.5 is planned with this item:
+v0.81.8 is the current release. v0.69.5 is planned with this item:
 
 - The result of round 3 of the payoff measurement, which compares plain agents with two basicly releases on the same tasks.
 
