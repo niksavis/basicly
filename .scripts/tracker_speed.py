@@ -443,6 +443,6 @@ def main(argv: Sequence[str] | None = None) -> int:
 
 
 if __name__ == "__main__":
-    import stored_proof
+    import claim_split
 
-    sys.exit(stored_proof.main())
+    sys.exit(claim_split.main())
