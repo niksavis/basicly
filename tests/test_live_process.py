@@ -4,7 +4,7 @@ import os
 import subprocess
 import sys
 from collections.abc import Iterator
-from contextlib import contextmanager
+from contextlib import contextmanager, suppress
 from pathlib import Path
 
 import pytest
@@ -34,7 +34,11 @@ def _clean_up(repo: Repo, name: str, *, force: bool = False) -> None:
 def _worker(folder: Path) -> Iterator[int]:
     code = "import sys; print(flush=True); sys.stdin.read()"
     with subprocess.Popen(
-        [sys.executable, "-c", code], cwd=folder, stdin=subprocess.PIPE, stdout=subprocess.PIPE
+        [sys.executable, "-c", code],
+        cwd=folder,
+        stdin=subprocess.PIPE,
+        stdout=subprocess.PIPE,
+        start_new_session=True,
     ) as made:
         assert made.stdout is not None
         made.stdout.readline()
@@ -81,8 +85,55 @@ def test_the_lock_of_a_live_session_holds_a_merged_lane(tmp_path: Path) -> None:
     with pytest.raises(SystemExit) as refused:
         _clean_up(repo, "u3-live", force=True)
 
-    assert f"locked by a live session: {reason}" in str(refused.value)
+    assert f"locked by a session ({reason})" in str(refused.value)
+    assert f"run: git worktree unlock {path}" in str(refused.value)
     assert path.exists()
+
+
+@procfs
+@pytest.mark.parametrize("first", ["bwrap\n", None])
+def test_a_process_list_of_a_sandbox_proves_no_ended_session(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, first: str | None
+) -> None:
+    repo = make_repo(tmp_path)
+    path = _landed(repo, "u8-inside", f"claude session x (pid {_ended()})")
+    listed = tmp_path / "proc"
+    (listed / "1").mkdir(parents=True)
+    (listed / "self").symlink_to("/proc/self")
+    (listed / str(os.getpid())).symlink_to(f"/proc/{os.getpid()}")
+    if first is not None:
+        (listed / "1" / "comm").write_text(first, encoding="utf-8")
+    monkeypatch.setattr(live_process, "PROC", listed)
+
+    with pytest.raises(SystemExit, match="locked by a session"):
+        _clean_up(repo, "u8-inside", force=True)
+
+    assert path.exists()
+
+
+@procfs
+@pytest.mark.parametrize("moved", [False, True])
+def test_a_commit_on_no_branch_stays_behind_the_lock_of_an_ended_session(
+    tmp_path: Path, moved: bool
+) -> None:
+    repo = make_repo(tmp_path)
+    path = tmp_path / "proj.worktrees" / "u9-detached"
+    git(repo.main, "worktree", "add", "--detach", str(path))
+    (path / "only-here.txt").write_text("work", encoding="utf-8")
+    git(path, "add", ".")
+    git(path, "commit", "-m", "feat: only here")
+    commit = git(path, "rev-parse", "HEAD").strip()
+    git(repo.main, "worktree", "lock", "--reason", f"claude session x (pid {_ended()})", str(path))
+    if moved:
+        path.rename(tmp_path / "elsewhere")
+
+    with suppress(SystemExit):
+        _clean_up(repo, "u9-detached")
+    lane_prune.prune(repo.main, {}, records=no_records)
+
+    listed = git(repo.main, "worktree", "list", "--porcelain")
+    assert f"HEAD {commit}" in listed
+    assert path.exists() is not moved
 
 
 @pytest.mark.parametrize(("reason", "said"), [("keep it", "keep it"), ("", "no reason given")])
@@ -161,6 +212,25 @@ def test_the_caller_that_stands_in_the_lane_can_clean_it_up(tmp_path: Path) -> N
 
     assert done.returncode == 0, done.stdout + done.stderr
     assert not path.exists()
+
+
+@procfs
+def test_a_pipe_behind_the_clean_up_in_the_lane_does_not_hold_it(tmp_path: Path) -> None:
+    repo = make_repo(tmp_path)
+    path = _landed(repo, "u10-piped")
+    start = "from basicly.entry import main; raise SystemExit(main())"
+    script = '"$0" -c "$1" worktree cleanup u10-piped 2>&1 | cat'
+
+    done = subprocess.run(
+        ["sh", "-c", script, sys.executable, start],
+        cwd=path,
+        capture_output=True,
+        text=True,
+        check=False,
+        start_new_session=True,
+    )
+
+    assert not path.exists(), done.stdout + done.stderr
 
 
 @procfs

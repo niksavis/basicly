@@ -40,9 +40,11 @@ def _reason(main: Path, path: Path) -> str | None:
 
 
 def _free(main: Path, reason: str, branch: str | None) -> bool:
-    if ended := SESSION.fullmatch(reason):
-        return not live_process.alive(int(ended[1]))
-    if branch is None or not reason.startswith(MARK):
+    if branch is None:
+        return False
+    if session := SESSION.fullmatch(reason):
+        return live_process.ended(int(session[1]))
+    if not reason.startswith(MARK):
         return False
     meta = lane_meta.read(main, branch)
     return meta is None or reason == f"{MARK}{meta.record}"
@@ -59,10 +61,9 @@ def refusal(main: Path, path: Path, branch: str | None) -> str:
         return ""
     if moved := mismatch(main, path, branch):
         return moved
-    if SESSION.fullmatch(reason):
-        return f"locked by a live session: {reason}; end that session, then clean up again"
+    who = "a session" if SESSION.fullmatch(reason) else "its owner"
     return (
-        f"locked by its owner ({reason or 'no reason given'}); when the owner needs it no more, "
+        f"locked by {who} ({reason or 'no reason given'}); when that work has ended, "
         f"run: git worktree unlock {shlex.quote(str(path))}"
     )
 
