@@ -234,7 +234,7 @@ def guard(verdict: Verdict, scope: Scope, lane: Path | None) -> Verdict:
         return replace(verdict, action=KEEP, reason=stopped)
     if lane is None or not lane.exists():
         return verdict
-    holds = scope.live.get(lane.resolve(), "") or own_cleanup.clean(lane)
+    holds = own_cleanup.in_use(lane, scope.live) or own_cleanup.clean(lane)
     if lane.resolve() == scope.main.resolve():
         holds = "it is the main checkout"
     if any(path.resolve().is_relative_to(lane.resolve()) for path in scope.held):
@@ -322,7 +322,7 @@ def sweep(main: Path, environ: Mapping[str, str], options: Options | None = None
         if options.record and _owner(branch, meta, scope) != options.record:
             continue
         verdict = classify(scope, branch, head, meta, options.merged_heads)
-        verdict = guard(gate(verdict, meta, scope, options.approve), scope, lane)
+        verdict = gate(guard(verdict, scope, lane), meta, scope, options.approve)
         verdict = replace(verdict, lane=str(lane) if lane else "")
         if verdict.action in DONE and options.dry_run:
             verdict = replace(verdict, action=f"would-{verdict.action}")
