@@ -207,6 +207,7 @@ def _values(world: World) -> dict[str, str]:
         ".beads/issues.jsonl": "{path}",
         "{}": "<json>",
         str(world.code): "$PWD",
+        world.env["BASICLY_TRACKER_STATE"]: "{state}",
     }
     named = {name: value for value, names in groups.items() for name in names.split()}
     return {**named, "{subject(fields, record)}": f"fix: a task ({world.record})"}
