@@ -2,12 +2,13 @@ from __future__ import annotations
 
 import ast
 import os
+import shlex
 import tempfile
 from dataclasses import replace
 from pathlib import Path
 
 from . import lane_lock
-from .checkout import git, git_common_dir
+from .checkout import git, git_common_dir, registered_worktrees
 from .stopped_git import PLAIN, marks, read, stopped
 from .worktree_contents import RemovalVerdict
 
@@ -80,12 +81,26 @@ def _marked_edit(tree: Path) -> bool:
         )
 
 
+def _nested(lane: Path) -> str:
+    here = lane.resolve()
+    inner = [path for path in registered_worktrees(lane) if here in path.resolve().parents]
+    found = next((path for path in inner if path.exists()), None)
+    if found is None:
+        return ""
+    return (
+        f"another worktree lies in this lane: {found}; when you need nothing from it, "
+        f"run: git worktree remove {shlex.quote(str(found))}"
+    )
+
+
 def reason(lane: Path) -> str:
     try:
         found = marks(_own_folder(lane), git_common_dir(lane))
         told = [f"{UNFINISHED}: {', '.join(found)}"] if found else []
         if _submodule_used(lane) or _marked_edit(lane):
             told.append(SAID)
+        if nested := _nested(lane):
+            told.append(nested)
         return "\n".join(told)
     except OSError, RuntimeError, ValueError:
         return SAID

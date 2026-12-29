@@ -4,6 +4,7 @@ import os
 import shutil
 import subprocess
 import sys
+import time
 from collections.abc import Iterator
 from contextlib import contextmanager, suppress
 from pathlib import Path
@@ -400,3 +401,76 @@ def test_a_process_that_reached_the_lane_by_another_path_holds_it(
 def test_a_reused_process_id_is_not_the_process_that_began_earlier() -> None:
     assert live_process.alive(os.getpid())
     assert not live_process.alive(os.getpid(), 1)
+
+
+THREAD_ONLY = """
+import ctypes, os, threading
+def stay():
+    os.write(1, bytes([10]))
+    os.read(0, 1)
+    os._exit(0)
+threading.Thread(target=stay).start()
+ctypes.CDLL(None).pthread_exit(None)
+"""
+
+
+def _until_first_thread_ended(pid: int) -> None:
+    ends = time.monotonic() + 10
+    while time.monotonic() < ends:
+        try:
+            Path(f"/proc/{pid}/cwd").readlink()
+        except OSError:
+            return
+        time.sleep(0.02)
+    raise AssertionError("the first thread of the process did not end")
+
+
+@procfs
+def test_a_process_whose_first_thread_ended_still_holds_the_lane(tmp_path: Path) -> None:
+    repo = make_repo(tmp_path)
+    path = _landed(repo, "u16-thread", OWN)
+
+    with subprocess.Popen(
+        [sys.executable, "-c", THREAD_ONLY],
+        cwd=path,
+        stdin=subprocess.PIPE,
+        stdout=subprocess.PIPE,
+        start_new_session=True,
+    ) as made:
+        assert made.stdout is not None
+        made.stdout.readline()
+        _until_first_thread_ended(made.pid)
+        with pytest.raises(SystemExit, match=rf"\(pid {made.pid}\)"):
+            _clean_up(repo, "u16-thread")
+        assert made.stdin is not None
+        made.stdin.close()
+
+    _clean_up(repo, "u16-thread")
+
+    assert not path.exists()
+
+
+@procfs
+@pytest.mark.parametrize("lock", [None, OWN, "ended"])
+def test_a_second_worktree_in_the_lane_keeps_it(tmp_path: Path, lock: str | None) -> None:
+    repo = make_repo(tmp_path)
+    reason = f"claude session x (pid {_ended()})" if lock == "ended" else lock
+    path = _landed(repo, "u17-outer", reason)
+    (repo.main / ".git" / "info" / "exclude").write_text("agents/\n", encoding="utf-8")
+    inner = path / "agents" / "one"
+    git(repo.main, "worktree", "add", "--detach", str(inner), "HEAD")
+    lane_meta.write(repo.main, "harness/u17-outer", lane_meta.make("app-1", "me"))
+
+    with pytest.raises(SystemExit) as refused:
+        _clean_up(repo, "u17-outer")
+    pruned = "\n".join(lane_prune.prune(repo.main, {}, records=no_records))
+    swept = [one.reason for one in _sweep(repo, "harness/u17-outer")]
+
+    assert f"git worktree remove {inner}" in str(refused.value)
+    assert [str(inner) in text for text in (pruned, *swept)] == [True, True]
+    assert inner.exists()
+
+    git(repo.main, "worktree", "remove", str(inner))
+    _clean_up(repo, "u17-outer")
+
+    assert not path.exists()

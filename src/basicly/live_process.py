@@ -86,14 +86,23 @@ def _works_in(cwd: Path, target: Path) -> bool:
     return now == wanted
 
 
+def _stands_in(process: Path, target: Path) -> bool:
+    seen = set()
+    for cwd in process.glob("task/[0-9]*/cwd"):
+        with suppress(OSError):
+            if (place := cwd.readlink()) not in seen:
+                seen.add(place)
+                if _works_in(cwd, target):
+                    return True
+    return False
+
+
 def inside(folder: Path, skip: Collection[int] = ()) -> str:
     target = folder.resolve()
     ignored = {os.getpid(), *skip}
     for entry in sorted(PROC.glob("[0-9]*")):
         try:
-            if int(entry.name) in ignored:
-                continue
-            if not _works_in(entry / "cwd", target):
+            if int(entry.name) in ignored or not _stands_in(entry, target):
                 continue
             name = (entry / "comm").read_text(encoding="utf-8", errors="replace").strip()
         except OSError, ValueError:
