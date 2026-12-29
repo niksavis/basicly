@@ -386,13 +386,8 @@ def _assert_removable_checkout(
             f"cleanup refuses {worktree}: its registered branch is {registered[target]!r}, "
             f"expected {branch!r}"
         )
-    if lane_lock.held_by_other(main, worktree, branch):
-        if moved := lane_lock.mismatch(main, worktree, branch):
-            raise SystemExit(f"worktree {worktree.name!r} is {moved}")
-        raise SystemExit(
-            f"worktree {worktree.name!r} is locked; finish its active session, then "
-            "unlock it explicitly before cleanup"
-        )
+    if locked := lane_lock.refusal(main, worktree, branch):
+        raise SystemExit(f"worktree {worktree.name!r} is {locked}")
 
 
 def _remove_checkout(

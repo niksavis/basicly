@@ -6,7 +6,15 @@ import subprocess  # nosec B404
 from collections.abc import Callable, Mapping
 from pathlib import Path
 
-from . import cleanup_registry, lane_sweep, own_cleanup, removal_log, stopped_git, worktree
+from . import (
+    cleanup_registry,
+    lane_sweep,
+    live_process,
+    own_cleanup,
+    removal_log,
+    stopped_git,
+    worktree,
+)
 from .checkout import git, git_common_dir, main_checkout, registered_worktrees, run
 
 REMOTE = "origin"
@@ -210,6 +218,11 @@ def cleanup_named(name: str, *, force: bool, repo_root: Path, environ: Mapping[s
     main = main_checkout(repo_root)
     found = worktree._resolve_worktree(name, main, repo_root, missing_ok=True)
     path, branch = found or (None, None)
+    if path:
+        asked = live_process.callers()
+        sessions = own_cleanup.live_sessions(main, environ, asked)
+        if used := own_cleanup.in_use(path, sessions, asked):
+            raise SystemExit(f"worktree {name!r} not removed: {used}; end it, then clean up again")
     head = own_cleanup.branch_head(main, branch) if branch else ""
     existed = bool(path and path.exists())
     registered = {item.resolve(): ref for item, ref in registered_worktrees(main).items()}

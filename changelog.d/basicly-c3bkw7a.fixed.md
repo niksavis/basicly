@@ -1,0 +1,1 @@
+- `basicly worktree cleanup` removes a merged, clean lane without `--force` when its lock is left over from basicly or from an ended Claude Code session. On Linux, every cleanup command keeps a lane in which another process works, and names the process. Any other lock stays, with its reason and the unlock command.

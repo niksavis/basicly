@@ -234,7 +234,7 @@ def guard(verdict: Verdict, scope: Scope, lane: Path | None) -> Verdict:
         return replace(verdict, action=KEEP, reason=stopped)
     if lane is None or not lane.exists():
         return verdict
-    holds = scope.live.get(lane.resolve(), "") or own_cleanup.clean(lane)
+    holds = own_cleanup.in_use(lane, scope.live) or own_cleanup.clean(lane)
     if lane.resolve() == scope.main.resolve():
         holds = "it is the main checkout"
     if any(path.resolve().is_relative_to(lane.resolve()) for path in scope.held):

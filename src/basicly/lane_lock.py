@@ -7,10 +7,11 @@ from collections.abc import Iterator
 from contextlib import contextmanager
 from pathlib import Path
 
-from . import lane_meta
+from . import lane_meta, live_process
 from .checkout import git
 
 MARK = "basicly lane: "
+SESSION = re.compile(r"claude (?:agent|session) .{1,255} \(pid ([0-9]{1,10})(?: start .{1,255})?\)")
 MINIMUM_GIT = (2, 33)
 
 
@@ -38,19 +39,37 @@ def _reason(main: Path, path: Path) -> str | None:
     return None
 
 
-def _own(main: Path, reason: str, branch: str | None) -> bool:
-    meta = lane_meta.read(main, branch) if branch else None
-    return meta is not None and reason == f"{MARK}{meta.record}"
+def _free(main: Path, reason: str, branch: str | None) -> bool:
+    if ended := SESSION.fullmatch(reason):
+        return not live_process.alive(int(ended[1]))
+    if branch is None or not reason.startswith(MARK):
+        return False
+    meta = lane_meta.read(main, branch)
+    return meta is None or reason == f"{MARK}{meta.record}"
 
 
 def held_by_other(main: Path, path: Path, branch: str | None) -> bool:
     reason = _reason(main, path)
-    return reason is not None and not _own(main, reason, branch)
+    return reason is not None and not _free(main, reason, branch)
+
+
+def refusal(main: Path, path: Path, branch: str | None) -> str:
+    reason = _reason(main, path)
+    if reason is None or _free(main, reason, branch):
+        return ""
+    if moved := mismatch(main, path, branch):
+        return moved
+    if SESSION.fullmatch(reason):
+        return f"locked by a live session: {reason}; end that session, then clean up again"
+    return (
+        f"locked by its owner ({reason or 'no reason given'}); when the owner needs it no more, "
+        f"run: git worktree unlock {shlex.quote(str(path))}"
+    )
 
 
 def mismatch(main: Path, path: Path, branch: str | None) -> str:
     reason = _reason(main, path)
-    if reason is None or not reason.startswith(MARK) or _own(main, reason, branch):
+    if reason is None or not reason.startswith(MARK) or _free(main, reason, branch):
         return ""
     return (
         f"locked as {reason!r}, which does not match its record; "
@@ -61,7 +80,7 @@ def mismatch(main: Path, path: Path, branch: str | None) -> str:
 @contextmanager
 def lifted(main: Path, path: Path, branch: str | None) -> Iterator[None]:
     reason = _reason(main, path)
-    if reason is None or not _own(main, reason, branch):
+    if reason is None or not _free(main, reason, branch):
         yield
         return
     git(["worktree", "unlock", str(path)], cwd=main)
@@ -84,5 +103,5 @@ def _lock_again(main: Path, path: Path, reason: str) -> None:
 
 def release_missing(main: Path, path: Path, branch: str | None) -> None:
     reason = _reason(main, path)
-    if not path.exists() and reason is not None and _own(main, reason, branch):
+    if not path.exists() and reason is not None and _free(main, reason, branch):
         git(["worktree", "unlock", str(path)], cwd=main)
