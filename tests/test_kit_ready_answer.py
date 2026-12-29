@@ -10,14 +10,15 @@ from pathlib import Path
 import pytest
 
 from tests.kit_deployment_helpers import KIT_RELATIVE, REPO_ROOT, _load
-from tests.tracker_process_fixture import recorded_review
+from tests.test_kit_vault_share import bare
 
 CLI = REPO_ROOT / KIT_RELATIVE / "cli.py"
 answers = _load(REPO_ROOT / KIT_RELATIVE / "ready_answer.py", "ready_answer_test")
-cli = _load(CLI, "ready_answer_test_cli")
+__all__ = ["bare"]
 MARK = "from the stored answer"
 TRIGGER = "When a record is open, I want it listed, so I can pick it."
 SHAPED = ("--description", TRIGGER, "--acceptance", "- it is seen", "--requirements", "- none")
+SHAPED = (*SHAPED, "--field", "issue_type=task")
 
 
 class _Project:
@@ -45,11 +46,14 @@ class _Project:
         assert not done.stderr, done.stderr
         return done.stdout
 
-    def create(self, title: str) -> None:
+    def create(self, title: str) -> str:
         names = ("--title", title, "--prefix", "one", *SHAPED)
         done = self.run("create", str(self.ledger), *names)
         assert "refused" not in done, done
-        recorded_review(cli, self.ledger, json.loads(done)["record"])
+        record = json.loads(done)["record"]
+        check = {"criterion": "- it is seen", "command": ["true"], "expected": "it is seen"}
+        self.run("review", str(self.ledger), record, "--evidence", json.dumps({"checks": [check]}))
+        return record
 
     def ready(self) -> str:
         return self.run("ready", str(self.ledger), "--limit", "20")
@@ -71,8 +75,7 @@ class _Project:
 
 
 @pytest.fixture
-def project(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> _Project:
-    monkeypatch.setenv("BASICLY_TRACKER_STATE", str(tmp_path / "state"))
+def project(tmp_path: Path) -> _Project:
     made = _Project(tmp_path)
     made.create("the first task")
     return made
@@ -149,3 +152,71 @@ def test_the_age_of_the_view_is_not_the_stored_one(tmp_path: Path) -> None:
     assert answers._held(path, ["k"], 1070.0) == text.replace("45", "70")
     assert answers._held(path, ["k"], 1105.0) is None
     assert answers._held(path, ["k"], 1000.0) is None
+
+
+class _Shared(_Project):
+    def __init__(self, root: Path, vault: Path) -> None:
+        root.mkdir()
+        super().__init__(root)
+        self.ledger = Path(".basicly/ledger")
+        link = f'vault = "{vault.as_posix()}"\nprefix = "one"\n'
+        (root / ".basicly-tracker.toml").write_text(link, encoding="utf-8")
+        self.environ |= {"BASICLY_HOLDER": root.name, "BASICLY_TRACKER_SESSION": root.name}
+
+
+def test_a_shared_list_shows_the_writes_of_both_computers(tmp_path: Path, bare: Path) -> None:
+    here, there = _Shared(tmp_path / "here", bare), _Shared(tmp_path / "there", bare)
+    first = here.create("the first task")
+    here.settle()
+
+    here.run("update", str(here.ledger), first, "--field", "title=the renamed task")
+    assert "the renamed task" in here.settle()
+
+    there.create("the task of the other computer")
+    there.run("sync", "--vault", bare.as_posix())
+    here.run("sync", "--vault", bare.as_posix())
+    assert "the task of the other computer" in here.settle()
+
+
+PROBE = """
+import json, os, runpy, sys
+seen, asked = set(), os.stat
+def stat(path, *rest, **named):
+    if isinstance(path, (str, os.PathLike)):
+        seen.add(os.path.join(os.getcwd(), os.fspath(path)))
+    return asked(path, *rest, **named)
+os.stat, folder = stat, os.path.dirname(sys.argv[1])
+sys.argv = sys.argv[1:]
+try:
+    runpy.run_path(sys.argv[0], run_name="__main__")
+finally:
+    os.stat = asked
+    (stored,) = os.scandir(os.path.join(os.environ["BASICLY_TRACKER_STATE"], "answers"))
+    known = json.loads(open(stored).read())["inputs"]
+    lost = [
+        path for path in seen
+        if path not in known and os.path.dirname(path) not in known and not os.path.isdir(path)
+        and path.startswith(os.environ["HOME"]) and os.path.basename(path) != "used.at"
+        and "answers" not in path
+    ]
+    print(json.dumps(sorted(lost)), file=sys.stderr)
+"""
+
+
+def test_each_file_that_a_shared_list_looks_at_is_an_input_of_the_stored_answer(
+    tmp_path: Path, bare: Path
+) -> None:
+    here = _Shared(tmp_path / "here", bare)
+    here.create("the first task")
+    time.sleep(0.15)
+    here.ready()
+    for path in here.stored():
+        path.unlink()
+    time.sleep(0.15)
+
+    looked = [sys.executable, "-c", PROBE, str(CLI), "ready", str(here.ledger), "--limit", "20"]
+    done = subprocess.run(
+        looked, cwd=here.root, env=here.environ, capture_output=True, text=True, check=False
+    )
+
+    assert done.stderr.splitlines()[-1:] == ["[]"], done.stderr

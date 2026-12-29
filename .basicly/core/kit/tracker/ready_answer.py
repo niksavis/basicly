@@ -20,6 +20,7 @@ KEPT_S = 86_400.0
 STARTS_WITH = ("BASICLY", "XDG_", "HOME", "USERPROFILE", "LOCALAPPDATA", "GIT_")
 LASTS_S = 60.0
 FETCHED_NAME = "fetched"
+TOP_NAMES = (".basicly-tracker.toml", ".git")
 AGE = "the tracker view is {:.0f} s old"
 _HERE = str(Path(__file__).absolute().parent)
 
@@ -49,6 +50,15 @@ class Watch:
         for one in (str(full), str(full.parent)):
             if one not in self.inputs:
                 self.inputs[one] = state(one)
+
+    def look_up(self, start: Path) -> None:
+        for folder in (start, *start.parents):
+            if not folder.exists():
+                self.inputs[str(folder)] = None
+            named = [str(folder / name) for name in TOP_NAMES]
+            if any(Path(name).exists() for name in named):
+                return
+            self.inputs |= dict.fromkeys(named)
 
     def __call__(self, event: str, args: tuple[Any, ...]) -> None:
         if not self.on:
@@ -137,6 +147,7 @@ def early(name: str, argv: Sequence[str], environ: Mapping[str, str]) -> None:
             text = _held(path, key, started / 1e9)
         if text is None and folder.is_absolute():
             watch = Watch()
+            watch.look_up(Path(argv[2]).absolute())
             sys.addaudithook(watch)
             _WATCHED.append((watch, path, key, started))
     if text is not None:
