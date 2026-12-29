@@ -45,6 +45,7 @@ def _store(clone: Any, text: str, count: int) -> None:
         return
     plain = vault_sum.plain(lines)
     vault_sum.write(clone.folder, vault_sum.of("0" * 40, text.encode("utf-8"), plain=plain))
+    (clone.folder / vault_clone.COVERS_NAME).write_text("0" * 40 + "\n", encoding="utf-8")
 
 
 def _whole(clone: Any, record: str = MINE) -> Any:

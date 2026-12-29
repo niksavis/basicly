@@ -40,8 +40,8 @@ def _shown(verb: str, clone: Any, state: Path, record: str) -> tuple[int, str]:
         shown = _claim(clone, state, record, "s2")
         return shown["exit"], str(shown.get("fix"))
     more = ["--take"] if verb == "take over" else []
-    given = ["unassign", record, *more, "--vault", clone.url, "--state", str(state)]
-    return cli.main(given), ""
+    target = ["--session", "s2", "--vault", clone.url, "--state", str(state)]
+    return cli.main(["unassign", record, *more, *target]), ""
 
 
 def _older_claims(tmp_path: Path, clone: Any, state: Path, records: tuple[str, ...]) -> None:
