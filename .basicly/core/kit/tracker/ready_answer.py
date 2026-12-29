@@ -17,17 +17,15 @@ from typing import Any
 VERB = "ready"
 FOLDER = "answers"
 FORM = 1
-FRESH_S = 30.0
 SETTLED_NS = 100_000_000
 KEPT_S = 86_400.0
 STARTS_WITH = ("BASICLY", "XDG_", "HOME", "USERPROFILE", "LOCALAPPDATA", "GIT_")
 LASTS_S = 60.0
 SLOW_S = 1.0
+LONG_S = 10.0
 SECOND = "SECOND_LOOK"
 MODULES = "basicly_tracker"
-FETCHED_NAME = "fetched"
 TOP_NAMES = (".basicly-tracker.toml", ".git")
-AGE = "the tracker view is {:.0f} s old"
 _HERE = str(Path(__file__).absolute().parent)
 
 
@@ -119,7 +117,8 @@ def _plain(words: Sequence[str]) -> bool:
 
 def _key(words: Sequence[str], environ: Mapping[str, str]) -> list[Any]:
     chosen = sorted([name, held] for name, held in environ.items() if name.startswith(STARTS_WITH))
-    return [FORM, list(words), str(Path.cwd()), state(_HERE), sys.version, chosen]
+    ledger = os.path.realpath(words[0])
+    return [FORM, list(words), str(Path.cwd()), ledger, state(_HERE), sys.version, chosen]
 
 
 def _held(path: Path, key: list[Any], now: float) -> str | None:
@@ -128,19 +127,7 @@ def _held(path: Path, key: list[Any], now: float) -> str | None:
         return None
     if any(state(name) != known for name, known in held["inputs"].items()):
         return None
-    if held["note"]:
-        return held["text"].replace(held["note"], AGE.format(max(0.0, now - held["fetched"])))
     return str(held["text"])
-
-
-def _age(inputs: Mapping[str, Any], text: str) -> tuple[float, str]:
-    for name in inputs:
-        if Path(name).name == FETCHED_NAME:
-            fetched = float(Path(name).read_text(encoding="utf-8"))
-            start, end = AGE.split("{:.0f}")
-            found = text.partition(start)[2].partition(end)
-            return fetched, f"{start}{found[0]}{end}" if found[1] else ""
-    return 0.0, ""
 
 
 def _print(text: str) -> None:
@@ -189,19 +176,13 @@ def keep(text: str, publish: Callable[[Path, str], None]) -> None:
         watch, path, key, started = _WATCHED.pop()
         watch.on = False
         if not watch.unchanged(started):
-            if watch.wrote and time.monotonic() - watch.begun > SLOW_S:
+            if watch.wrote and SLOW_S < time.monotonic() - watch.begun < LONG_S:
                 _AGAIN.append(True)
         elif watch.inputs:
             with contextlib.suppress(OSError, ValueError):
-                fetched, note = _age(watch.inputs, text)
-                until = started / 1e9 + LASTS_S
-                if fetched and not note:
-                    until = min(until, fetched + FRESH_S)
                 held = {
                     "key": key,
-                    "until": until,
-                    "fetched": fetched,
-                    "note": note,
+                    "until": started / 1e9 + LASTS_S,
                     "inputs": watch.inputs,
                     "text": text,
                 }
@@ -217,14 +198,12 @@ def ended(code: int, command: Mapping[str, Any]) -> int:
 
 
 def _look_again(command: str) -> None:
-    sys.stdout.flush()
-    time.sleep(2 * SETTLED_NS / 1e9)
-    for name in [name for name in sys.modules if name.startswith(MODULES)]:
-        del sys.modules[name]
     unseen = io.StringIO()
-    with (
-        contextlib.redirect_stdout(unseen),
-        contextlib.redirect_stderr(unseen),
-        contextlib.suppress(SystemExit, Exception),
-    ):
-        runpy.run_path(command, init_globals={SECOND: True}, run_name="__main__")
+    with contextlib.suppress(SystemExit, KeyboardInterrupt, Exception):
+        if sys.stdout is not None:
+            sys.stdout.flush()
+        time.sleep(2 * SETTLED_NS / 1e9)
+        for name in [name for name in sys.modules if name.startswith(MODULES)]:
+            del sys.modules[name]
+        with contextlib.redirect_stdout(unseen), contextlib.redirect_stderr(unseen):
+            runpy.run_path(command, init_globals={SECOND: True}, run_name="__main__")

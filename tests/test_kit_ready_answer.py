@@ -17,12 +17,15 @@ CLI = REPO_ROOT / KIT_RELATIVE / "cli.py"
 answers = _load(REPO_ROOT / KIT_RELATIVE / "ready_answer.py", "ready_answer_test")
 __all__ = ["bare"]
 MARK = "from the stored answer"
+STAMPS = ("fetched", "view.tried")
 TRIGGER = "When a record is open, I want it listed, so I can pick it."
 SHAPED = ("--description", TRIGGER, "--acceptance", "- it is seen", "--requirements", "- none")
 SHAPED = (*SHAPED, "--field", "issue_type=task")
 
 
 class _Project:
+    prefix = "one"
+
     def __init__(self, root: Path) -> None:
         self.root, self.command = root, CLI
         self.ledger = root / "ledger"
@@ -48,7 +51,7 @@ class _Project:
         return done.stdout
 
     def create(self, title: str) -> str:
-        names = ("--title", title, "--prefix", "one", *SHAPED)
+        names = ("--title", title, "--prefix", self.prefix, *SHAPED)
         done = self.run("create", str(self.ledger), *names)
         assert "refused" not in done, done
         record = json.loads(done)["record"]
@@ -141,26 +144,22 @@ def test_an_input_that_changed_a_moment_ago_is_not_trusted(tmp_path: Path) -> No
     assert not watch.unchanged(now + 1_000_000_000)
 
 
-def test_the_age_of_the_view_is_not_the_stored_one(tmp_path: Path) -> None:
-    fetched = tmp_path / answers.FETCHED_NAME
-    fetched.write_text("1000.0\n", encoding="utf-8")
-    text = '{"stale": "the tracker view is 45 s old; a write refreshes it"}'
-    at, note = answers._age({str(fetched): None}, text)
+def test_an_answer_ends_after_its_time_and_when_the_clock_went_back(tmp_path: Path) -> None:
     path = tmp_path / "answer.json"
-    held = {"key": ["k"], "until": 1105.0, "fetched": at, "note": note, "inputs": {}, "text": text}
+    held = {"key": ["k"], "until": 1105.0, "inputs": {}, "text": "the list"}
     path.write_text(json.dumps(held), encoding="utf-8")
 
-    assert answers._held(path, ["k"], 1070.0) == text.replace("45", "70")
+    assert answers._held(path, ["k"], 1070.0) == "the list"
     assert answers._held(path, ["k"], 1105.0) is None
     assert answers._held(path, ["k"], 1000.0) is None
 
 
 class _Shared(_Project):
-    def __init__(self, root: Path, vault: Path) -> None:
+    def __init__(self, root: Path, vault: Path, prefix: str = "one") -> None:
         root.mkdir()
         super().__init__(root)
-        self.ledger = Path(".basicly/ledger")
-        link = f'vault = "{vault.as_posix()}"\nprefix = "one"\n'
+        self.ledger, self.prefix = Path(".basicly/ledger"), prefix
+        link = f'vault = "{vault.as_posix()}"\nprefix = "{prefix}"\n'
         (root / ".basicly-tracker.toml").write_text(link, encoding="utf-8")
         self.environ |= {"BASICLY_HOLDER": root.name, "BASICLY_TRACKER_SESSION": root.name}
 
@@ -177,6 +176,34 @@ def test_a_shared_list_shows_the_writes_of_both_computers(tmp_path: Path, bare: 
     sent = there.run("sync", "--vault", bare.as_posix())
     synced = here.run("sync", "--vault", bare.as_posix())
     assert "the task of the other computer" in here.settle(), sent + synced
+
+
+def test_a_list_is_stored_when_the_last_fetch_is_old(tmp_path: Path, bare: Path) -> None:
+    here = _Shared(tmp_path / "here", bare)
+    first = here.create("the first task")
+    stamps = [path for path in (here.root / "state").rglob("*") if path.name in STAMPS]
+    assert {path.name for path in stamps} == set(STAMPS)
+    for path in stamps:
+        path.write_text(f"{time.time() - 45}\n", encoding="utf-8")
+
+    assert first in here.settle()
+
+
+def test_a_link_that_points_to_another_project_gives_the_list_of_that_project(
+    tmp_path: Path, bare: Path
+) -> None:
+    here, there = _Shared(tmp_path / "here", bare), _Shared(tmp_path / "there", bare, "two")
+    there.environ["BASICLY_TRACKER_STATE"] = here.environ["BASICLY_TRACKER_STATE"]
+    first, second = here.create("the first task"), there.create("the second task")
+    link = tmp_path / "current"
+    link.symlink_to(here.root, target_is_directory=True)
+    here.ledger = link / ".basicly" / "ledger"
+    assert first in here.settle()
+
+    link.unlink()
+    link.symlink_to(there.root, target_is_directory=True)
+
+    assert second in here.ready()
 
 
 PROBE = """
@@ -223,18 +250,22 @@ def test_each_file_that_a_shared_list_looks_at_is_an_input_of_the_stored_answer(
     assert done.stderr.splitlines()[-1:] == ["[]"], done.stderr
 
 
-def test_a_slow_first_list_after_a_change_is_stored_and_printed_one_time(
-    tmp_path: Path, bare: Path
-) -> None:
-    kit = tmp_path / "kit"
+def _kit(kit: Path, long_s: float) -> Path:
     shutil.copytree(CLI.parent, kit, ignore=shutil.ignore_patterns("__pycache__"))
     module = kit / "ready_answer.py"
     text = module.read_text(encoding="utf-8")
-    slow = f"SLOW_S = {answers.SLOW_S}\n"
-    assert slow in text
-    module.write_text(text.replace(slow, "SLOW_S = 0.0\n"), encoding="utf-8")
+    held = f"SLOW_S = {answers.SLOW_S}\nLONG_S = {answers.LONG_S}\n"
+    assert held in text
+    text = text.replace(held, f"SLOW_S = 0.0\nLONG_S = {long_s}\n")
+    module.write_text(text, encoding="utf-8")
+    return kit / "cli.py"
+
+
+def test_a_slow_first_list_after_a_change_is_stored_and_printed_one_time(
+    tmp_path: Path, bare: Path
+) -> None:
     here = _Shared(tmp_path / "here", bare)
-    here.command = kit / "cli.py"
+    here.command = _kit(tmp_path / "kit", answers.LONG_S)
     here.ready()
     here.create("the first task")
     for path in here.stored():
@@ -259,3 +290,26 @@ def test_a_quick_first_list_is_not_looked_at_again(tmp_path: Path, bare: Path) -
     here.ready()
 
     assert not here.stored()
+
+
+def test_a_first_list_that_waited_long_is_not_looked_at_again(tmp_path: Path, bare: Path) -> None:
+    here = _Shared(tmp_path / "here", bare)
+    here.command = _kit(tmp_path / "kit", 0.0)
+    here.create("the first task")
+
+    here.ready()
+
+    assert not here.stored()
+
+
+@pytest.mark.parametrize("ending", ["raise KeyboardInterrupt", "raise SystemExit(3)", "1 / 0"])
+def test_the_second_look_never_changes_the_end_of_the_command(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, ending: str
+) -> None:
+    command = tmp_path / "command.py"
+    command.write_text(ending + "\n", encoding="utf-8")
+    monkeypatch.setattr(answers, "_AGAIN", [True])
+    monkeypatch.setattr(answers, "MODULES", "no module has this name")
+    monkeypatch.setattr(sys, "stdout", None)
+
+    assert answers.ended(0, {"__file__": str(command)}) == 0
