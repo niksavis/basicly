@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import json
 import os
+import time
 from collections.abc import Callable
 from pathlib import Path
 from typing import Any
@@ -116,6 +117,64 @@ def test_the_next_claim_reports_damage_in_a_part_that_an_earlier_claim_read(
         assert f"fsck --repair --vault {clone.url}" in shown["fix"]
     assert git_runner.run(["rev-parse", "main"], bare) == head
     assert _queued(clone) == []
+
+
+def _stopped_fetch(clone: Any, monkeypatch: pytest.MonkeyPatch) -> None:
+    durable = vault_clone.durable
+
+    def stops(path: Path, text: str, *, append: bool = False) -> None:
+        if path.name == vault_clone.VALID_NAME:
+            raise KeyboardInterrupt
+        durable(path, text, append=append)
+
+    with monkeypatch.context() as patch:
+        patch.setattr(vault_clone, "durable", stops)
+        with pytest.raises(KeyboardInterrupt):
+            vault_clone.fetch(clone, clock=time.time)
+
+
+@pytest.mark.parametrize("fetches", [0, 1])
+def test_damage_after_a_fetch_that_stopped_between_two_files_is_reported(
+    tmp_path: Path,
+    bare: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+    fetches: int,
+) -> None:
+    clone, state = _machine(tmp_path, bare, "m")
+    _claim(clone, state, TASKS[0])
+    _read_all(clone)
+    other, there = _machine(tmp_path, bare, "n")
+    _claim(other, there, TASKS[1])
+    _stopped_fetch(clone, monkeypatch)
+    for _fetch in range(fetches):
+        vault_clone.fetch(clone, clock=time.time)
+    _new_process()
+    assert vault_claim.holder(clone, TASKS[1])[1] == "s1"
+    raw = _events(clone).read_bytes()
+    at = raw.rindex(b'"session": "s1"')
+    _events(clone).write_bytes(raw[:at] + _changed(raw[at:]))
+
+    refused = _claim(clone, state, TASKS[1], "s2")
+
+    assert refused["exit"] == vault_claim.FIX
+    assert "fsck --repair" in refused["fix"]
+    repaired = cli.main(["fsck", "--repair", "--vault", clone.url, "--state", str(state)])
+    assert repaired == 0, capsys.readouterr()
+    lost = _claim(clone, state, TASKS[1], "s2")
+    assert (lost["exit"], lost["holder"]["session"]) == (vault_claim.LOST, "s1")
+
+
+def test_damage_is_reported_after_an_upgrade_changed_the_form_check(
+    tmp_path: Path, bare: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    clone, state = _machine(tmp_path, bare, "m")
+    _claim(clone, state, TASKS[0])
+    _read_all(clone)
+    _events(clone).write_bytes(_changed(_events(clone).read_bytes()))
+    monkeypatch.setattr(vault_record, "_rules", lambda: "newer")
+
+    assert _claim(clone, state, TASKS[0], "s2")["exit"] == vault_claim.FIX
 
 
 def test_unassign_reports_the_damage_and_writes_nothing(

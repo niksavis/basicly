@@ -56,6 +56,7 @@ class _Part(NamedTuple):
     size: int
     lines: int
     digest: str
+    formed: int = 0
 
 
 _NOTHING = _Part(0, 0, hashlib.sha256().hexdigest())
@@ -169,10 +170,11 @@ def _check(raw: bytes, start: int) -> None:
 def _stored(clone: Any) -> _Part:
     try:
         held = json.loads((clone.folder / vault_clone.CHECKED_NAME).read_text(encoding="utf-8"))
-        part = _Part(int(held["size"]), int(held["lines"]), str(held["digest"]))
+        formed = int(held["formed"]) if held["rules"] == _rules() else 0
+        part = _Part(int(held["size"]), int(held["lines"]), str(held["digest"]), formed)
     except OSError, ValueError, TypeError, LookupError:
         return _NOTHING
-    return part if held.get("rules") == _rules() and part.size > 0 else _NOTHING
+    return part if part.size > 0 else _NOTHING
 
 
 def _file(clone: Any) -> int:
@@ -225,14 +227,17 @@ def _content(clone: Any, seen: _Part) -> tuple[bytes, _Part, _Part, str]:
 def _lines(clone: Any) -> bytes:
     file = _file(clone)
     raw, stored, start, digest = _content(clone, _checked.get(clone.folder, _NOTHING))
-    whole = _Part(len(raw), start.lines + raw.count(b"\n", start.size), digest)
+    whole = _Part(len(raw), start.lines + raw.count(b"\n", start.size), digest, start.formed)
     names = clone.folder / vault_clone.VALID_NAME
-    if whole.lines != (names.read_bytes().count(b"\n") if names.exists() else 0):
-        raise _WholeError
-    _check(raw, start.size)
-    _checked[clone.folder] = whole
-    if whole != stored:
-        _keep(clone, whole, file)
+    try:
+        if whole.lines != (names.read_bytes().count(b"\n") if names.exists() else 0):
+            raise _WholeError
+        _check(raw, whole.formed)
+        whole = whole._replace(formed=whole.size)
+    finally:
+        _checked[clone.folder] = whole
+        if whole != stored:
+            _keep(clone, whole, file)
     return raw
 
 
