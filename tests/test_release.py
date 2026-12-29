@@ -243,7 +243,7 @@ def test_the_release_commit_sits_on_the_proved_commit_and_changes_only_release_f
     changed = _git(repo, "diff", "--name-only", proved, "HEAD").split()
     release_files = {
         release.VERSION_FILE.as_posix(),
-        release.KIT_VERSION_FILE.as_posix(),
+        *(path.as_posix() for path in release.KIT_VERSION_FILES),
         release.CHANGELOG_FILE.as_posix(),
         *(site.path.as_posix() for site in plan.pins),
     }
