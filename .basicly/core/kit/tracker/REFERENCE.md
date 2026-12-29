@@ -465,6 +465,11 @@ different branches. `--mine` lists only the records you hold.
 python3 .basicly/kit/tracker/cli.py ready .basicly/ledger --limit 10
 ```
 
+`ready` without `--mine` stores its answer for at most 60 seconds in the folder `answers` of the
+state folder. It gives the stored answer only while each file and folder that the answer came from
+is unchanged, for the same words, folder and session. A write, a fetch or a changed setting makes
+the next `ready` compute the list again.
+
 ### blocked
 
 Each record that is not ready, and what holds it. An `in_progress` record that no one holds

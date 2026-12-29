@@ -56,9 +56,10 @@ class Watch:
             if not folder.exists():
                 self.inputs[str(folder)] = None
             named = [str(folder / name) for name in TOP_NAMES]
-            if any(Path(name).exists() for name in named):
+            absent = [name for name in named if not Path(name).exists()]
+            self.inputs |= dict.fromkeys(absent)
+            if absent != named:
                 return
-            self.inputs |= dict.fromkeys(named)
 
     def __call__(self, event: str, args: tuple[Any, ...]) -> None:
         if not self.on:

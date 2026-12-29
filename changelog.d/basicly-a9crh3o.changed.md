@@ -1,0 +1,1 @@
+- `basicly-tracker ready` gives the stored list when no file that the list came from changed since it was made, so many agents that ask at once no longer wait for one another. A write, a pull or a changed setting ends the stored list. It lasts at most 60 seconds.
