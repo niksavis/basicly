@@ -6,6 +6,41 @@ to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## v0.81.9 - 2026-12-29
+
+Delta: v0.81.8..v0.81.9
+
+This release repairs the pace kit, `basicly-pace`. Before, it told workers to stop while a 5-hour window still had room, so percent was lost. Now it aims at 100 percent at the reset. For a window of at most one day it compares what is left with the use of the last 30 minutes, and gives one of five words (basicly-a17uujc).
+
+- `start`: at this speed less than 95 percent is used at the reset, or the window is too young for a measured speed. One more session or helper fits.
+- `steady`: 95 to 105 percent. Go on and start nothing beside it.
+- `fewer`: more than 105 percent. The line says how many of the working sessions fit, at least one. A session that works alone goes on without helpers.
+- `hold`: 90 percent is used. Go on with small tasks.
+- `finish`: 95 percent is used, or the limit is less than 15 minutes away and comes before the reset. Save first, then go on in small steps.
+
+The weekly window keeps its rule: at its guard it can still say `hold`, also while the 5-hour window says `fewer`. `basicly-pace resume --host claude` now names short turns, 50 minutes apart, when the resume is more than about 55 minutes away. They keep the prompt cache of a resting session warm. `basicly-pace status --host claude` says when the installed copy is older than the command.
+
+What you do after the upgrade, on each computer:
+
+```sh
+uv tool install 'git+https://github.com/niksavis/basicly@v0.81.9#subdirectory=packages/basicly-pace'
+basicly-pace init --host claude
+```
+
+The hook runs from an installed copy, and only `init` renews that copy. For Codex, run `basicly-pace init --host codex`. Do both when you use both. Without a terminal, add `--yes`. In a repository that holds its own copy of the kit, run `basicly-pace update`, with `--with-instructions` when you use its always-on text. A script that reads the advice gets two new words, `steady` and `fewer`.
+
+Known limits: at `fewer`, each session reads the same line, and a person or the leading agent decides which session rests. After a session stops, its use still counts for up to 30 minutes, so the hook can send more sessions to rest than necessary, and the window then ends below 100 percent. Without a fresh reading of the weekly window, the kit can still say `steady` (basicly-sf28qib). Helpers, other computers and sessions without the hook are not counted. A resting session that takes a turn to keep its cache warm counts as working for 15 minutes. The kit cannot see how long the prompt cache of a session lives. Its times fit a cache of 60 minutes. The advice can change often when the projection is near 95 or 105 percent.
+
+This release is tested on Linux, WSL included. Windows and macOS are not tested by hand.
+
+### Fixed
+
+- `basicly-pace` now aims at 100 percent at the reset. For a window of at most one day it compares the burn of the last 30 minutes with the percent left. New advice: `steady` (start nothing beside it) and `fewer` (how many sessions fit). `finish` now means: save first, then go on in small steps. `resume` names short turns that keep the cache warm. `status` names an older copy. (basicly-a17uujc)
+
+### Platform checks
+
+- macOS not declared in .github/workflows/compatibility.yml
+
 ## v0.81.8 - 2026-12-29
 
 Delta: v0.81.7..v0.81.8
