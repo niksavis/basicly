@@ -30,6 +30,15 @@ def _clean_up(repo: Repo, name: str, *, force: bool = False) -> None:
     lane_prune.cleanup_named(name, force=force, repo_root=repo.main, environ={})
 
 
+def _sweep(repo: Repo, *approved: str) -> list[lane_sweep.Verdict]:
+    options = lane_sweep.Options(
+        approve=approved,
+        records=lambda _main: {"app-1": "closed"},
+        merged_heads=None,
+    )
+    return lane_sweep.sweep(repo.main, {}, options)
+
+
 @contextmanager
 def _worker(folder: Path) -> Iterator[int]:
     code = "import sys; print(flush=True); sys.stdin.read()"
@@ -136,6 +145,30 @@ def test_a_commit_on_no_branch_stays_behind_the_lock_of_an_ended_session(
     assert path.exists() is not moved
 
 
+@procfs
+@pytest.mark.parametrize("lock", ["ended", "lost", "own"])
+@pytest.mark.parametrize("command", ["cleanup", "prune"])
+def test_a_moved_lane_with_a_record_keeps_its_commit_on_no_branch(
+    tmp_path: Path, lock: str, command: str
+) -> None:
+    repo = make_repo(tmp_path)
+    reason = f"claude session x (pid {_ended()})" if lock == "ended" else OWN
+    path = _landed(repo, "u11-moved", reason)
+    if lock == "own":
+        lane_meta.write(repo.main, "harness/u11-moved", lane_meta.make("app-1", "me"))
+    git(path, "checkout", "--detach")
+    git(path, "commit", "--allow-empty", "-m", "feat: only here")
+    commit = git(path, "rev-parse", "HEAD")
+    path.rename(tmp_path / "elsewhere")
+
+    if command == "cleanup":
+        _clean_up(repo, "u11-moved")
+    else:
+        _sweep(repo)
+
+    assert f"HEAD {commit}" in git(repo.main, "worktree", "list", "--porcelain")
+
+
 @pytest.mark.parametrize(("reason", "said"), [("keep it", "keep it"), ("", "no reason given")])
 def test_any_other_lock_is_refused_with_its_reason_and_the_unlock_command(
     tmp_path: Path, reason: str, said: str
@@ -174,15 +207,7 @@ def test_every_clean_up_keeps_a_lane_in_which_a_process_works(tmp_path: Path) ->
         with pytest.raises(SystemExit) as refused:
             _clean_up(repo, "u6-used", force=True)
         pruned = lane_prune.prune(repo.main, {}, records=no_records)
-        swept = lane_sweep.sweep(
-            repo.main,
-            {},
-            lane_sweep.Options(
-                approve=("harness/u6-used",),
-                records=lambda _main: {"app-1": "closed"},
-                merged_heads=None,
-            ),
-        )
+        swept = _sweep(repo, "harness/u6-used")
         own = own_cleanup.live(own_cleanup.Context(repo.main, "me", "main"), session)
 
     said = [str(refused.value), "\n".join(pruned), "\n".join(one.reason for one in swept), own]
@@ -231,6 +256,29 @@ def test_a_pipe_behind_the_clean_up_in_the_lane_does_not_hold_it(tmp_path: Path)
     )
 
     assert not path.exists(), done.stdout + done.stderr
+
+
+@procfs
+def test_work_that_the_same_script_started_earlier_in_the_lane_holds_it(tmp_path: Path) -> None:
+    repo = make_repo(tmp_path)
+    path = _landed(repo, "u12-beside")
+    start = "from basicly.entry import main; raise SystemExit(main())"
+    script = (
+        '(cd "$2" && exec sleep 60) & made=$!; sleep 0.2; '
+        '"$0" -c "$1" worktree cleanup u12-beside 2>&1 | cat; kill $made'
+    )
+
+    done = subprocess.run(
+        ["sh", "-c", script, sys.executable, start, str(path)],
+        cwd=repo.main,
+        capture_output=True,
+        text=True,
+        check=False,
+        start_new_session=True,
+    )
+
+    assert "sleep (pid " in done.stdout, done.stdout + done.stderr
+    assert path.exists()
 
 
 @procfs

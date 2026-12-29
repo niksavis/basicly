@@ -1,7 +1,8 @@
 from __future__ import annotations
 
 import os
-from collections.abc import Collection, Iterator
+from collections.abc import Collection
+from contextlib import suppress
 from pathlib import Path
 
 PROC = Path("/proc")
@@ -31,15 +32,29 @@ def ended(pid: int) -> bool:
     return first.startswith(HOST_STARTERS) and not alive(pid)
 
 
-def _beside(found: Collection[int]) -> Iterator[int]:
-    group = _stat(os.getpid())[2]
+def _pipes(pid: int, *numbers: int) -> set[str]:
+    found = set()
+    for number in numbers:
+        with suppress(OSError):
+            found.add(str((PROC / str(pid) / "fd" / str(number)).readlink()))
+    return {one for one in found if one.startswith("pipe:")}
+
+
+def _piped() -> set[int]:
+    group, own = _stat(os.getpid())[2], os.getpid()
+    ends = {}
     for entry in PROC.glob("[0-9]*"):
-        try:
-            fields = _stat(int(entry.name))
-        except OSError, ValueError:
-            continue
-        if fields[2] == group and int(fields[1]) in found:
-            yield int(entry.name)
+        with suppress(OSError, ValueError):
+            pid = int(entry.name)
+            if _stat(pid)[2] == group:
+                ends[pid] = (_pipes(pid, 0), _pipes(pid, 1, 2))
+    found, todo = {own}, [own]
+    while todo:
+        read, written = ends.get(todo.pop(), (set(), set()))
+        near = {pid for pid, (into, out) in ends.items() if into & written or out & read}
+        todo.extend(near - found)
+        found |= near
+    return found
 
 
 def callers() -> frozenset[int]:
@@ -52,7 +67,7 @@ def callers() -> frozenset[int]:
             pid = int(_stat(pid)[1])
         except OSError, ValueError:
             break
-    return frozenset({*found, *_beside(found)})
+    return frozenset(found | _piped())
 
 
 def inside(folder: Path, skip: Collection[int] = ()) -> str:
