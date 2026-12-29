@@ -248,6 +248,7 @@ NO_RESULT = {
     "no text": "",
     "half a text": '{"size": 5, "li',
     "a list": "[]",
+    "a size without an end": '{"size": 1e999, "lines": 1, "digest": "", "rules": "", "formed": 0}',
     "a word as the size": '{"size": "x", "lines": 1, "digest": "", "rules": ""}',
     "an older form of the check": None,
 }
@@ -306,6 +307,32 @@ def test_a_claim_that_read_the_file_before_it_was_replaced_stores_no_result(
     _read_all(clone)
 
     assert not _stored(clone).exists()
+
+
+def test_a_slow_claim_does_not_replace_the_result_of_a_claim_that_read_more(
+    tmp_path: Path, bare: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    clone, state = _machine(tmp_path, bare, "m")
+    _claim(clone, state, TASKS[0])
+    check = vault_record._check
+    newer: list[str] = []
+
+    def slow(raw: bytes, start: int) -> None:
+        monkeypatch.setattr(vault_record, "_check", check)
+        _claim(clone, state, TASKS[1])
+        _new_process()
+        assert vault_claim.holder(clone, TASKS[1])[1] == "s1"
+        newer.append(_stored(clone).read_text(encoding="utf-8"))
+        check(raw, start)
+
+    monkeypatch.setattr(vault_record, "_check", slow)
+    _read_all(clone)
+
+    assert [_stored(clone).read_text(encoding="utf-8")] == newer
+    raw = _events(clone).read_bytes()
+    at = raw.rindex(b'"session": "s1"')
+    _events(clone).write_bytes(raw[:at] + _changed(raw[at:]))
+    assert _claim(clone, state, TASKS[1], "s2")["exit"] == vault_claim.FIX
 
 
 def test_a_file_that_is_built_again_during_a_read_is_no_damage(

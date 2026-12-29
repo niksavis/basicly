@@ -38,6 +38,7 @@ _CHANGES = frozenset({vault_fold.CLAIM, vault_fold.TAKE, vault_fold.UNASSIGN, va
 
 
 _FEW = 5
+_KEEP_WAIT_S = 5.0
 _ID = b'"id": "'
 _NAMES = ("id", "kind", "record")
 _checked: dict[Path, _Part] = {}
@@ -172,7 +173,7 @@ def _stored(clone: Any) -> _Part:
         held = json.loads((clone.folder / vault_clone.CHECKED_NAME).read_text(encoding="utf-8"))
         formed = int(held["formed"]) if held["rules"] == _rules() else 0
         part = _Part(int(held["size"]), int(held["lines"]), str(held["digest"]), formed)
-    except OSError, ValueError, TypeError, LookupError:
+    except OSError, ValueError, TypeError, LookupError, OverflowError:
         return _NOTHING
     return part if part.size > 0 else _NOTHING
 
@@ -187,8 +188,11 @@ def _file(clone: Any) -> int:
 def _keep(clone: Any, part: _Part, file: int) -> None:
     text = json.dumps({**part._asdict(), "rules": _rules()})
     path = clone.folder / vault_clone.CHECKED_NAME
-    with contextlib.suppress(OSError):
-        vault_clone.events._publish_text(path, text)
+    lock = vault_clone.events.LedgerLock(clone.folder / "checked", timeout_s=_KEEP_WAIT_S)
+    with contextlib.suppress(OSError, vault_clone.events.LockUnavailableError), lock:
+        held = _stored(clone)
+        if (held.size, held.formed) < (part.size, part.formed):
+            vault_clone.events._publish_text(path, text)
         if _file(clone) != file:
             path.unlink(missing_ok=True)
 
