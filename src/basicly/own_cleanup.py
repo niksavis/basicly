@@ -3,11 +3,21 @@ from __future__ import annotations
 import json
 import os
 import tempfile
-from collections.abc import Mapping
+from collections.abc import Collection, Mapping
 from dataclasses import dataclass, field
 from pathlib import Path
 
-from . import landed, lane_lock, lane_owner, loop_state, own_backups, tracker, worktree
+from . import (
+    landed,
+    lane_lock,
+    lane_owner,
+    lane_unseen,
+    live_process,
+    loop_state,
+    own_backups,
+    tracker,
+    worktree,
+)
 from .checkout import git
 
 REMOTE = "origin"
@@ -97,20 +107,9 @@ def _store(main: Path, environ: Mapping[str, str]) -> Path | None:
     return None
 
 
-def _alive(pid: int, began: object) -> bool:
-    stat = Path(f"/proc/{pid}/stat")
-    if not Path("/proc/self/stat").is_file():
-        return True
-    try:
-        text = stat.read_text(encoding="utf-8")
-    except OSError:
-        return False
-    if not isinstance(began, int) or not began:
-        return True
-    return int(text[text.rindex(")") + 2 :].split()[19]) == began
-
-
-def live_sessions(main: Path, environ: Mapping[str, str]) -> dict[Path, str]:
+def live_sessions(
+    main: Path, environ: Mapping[str, str], skip: Collection[int] = ()
+) -> dict[Path, str]:
     root = _store(main, environ)
     found: dict[Path, str] = {}
     for path in sorted((root / "sessions").glob("*.json")) if root else []:
@@ -123,10 +122,18 @@ def live_sessions(main: Path, environ: Mapping[str, str]) -> dict[Path, str]:
             isinstance(cwd, str)
             and cwd
             and isinstance(pid, int)
-            and _alive(pid, data.get("pid_start"))
+            and pid not in skip
+            and live_process.alive(pid, data.get("pid_start"))
         ):
             found[Path(cwd).resolve()] = str(data.get("name") or path.stem)
     return found
+
+
+def in_use(lane: Path, sessions: Mapping[Path, str], skip: Collection[int] = ()) -> str:
+    target = lane.resolve()
+    found = next((name for cwd, name in sessions.items() if cwd.is_relative_to(target)), "")
+    found = found or (live_process.inside(target, skip) if lane.exists() else "")
+    return f"a live session works in it: {found}" if found else ""
 
 
 def branch_head(main: Path, branch: str) -> str:
@@ -158,11 +165,15 @@ def clean(path: Path) -> str:
     code, out = _out(["status", "--porcelain"], path)
     if code != 0:
         return f"not clean: git status failed: {out}"
-    return f"not clean: git status --porcelain lists {len(out.splitlines())} path(s)" if out else ""
+    if not out:
+        return ""
+    told = f"not clean: git status --porcelain lists {len(out.splitlines())} path(s)"
+    return "\n".join(filter(None, (told, lane_unseen.nested(path))))
 
 
 def live(ctx: Context, lane: worktree.Session) -> str:
-    target = lane.path.resolve()
+    if used := in_use(lane.path, ctx.live):
+        return used
     if lane.path.exists():
         try:
             held = lane_lock.held_by_other(ctx.main, lane.path, lane.branch)
@@ -171,9 +182,6 @@ def live(ctx: Context, lane: worktree.Session) -> str:
         if held:
             moved = lane_lock.mismatch(ctx.main, lane.path, lane.branch)
             return moved or "a live session works in it: the worktree is locked"
-    for cwd, name in ctx.live.items():
-        if cwd.is_relative_to(target):
-            return f"a live session works in it: {name}"
     return ""
 
 

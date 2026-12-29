@@ -5,6 +5,7 @@ import functools
 import hashlib
 import importlib.util
 import json
+import os
 import re
 import sys
 from collections.abc import Callable, Iterator
@@ -38,7 +39,6 @@ _CHANGES = frozenset({vault_fold.CLAIM, vault_fold.TAKE, vault_fold.UNASSIGN, va
 
 
 _FEW = 5
-_KEEP_WAIT_S = 5.0
 _ID = b'"id": "'
 _NAMES = ("id", "kind", "record")
 _checked: dict[Path, _Part] = {}
@@ -58,6 +58,7 @@ class _Part(NamedTuple):
     lines: int
     digest: str
     formed: int = 0
+    rules: str = ""
 
 
 _NOTHING = _Part(0, 0, hashlib.sha256().hexdigest())
@@ -168,14 +169,25 @@ def _check(raw: bytes, start: int) -> None:
         at = end
 
 
-def _stored(clone: Any) -> _Part:
+def _result(path: Path) -> _Part:
     try:
-        held = json.loads((clone.folder / vault_clone.CHECKED_NAME).read_text(encoding="utf-8"))
-        formed = int(held["formed"]) if held["rules"] == _rules() else 0
-        part = _Part(int(held["size"]), int(held["lines"]), str(held["digest"]), formed)
-    except OSError, ValueError, TypeError, LookupError, OverflowError:
+        held = json.loads(path.read_bytes())
+        size, lines, formed = (int(held[name]) for name in ("size", "lines", "formed"))
+        part = _Part(size, lines, str(held["digest"]), formed, str(held["rules"]))
+    except ValueError, TypeError, LookupError, OverflowError:
         return _NOTHING
     return part if part.size > 0 else _NOTHING
+
+
+def _stored(clone: Any) -> dict[str, _Part]:
+    while True:
+        paths = vault_clone.vault_shapes.checks(clone.folder)
+        found: dict[str, _Part] = {}
+        for path in paths:
+            with contextlib.suppress(OSError):
+                found[path.name] = _result(path)
+        if vault_clone.vault_shapes.checks(clone.folder) == paths:
+            return found
 
 
 def _file(clone: Any) -> int:
@@ -185,27 +197,41 @@ def _file(clone: Any) -> int:
         return 0
 
 
-def _keep(clone: Any, part: _Part, file: int) -> None:
-    text = json.dumps({**part._asdict(), "rules": _rules()})
-    path = clone.folder / vault_clone.CHECKED_NAME
-    lock = vault_clone.events.LedgerLock(clone.folder / "checked", timeout_s=_KEEP_WAIT_S)
-    with contextlib.suppress(OSError, vault_clone.events.LockUnavailableError), lock:
-        held = _stored(clone)
-        if (held.size, held.formed) < (part.size, part.formed):
-            vault_clone.events._publish_text(path, text)
-        if _file(clone) != file:
-            path.unlink(missing_ok=True)
+def _formed(part: _Part) -> int:
+    return part.formed if part.rules == _rules() else 0
 
 
-def _good(clone: Any, raw: bytes, stored: _Part, seen: _Part) -> tuple[_Part, str]:
+def _keep(clone: Any, part: _Part, stored: dict[str, _Part], file: int) -> None:
+    kept = max(((held, name) for name, held in stored.items()), default=(_NOTHING, ""), key=_use)
+    with contextlib.suppress(OSError):
+        if _use(kept)[:2] < _use((part, ""))[:2]:
+            path = clone.folder / f"{vault_clone.vault_shapes.CHECKED_NAME}.{os.urandom(16).hex()}"
+            vault_clone.events._publish_text(path, json.dumps(part._asdict()))
+            if _file(clone) != file:
+                path.unlink(missing_ok=True)
+                return
+            kept = part, path.name
+            now = path.stat().st_mtime
+            vault_clone.vault_shapes.drop_left_checks(clone.folder, now)
+        for name, held in stored.items():
+            if (held, name) < kept:
+                (clone.folder / name).unlink(missing_ok=True)
+
+
+def _use(result: tuple[_Part, str]) -> tuple[int, int, _Part, str]:
+    part, name = result
+    return part.size, _formed(part), part, name
+
+
+def _good(clone: Any, raw: bytes, stored: set[_Part], seen: _Part) -> tuple[_Part, str]:
     summed, start, view = hashlib.sha256(), _NOTHING, memoryview(raw)
     at = 0
-    for part in sorted({stored, seen}):
+    for part in sorted({*stored, seen}):
         summed.update(view[at : part.size])
         at = max(at, part.size)
         if part.size <= len(raw) and summed.hexdigest() == part.digest:
-            start = part
-        elif part == stored:
+            start = max(start, part, key=lambda known: (_formed(known), known.size))
+        elif part in stored:
             raise DamagedError(
                 "the local copy of the shared events lost or changed lines that it held; "
                 f"run fsck --repair --vault {clone.url}, then run this command again"
@@ -214,16 +240,16 @@ def _good(clone: Any, raw: bytes, stored: _Part, seen: _Part) -> tuple[_Part, st
     return start, summed.hexdigest()
 
 
-def _content(clone: Any, seen: _Part) -> tuple[bytes, _Part, _Part, str]:
+def _content(clone: Any, seen: _Part) -> tuple[bytes, dict[str, _Part], _Part, str]:
     path = clone.folder / vault_clone.EVENTS_NAME
     stored = _stored(clone)
     while True:
         raw = path.read_bytes() if path.exists() else b""
         try:
-            return raw, stored, *_good(clone, raw, stored, seen)
+            return raw, stored, *_good(clone, raw, {*stored.values()}, seen)
         except DamagedError:
             newer = _stored(clone)
-            if newer == stored:
+            if stored.keys() <= newer.keys():
                 raise
             stored = newer
 
@@ -231,7 +257,8 @@ def _content(clone: Any, seen: _Part) -> tuple[bytes, _Part, _Part, str]:
 def _lines(clone: Any) -> bytes:
     file = _file(clone)
     raw, stored, start, digest = _content(clone, _checked.get(clone.folder, _NOTHING))
-    whole = _Part(len(raw), start.lines + raw.count(b"\n", start.size), digest, start.formed)
+    lines = start.lines + raw.count(b"\n", start.size)
+    whole = _Part(len(raw), lines, digest, _formed(start), _rules())
     names = clone.folder / vault_clone.VALID_NAME
     try:
         if whole.lines != (names.read_bytes().count(b"\n") if names.exists() else 0):
@@ -240,8 +267,7 @@ def _lines(clone: Any) -> bytes:
         whole = whole._replace(formed=whole.size)
     finally:
         _checked[clone.folder] = whole
-        if whole != stored:
-            _keep(clone, whole, file)
+        _keep(clone, whole, stored, file)
     return raw
 
 

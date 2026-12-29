@@ -309,7 +309,8 @@ def test_a_changed_store_gives_a_new_answer(tmp_path: Path, bare: Path, form: st
     if form != "one line more":
         with pytest.raises(vault_record.DamagedError):
             vault_claim.holder(clone, MINE, time.time)
-        (clone.folder / vault_clone.CHECKED_NAME).unlink()
+        for path in vault_clone.vault_shapes.checks(clone.folder):
+            path.unlink()
 
     assert vault_record.state(clone, MINE, time.time) == _whole(clone)
     held = {"one line more": None, "gone": None}.get(form, ("w1", "s2"))

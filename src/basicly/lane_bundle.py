@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+import sys
+from contextlib import redirect_stdout
 from pathlib import Path
 
 from . import lane_lock, lane_unseen, removal_log, worktree
@@ -51,14 +53,27 @@ def write(main: Path, branch: str, head: str, base: str) -> tuple[str, str]:
     return f"{root.name}/{FOLDER}/{target.name}", since
 
 
+def _remove(main: Path, branch: str, lane: Path) -> str:
+    if lane_lock.left_over(main, lane, branch):
+        try:
+            with redirect_stdout(sys.stderr):
+                worktree.remove_checkout(main, lane, branch, None, force=False)
+        except (SystemExit, OSError, RuntimeError) as exc:
+            return str(exc)
+        return ""
+    with lane_lock.lifted(main, lane, branch):
+        gone = git(["worktree", "remove", str(lane)], cwd=main, check=False)
+    if gone.returncode == 0:
+        return ""
+    return f"git worktree remove refused: {(gone.stderr or gone.stdout).strip()[:200]}"
+
+
 def drop(main: Path, branch: str, head: str, lane: Path | None) -> str:
     if lane is not None and lane.exists():
         if unseen := lane_unseen.reason(lane):
             return unseen
-        with lane_lock.lifted(main, lane, branch):
-            gone = git(["worktree", "remove", str(lane)], cwd=main, check=False)
-        if gone.returncode != 0:
-            return f"git worktree remove refused: {(gone.stderr or gone.stdout).strip()[:200]}"
+        if refused := _remove(main, branch, lane):
+            return refused
     ref = f"refs/heads/{branch}"
     gone = git(["update-ref", "-d", ref, head], cwd=main, check=False)
     if gone.returncode != 0:
