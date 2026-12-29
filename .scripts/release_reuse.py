@@ -45,7 +45,7 @@ def release_files(root: Path) -> frozenset[str]:
         outputs = {}
     fixed = (
         release.VERSION_FILE,
-        release.KIT_VERSION_FILE,
+        *release.KIT_VERSION_FILES,
         release.CHANGELOG_FILE,
         release_history.SOURCE_FILE,
         shipped_core.SOURCE_DIGESTS_FILE,

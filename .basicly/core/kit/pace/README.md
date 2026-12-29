@@ -31,6 +31,7 @@ The numbers in this example are invented.
 | `pace_setup.py` | `init`, `uninstall` and `status` for a host |
 | `pace_hosts.py` | the entries in the settings file of each host |
 | `pace_json.py` | reads and writes a JSON file in its own style |
+| `pin.py` | the version of the release that this kit came with |
 | `pace_settings.py` | the thresholds and the age limits |
 | `pace_config.py` | finds and reads the settings file |
 | `advice_cases.json` | readings with the advice that they must give |
@@ -71,7 +72,8 @@ you add `--yes`. It writes these things:
 before. When somebody changed the file after `init`, that change stays, and only the layout of the
 file can differ. When a command that you changed or added still calls the kit, `uninstall` changes
 nothing and says so. The usage readings stay, and the output names their folder. Run `init --host` again after an update of the command.
-`status --host claude` tells if it is current.
+`status --host claude` compares the copy with the command that you run. It uses no network, so
+install the newest `basicly-pace` first.
 
 On Windows the status line needs Git Bash, as Claude Code does for a shell command. The Windows
 commands are not tested on a real Windows host.
@@ -98,7 +100,7 @@ in the other kits. Without `init`, `basicly-pace` runs from `uvx` with the same 
 | `resume --host claude --wait EPOCH` | Waits until 10 seconds after this reset, then exits. Exit 0: go on. Exit 3: a window is still at its limit. Without EPOCH it takes the reset of the running window |
 | `init --host claude` | Shows what it writes for this user, then writes it. `--yes` writes without a question. Exit 3 when nothing was written. `codex` is the other value |
 | `uninstall --host claude` | Removes exactly what `init --host` wrote |
-| `status --host claude` | Exit 0 when the host is installed and current, else 1 |
+| `status --host claude` | Exit 0 when the copy of this user is the same as this command, else 1 with both versions and the command that repairs it |
 | `settings` | Prints each setting in use and the path of the settings file, as TOML |
 | `record --host claude` | Reads the status line JSON of Claude Code on stdin, saves the numbers and prints nothing. `--line` then prints one short status line. Exit 1 and one line on stderr when stdin is not JSON or the folder is not writable |
 
