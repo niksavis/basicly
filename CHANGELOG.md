@@ -12,13 +12,14 @@ Delta: v0.81.7..v0.81.8
 
 This release lets `basicly worktree cleanup` remove a finished lane without a hand. A lane is a Git worktree that basicly made. When the commits of the lane are on `origin/main` and its folder is clean, the command now removes it without `--force`, also when a lock is left over (basicly-c3bkw7a). A left-over lock is the lock of basicly without lane metadata, or on Linux the lock of a Claude Code session whose process ended. Before, such a lane stayed, also with `--force`. In most containers basicly cannot prove that a session ended, so that lock stays there.
 
-What you notice after the upgrade: the clean-up commands keep more lanes than before, also merged ones.
+What changes for your lanes after the upgrade:
 
 - On Linux, a lane stays while another process works in its folder, also with `--force`. The message names the process. End it, then run the cleanup again.
 - Without `--force`, a lane stays when another worktree lies inside its folder. The message gives the command that removes the inner worktree, with the unlock step when it is locked.
-- Every other lock stays, also with `--force`. `basicly worktree cleanup` gives its reason and the unlock command. The other clean-up commands only say that the lane is locked.
+- A lock that is not from basicly and not from an ended Claude Code session stays, also with `--force`. `basicly worktree cleanup` gives its reason and the unlock command. The lock that basicly sets on each new lane does not protect the lane from basicly.
+- `basicly worktree cleanup` now also removes the folder of a clean lane with a left-over lock that is not merged. Without `--force`, it keeps the branch.
 
-`--force` now also discards the unsaved work and the unmerged commits of a lane whose lock is left over. Use it only for a lane that you want to lose.
+`--force` discards the unsaved work and the unmerged commits of a lane. It now does this also when the lock of the lane is left over. Use it only for a lane that you want to lose.
 
 Known limits: basicly sees working processes only on Linux, and only those of the same computer or container. On WSL it does not see Windows programs. A process that only has a file of the lane open does not count. The printed command for an inner worktree also deletes its ignored files and its commits that no branch holds, so read what is in it first. A lane is still no safe place for work that exists nowhere else. When you moved the folder of a worktree or its disk is not mounted, basicly can drop its staged files and its commits that no branch holds (basicly-m6q54g8). Ignored files such as `.env` or notes can go with a finished lane. Push work, or copy it out of the lane, as soon as you want to keep it.
 
@@ -26,7 +27,7 @@ This release is tested on Linux, WSL included. Windows and macOS are not tested 
 
 ### Fixed
 
-- `basicly worktree cleanup` removes a merged, clean lane without `--force` when its lock is left over from basicly or from an ended Claude Code session. Such a lock no longer stops `--force`. On Linux, `worktree cleanup`, `prune`, `prune-merged` and `basicly cleanup` keep a lane in which another process works, and name it. Any other lock stays, and `worktree cleanup` gives the unlock command. (basicly-c3bkw7a)
+- `basicly worktree cleanup` removes a merged, clean lane without `--force` when its lock is left over from basicly or from an ended Claude Code session. Such a lock no longer stops `--force`. On Linux, `worktree cleanup`, `prune`, `prune-merged` and `basicly cleanup` keep a lane in which another process works, and name it. A lock from another source stays, and `worktree cleanup` gives the unlock command. (basicly-c3bkw7a)
 
 ### Platform checks
 
