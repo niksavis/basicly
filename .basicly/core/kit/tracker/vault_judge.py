@@ -50,10 +50,15 @@ def _repair_command(clone: Any) -> str:
     return shlex.join(["fsck", "--repair", "--vault", clone.url, "--state", state])
 
 
+def _covers(clone: Any) -> str:
+    return vault_copy.read(clone.folder / vault_copy.COVERS_NAME).strip()
+
+
 def _vouched(clone: Any) -> tuple[bytes, Any]:
     held = vault_sum.read(clone.folder)
     raw = vault_copy.raw_events(clone)
-    return raw, held if held is not None and vault_sum.fits(held, raw) else None
+    whole = held is not None and held.head == _covers(clone) and vault_sum.fits(held, raw)
+    return raw, held if whole else None
 
 
 def _vouch(clone: Any, head: str, raw: bytes, *, plain: bool) -> None:
@@ -69,6 +74,8 @@ def _grown(clone: Any, base: str, raw: bytes, chain: list[str], parents: dict) -
     held = vault_sum.read(clone.folder)
     if held is None or held.head not in chain or not vault_sum.starts(held, raw):
         return False
+    if chain.index(held.head) > chain.index(base):
+        return False
     new = chain[chain.index(held.head) + 1 : chain.index(base) + 1]
     found, lines, _stop = _found(clone, new, parents, None)
     if raw[held.size :] != lines:
@@ -83,11 +90,11 @@ def _compare(clone: Any, covers: str, seen: str, raw: bytes, head: str) -> bool:
         parents = vault_clone.vault_shapes.first_parent_entries(clone.bare, seen)
     chain = list(parents)
     base = vault_copy.base(covers, seen, chain)
-    if _grown(clone, base, raw, chain, parents):
+    if base == covers and _grown(clone, base, raw, chain, parents):
         return True
     begins = chain.index(base) + 1
     found, lines, stop = _found(clone, chain[:begins], parents, None)
-    if raw == lines:
+    if raw == lines and base == covers:
         _vouch(clone, base, raw, plain=vault_sum.plain(found))
         return True
     _later, more, _stop = _found(clone, chain[begins:], parents, stop)
@@ -108,7 +115,7 @@ def _judged(clone: Any) -> tuple[bytes, Any]:
     if not head:
         return raw, None
     seen = vault_clone.ref(clone, vault_clone.SEEN_REF, git_runner.run, TIMEOUT)
-    covers = vault_copy.read(clone.folder / vault_copy.COVERS_NAME).strip()
+    covers = _covers(clone)
     if not seen or not covers or not _compare(clone, covers, seen, raw, head):
         vault_clone.restore(clone, git_runner.run, TIMEOUT)
     return _vouched(clone)
