@@ -10,7 +10,7 @@ import shutil
 import stat
 import sys
 import time
-from collections.abc import Callable, Mapping
+from collections.abc import Callable, Collection, Mapping
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
@@ -51,11 +51,13 @@ FETCH_GENERATION_NAME = "fetch.generation"
 VALID_NAME = "valid.ids"
 EVENTS_NAME = "valid.jsonl"
 COVERS_NAME = "valid.at"
+CHECKED_NAME = "valid.checked"
 QUARANTINE_NAME = "quarantine.jsonl"
 ENDED_NAME = "ended.json"
 WRITERS_NAME = "writers.json"
 AFTER_ENDED = "ended: nothing after a valid end counts"
 LOCK_WAIT = 2 * git_runner.DEFAULT_TIMEOUT + 10
+FEW_NAMES = 50
 
 Runner = Callable[..., str]
 
@@ -237,6 +239,20 @@ def valid_ids(clone: Clone) -> set[str]:
     return set(_read(clone.folder / VALID_NAME).split())
 
 
+def landed(clone: Clone, names: Collection[str]) -> set[str]:
+    if len(names) > FEW_NAMES:
+        return valid_ids(clone).intersection(names)
+    path = clone.folder / VALID_NAME
+    held = b"\n" + (path.read_bytes() if path.exists() else b"") + b"\n"
+    if b"\r" in held:
+        return valid_ids(clone).intersection(names)
+    return {
+        name
+        for name in names
+        if name.split() == [name] and b"\n" + name.encode("utf-8", "surrogatepass") + b"\n" in held
+    }
+
+
 def quarantine(clone: Clone) -> list[dict[str, object]]:
     found = [json.loads(line) for line in _read(clone.folder / QUARANTINE_NAME).splitlines()]
     return list({entry["commit"]: entry for entry in found}.values())
@@ -307,7 +323,11 @@ def _advance(clone: Clone, head: str, runner: Runner, timeout: float) -> dict[st
     new = chain if whole else chain[chain.index(seen) + 1 :]
     ids, held, stop, found = _verdicts(clone, new, None if whole else ended(clone), parents)
     lines = "".join(json.dumps(event, sort_keys=True) + "\n" for event in found)
+    if whole:
+        (clone.folder / CHECKED_NAME).unlink(missing_ok=True)
     durable(clone.folder / EVENTS_NAME, lines, append=not whole)
+    if whole:
+        (clone.folder / CHECKED_NAME).unlink(missing_ok=True)
     durable(clone.folder / VALID_NAME, "".join(f"{i}\n" for i in ids), append=not whole)
     lines = "".join(json.dumps(entry, sort_keys=True) + "\n" for entry in held)
     durable(clone.folder / QUARANTINE_NAME, lines, append=not whole)

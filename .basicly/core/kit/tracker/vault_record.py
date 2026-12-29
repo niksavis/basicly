@@ -1,13 +1,15 @@
 from __future__ import annotations
 
+import contextlib
+import functools
+import hashlib
 import importlib.util
 import json
 import re
 import sys
-import zlib
 from collections.abc import Callable, Iterator
 from pathlib import Path
-from typing import Any
+from typing import Any, NamedTuple
 
 _HERE = Path(__file__).resolve().parent
 
@@ -38,7 +40,7 @@ _CHANGES = frozenset({vault_fold.CLAIM, vault_fold.TAKE, vault_fold.UNASSIGN, va
 _FEW = 5
 _ID = b'"id": "'
 _NAMES = ("id", "kind", "record")
-_checked: dict[Path, tuple[int, int]] = {}
+_checked: dict[Path, _Part] = {}
 _answers: dict[Path, tuple[tuple, dict[str, Any]]] = {}
 
 
@@ -46,10 +48,24 @@ class _WholeError(Exception):
     pass
 
 
+class DamagedError(ValueError):
+    pass
+
+
+class _Part(NamedTuple):
+    size: int
+    lines: int
+    digest: str
+
+
+_NOTHING = _Part(0, 0, hashlib.sha256().hexdigest())
+
+
 def _some(value: bytes) -> bytes:
     return rb"(?:" + value + rb"(?:, " + value + rb")*+)?+"
 
 
+@functools.cache
 def _line_form() -> re.Pattern[bytes]:
     plain = rb'"[\x20\x21\x23-\x5b\x5d-\x7f]*+"'
     text = rb'"(?:[\x20\x21\x23-\x5b\x5d-\x7f]++|\\(?:["\\/bfnrt]|u[0-9a-fA-F]{4}))*+"'
@@ -64,7 +80,9 @@ def _line_form() -> re.Pattern[bytes]:
     return re.compile(rb"(?:\{" + _some(pair) + rb"\}\n)*+")
 
 
-_FORM = _line_form()
+@functools.cache
+def _rules() -> str:
+    return hashlib.sha256(Path(__file__).read_bytes()).hexdigest()
 
 
 def _named(key: str, value: str) -> bytes:
@@ -140,7 +158,7 @@ def _odd(line: bytes) -> None:
 def _check(raw: bytes, start: int) -> None:
     at = start
     while at < len(raw):
-        good = _FORM.match(raw, at)
+        good = _line_form().match(raw, at)
         at = good.end() if good else at
         end = raw.find(b"\n", at) + 1 or len(raw)
         if at < len(raw):
@@ -148,20 +166,73 @@ def _check(raw: bytes, start: int) -> None:
         at = end
 
 
-def _known(path: Path, raw: bytes) -> int:
-    size, summed = _checked.get(path, (0, 0))
-    same = size <= len(raw) and zlib.crc32(memoryview(raw)[:size]) == summed
-    return size if same else 0
+def _stored(clone: Any) -> _Part:
+    try:
+        held = json.loads((clone.folder / vault_clone.CHECKED_NAME).read_text(encoding="utf-8"))
+        part = _Part(int(held["size"]), int(held["lines"]), str(held["digest"]))
+    except OSError, ValueError, TypeError, LookupError:
+        return _NOTHING
+    return part if held.get("rules") == _rules() and part.size > 0 else _NOTHING
+
+
+def _file(clone: Any) -> int:
+    try:
+        return (clone.folder / vault_clone.EVENTS_NAME).stat().st_ino
+    except OSError:
+        return 0
+
+
+def _keep(clone: Any, part: _Part, file: int) -> None:
+    text = json.dumps({**part._asdict(), "rules": _rules()})
+    path = clone.folder / vault_clone.CHECKED_NAME
+    with contextlib.suppress(OSError):
+        vault_clone.events._publish_text(path, text)
+        if _file(clone) != file:
+            path.unlink(missing_ok=True)
+
+
+def _good(clone: Any, raw: bytes, stored: _Part, seen: _Part) -> tuple[_Part, str]:
+    summed, start, view = hashlib.sha256(), _NOTHING, memoryview(raw)
+    at = 0
+    for part in sorted({stored, seen}):
+        summed.update(view[at : part.size])
+        at = max(at, part.size)
+        if part.size <= len(raw) and summed.hexdigest() == part.digest:
+            start = part
+        elif part == stored:
+            raise DamagedError(
+                "the local copy of the shared events lost or changed lines that it held; "
+                f"run fsck --repair --vault {clone.url}, then claim again"
+            )
+    summed.update(view[at:])
+    return start, summed.hexdigest()
+
+
+def _content(clone: Any, seen: _Part) -> tuple[bytes, _Part, _Part, str]:
+    path = clone.folder / vault_clone.EVENTS_NAME
+    stored = _stored(clone)
+    while True:
+        raw = path.read_bytes() if path.exists() else b""
+        try:
+            return raw, stored, *_good(clone, raw, stored, seen)
+        except DamagedError:
+            newer = _stored(clone)
+            if newer == stored:
+                raise
+            stored = newer
 
 
 def _lines(clone: Any) -> bytes:
-    path = clone.folder / vault_clone.EVENTS_NAME
-    raw = path.read_bytes() if path.exists() else b""
+    file = _file(clone)
+    raw, stored, start, digest = _content(clone, _checked.get(clone.folder, _NOTHING))
+    whole = _Part(len(raw), start.lines + raw.count(b"\n", start.size), digest)
     names = clone.folder / vault_clone.VALID_NAME
-    if raw.count(b"\n") != (names.read_bytes().count(b"\n") if names.exists() else 0):
+    if whole.lines != (names.read_bytes().count(b"\n") if names.exists() else 0):
         raise _WholeError
-    _check(raw, _known(path, raw))
-    _checked[path] = len(raw), zlib.crc32(raw)
+    _check(raw, start.size)
+    _checked[clone.folder] = whole
+    if whole != stored:
+        _keep(clone, whole, file)
     return raw
 
 
