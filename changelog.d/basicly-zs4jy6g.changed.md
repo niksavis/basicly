@@ -1,1 +1,0 @@
-- With a vault, many claims at the same time end sooner. A command that writes the local copy now stores a checksum beside it, and a claim trusts the copy only with that checksum. Without it, the claim compares the copy with Git: right lines in another form are built again, and lost or changed lines stop the claim, which names `fsck --repair --vault URL`.

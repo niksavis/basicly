@@ -1,3 +1,3 @@
 from __future__ import annotations
 
-KIT_VERSION = "0.81.9"
+KIT_VERSION = "0.81.10"
