@@ -1,0 +1,1 @@
+- With a vault, a write no longer reads the whole list because some task holds a text about an escaped letter, such as a backslash with `u007f`. One such text in the shared list made the writes slow in each project of that list.
