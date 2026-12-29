@@ -17,7 +17,7 @@ DAY_S = 24 * 3600
 MEANING = {
     plan.START: "more work fits",
     plan.HOLD: "do not start more work",
-    plan.FINISH: "finish the current work and save it now",
+    plan.FINISH: "save the work first, then go on in small steps while percent is left",
 }
 REFRESH = {
     "claude": "send one message in Claude Code",
@@ -107,7 +107,11 @@ def advice_line(host: Host) -> str:
     if chosen.by.used is None:
         alone = ", its last reading is old and its percent cannot fall before the reset"
     else:
-        alone = ", from the used percent alone" if chosen.by.projected is None else ""
+        alone = ""
+        if chosen.by.long and not chosen.by.by_speed:
+            alone = ", from the used percent alone"
+        elif chosen.by.by_speed and not chosen.by.long:
+            alone = ", its limit is minutes away"
     return f"  advice: {chosen.advice}: {MEANING[chosen.advice]} ({by}{alone})"
 
 
@@ -161,7 +165,7 @@ def _host(host: Host, now: int) -> dict[str, Any]:
     elif by.used is None:
         basis = "old-reading"
     else:
-        basis = "used-percent" if by.projected is None else "projection"
+        basis = "projection" if by.by_speed else "used-percent"
     return {
         "host": host.name,
         "state": UNKNOWN if by is None else "known",

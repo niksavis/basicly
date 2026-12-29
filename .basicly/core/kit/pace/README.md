@@ -33,6 +33,7 @@ The numbers in this example are invented.
 | `pace_json.py` | reads and writes a JSON file in its own style |
 | `pace_settings.py` | the thresholds and the age limits |
 | `pace_config.py` | finds and reads the settings file |
+| `advice_cases.json` | readings with the advice that they must give |
 | `GUIDANCE.md` | the kit skill `usage-pace`, which `init` writes into each agent skill root |
 | `INSTRUCTION.md` | the always-on block that `--with-instructions` writes |
 
@@ -113,7 +114,7 @@ hook events `UserPromptSubmit` and `PostToolUse` of Claude Code and Codex. It pr
 - A window longer than one day reaches `weekly_guard`. This comes once for each such window.
 
 ```text
-Usage pace of claude: hold (before: start): do not start more work (5-hour: 84.0% used, 100.8% at the reset, resets 13:10 UTC (in 1h02m))
+Usage pace of claude: hold (before: start): do not start more work (5-hour: 91.0% used, 107.5% at the reset, resets 13:10 UTC (in 1h02m))
 ```
 
 A third line asks for one resume, see "Go on after the reset".
@@ -220,18 +221,27 @@ used percent plus the burn times the hours to the reset.
 **The average of a weekly window counts nights and breaks.** Early in the week it can be too high
 or too low. For this reason a longer window says `finish` only from its used percent.
 
+**The projection of a window of at most one day is only shown. It does not change the advice.** A
+worker that stops because of it leaves percent unused at the reset.
+
 ## The rule for the advice
 
-For each window:
+| Advice | A window of at most one day | A longer window |
+| --- | --- | --- |
+| `finish` | the used percent is at or above `wrap_up`, or the window reaches `target` before its reset and within `save_s` | the used percent is at or above `weekly_stop` |
+| `hold` | the used percent is at or above `hold` | the used percent or the projection is at or above `hold` |
+| `start` | else | else |
 
-1. `finish` when the used percent is at or above `wrap_up`, or `weekly_stop` for a long window.
-   A window of at most one day also says `finish` when it reaches `target` before its reset and
-   within `save_s` at the current burn.
-2. Else `hold` when the projection is at or above `hold`, also when it is over `target`. The work
-   that runs can use the rest of the window.
-3. Else `start`.
+The time to `target` comes from the burn of the last `save_s` seconds, so it ends soon after all
+workers stop. When the readings of that time span less than a third of it, the burn of the table
+above takes its place. When the projection of a longer window is unknown, its used percent alone
+decides and the line says so.
 
-When the projection is unknown, the used percent alone takes its place and the line says so.
+`finish` means: save the work first, then go on in small steps while percent is left.
+
+**`advice_cases.json` holds readings with the advice that they must give, at the default
+settings.** Another program that computes the advice can test against this file. `readings` holds
+pairs of a time and a used percent, and each time is in seconds since 1970.
 
 The host gets one advice, the most careful one of the windows that count:
 
@@ -272,7 +282,7 @@ of 80, `finish` comes at 80 percent.
 | Setting | Default | Meaning |
 | --- | --- | --- |
 | `target` | 100 | the percent that the window can reach at the reset |
-| `hold` | 90 | the projection from which no more work starts |
+| `hold` | 90 | the percent from which no more work starts: the used percent, for a longer window also the projection |
 | `wrap_up` | 95 | the used percent of a window of at most one day that means `finish` |
 | `weekly_guard` | 50 | the used percent from which a longer window counts |
 | `weekly_stop` | 95 | the used percent of a longer window that means `finish` |

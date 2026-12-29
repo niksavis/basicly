@@ -21,7 +21,7 @@ python3 .basicly/kit/pace/cli.py resume --host claude   # how to go on after the
 | --- | --- |
 | `start` | More work fits. Take the next task. |
 | `hold` | Complete the work that runs. Start no other task or agent until the command says `start` again. |
-| `finish` | Save the work now: commit it, or write down its state and the next step. Then stop. Do not start the next task, also when it is small. |
+| `finish` | Save the work first: commit it, or write down its state and the next step. Then go on in small steps while percent is left, and save after each step. Start no other task or agent. |
 | `unknown` | No window has a usable reading. Use the fix that the line names. Do not guess a number. |
 
 ## Go on after the reset

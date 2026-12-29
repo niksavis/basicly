@@ -12,6 +12,7 @@ HOUR_S = 3600
 RECENT_S = HOUR_S
 MIN_SPAN_S = 900
 LEAST_S = HOUR_S
+SPAN_PARTS = 3
 YOUNG_SHORT = 10
 YOUNG_LONG = 7
 START, HOLD, FINISH = "start", "hold", "finish"
@@ -34,6 +35,7 @@ class Pace:
     projected: float | None = None
     advice: str | None = None
     reason: str | None = None
+    by_speed: bool = False
 
     @property
     def long(self) -> bool:
@@ -80,19 +82,32 @@ def stop_at(long: bool, settings: Settings) -> float:
     return min(settings.weekly_stop if long else settings.wrap_up, settings.target)
 
 
+def last_burn(window: Window, burn: float | None, settings: Settings) -> float | None:
+    edge = window.read_at - settings.save_s
+    recent = [r for r in window.readings if edge <= r[0] <= window.read_at]
+    taken = recent[-1][0] - recent[0][0] if recent else 0
+    if taken * SPAN_PARTS < settings.save_s:
+        return burn
+    return (recent[-1][1] - recent[0][1]) * HOUR_S / taken
+
+
 def near_limit(window: Window, burn: float | None, now: int, settings: Settings) -> bool:
-    if not burn or burn < 0 or is_long(window.minutes):
+    if not burn or burn < 0:
         return False
-    to_target_s = (settings.target - window.used) * HOUR_S / burn
-    return to_target_s - (now - window.read_at) <= settings.save_s
+    left_s = (settings.target - window.used) * HOUR_S / burn - (now - window.read_at)
+    if window.resets_at is not None and window.resets_at - now < left_s:
+        return False
+    return left_s <= settings.save_s
 
 
-def advise(
-    used: float, projected: float | None, stop: float, near: bool, settings: Settings
-) -> str:
-    if used >= stop:
+def advise_short(used: float, stop: float, near: bool, settings: Settings) -> str:
+    if used >= stop or near:
         return FINISH
-    if projected is not None and projected >= settings.target and near:
+    return HOLD if used >= settings.hold else START
+
+
+def advise_long(used: float, projected: float | None, stop: float, settings: Settings) -> str:
+    if used >= stop:
         return FINISH
     return HOLD if max(used, projected or 0.0) >= settings.hold else START
 
@@ -117,11 +132,14 @@ def pace(window: Window, now: int, max_age_s: int, settings: Settings) -> Pace:
         reason = TOO_YOUNG
     else:
         projected = window.used + burn * (window.resets_at - now) / HOUR_S
-    near = near_limit(window, burn, now, settings)
-    advice = advise(
-        window.used, projected, stop_at(is_long(window.minutes), settings), near, settings
-    )
-    return Pace(window, window.used, burn, basis, projected, advice, reason)
+    used, long = window.used, is_long(window.minutes)
+    stop = stop_at(long, settings)
+    if long:
+        advice, by_speed = advise_long(used, projected, stop, settings), projected is not None
+    else:
+        near = near_limit(window, last_burn(window, burn, settings), now, settings)
+        advice, by_speed = advise_short(used, stop, near, settings), near and used < stop
+    return Pace(window, used, burn, basis, projected, advice, reason, by_speed)
 
 
 def at_least(p: Pace, now: int, settings: Settings) -> str | None:

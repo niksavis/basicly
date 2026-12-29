@@ -61,7 +61,9 @@ def test_one_line_at_each_change_and_nothing_without_one(machine: Machine) -> No
 def test_the_first_advice_of_a_session_is_shown_when_it_is_not_start(machine: Machine) -> None:
     _five(machine, 96.0)
 
-    assert _ask(machine).startswith("Usage pace of claude: finish: finish the current work")
+    assert _ask(machine).startswith(
+        "Usage pace of claude: finish: save the work first, then go on in small steps"
+    )
 
 
 def test_each_session_hears_the_same_change(machine: Machine) -> None:

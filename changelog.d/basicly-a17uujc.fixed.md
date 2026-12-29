@@ -1,0 +1,1 @@
+- `basicly-pace` says `hold` for a usage window of at most one day only from its used percent. Its projection stopped workers while percent was left. `finish` now means: save first, then go on in small steps.

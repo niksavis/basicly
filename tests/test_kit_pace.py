@@ -119,11 +119,11 @@ def _burning(used: float, per_hour: float, left_s: int) -> dict[str, object]:
 @pytest.mark.parametrize(
     ("used", "per_hour", "left_s", "advice"),
     [
-        (84.0, 16.0, 62 * 60, "hold"),
-        (40.0, 21.0, 3 * HOUR, "hold"),
+        (84.0, 16.0, 62 * 60, "start"),
+        (40.0, 21.0, 3 * HOUR, "start"),
         (90.0, 60.0, 40 * 60, "finish"),
         (90.0, 60.0, 9 * 60, "hold"),
-        (84.0, 60.0, 40 * 60, "hold"),
+        (84.0, 60.0, 40 * 60, "start"),
         (95.0, 1.0, 40 * 60, "finish"),
         (40.0, 5.0, 3 * HOUR, "start"),
     ],
@@ -140,7 +140,7 @@ def test_the_time_to_save_the_work_is_a_setting(machine: Machine) -> None:
     machine.claude(_burning(80.0, 60.0, 40 * 60))
 
     assert machine.host("claude", settings=Settings(save_s=1300))["advice"] == "finish"
-    assert machine.host("claude", settings=Settings(save_s=1100))["advice"] == "hold"
+    assert machine.host("claude", settings=Settings(save_s=1100))["advice"] == "start"
 
 
 def test_the_burn_counts_the_rise_that_began_just_before_the_hour(machine: Machine) -> None:
@@ -150,7 +150,7 @@ def test_the_burn_counts_the_rise_that_began_just_before_the_hour(machine: Machi
     (found,) = machine.host("claude")["windows"]
 
     assert found["burn_percent_per_hour"] == pytest.approx(40.0, abs=0.1)
-    assert found["advice"] == "hold"
+    assert found["advice"] == "start"
 
 
 @pytest.mark.parametrize("resets", [NOW * 1000, NOW + 30 * DAY])
@@ -182,13 +182,13 @@ def test_the_weekly_window_says_finish_only_from_its_own_stop(machine: Machine) 
     ("start", "end", "advice"),
     [
         (30.0, 35.0, "start"),
-        (40.0, 50.0, "hold"),
-        (40.0, 70.0, "hold"),
+        (40.0, 50.0, "start"),
+        (40.0, 70.0, "start"),
         (60.0, 90.0, "finish"),
         (95.0, 95.0, "finish"),
     ],
 )
-def test_the_projection_of_a_short_window_picks_the_advice(
+def test_the_projection_of_a_short_window_does_not_pick_the_advice(
     machine: Machine, start: float, end: float, advice: str
 ) -> None:
     machine.claude(window(end, NOW + 2 * HOUR, (NOW - 1800, start), (NOW, end)))
@@ -222,6 +222,19 @@ def test_a_young_window_gets_advice_from_the_used_percent_alone(
     assert found["windows"][0]["projected_percent"] is None
     assert (found["advice"], found["advice_basis"]) == (advice, "used-percent")
     assert "burn unknown" in machine.show()
+
+
+def test_a_limit_that_is_near_means_finish_without_a_reset_time(machine: Machine) -> None:
+    machine.rollout(event(NOW - 1800, limit(30.0, 300)), event(NOW, limit(89.0, 300)))
+
+    assert machine.host("codex")["advice"] == "finish"
+    assert "its limit is minutes away" in machine.show()
+
+
+def test_a_young_week_says_that_the_used_percent_alone_decides(machine: Machine) -> None:
+    machine.claude(seven=window(92.0, NOW + 7 * DAY - HOUR))
+
+    assert machine.host("claude")["advice_basis"] == "used-percent"
     assert "from the used percent alone" in machine.show()
 
 
