@@ -6,6 +6,10 @@ to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## v0.81.9 - 2026-12-29
+
+Delta: v0.81.8..v0.81.9
+
 This release repairs the pace kit, `basicly-pace`. Before, it told workers to stop while a 5-hour window still had room, so percent was lost. Now it aims at 100 percent at the reset. For a window of at most one day it compares what is left with the use of the last 30 minutes, and gives one of five words (basicly-a17uujc).
 
 - `start`: at this speed less than 95 percent is used at the reset. One more session or helper fits.
@@ -28,6 +32,14 @@ The hook runs from an installed copy, and only `init` renews that copy. For Code
 Known limits: at `fewer`, each session reads the same line, and a person or the leading agent decides which session rests. After a session stops, its use still counts for up to 30 minutes, so the hook can send one session too many to rest, and the window then ends below 100 percent. Without a fresh reading of the weekly window, the kit can still say `steady` (basicly-sf28qib). Helpers, other computers and sessions without the hook are not counted. A resting session that takes a turn to keep its cache warm counts as working for 15 minutes. The kit cannot see how long the prompt cache of a session lives. Its times fit a cache of 60 minutes. The advice can change often when the projection is near 95 or 105 percent.
 
 This release is tested on Linux, WSL included. Windows and macOS are not tested by hand.
+
+### Fixed
+
+- `basicly-pace` now aims at 100 percent at the reset. For a window of at most one day it compares the burn of the last 30 minutes with the percent left. New advice: `steady` (start nothing beside it) and `fewer` (how many sessions fit). `finish` now means: save first, then go on in small steps. `resume` names short turns that keep the cache warm. `status` names an older copy. (basicly-a17uujc)
+
+### Platform checks
+
+- macOS not declared in .github/workflows/compatibility.yml
 
 ## v0.81.8 - 2026-12-29
 
