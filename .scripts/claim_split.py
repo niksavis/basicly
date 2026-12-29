@@ -164,6 +164,27 @@ def table(folder: Path, title: str, took: list[float]) -> None:
         path.unlink()
 
 
+def plain(title: str, ended: list[tracker_speed.Ended]) -> None:
+    took = sorted(one.seconds for one in ended)
+    codes = sorted({one.code for one in ended})
+    lists = len({one.answer.partition("the tracker view is")[0] for one in ended})
+    print(
+        f"\n## plain, {title}: longest {took[-1]} s, median {statistics.median(took):.2f} s, "
+        f"exits {codes}, different answers {lists}"
+    )
+
+
+def stored_lists(bench: SplitBench, many: int) -> None:
+    calls = [("ready", "--limit", "20")] * many
+    bench.split = False
+    bench.kit("ready", "--limit", "20")
+    plain("one stored ready", [bench.kit("ready", "--limit", "20")])
+    plain("stored ready at once", bench.at_once(calls))
+    bench.kit("comment", "load-00004", "--text", "a change")
+    plain("ready at once directly after a change", bench.at_once(calls))
+    bench.split = True
+
+
 def floor(bench: SplitBench, count: int, title: str, argv: list[str]) -> None:
     started = time.monotonic()
     many = [
@@ -212,6 +233,7 @@ def main() -> int:
             path.unlink()
         alone("one ready", "ready", "--limit", "20")
         together("ready at once", [("ready", "--limit", "20")] * many)
+        stored_lists(bench, many)
         for turn in range(2):
             base = 96 - turn * (many if many <= 40 else 46)
             calls = [
