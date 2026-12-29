@@ -42,7 +42,8 @@ def _events(clone: Any) -> Path:
 
 
 def _stored(clone: Any) -> Path:
-    return clone.folder / vault_clone.CHECKED_NAME
+    (path,) = vault_clone.vault_shapes.checks(clone.folder)
+    return path
 
 
 def _changed(raw: bytes) -> bytes:
@@ -195,6 +196,24 @@ def test_unassign_reports_the_damage_and_writes_nothing(
     assert _queued(clone) == []
 
 
+def test_a_start_of_the_work_reports_the_damage(tmp_path: Path, bare: Path) -> None:
+    write = cli.commands.vault_write
+    clone, state = _machine(tmp_path, bare, "m")
+    _claim(clone, state, TASKS[0])
+    _read_all(clone)
+    target = write.Target(clone, state, "s1", time.time(), time.time)
+    drafts = [
+        write.events.Draft(TASKS[0], write.events.KIND_CREATED, {}),
+        write.events.Draft(TASKS[0], write.events.KIND_STATUS, {"status": "in_progress"}),
+    ]
+    write._vault_refused(target, tmp_path / "ledger", drafts)
+    _events(clone).write_bytes(_changed(_events(clone).read_bytes()))
+    _new_process()
+
+    with pytest.raises(ValueError, match="fsck --repair --vault"):
+        write._vault_refused(target, tmp_path / "ledger", drafts)
+
+
 def test_the_command_that_the_report_names_makes_claims_work_again(
     tmp_path: Path, bare: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
@@ -261,17 +280,21 @@ def test_a_result_that_says_nothing_leads_to_a_check_of_all_lines(
     clone, state = _machine(tmp_path, bare, "m")
     _claim(clone, state, TASKS[0])
     _read_all(clone)
-    good = _stored(clone).read_text(encoding="utf-8")
+    old = _stored(clone)
+    good = old.read_text(encoding="utf-8")
     text = NO_RESULT[name]
     if text is None:
         text = json.dumps({**json.loads(good), "rules": "older"})
-    _stored(clone).write_text(text, encoding="utf-8")
+    old.write_text(text, encoding="utf-8")
     starts = _starts(monkeypatch)
 
     _read_all(clone)
 
+    held = vault_clone.vault_shapes.checks(clone.folder)
     assert starts == [0]
-    assert _stored(clone).read_text(encoding="utf-8") == good
+    assert good in [path.read_text(encoding="utf-8") for path in held]
+    _read_all(clone)
+    assert starts == [0, _events(clone).stat().st_size]
 
 
 def test_a_file_that_was_built_again_is_checked_from_its_start(
@@ -283,7 +306,7 @@ def test_a_file_that_was_built_again_is_checked_from_its_start(
 
     vault_clone.rebuild(clone, git_runner.run, 30.0)
 
-    assert not _stored(clone).exists()
+    assert vault_clone.vault_shapes.checks(clone.folder) == []
     starts = _starts(monkeypatch)
     _read_all(clone)
     assert starts == [0]
@@ -306,33 +329,124 @@ def test_a_claim_that_read_the_file_before_it_was_replaced_stores_no_result(
 
     _read_all(clone)
 
-    assert not _stored(clone).exists()
+    assert vault_clone.vault_shapes.checks(clone.folder) == []
 
 
-def test_a_slow_claim_does_not_replace_the_result_of_a_claim_that_read_more(
-    tmp_path: Path, bare: Path, monkeypatch: pytest.MonkeyPatch
+def _during(monkeypatch: pytest.MonkeyPatch, place: tuple[Any, str], act: Any) -> None:
+    owner, name = place
+    whole = getattr(owner, name)
+
+    def slow(*given: Any) -> Any:
+        monkeypatch.setattr(owner, name, whole)
+        act()
+        _new_process()
+        return whole(*given)
+
+    monkeypatch.setattr(owner, name, slow)
+
+
+SLOW = {
+    "before its form check": (vault_record, "_check"),
+    "before it stores its result": (vault_record, "_keep"),
+    "while it stores its result": (vault_clone.events, "_publish_text"),
+}
+
+
+@pytest.mark.parametrize("built_again", [False, True])
+@pytest.mark.parametrize("place", SLOW)
+def test_a_slow_claim_takes_nothing_from_the_result_of_a_faster_claim(
+    tmp_path: Path, bare: Path, monkeypatch: pytest.MonkeyPatch, place: str, built_again: bool
 ) -> None:
     clone, state = _machine(tmp_path, bare, "m")
     _claim(clone, state, TASKS[0])
-    check = vault_record._check
-    newer: list[str] = []
+    faster: list[str] = []
 
-    def slow(raw: bytes, start: int) -> None:
-        monkeypatch.setattr(vault_record, "_check", check)
+    def another_claim() -> None:
         _claim(clone, state, TASKS[1])
+        if built_again:
+            vault_clone.rebuild(clone, git_runner.run, 30.0)
         _new_process()
         assert vault_claim.holder(clone, TASKS[1])[1] == "s1"
-        newer.append(_stored(clone).read_text(encoding="utf-8"))
-        check(raw, start)
+        faster.extend(path.name for path in vault_clone.vault_shapes.checks(clone.folder))
 
-    monkeypatch.setattr(vault_record, "_check", slow)
+    vault_clone.vault_shapes.forget_checks(clone.folder)
+    _during(monkeypatch, SLOW[place], another_claim)
     _read_all(clone)
 
-    assert [_stored(clone).read_text(encoding="utf-8")] == newer
+    assert faster
+    assert {*faster} <= {path.name for path in vault_clone.vault_shapes.checks(clone.folder)}
     raw = _events(clone).read_bytes()
     at = raw.rindex(b'"session": "s1"')
     _events(clone).write_bytes(raw[:at] + _changed(raw[at:]))
     assert _claim(clone, state, TASKS[1], "s2")["exit"] == vault_claim.FIX
+
+
+def test_the_results_of_many_claims_become_one(tmp_path: Path, bare: Path) -> None:
+    clone, state = _machine(tmp_path, bare, "m")
+    _claim(clone, state, TASKS[0])
+    _read_all(clone)
+    good = _stored(clone).read_text(encoding="utf-8")
+    for n in range(4):
+        path = clone.folder / f"{vault_clone.vault_shapes.CHECKED_NAME}.{n:032x}"
+        path.write_text(good, encoding="utf-8")
+
+    _read_all(clone)
+
+    assert _stored(clone).read_text(encoding="utf-8") == good
+
+
+def test_a_claim_removes_the_old_part_files_of_killed_claims_only(
+    tmp_path: Path, bare: Path
+) -> None:
+    clone, state = _machine(tmp_path, bare, "m")
+    _claim(clone, state, TASKS[0])
+    left = [
+        clone.folder / f"{vault_clone.vault_shapes.CHECKED_NAME}.{n:032x}.1.a.tmp" for n in (1, 2)
+    ]
+    for path in left:
+        path.write_text("{", encoding="utf-8")
+    old = time.time() - 2 * vault_clone.vault_shapes.LEFT_S
+    os.utime(left[0], (old, old))
+
+    _claim(clone, state, TASKS[1])
+    _read_all(clone)
+
+    assert [path.exists() for path in left] == [False, True]
+
+
+def test_two_versions_keep_the_result_of_each_other(
+    tmp_path: Path, bare: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    clone, state = _machine(tmp_path, bare, "m")
+    _claim(clone, state, TASKS[0])
+    for rules in ("b", "a", "c"):
+        monkeypatch.setattr(vault_record, "_rules", lambda rules=rules: rules)
+        _read_all(clone)
+        starts = _starts(monkeypatch)
+        _read_all(clone)
+        assert starts == [_events(clone).stat().st_size]
+    held = vault_clone.vault_shapes.checks(clone.folder)
+    names = {json.loads(path.read_text(encoding="utf-8"))["rules"]: path for path in held}
+    assert {"c"} <= names.keys()
+
+    monkeypatch.setattr(vault_record, "_rules", lambda: "a")
+    _read_all(clone)
+
+    assert names["c"].exists()
+
+
+def test_a_result_that_another_claim_replaces_during_the_search_is_still_used(
+    tmp_path: Path, bare: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    clone, state = _machine(tmp_path, bare, "m")
+    _claim(clone, state, TASKS[0])
+    _read_all(clone)
+    old = _stored(clone)
+    _events(clone).write_bytes(_changed(_events(clone).read_bytes()))
+    new = old.with_name(f"{vault_clone.vault_shapes.CHECKED_NAME}.{0:032x}")
+    _during(monkeypatch, (vault_record, "_result"), lambda: old.rename(new))
+
+    assert _claim(clone, state, TASKS[0], "s2")["exit"] == vault_claim.FIX
 
 
 def test_a_file_that_is_built_again_during_a_read_is_no_damage(
@@ -346,7 +460,8 @@ def test_a_file_that_is_built_again_during_a_read_is_no_damage(
 
     def older(held: Any) -> Any:
         turns.append(read(held))
-        return turns[-1]._replace(digest="0" * 64) if len(turns) == 1 else turns[-1]
+        gone = vault_record._Part(1, 1, "0" * 64)
+        return {"gone": gone} if len(turns) == 1 else turns[-1]
 
     monkeypatch.setattr(vault_record, "_stored", older)
 

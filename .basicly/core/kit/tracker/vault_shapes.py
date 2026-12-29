@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import contextlib
 import importlib.util
 import json
 import sys
@@ -68,6 +69,10 @@ class Verdict:
 
 class ShapeError(ValueError):
     pass
+
+
+CHECKED_NAME = "valid.checked"
+LEFT_S = 86400.0
 
 
 def _git(vault: Path, *args: str) -> str:
@@ -272,3 +277,19 @@ def listed(path: Path, names: Collection[str]) -> set[str]:
         for name in names
         if name.split() == [name] and b"\n" + name.encode("utf-8", "surrogatepass") + b"\n" in held
     }
+
+
+def checks(folder: Path) -> list[Path]:
+    return sorted(folder.glob(f"{CHECKED_NAME}.{'[0-9a-f]' * 32}"))
+
+
+def forget_checks(folder: Path) -> None:
+    for path in checks(folder):
+        path.unlink(missing_ok=True)
+
+
+def drop_left_checks(folder: Path, now: float) -> None:
+    for path in folder.glob(f"{CHECKED_NAME}.*.tmp"):
+        with contextlib.suppress(FileNotFoundError):
+            if now - path.stat().st_mtime > LEFT_S:
+                path.unlink()
