@@ -33,7 +33,8 @@ python3 .basicly/kit/pace/cli.py resume --host claude   # how to go on after the
 
 1. Save its state: what is done, and the next step.
 2. Run `resume --host` with your own host and do what its line says. In Claude Code that is one
-   `CronCreate` job at the reset. In another agent it is the command `resume --wait`, which ends
+   `CronCreate` job at the reset. When the line also names times that keep the cache warm, plan them
+   too: each is one short turn, and it costs less than a cold start. In another agent it is the command `resume --wait`, which ends
    after the reset.
 3. After the wait, exit 0 means: go on with the saved work. With exit 3, do not go on. Do what its
    last line says.

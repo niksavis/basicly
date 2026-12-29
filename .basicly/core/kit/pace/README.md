@@ -226,6 +226,17 @@ or too low. For this reason a longer window says `finish` only from its used per
 **The goal is `target` percent at the reset.** Work that is too slow leaves percent unused. Work
 that is too fast ends at the limit before the reset, and the sessions then wait.
 
+## Turns that keep the cache warm
+
+**A session that rests for more than an hour starts cold, and that costs percent.** On a Claude
+subscription the prompt cache ends 60 minutes after the last turn. To write it again costs about 20
+times as much as one short turn that reads it. When the reset is more than 55 minutes away, the hook
+line and `resume --host claude` name a time for a short turn every 50 minutes. `keep_warm` in the
+JSON holds the same times. From 19 turns on none is named, because a cold start then costs less.
+
+The kit cannot see how long the cache of a session lives. With a cache of 5 minutes, for example on
+extra usage, these turns do not help: plan none. Codex gets no such time.
+
 ## The rule for the advice
 
 | Advice | A window of at most one day | A longer window |
