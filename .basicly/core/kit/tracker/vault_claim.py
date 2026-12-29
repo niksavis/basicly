@@ -241,7 +241,7 @@ def _stalled(joined_at: float | None, left: float, reserve: float) -> bool:
 def _decided(ask: Ask, made: str, writer: str) -> bool:
     try:
         with events.LedgerLock(ask.clone.folder / "fetch", timeout_s=0):
-            if made in vault_clone.valid_ids(ask.clone):
+            if vault_clone.landed(ask.clone, [made]):
                 return True
             held = holder(ask.clone, ask.record, ask.clock)
     except events.LockUnavailableError:
@@ -296,7 +296,7 @@ def _share_or_join(ask: Ask, budget: _Budget, made: str, fresh: bool) -> bool:
         except events.LockUnavailableError:
             budget.add("joined_wait_s", budget.now() - asked)
             joined_at = budget.left() if joined_at is None else joined_at
-            if made in vault_clone.valid_ids(ask.clone):
+            if vault_clone.landed(ask.clone, [made]):
                 return True
             if budget.left() <= POLL:
                 raise
@@ -432,7 +432,7 @@ def claim(
         return {"exit": FIX, "record": record, "fix": refused}
     try:
         return _attempt(ask, _Budget(deadline, ticks))
-    except vault_share.ShareError as exc:
+    except (vault_share.ShareError, vault_record.DamagedError) as exc:
         return {"exit": FIX, "record": record, "fix": str(exc)}
     except _INTERNAL:
         log = clone.folder / "log" / f"claim-{int(clock())}.log"

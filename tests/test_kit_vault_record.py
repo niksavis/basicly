@@ -199,7 +199,7 @@ def test_damage_between_two_reads_of_one_command_is_refused(tmp_path: Path, bare
     assert len(broken) == len(text + more)
     _store(clone, broken, 4)
 
-    with pytest.raises(json.JSONDecodeError):
+    with pytest.raises(vault_record.DamagedError, match="fsck --repair --vault"):
         vault_record.state(clone, MINE)
 
 
@@ -305,6 +305,11 @@ def test_a_changed_store_gives_a_new_answer(tmp_path: Path, bare: Path, form: st
     else:
         path.unlink()
         (clone.folder / vault_clone.VALID_NAME).unlink()
+
+    if form != "one line more":
+        with pytest.raises(vault_record.DamagedError):
+            vault_claim.holder(clone, MINE, time.time)
+        (clone.folder / vault_clone.CHECKED_NAME).unlink()
 
     assert vault_record.state(clone, MINE, time.time) == _whole(clone)
     held = {"one line more": None, "gone": None}.get(form, ("w1", "s2"))

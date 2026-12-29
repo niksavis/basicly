@@ -1,0 +1,1 @@
+- With a vault, many claims at the same time end sooner, because a waiting claim checks only the new lines of the local copy. When lines that an earlier claim read were changed, cut or replaced, the next claim now stops and names `fsck --repair --vault URL`. Before, a change that left valid JSON was used without a message.
