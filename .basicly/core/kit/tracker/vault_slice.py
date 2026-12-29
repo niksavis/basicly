@@ -65,6 +65,8 @@ class Needs:
     around: bool = False
     walk: tuple[str, str] | None = None
     names: bool = False
+    texts: tuple[str, ...] = ()
+    leaf: bool = False
 
 
 class _WholeError(Exception):
@@ -81,6 +83,7 @@ class _Found:
     held: set[str] = field(default_factory=set)
     carried: set[str] = field(default_factory=set)
     around: set[str] = field(default_factory=set)
+    texts: set[str] = field(default_factory=set)
     wrappers: set[bytes] = field(default_factory=set)
     file: tuple[int, ...] = ()
 
@@ -90,6 +93,7 @@ class _Found:
 
     def serves(self, needs: Needs) -> bool:
         linked = not needs.around or self.around.issuperset(needs.records)
+        linked = linked and self.texts.issuperset(needs.texts)
         return linked and (self.named or not needs.names) and not self.lacks(needs.records)
 
 
@@ -157,15 +161,21 @@ def _own(block: bytes, records: set[bytes]) -> Iterator[tuple[int, bytes]]:
             yield start, block[start:end]
 
 
+def _quoted(text: str) -> bytes:
+    return f'"{text}"'.encode()
+
+
 def _gather(found: _Found, at: int, block: bytes, records: set[bytes], needs: Needs) -> None:
     found.lines.update((at + start, line) for start, line in _own(block, records))
     found.linked.update(vault_grow._record_in(line) for _, line in _with(block, _WITHDRAWN))
     if needs.names:
         found.names.update(_NAMED.findall(block))
+    for text in needs.texts:
+        found.linked.update(vault_grow._record_in(line) for _, line in _with(block, _quoted(text)))
     if needs.around:
         found.follows += [line for _, line in _with(block, _FOLLOWS)]
         for record in needs.records:
-            linked = _with(block, f'"{record}"'.encode())
+            linked = _with(block, _quoted(record))
             found.linked.update(vault_grow._record_in(line) for _, line in linked)
 
 
@@ -275,6 +285,7 @@ def _proved(store: _Store, needs: Needs) -> _Found:
         return known
     fresh, around = known is None, set(needs.records) if needs.around else set()
     found = known or _Found(named=needs.names, held=set(needs.records), around=around)
+    found.texts.update(needs.texts)
     records = {record.encode() for record in needs.records}
     wrappers: set[bytes] = set()
     for at, block in store.blocks():
@@ -342,6 +353,9 @@ def _closed(store: _Store, proved: _Found, found: _Found, needs: Needs) -> set[s
             asked |= _targets(_parsed(store, found, front), edge_type)
         front = (asked - held) if start else set()
         if not asked - held:
+            others = _parsed(store, found, held - {start}) if needs.leaf else []
+            if start in _targets(others, edge_type):
+                break
             return held
         if len(asked | held) > RECORDS_MAX:
             break
