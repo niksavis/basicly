@@ -14,6 +14,9 @@ from .checkout import git
 MARK = "basicly lane: "
 SESSION = re.compile(r"claude (?:agent|session) .{1,255} \(pid ([0-9]{1,10})(?: start .{1,255})?\)")
 MINIMUM_GIT = (2, 33)
+MOVED = (
+    "\nThis folder is gone. If you moved it, do not unlock it: run git worktree repair <new path>"
+)
 
 
 def add_options(main: Path | str | None, meta: lane_meta.LaneMeta | None) -> list[str]:
@@ -62,6 +65,11 @@ def _free(main: Path, lock: _Lock, branch: str | None) -> bool:
     return lane_meta.read(main, branch) is None or _recorded(main, lock, branch)
 
 
+def left_over(main: Path, path: Path, branch: str | None) -> bool:
+    lock = _lock(main, path)
+    return lock is not None and _free(main, lock, branch) and not _recorded(main, lock, branch)
+
+
 def held_by_other(main: Path, path: Path, branch: str | None) -> bool:
     lock = _lock(main, path)
     return lock is not None and not _free(main, lock, branch)
@@ -69,14 +77,16 @@ def held_by_other(main: Path, path: Path, branch: str | None) -> bool:
 
 def refusal(main: Path, path: Path, branch: str | None) -> str:
     lock = _lock(main, path)
-    if lock is None or _free(main, lock, branch):
+    released = _free if path.exists() else _recorded
+    if lock is None or released(main, lock, branch):
         return ""
+    gone = "" if path.exists() else MOVED
     if moved := mismatch(main, path, branch):
-        return moved
+        return f"{moved}{gone}"
     who = "a session" if SESSION.fullmatch(lock.reason) else "its owner"
     return (
         f"locked by {who} ({lock.reason or 'no reason given'}); when that work has ended, "
-        f"run: git worktree unlock {shlex.quote(str(path))}"
+        f"run: git worktree unlock {shlex.quote(str(path))}{gone}"
     )
 
 

@@ -322,7 +322,7 @@ def sweep(main: Path, environ: Mapping[str, str], options: Options | None = None
         if options.record and _owner(branch, meta, scope) != options.record:
             continue
         verdict = classify(scope, branch, head, meta, options.merged_heads)
-        verdict = guard(gate(verdict, meta, scope, options.approve), scope, lane)
+        verdict = gate(guard(verdict, scope, lane), meta, scope, options.approve)
         verdict = replace(verdict, lane=str(lane) if lane else "")
         if verdict.action in DONE and options.dry_run:
             verdict = replace(verdict, action=f"would-{verdict.action}")

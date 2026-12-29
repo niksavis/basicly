@@ -100,3 +100,11 @@ def inside(folder: Path, skip: Collection[int] = ()) -> str:
             continue
         return f"{name} (pid {entry.name})"
     return ""
+
+
+def refuse(lane: Path) -> None:
+    if used := inside(lane, callers()):
+        raise SystemExit(
+            f"worktree {lane.name!r} not removed: a live session works in it: {used}; "
+            "end it, then clean up again"
+        )

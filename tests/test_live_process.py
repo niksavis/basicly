@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import os
+import shutil
 import subprocess
 import sys
 from collections.abc import Iterator
@@ -162,7 +163,8 @@ def test_a_moved_lane_with_a_record_keeps_its_commit_on_no_branch(
     path.rename(tmp_path / "elsewhere")
 
     if command == "cleanup":
-        _clean_up(repo, "u11-moved")
+        with pytest.raises(SystemExit, match=r"git worktree unlock .*\n.*git worktree repair"):
+            _clean_up(repo, "u11-moved")
     else:
         _sweep(repo)
 
@@ -194,10 +196,65 @@ def test_a_lane_that_did_not_land_keeps_its_branch(tmp_path: Path) -> None:
     assert "harness/u5-open" in repo.branches()
 
 
-@procfs
-def test_every_clean_up_keeps_a_lane_in_which_a_process_works(tmp_path: Path) -> None:
+@pytest.mark.parametrize("force", [False, True])
+@pytest.mark.parametrize("state", ["detached", "gone"])
+def test_another_lock_is_named_when_the_lane_holds_no_branch_or_no_folder(
+    tmp_path: Path, state: str, force: bool
+) -> None:
     repo = make_repo(tmp_path)
-    path = _landed(repo, "u6-used")
+    path = _landed(repo, "u14-other", "keep it")
+    if state == "detached":
+        git(path, "checkout", "-q", "--detach")
+    else:
+        shutil.rmtree(path)
+
+    with pytest.raises(SystemExit) as refused:
+        _clean_up(repo, "u14-other", force=force)
+
+    assert "locked by its owner (keep it)" in str(refused.value)
+    assert f"run: git worktree unlock {path}" in str(refused.value)
+    assert ("git worktree repair" in str(refused.value)) is (state == "gone")
+    assert "harness/u14-other" in repo.branches()
+    assert "locked keep it" in git(repo.main, "worktree", "list", "--porcelain")
+
+    git(repo.main, "worktree", "unlock", str(path))
+    if state == "gone":
+        _clean_up(repo, "u14-other")
+        assert repo.branches() == ""
+
+
+@procfs
+@pytest.mark.parametrize("lock", ["ended", "lost"])
+def test_the_sweep_saves_the_ignored_files_of_a_lane_with_a_left_over_lock(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str], lock: str
+) -> None:
+    repo = make_repo(tmp_path)
+    reason = f"claude session x (pid {_ended()})" if lock == "ended" else OWN
+    path = _landed(repo, "u15-notes", reason)
+    if lock == "ended":
+        lane_meta.write(repo.main, "harness/u15-notes", lane_meta.make("app-1", "me"))
+    exclude = repo.main / ".git" / "info" / "exclude"
+    exclude.write_text("notes.txt\n", encoding="utf-8")
+    (path / "notes.txt").write_text("only here", encoding="utf-8")
+
+    _sweep(repo, "harness/u15-notes")
+
+    assert not path.exists()
+    saved = list((repo.main / ".git").rglob("notes.txt"))
+    assert [one.read_text(encoding="utf-8") for one in saved] == ["only here"]
+    shown = capsys.readouterr()
+    assert shown.out == ""
+    assert "Preserved 1 generated artifact" in shown.err
+
+
+@procfs
+@pytest.mark.parametrize("lock", [None, "own", "ended", "keep it"])
+def test_every_clean_up_keeps_a_lane_in_which_a_process_works(
+    tmp_path: Path, lock: str | None
+) -> None:
+    repo = make_repo(tmp_path)
+    ended = f"claude session x (pid {_ended()})"
+    path = _landed(repo, "u6-used", {"own": OWN, "ended": ended}.get(lock or "", lock))
     inner = path / "inner"
     inner.mkdir()
     lane_meta.write(repo.main, "harness/u6-used", lane_meta.make("app-1", "me"))
@@ -207,13 +264,18 @@ def test_every_clean_up_keeps_a_lane_in_which_a_process_works(tmp_path: Path) ->
         with pytest.raises(SystemExit) as refused:
             _clean_up(repo, "u6-used", force=True)
         pruned = lane_prune.prune(repo.main, {}, records=no_records)
-        swept = _sweep(repo, "harness/u6-used")
+        swept = [*_sweep(repo, "harness/u6-used"), *_sweep(repo)]
+        with pytest.raises(SystemExit) as direct:
+            worktree.cleanup("u6-used", repo_root=repo.main)
         own = own_cleanup.live(own_cleanup.Context(repo.main, "me", "main"), session)
 
-    said = [str(refused.value), "\n".join(pruned), "\n".join(one.reason for one in swept), own]
-    assert [f"(pid {pid})" in text for text in said] == [True] * 4
+    said = [str(refused.value), str(direct.value), "\n".join(pruned), own]
+    said += [one.reason for one in swept]
+    assert [f"(pid {pid})" in text for text in said] == [True] * 6
     assert path.exists()
 
+    if lock == "keep it":
+        git(repo.main, "worktree", "unlock", str(path))
     _clean_up(repo, "u6-used")
 
     assert not path.exists()
@@ -310,7 +372,8 @@ def test_a_moved_lane_on_its_branch_keeps_its_staged_work(
     moved = path.rename(tmp_path / "elsewhere")
 
     if command == "cleanup":
-        _clean_up(repo, "u13-moved")
+        with pytest.raises(SystemExit, match=r"git worktree unlock .*\n.*git worktree repair"):
+            _clean_up(repo, "u13-moved")
     else:
         _sweep(repo)
     git(repo.main, "worktree", "repair", str(moved))

@@ -168,6 +168,8 @@ def clean(path: Path) -> str:
 
 
 def live(ctx: Context, lane: worktree.Session) -> str:
+    if used := in_use(lane.path, ctx.live):
+        return used
     if lane.path.exists():
         try:
             held = lane_lock.held_by_other(ctx.main, lane.path, lane.branch)
@@ -176,7 +178,7 @@ def live(ctx: Context, lane: worktree.Session) -> str:
         if held:
             moved = lane_lock.mismatch(ctx.main, lane.path, lane.branch)
             return moved or "a live session works in it: the worktree is locked"
-    return in_use(lane.path, ctx.live)
+    return ""
 
 
 def lane_item(ctx: Context, lane: worktree.Session) -> Item:
