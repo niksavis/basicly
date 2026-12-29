@@ -375,16 +375,19 @@ def prepare(root):
 
 
 def main():
+    sys.stdout.reconfigure(line_buffering=True)
     began = time.monotonic()
     with tempfile.TemporaryDirectory(prefix="claim-proof-", dir=os.environ.get("PROOF_TMP")) as t:
         stage = prepare(Path(t))
         took = time.monotonic() - began
         print(f"{RECORDS} records, {SESSIONS} processes, ready after {took:.0f} s")
-        if PART != "mixed":
+        if PART.endswith(("computer", "computers")):
+            stage.mixed(PART)
+        if PART in ("all", "alone"):
             for kind in ("fresh", "updated"):
                 for entry in ("kit", "command"):
                     stage.alone(kind, entry)
-        if PART != "alone":
+        if PART in ("all", "mixed"):
             stage.before()
             stage.mixed("one computer")
             stage.mixed("two computers")
