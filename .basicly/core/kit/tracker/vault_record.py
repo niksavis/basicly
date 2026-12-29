@@ -202,19 +202,26 @@ def _formed(part: _Part) -> int:
 
 
 def _keep(clone: Any, part: _Part, stored: dict[str, _Part], file: int) -> None:
-    kept = max(((held, name) for name, held in stored.items()), default=(_NOTHING, ""), key=_use)
+    best = max(((held, "") for held in stored.values()), default=(_NOTHING, ""), key=_use)
+    if _use((part, ""))[:2] <= _use(best)[:2]:
+        return
+    path = clone.folder / f"{vault_clone.vault_shapes.CHECKED_NAME}.{os.urandom(16).hex()}"
+    try:
+        vault_clone.events._publish_text(path, json.dumps(part._asdict()))
+    except OSError as exc:
+        raise DamagedError(
+            f"cannot save the result of the check in {clone.folder}: {exc.strerror}; "
+            "free space or repair the rights of this folder, then run this command again"
+        ) from exc
+    if _file(clone) != file:
+        path.unlink(missing_ok=True)
+        return
     with contextlib.suppress(OSError):
-        if _use(kept)[:2] < _use((part, ""))[:2]:
-            path = clone.folder / f"{vault_clone.vault_shapes.CHECKED_NAME}.{os.urandom(16).hex()}"
-            vault_clone.events._publish_text(path, json.dumps(part._asdict()))
-            if _file(clone) != file:
-                path.unlink(missing_ok=True)
-                return
-            kept = part, path.name
-            now = path.stat().st_mtime
-            vault_clone.vault_shapes.drop_left_checks(clone.folder, now)
-        for name, held in stored.items():
-            if (held, name) < kept:
+        now = path.stat().st_mtime
+        vault_clone.vault_shapes.drop_left_checks(clone.folder, now)
+    for name, held in stored.items():
+        if held < part:
+            with contextlib.suppress(OSError):
                 (clone.folder / name).unlink(missing_ok=True)
 
 
@@ -240,13 +247,21 @@ def _good(clone: Any, raw: bytes, stored: set[_Part], seen: _Part) -> tuple[_Par
     return start, summed.hexdigest()
 
 
-def _content(clone: Any, seen: _Part) -> tuple[bytes, dict[str, _Part], _Part, str]:
+def _raw(clone: Any) -> tuple[int, bytes]:
     path = clone.folder / vault_clone.EVENTS_NAME
+    while True:
+        file = _file(clone)
+        raw = path.read_bytes() if path.exists() else b""
+        if _file(clone) == file:
+            return file, raw
+
+
+def _content(clone: Any, seen: _Part) -> tuple[int, bytes, dict[str, _Part], _Part, str]:
     stored = _stored(clone)
     while True:
-        raw = path.read_bytes() if path.exists() else b""
+        file, raw = _raw(clone)
         try:
-            return raw, stored, *_good(clone, raw, {*stored.values()}, seen)
+            return file, raw, stored, *_good(clone, raw, {*stored.values()}, seen)
         except DamagedError:
             newer = _stored(clone)
             if stored.keys() <= newer.keys():
@@ -255,8 +270,7 @@ def _content(clone: Any, seen: _Part) -> tuple[bytes, dict[str, _Part], _Part, s
 
 
 def _lines(clone: Any) -> bytes:
-    file = _file(clone)
-    raw, stored, start, digest = _content(clone, _checked.get(clone.folder, _NOTHING))
+    file, raw, stored, start, digest = _content(clone, _checked.get(clone.folder, _NOTHING))
     lines = start.lines + raw.count(b"\n", start.size)
     whole = _Part(len(raw), lines, digest, _formed(start), _rules())
     names = clone.folder / vault_clone.VALID_NAME

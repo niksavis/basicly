@@ -1,10 +1,12 @@
 from __future__ import annotations
 
 import contextlib
+import hashlib
 import importlib.util
 import json
+import os
 import sys
-from collections.abc import Collection
+from collections.abc import Callable, Collection
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
@@ -285,6 +287,16 @@ def checks(folder: Path) -> list[Path]:
 
 def forget_checks(folder: Path) -> None:
     for path in checks(folder):
+        path.unlink(missing_ok=True)
+
+
+def start_checks(folder: Path, raw: bytes, publish: Callable[[Path, str], None]) -> None:
+    old = checks(folder)
+    if raw:
+        digest, lines = hashlib.sha256(raw).hexdigest(), raw.count(b"\n")
+        held = {"size": len(raw), "lines": lines, "digest": digest, "formed": 0, "rules": ""}
+        publish(folder / f"{CHECKED_NAME}.{os.urandom(16).hex()}", json.dumps(held))
+    for path in old:
         path.unlink(missing_ok=True)
 
 
