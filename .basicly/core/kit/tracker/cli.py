@@ -413,4 +413,4 @@ def main(argv: Sequence[str] | None = None, *, redact: Callable[[str], str] | No
 
 
 if __name__ == "__main__":
-    sys.exit(main())
+    sys.exit(ready_answer.ended(main(), globals()))

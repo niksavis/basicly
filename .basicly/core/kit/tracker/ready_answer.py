@@ -1,8 +1,11 @@
 from __future__ import annotations
 
 import contextlib
+import importlib.util
+import io
 import json
 import os
+import runpy
 import stat
 import sys
 import time
@@ -19,10 +22,24 @@ SETTLED_NS = 100_000_000
 KEPT_S = 86_400.0
 STARTS_WITH = ("BASICLY", "XDG_", "HOME", "USERPROFILE", "LOCALAPPDATA", "GIT_")
 LASTS_S = 60.0
+SLOW_S = 1.0
+SECOND = "SECOND_LOOK"
+MODULES = "basicly_tracker"
 FETCHED_NAME = "fetched"
 TOP_NAMES = (".basicly-tracker.toml", ".git")
 AGE = "the tracker view is {:.0f} s old"
 _HERE = str(Path(__file__).absolute().parent)
+
+
+def _files() -> Any:
+    name = "basicly_tracker_kit_ledger_files"
+    if name not in sys.modules:
+        spec = importlib.util.spec_from_file_location(name, Path(_HERE) / "ledger_files.py")
+        if spec is None or spec.loader is None:
+            raise ImportError("tracker lacks ledger_files.py")
+        sys.modules[name] = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(sys.modules[name])
+    return sys.modules[name]
 
 
 def state(path: str) -> list[int] | None:
@@ -43,7 +60,8 @@ def state(path: str) -> list[int] | None:
 class Watch:
     def __init__(self) -> None:
         self.inputs: dict[str, list[int] | None] = {}
-        self.on, self.doubt = True, False
+        self.on, self.doubt, self.wrote = True, False, False
+        self.begun = time.monotonic()
 
     def see(self, path: str) -> None:
         full = Path(path).absolute()
@@ -66,6 +84,8 @@ class Watch:
             return
         if event in ("subprocess.Popen", "os.posix_spawn", "os.fork", "socket.connect"):
             self.doubt = True
+        elif event == "os.rename":
+            self.wrote = True
         elif event in ("open", "os.listdir", "os.scandir"):
             path = args[0] if args else None
             if isinstance(path, (str, bytes, os.PathLike)):
@@ -81,6 +101,7 @@ class Watch:
 
 
 _WATCHED: list[tuple[Watch, Path, list[Any], int]] = []
+_AGAIN: list[bool] = []
 
 
 def _root(environ: Mapping[str, str]) -> Path:
@@ -139,7 +160,7 @@ def show(report: Any, publish: Callable[[Path, str], None] | None) -> None:
 def early(name: str, argv: Sequence[str], environ: Mapping[str, str]) -> None:
     if name != "__main__" or list(argv[1:2]) != [VERB] or not _plain(argv[2:]):
         return
-    started, text = time.time_ns(), None
+    started, text = int(_files().wall_clock()() * 1e9), None
     with contextlib.suppress(OSError, ValueError, KeyError, TypeError, AttributeError):
         key = json.loads(json.dumps(_key(argv[2:], environ)))
         folder = _root(environ) / FOLDER
@@ -167,7 +188,10 @@ def keep(text: str, publish: Callable[[Path, str], None]) -> None:
     while _WATCHED:
         watch, path, key, started = _WATCHED.pop()
         watch.on = False
-        if watch.inputs and watch.unchanged(started):
+        if not watch.unchanged(started):
+            if watch.wrote and time.monotonic() - watch.begun > SLOW_S:
+                _AGAIN.append(True)
+        elif watch.inputs:
             with contextlib.suppress(OSError, ValueError):
                 fetched, note = _age(watch.inputs, text)
                 until = started / 1e9 + LASTS_S
@@ -184,3 +208,23 @@ def keep(text: str, publish: Callable[[Path, str], None]) -> None:
                 path.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
                 publish(path, json.dumps(held))
                 _forget_old(path.parent, started / 1e9)
+
+
+def ended(code: int, command: Mapping[str, Any]) -> int:
+    if _AGAIN and SECOND not in command:
+        _look_again(command["__file__"])
+    return code
+
+
+def _look_again(command: str) -> None:
+    sys.stdout.flush()
+    time.sleep(2 * SETTLED_NS / 1e9)
+    for name in [name for name in sys.modules if name.startswith(MODULES)]:
+        del sys.modules[name]
+    unseen = io.StringIO()
+    with (
+        contextlib.redirect_stdout(unseen),
+        contextlib.redirect_stderr(unseen),
+        contextlib.suppress(SystemExit, Exception),
+    ):
+        runpy.run_path(command, init_globals={SECOND: True}, run_name="__main__")

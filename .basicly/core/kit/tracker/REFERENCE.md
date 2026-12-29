@@ -468,7 +468,8 @@ python3 .basicly/kit/tracker/cli.py ready .basicly/ledger --limit 10
 `ready` without `--mine` stores its answer for at most 60 seconds in the folder `answers` of the
 state folder. It gives the stored answer only while each file and folder that the answer came from
 is unchanged, for the same words, folder and session. A write, a fetch or a changed setting makes
-the next `ready` compute the list again.
+the next `ready` compute the list again. When that takes longer than one second, the command looks
+once more after it printed the list, about 0.2 seconds longer, and stores the answer for the others.
 
 ### blocked
 

@@ -1,6 +1,8 @@
 from __future__ import annotations
 
 import json
+import time
+from collections.abc import Callable
 from pathlib import Path
 
 LOG_GLOB = "events-*.jsonl"
@@ -48,3 +50,7 @@ def last_line(data: bytes) -> tuple[int, bytes, bytes]:
         kept += rest[:end] + "\n"
         rest = rest[end:]
     return begin, _bytes(kept), _bytes(rest)
+
+
+def wall_clock(clock: Callable[[], float] | None = None) -> Callable[[], float]:
+    return time.time if clock is None else clock

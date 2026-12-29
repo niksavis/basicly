@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import json
 import os
+import shutil
 import subprocess
 import sys
 import time
@@ -23,7 +24,7 @@ SHAPED = (*SHAPED, "--field", "issue_type=task")
 
 class _Project:
     def __init__(self, root: Path) -> None:
-        self.root = root
+        self.root, self.command = root, CLI
         self.ledger = root / "ledger"
         self.ledger.mkdir()
         (root / "state").mkdir()
@@ -35,7 +36,7 @@ class _Project:
 
     def run(self, *words: str) -> str:
         done = subprocess.run(
-            [sys.executable, str(CLI), *words],
+            [sys.executable, str(self.command), *words],
             cwd=self.root,
             env=self.environ,
             capture_output=True,
@@ -173,9 +174,9 @@ def test_a_shared_list_shows_the_writes_of_both_computers(tmp_path: Path, bare: 
     assert "the renamed task" in here.settle()
 
     there.create("the task of the other computer")
-    there.run("sync", "--vault", bare.as_posix())
-    here.run("sync", "--vault", bare.as_posix())
-    assert "the task of the other computer" in here.settle()
+    sent = there.run("sync", "--vault", bare.as_posix())
+    synced = here.run("sync", "--vault", bare.as_posix())
+    assert "the task of the other computer" in here.settle(), sent + synced
 
 
 PROBE = """
@@ -220,3 +221,41 @@ def test_each_file_that_a_shared_list_looks_at_is_an_input_of_the_stored_answer(
     )
 
     assert done.stderr.splitlines()[-1:] == ["[]"], done.stderr
+
+
+def test_a_slow_first_list_after_a_change_is_stored_and_printed_one_time(
+    tmp_path: Path, bare: Path
+) -> None:
+    kit = tmp_path / "kit"
+    shutil.copytree(CLI.parent, kit, ignore=shutil.ignore_patterns("__pycache__"))
+    module = kit / "ready_answer.py"
+    text = module.read_text(encoding="utf-8")
+    slow = f"SLOW_S = {answers.SLOW_S}\n"
+    assert slow in text
+    module.write_text(text.replace(slow, "SLOW_S = 0.0\n"), encoding="utf-8")
+    here = _Shared(tmp_path / "here", bare)
+    here.command = kit / "cli.py"
+    here.ready()
+    here.create("the first task")
+    for path in here.stored():
+        path.unlink()
+
+    first = here.ready()
+
+    assert json.loads(first)["count"] == 1
+    (path,) = here.stored()
+    held = json.loads(path.read_text(encoding="utf-8"))
+    assert held["text"] + "\n" == first
+    path.write_text(json.dumps(held | {"text": MARK}), encoding="utf-8")
+    assert here.ready() == MARK + "\n"
+    here.create("the second task")
+    assert "the second task" in here.ready()
+
+
+def test_a_quick_first_list_is_not_looked_at_again(tmp_path: Path, bare: Path) -> None:
+    here = _Shared(tmp_path / "here", bare)
+    here.create("the first task")
+
+    here.ready()
+
+    assert not here.stored()
