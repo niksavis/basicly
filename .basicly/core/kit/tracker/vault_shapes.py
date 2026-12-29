@@ -291,14 +291,13 @@ def forget_checks(folder: Path) -> None:
 
 
 def start_checks(folder: Path, raw: bytes, publish: Callable[[Path, str], None]) -> None:
-    name = f"{CHECKED_NAME}.{os.urandom(16).hex()}"
+    old = checks(folder)
     if raw:
         digest, lines = hashlib.sha256(raw).hexdigest(), raw.count(b"\n")
         held = {"size": len(raw), "lines": lines, "digest": digest, "formed": 0, "rules": ""}
-        publish(folder / name, json.dumps(held))
-    for path in checks(folder):
-        if path.name != name:
-            path.unlink(missing_ok=True)
+        publish(folder / f"{CHECKED_NAME}.{os.urandom(16).hex()}", json.dumps(held))
+    for path in old:
+        path.unlink(missing_ok=True)
 
 
 def drop_left_checks(folder: Path, now: float) -> None:

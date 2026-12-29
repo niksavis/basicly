@@ -247,13 +247,21 @@ def _good(clone: Any, raw: bytes, stored: set[_Part], seen: _Part) -> tuple[_Par
     return start, summed.hexdigest()
 
 
-def _content(clone: Any, seen: _Part) -> tuple[bytes, dict[str, _Part], _Part, str]:
+def _raw(clone: Any) -> tuple[int, bytes]:
     path = clone.folder / vault_clone.EVENTS_NAME
+    while True:
+        file = _file(clone)
+        raw = path.read_bytes() if path.exists() else b""
+        if _file(clone) == file:
+            return file, raw
+
+
+def _content(clone: Any, seen: _Part) -> tuple[int, bytes, dict[str, _Part], _Part, str]:
     stored = _stored(clone)
     while True:
-        raw = path.read_bytes() if path.exists() else b""
+        file, raw = _raw(clone)
         try:
-            return raw, stored, *_good(clone, raw, {*stored.values()}, seen)
+            return file, raw, stored, *_good(clone, raw, {*stored.values()}, seen)
         except DamagedError:
             newer = _stored(clone)
             if stored.keys() <= newer.keys():
@@ -262,8 +270,7 @@ def _content(clone: Any, seen: _Part) -> tuple[bytes, dict[str, _Part], _Part, s
 
 
 def _lines(clone: Any) -> bytes:
-    file = _file(clone)
-    raw, stored, start, digest = _content(clone, _checked.get(clone.folder, _NOTHING))
+    file, raw, stored, start, digest = _content(clone, _checked.get(clone.folder, _NOTHING))
     lines = start.lines + raw.count(b"\n", start.size)
     whole = _Part(len(raw), lines, digest, _formed(start), _rules())
     names = clone.folder / vault_clone.VALID_NAME

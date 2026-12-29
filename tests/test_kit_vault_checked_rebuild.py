@@ -13,6 +13,7 @@ from tests.test_kit_vault_checked import (
     _during,
     _events,
     _in_place,
+    _new_process,
     _no_answer_of_an_earlier_test,
     _read_all,
     _starts,
@@ -86,6 +87,54 @@ def test_damage_after_a_claim_during_a_rebuild_is_reported(
     _in_place(_events(clone), _changed(_events(clone).read_bytes()))
 
     assert _claim(clone, state, TASKS[0], "s2")["exit"] == vault_claim.FIX
+
+
+def test_damage_after_a_claim_that_follows_the_result_of_a_rebuild_is_reported(
+    tmp_path: Path, bare: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    clone, state = _machine(tmp_path, bare, "m")
+    _claim(clone, state, TASKS[0])
+    start, reads = vault_clone.vault_shapes.start_checks, []
+
+    def with_a_claim(folder: Path, raw: bytes, publish: Any) -> None:
+        def then_a_claim(path: Path, text: str) -> None:
+            publish(path, text)
+            _new_process()
+            _read_all(clone)
+            reads.append(path)
+
+        start(folder, raw, then_a_claim)
+
+    monkeypatch.setattr(vault_clone.vault_shapes, "start_checks", with_a_claim)
+    vault_clone.rebuild(clone, git_runner.run, 30.0)
+    assert len(reads) == 1
+    _in_place(_events(clone), _changed(_events(clone).read_bytes()))
+
+    assert _claim(clone, state, TASKS[0], "s2")["exit"] == vault_claim.FIX
+
+
+def test_a_read_that_starts_on_a_replaced_file_stores_the_whole_new_file(
+    tmp_path: Path, bare: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    clone, state = _machine(tmp_path, bare, "m")
+    _claim(clone, state, TASKS[0])
+    file = vault_record._file
+
+    def then_a_rebuild(given: Any) -> int:
+        found = file(given)
+        monkeypatch.setattr(vault_record, "_file", file)
+        vault_clone.rebuild(clone, git_runner.run, 30.0)
+        _claim(clone, state, TASKS[1])
+        for path in vault_clone.vault_shapes.checks(clone.folder):
+            path.unlink()
+        _new_process()
+        return found
+
+    monkeypatch.setattr(vault_record, "_file", then_a_rebuild)
+    _read_all(clone)
+
+    held = json.loads(_stored(clone).read_text(encoding="utf-8"))
+    assert held["size"] == _events(clone).stat().st_size
 
 
 def test_a_file_that_is_built_again_during_a_read_is_no_damage(
