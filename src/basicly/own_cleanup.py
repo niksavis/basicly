@@ -11,6 +11,7 @@ from . import (
     landed,
     lane_lock,
     lane_owner,
+    lane_unseen,
     live_process,
     loop_state,
     own_backups,
@@ -164,7 +165,10 @@ def clean(path: Path) -> str:
     code, out = _out(["status", "--porcelain"], path)
     if code != 0:
         return f"not clean: git status failed: {out}"
-    return f"not clean: git status --porcelain lists {len(out.splitlines())} path(s)" if out else ""
+    if not out:
+        return ""
+    told = f"not clean: git status --porcelain lists {len(out.splitlines())} path(s)"
+    return "\n".join(filter(None, (told, lane_unseen.nested(path))))
 
 
 def live(ctx: Context, lane: worktree.Session) -> str:

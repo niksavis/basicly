@@ -65,6 +65,11 @@ def _free(main: Path, lock: _Lock, branch: str | None) -> bool:
     return lane_meta.read(main, branch) is None or _recorded(main, lock, branch)
 
 
+def reason(main: Path, path: Path) -> str | None:
+    lock = _lock(main, path)
+    return None if lock is None else lock.reason or "no reason given"
+
+
 def left_over(main: Path, path: Path, branch: str | None) -> bool:
     lock = _lock(main, path)
     return lock is not None and _free(main, lock, branch) and not _recorded(main, lock, branch)

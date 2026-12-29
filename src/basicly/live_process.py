@@ -40,13 +40,16 @@ def _pipes(pid: int, *numbers: int) -> set[str]:
     return {one for one in found if one.startswith("pipe:")}
 
 
-def _readers() -> set[int]:
-    group, own = _stat(os.getpid())[2], os.getpid()
+def _readers(started: Collection[int]) -> set[int]:
+    own, groups = os.getpid(), set()
+    for pid in started:
+        with suppress(OSError, ValueError):
+            groups.add(_stat(pid)[2])
     ends = {}
     for entry in PROC.glob("[0-9]*"):
         with suppress(OSError, ValueError):
             pid = int(entry.name)
-            if _stat(pid)[2] == group:
+            if _stat(pid)[2] in groups:
                 ends[pid] = (_pipes(pid, 0), _pipes(pid, 1, 2))
     found, todo = {own}, [own]
     while todo:
@@ -67,7 +70,7 @@ def callers() -> frozenset[int]:
             pid = int(_stat(pid)[1])
         except OSError, ValueError:
             break
-    return frozenset(found | _readers())
+    return frozenset(found | _readers(found))
 
 
 def _identity(path: Path) -> tuple[int, int]:

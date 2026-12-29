@@ -81,15 +81,18 @@ def _marked_edit(tree: Path) -> bool:
         )
 
 
-def _nested(lane: Path) -> str:
+def nested(lane: Path) -> str:
     here = lane.resolve()
     inner = [path for path in registered_worktrees(lane) if here in path.resolve().parents]
     found = next((path for path in inner if path.exists()), None)
     if found is None:
         return ""
+    place, held = shlex.quote(str(found)), lane_lock.reason(lane, found)
+    locked = "" if held is None else f" (locked: {held})"
+    unlock = "" if held is None else f"git worktree unlock {place} && "
     return (
-        f"another worktree lies in this lane: {found}; when you need nothing from it, "
-        f"run: git worktree remove {shlex.quote(str(found))}"
+        f"another worktree lies in this lane: {found}{locked}; when you need nothing from it, "
+        f"run: {unlock}git worktree remove {place}"
     )
 
 
@@ -99,8 +102,8 @@ def reason(lane: Path) -> str:
         told = [f"{UNFINISHED}: {', '.join(found)}"] if found else []
         if _submodule_used(lane) or _marked_edit(lane):
             told.append(SAID)
-        if nested := _nested(lane):
-            told.append(nested)
+        if inner := nested(lane):
+            told.append(inner)
         return "\n".join(told)
     except OSError, RuntimeError, ValueError:
         return SAID

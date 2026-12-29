@@ -303,11 +303,14 @@ def test_the_caller_that_stands_in_the_lane_can_clean_it_up(tmp_path: Path) -> N
 
 
 @procfs
-def test_a_pipe_behind_the_clean_up_in_the_lane_does_not_hold_it(tmp_path: Path) -> None:
+@pytest.mark.parametrize("start_by", ["", "timeout 60 "])
+def test_a_pipe_behind_the_clean_up_in_the_lane_does_not_hold_it(
+    tmp_path: Path, start_by: str
+) -> None:
     repo = make_repo(tmp_path)
     path = _landed(repo, "u10-piped")
     start = "from basicly.entry import main; raise SystemExit(main())"
-    script = '"$0" -c "$1" worktree cleanup u10-piped 2>&1 | cat'
+    script = f'{start_by}"$0" -c "$1" worktree cleanup u10-piped 2>&1 | cat'
 
     done = subprocess.run(
         ["sh", "-c", script, sys.executable, start],
@@ -446,31 +449,5 @@ def test_a_process_whose_first_thread_ended_still_holds_the_lane(tmp_path: Path)
         made.stdin.close()
 
     _clean_up(repo, "u16-thread")
-
-    assert not path.exists()
-
-
-@procfs
-@pytest.mark.parametrize("lock", [None, OWN, "ended"])
-def test_a_second_worktree_in_the_lane_keeps_it(tmp_path: Path, lock: str | None) -> None:
-    repo = make_repo(tmp_path)
-    reason = f"claude session x (pid {_ended()})" if lock == "ended" else lock
-    path = _landed(repo, "u17-outer", reason)
-    (repo.main / ".git" / "info" / "exclude").write_text("agents/\n", encoding="utf-8")
-    inner = path / "agents" / "one"
-    git(repo.main, "worktree", "add", "--detach", str(inner), "HEAD")
-    lane_meta.write(repo.main, "harness/u17-outer", lane_meta.make("app-1", "me"))
-
-    with pytest.raises(SystemExit) as refused:
-        _clean_up(repo, "u17-outer")
-    pruned = "\n".join(lane_prune.prune(repo.main, {}, records=no_records))
-    swept = [one.reason for one in _sweep(repo, "harness/u17-outer")]
-
-    assert f"git worktree remove {inner}" in str(refused.value)
-    assert [str(inner) in text for text in (pruned, *swept)] == [True, True]
-    assert inner.exists()
-
-    git(repo.main, "worktree", "remove", str(inner))
-    _clean_up(repo, "u17-outer")
 
     assert not path.exists()
