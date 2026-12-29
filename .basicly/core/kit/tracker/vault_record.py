@@ -202,7 +202,7 @@ def _good(clone: Any, raw: bytes, stored: _Part, seen: _Part) -> tuple[_Part, st
         elif part == stored:
             raise DamagedError(
                 "the local copy of the shared events lost or changed lines that it held; "
-                f"run fsck --repair --vault {clone.url}, then claim again"
+                f"run fsck --repair --vault {clone.url}, then run this command again"
             )
     summed.update(view[at:])
     return start, summed.hexdigest()

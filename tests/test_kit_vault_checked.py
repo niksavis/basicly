@@ -118,6 +118,24 @@ def test_the_next_claim_reports_damage_in_a_part_that_an_earlier_claim_read(
     assert _queued(clone) == []
 
 
+def test_unassign_reports_the_damage_and_writes_nothing(
+    tmp_path: Path, bare: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    clone, state = _machine(tmp_path, bare, "m")
+    _claim(clone, state, TASKS[0])
+    _read_all(clone)
+    _events(clone).write_bytes(_changed(_events(clone).read_bytes()))
+    _new_process()
+    where = ["--vault", clone.url, "--state", str(state), "--session", "s1"]
+
+    code = cli.main(["unassign", TASKS[0], *where])
+
+    shown = capsys.readouterr()
+    assert code == vault_claim.FIX
+    assert f"fsck --repair --vault {clone.url}" in shown.out + shown.err
+    assert _queued(clone) == []
+
+
 def test_the_command_that_the_report_names_makes_claims_work_again(
     tmp_path: Path, bare: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
