@@ -57,7 +57,6 @@ ENDED_NAME = "ended.json"
 WRITERS_NAME = "writers.json"
 AFTER_ENDED = "ended: nothing after a valid end counts"
 LOCK_WAIT = 2 * git_runner.DEFAULT_TIMEOUT + 10
-FEW_NAMES = 50
 
 Runner = Callable[..., str]
 
@@ -240,17 +239,7 @@ def valid_ids(clone: Clone) -> set[str]:
 
 
 def landed(clone: Clone, names: Collection[str]) -> set[str]:
-    if len(names) > FEW_NAMES:
-        return valid_ids(clone).intersection(names)
-    path = clone.folder / VALID_NAME
-    held = b"\n" + (path.read_bytes() if path.exists() else b"") + b"\n"
-    if b"\r" in held:
-        return valid_ids(clone).intersection(names)
-    return {
-        name
-        for name in names
-        if name.split() == [name] and b"\n" + name.encode("utf-8", "surrogatepass") + b"\n" in held
-    }
+    return vault_shapes.listed(clone.folder / VALID_NAME, names)
 
 
 def quarantine(clone: Clone) -> list[dict[str, object]]:
