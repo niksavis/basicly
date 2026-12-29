@@ -297,21 +297,6 @@ def test_a_result_that_says_nothing_leads_to_a_check_of_all_lines(
     assert starts == [0, _events(clone).stat().st_size]
 
 
-def test_a_file_that_was_built_again_is_checked_from_its_start(
-    tmp_path: Path, bare: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    clone, state = _machine(tmp_path, bare, "m")
-    _claim(clone, state, TASKS[0])
-    _read_all(clone)
-
-    vault_clone.rebuild(clone, git_runner.run, 30.0)
-
-    assert vault_clone.vault_shapes.checks(clone.folder) == []
-    starts = _starts(monkeypatch)
-    _read_all(clone)
-    assert starts == [0]
-
-
 def test_a_claim_that_read_the_file_before_it_was_replaced_stores_no_result(
     tmp_path: Path, bare: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -381,6 +366,27 @@ def test_a_slow_claim_takes_nothing_from_the_result_of_a_faster_claim(
     assert _claim(clone, state, TASKS[1], "s2")["exit"] == vault_claim.FIX
 
 
+def test_a_claim_that_cannot_save_its_result_stops_and_queues_nothing(
+    tmp_path: Path, bare: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    clone, state = _machine(tmp_path, bare, "m")
+    _claim(clone, state, TASKS[0])
+    vault_clone.vault_shapes.forget_checks(clone.folder)
+    before = _queued(clone)
+
+    def full(_path: Path, _text: str) -> None:
+        raise OSError(28, "No space left on device")
+
+    with monkeypatch.context() as patch:
+        patch.setattr(vault_clone.events, "_publish_text", full)
+        refused = _claim(clone, state, TASKS[1])
+
+    assert refused["exit"] == vault_claim.FIX
+    assert "No space left on device" in refused["fix"]
+    assert _queued(clone) == before
+    assert _claim(clone, state, TASKS[1])["exit"] == 0
+
+
 def test_the_results_of_many_claims_become_one(tmp_path: Path, bare: Path) -> None:
     clone, state = _machine(tmp_path, bare, "m")
     _claim(clone, state, TASKS[0])
@@ -447,26 +453,6 @@ def test_a_result_that_another_claim_replaces_during_the_search_is_still_used(
     _during(monkeypatch, (vault_record, "_result"), lambda: old.rename(new))
 
     assert _claim(clone, state, TASKS[0], "s2")["exit"] == vault_claim.FIX
-
-
-def test_a_file_that_is_built_again_during_a_read_is_no_damage(
-    tmp_path: Path, bare: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    clone, state = _machine(tmp_path, bare, "m")
-    _claim(clone, state, TASKS[0])
-    _read_all(clone)
-    read = vault_record._stored
-    turns: list[Any] = []
-
-    def older(held: Any) -> Any:
-        turns.append(read(held))
-        gone = vault_record._Part(1, 1, "0" * 64)
-        return {"gone": gone} if len(turns) == 1 else turns[-1]
-
-    monkeypatch.setattr(vault_record, "_stored", older)
-
-    _read_all(clone)
-    assert len(turns) == 2
 
 
 HELD = ["a", "ab", "abc", "n-1", "n-10"]

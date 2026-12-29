@@ -315,7 +315,7 @@ def _advance(clone: Clone, head: str, runner: Runner, timeout: float) -> dict[st
         vault_shapes.forget_checks(clone.folder)
     durable(clone.folder / EVENTS_NAME, lines, append=not whole)
     if whole:
-        vault_shapes.forget_checks(clone.folder)
+        vault_shapes.start_checks(clone.folder, lines.encode(), events._publish_text)
     durable(clone.folder / VALID_NAME, "".join(f"{i}\n" for i in ids), append=not whole)
     lines = "".join(json.dumps(entry, sort_keys=True) + "\n" for entry in held)
     durable(clone.folder / QUARANTINE_NAME, lines, append=not whole)

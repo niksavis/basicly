@@ -203,18 +203,25 @@ def _formed(part: _Part) -> int:
 
 def _keep(clone: Any, part: _Part, stored: dict[str, _Part], file: int) -> None:
     kept = max(((held, name) for name, held in stored.items()), default=(_NOTHING, ""), key=_use)
-    with contextlib.suppress(OSError):
-        if _use(kept)[:2] < _use((part, ""))[:2]:
-            path = clone.folder / f"{vault_clone.vault_shapes.CHECKED_NAME}.{os.urandom(16).hex()}"
+    if _use(kept)[:2] < _use((part, ""))[:2]:
+        path = clone.folder / f"{vault_clone.vault_shapes.CHECKED_NAME}.{os.urandom(16).hex()}"
+        try:
             vault_clone.events._publish_text(path, json.dumps(part._asdict()))
-            if _file(clone) != file:
-                path.unlink(missing_ok=True)
-                return
-            kept = part, path.name
+        except OSError as exc:
+            raise DamagedError(
+                f"cannot save the result of the check in {clone.folder}: {exc.strerror}; "
+                "free space or repair the rights of this folder, then run this command again"
+            ) from exc
+        if _file(clone) != file:
+            path.unlink(missing_ok=True)
+            return
+        kept = part, path.name
+        with contextlib.suppress(OSError):
             now = path.stat().st_mtime
             vault_clone.vault_shapes.drop_left_checks(clone.folder, now)
-        for name, held in stored.items():
-            if (held, name) < kept:
+    for name, held in stored.items():
+        if (held, name) < kept:
+            with contextlib.suppress(OSError):
                 (clone.folder / name).unlink(missing_ok=True)
 
 
