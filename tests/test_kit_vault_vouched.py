@@ -136,11 +136,18 @@ def test_the_next_claim_reports_damage_and_the_repair_ends_it(
     assert _claim(clone, state, TASKS[3], "s2")["exit"] == LANDED
 
 
+@pytest.mark.parametrize("result", ["stored", "none", "of an older head"])
 @pytest.mark.parametrize("name", DAMAGE)
 def test_damage_is_still_reported_after_new_events_of_another_machine(
-    tmp_path: Path, bare: Path, name: str
+    tmp_path: Path, bare: Path, name: str, result: str
 ) -> None:
-    clone, state = _with_claims(tmp_path, bare, 2)
+    clone, state = _with_claims(tmp_path, bare, 1)
+    older = (clone.folder / vault_sum.NAME).read_bytes()
+    assert _claim(clone, state, TASKS[1])["exit"] == LANDED
+    if result == "none":
+        (clone.folder / vault_sum.NAME).unlink()
+    if result == "of an older head":
+        (clone.folder / vault_sum.NAME).write_bytes(older)
     _write_over(clone, DAMAGE[name](_events(clone).read_bytes()))
     assert _claim(*_machine(tmp_path, bare, "n"), TASKS[2])["exit"] == LANDED
 
@@ -148,6 +155,14 @@ def test_damage_is_still_reported_after_new_events_of_another_machine(
         shown = _claim(clone, state, record, "s2")
         assert shown["exit"] == FIX, shown
         assert "fsck --repair" in shown["fix"]
+
+
+def _windows_ends(raw: bytes) -> bytes:
+    return raw.replace(b"\n", b"\r\n")
+
+
+def _no_last_end(raw: bytes) -> bytes:
+    return raw[:-1]
 
 
 def _reversed(raw: bytes) -> bytes:
@@ -171,6 +186,8 @@ HARMLESS = {
     "one line twice": _twice,
     "a line that a stopped command began": _half_more,
     "an empty line at the end": _blank,
+    "the line ends of Windows": _windows_ends,
+    "no line end after the last line": _no_last_end,
 }
 
 
@@ -288,6 +305,78 @@ def test_a_command_that_dies_at_any_point_leaves_no_wrong_result(
         assert (shown["exit"], shown["holder"]["session"]) == (LOST, "s1"), shown
     assert _events(clone).read_bytes() == _expected(clone)
     assert _vouched(clone)
+
+
+@pytest.mark.parametrize("news", [False, True])
+@pytest.mark.parametrize("damage", ["one valid value changed", "the first line gone"])
+@pytest.mark.parametrize("stop", FETCH_STOPS)
+def test_damage_after_a_fetch_that_died_at_any_point_is_reported(
+    tmp_path: Path, bare: Path, stop: tuple[str, ...], damage: str, news: bool
+) -> None:
+    clone, state = _with_claims(tmp_path, bare, 2)
+    other = _machine(tmp_path, bare, "n")
+    assert _claim(*other, TASKS[2])["exit"] == LANDED
+    assert other_process.run(KIT, "stopped fetch", clone, state, *stop) not in (0, 1, 2)
+    _write_over(clone, DAMAGE[damage](_events(clone).read_bytes()))
+    if news:
+        assert _claim(*other, TASKS[3])["exit"] == LANDED
+
+    for record in (TASKS[0], TASKS[4]):
+        shown = _claim(clone, state, record, "s2")
+        assert shown["exit"] == FIX, shown
+        assert "fsck --repair" in shown["fix"]
+
+
+def test_a_copy_that_holds_a_dropped_event_is_built_again_without_a_report(
+    tmp_path: Path, bare: Path
+) -> None:
+    clone, state = _with_claims(tmp_path, bare, 2)
+    kept = git_runner.run(["rev-parse", "main"], bare).strip()
+    assert _claim(*_machine(tmp_path, bare, "n"), TASKS[2])["exit"] == LANDED
+    assert other_process.run(KIT, "stopped fetch", clone, state, "valid.at") not in (0, 1, 2)
+    git_runner.run(["update-ref", "refs/heads/main", kept], bare)
+
+    shown = _claim(clone, state, TASKS[0], "s2")
+
+    assert (shown["exit"], shown["holder"]["session"]) == (LOST, "s1"), shown
+    assert _events(clone).read_bytes() == _expected(clone)
+
+
+def test_damage_that_shows_after_the_claim_was_stored_names_the_claim(
+    tmp_path: Path, bare: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    clone, state = _with_claims(tmp_path, bare, 1)
+    share = vault_claim.vault_share.share
+
+    def then_damaged(*given: Any, **more: Any) -> dict:
+        shown = share(*given, **more)
+        _write_over(clone, _changed(_events(clone).read_bytes()))
+        return shown
+
+    monkeypatch.setattr(vault_claim.vault_share, "share", then_damaged)
+    shown = _claim(clone, state, TASKS[1], "s2")
+
+    assert shown["exit"] == FIX, shown
+    assert "fsck --repair" in shown["fix"]
+    assert shown["claim"] in {event["id"] for event in vault_clone.valid_events(clone)}
+
+
+def test_a_check_that_git_does_not_end_in_time_writes_nothing(
+    tmp_path: Path, bare: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    clone, state = _with_claims(tmp_path, bare, 1)
+    (clone.folder / vault_sum.NAME).unlink()
+
+    def slow(*_given: Any, **_more: Any) -> None:
+        raise git_runner.GitTimeoutError("no answer in time")
+
+    with monkeypatch.context() as local:
+        local.setattr(vault_record.vault_judge, "_compare", slow)
+        shown = _claim(clone, state, TASKS[1], "s2")
+
+    assert shown["exit"] == vault_claim.UNSETTLED
+    assert "nothing was written" in shown["unsettled"]
+    assert _queued(clone) == []
 
 
 def test_a_claim_waits_for_a_fetch_inside_its_limit_and_says_so(tmp_path: Path, bare: Path) -> None:

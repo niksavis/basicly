@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import bisect
 import importlib.util
 import json
 import os
@@ -135,18 +136,47 @@ def raw_events(clone: Any) -> bytes:
     return bytes(events.windows_busy_retry(path.read_bytes)) if path.exists() else b""
 
 
-def before(clone: Any, seen: str, old: Collection[str]) -> Before:
-    raw, held = raw_events(clone), vault_sum.read(clone.folder)
-    torn = bool(raw) and not raw.endswith(b"\n")
-    if held is None or held.head != seen:
-        return Before(whole=torn or (held is not None and held.head not in old))
-    if vault_sum.fits(held, raw):
-        return Before(raw=raw, held=held)
-    return Before(whole=torn and vault_sum.starts(held, raw), lead="\n" if torn else "")
-
-
 def lines_of(found: list[dict]) -> str:
     return "".join(json.dumps(event, sort_keys=True) + "\n" for event in found)
+
+
+def base(covers: str, seen: str, chain: list[str]) -> str:
+    if not covers or covers == seen or covers not in chain:
+        return seen if covers else ""
+    ahead = seen not in chain or chain.index(covers) > chain.index(seen)
+    return covers if ahead else seen
+
+
+def _begins_one_of(part: bytes, lines: list[bytes]) -> bool:
+    at = bisect.bisect_left(lines, part)
+    return at < len(lines) and lines[at].startswith(part)
+
+
+def lost(raw: bytes, known: bytes, more: bytes) -> bool:
+    present = {line.removesuffix(b"\r") for line in raw.split(b"\n")}
+    held = {*known.split(b"\n")}
+    every = held | {*more.split(b"\n")}
+    if held - present - {b""}:
+        return True
+    lines = sorted(every)
+    return not all(_begins_one_of(line, lines) for line in present - every - {b""})
+
+
+def before(clone: Any, known: str, chain: list[str], parents: dict[str, list[str]]) -> Before:
+    raw, held = raw_events(clone), vault_sum.read(clone.folder)
+    begins, torn = chain.index(known) + 1, not raw.endswith(b"\n")
+    ahead = held is not None and held.head not in chain[:begins]
+    if held is not None and vault_sum.fits(held, raw):
+        if held.head == known:
+            return Before(raw=raw, held=held)
+        if ahead:
+            return Before(whole=True)
+    if not raw or not (torn or ahead):
+        return Before()
+    _ids, _held, stop, old = verdicts(clone, chain[:begins], None, parents)
+    new = verdicts(clone, chain[begins:], stop, parents)[3]
+    whole = not lost(raw, lines_of(old).encode("utf-8"), lines_of(new).encode("utf-8"))
+    return Before(whole=whole, lead="\n" if torn and not whole else "")
 
 
 def write(

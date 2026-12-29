@@ -65,37 +65,36 @@ def _found(clone: Any, commits: list[str], parents: dict, stop: dict | None) -> 
     return found, vault_copy.lines_of(found).encode("utf-8"), stop
 
 
-def _grown(clone: Any, seen: str, raw: bytes, chain: list[str], parents: dict) -> bool:
+def _grown(clone: Any, base: str, raw: bytes, chain: list[str], parents: dict) -> bool:
     held = vault_sum.read(clone.folder)
     if held is None or held.head not in chain or not vault_sum.starts(held, raw):
         return False
-    new = chain[chain.index(held.head) + 1 : chain.index(seen) + 1]
+    new = chain[chain.index(held.head) + 1 : chain.index(base) + 1]
     found, lines, _stop = _found(clone, new, parents, None)
     if raw[held.size :] != lines:
         return False
-    _vouch(clone, seen, raw, plain=held.plain and vault_sum.plain(found))
+    _vouch(clone, base, raw, plain=held.plain and vault_sum.plain(found))
     return True
 
 
-def _compare(clone: Any, seen: str, raw: bytes, head: str) -> bool:
+def _compare(clone: Any, covers: str, seen: str, raw: bytes, head: str) -> bool:
     parents = vault_clone.vault_shapes.first_parent_entries(clone.bare, head)
     if seen not in parents:
         parents = vault_clone.vault_shapes.first_parent_entries(clone.bare, seen)
     chain = list(parents)
-    if _grown(clone, seen, raw, chain, parents):
+    base = vault_copy.base(covers, seen, chain)
+    if _grown(clone, base, raw, chain, parents):
         return True
-    begins = chain.index(seen) + 1
+    begins = chain.index(base) + 1
     found, lines, stop = _found(clone, chain[:begins], parents, None)
     if raw == lines:
-        _vouch(clone, seen, raw, plain=vault_sum.plain(found))
+        _vouch(clone, base, raw, plain=vault_sum.plain(found))
         return True
     _later, more, _stop = _found(clone, chain[begins:], parents, stop)
-    whole, _end, _torn = raw.rpartition(b"\n")
-    present = {line for line in whole.split(b"\n") if line}
-    known = {*lines.split(b"\n")}
-    if (known - {b""}) - present or present - known - {*more.split(b"\n")}:
+    if vault_copy.lost(raw, lines, more):
         raise DamagedError(
-            "the local copy of the shared events lost or changed lines that Git holds; "
+            "the local copy of the shared events differs from Git: lines are missing, changed "
+            "or not in Git; "
             f"run {_repair_command(clone)}, then run this command again"
         )
     return False
@@ -110,7 +109,7 @@ def _judged(clone: Any) -> tuple[bytes, Any]:
         return raw, None
     seen = vault_clone.ref(clone, vault_clone.SEEN_REF, git_runner.run, TIMEOUT)
     covers = vault_copy.read(clone.folder / vault_copy.COVERS_NAME).strip()
-    if not seen or covers != seen or not _compare(clone, seen, raw, head):
+    if not seen or not covers or not _compare(clone, covers, seen, raw, head):
         vault_clone.restore(clone, git_runner.run, TIMEOUT)
     return _vouched(clone)
 

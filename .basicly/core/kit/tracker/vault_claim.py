@@ -170,7 +170,7 @@ def _released_here(clone: Any, record: str) -> bool:
     )
 
 
-def _unsettled(record: str, vault: str, why: str) -> dict[str, object]:
+def _unsettled(record: str, vault: str, why: str) -> dict[str, Any]:
     return {
         "exit": UNSETTLED,
         "record": record,
@@ -182,9 +182,9 @@ def _unsettled(record: str, vault: str, why: str) -> dict[str, object]:
     }
 
 
-def _busy(ask: Ask) -> dict[str, object]:
-    again = shlex.join(["claim", ask.record, "--vault", ask.clone.url])
-    return {**_unsettled(ask.record, ask.clone.url, BUSY), "next": [again]}
+def _busy(ask: Ask, why: str = BUSY) -> dict[str, object]:
+    shown = _unsettled(ask.record, ask.clone.url, why)
+    return {**shown, "next": shown["next"][1:]}
 
 
 def _check(ask: Ask, budget: _Budget, writer: str) -> dict[str, object] | None:
@@ -215,8 +215,9 @@ def _check(ask: Ask, budget: _Budget, writer: str) -> dict[str, object] | None:
         return {"exit": UNREACHABLE, "record": ask.record, "check": check}
     try:
         state = vault_record.state(clone, ask.record, wait=budget.left())
-    except events.LockUnavailableError:
-        return _busy(ask)
+    except (events.LockUnavailableError, git_runner.GitTimeoutError) as exc:
+        busy = isinstance(exc, events.LockUnavailableError)
+        return _busy(ask, BUSY if busy else f"{exc}; nothing was written")
     held = None if state is None else state.holder
     if held == (writer, ask.session):
         mine = {"writer": writer, "session": ask.session, "name": ask.name}
@@ -395,6 +396,8 @@ def _land(ask: Ask, budget: _Budget, writer: str, fetched_left: float) -> dict[s
         events.LockUnavailableError,
     ) as exc:
         return {**_unsettled(record, clone.url, str(exc)), "claim": made}
+    except vault_record.DamagedError as exc:
+        return {"exit": FIX, "record": record, "fix": str(exc), "claim": made}
     held = None if state is None else state.holder
     if held == (writer, ask.session):
         return {"exit": LANDED, "record": record, "claim": made, "joined": joined}

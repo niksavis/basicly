@@ -242,21 +242,26 @@ def _advance(clone: Clone, head: str, runner: Runner, timeout: float) -> dict[st
 
     seen = ref(clone, SEEN_REF, runner, timeout)
     covers = _read(clone.folder / COVERS_NAME).strip()
-    if seen and head == seen and covers == seen:
+    held = vault_sum.read(clone.folder)
+    current = bool(seen) and head == seen and covers == seen
+    written = held.head if held else head
+    same = current and written == head
+    parents = {} if same else vault_shapes.first_parent_entries(clone.bare, head)
+    if same or (current and written in parents):
         return {"seen": head, "moved": False, "retracted": False, "quarantined": []}
-    parents = vault_shapes.first_parent_entries(clone.bare, head)
     chain = list(parents)
     if seen and seen not in chain:
         _retract(clone, seen, runner, timeout)
         return {"seen": seen, "moved": False, "retracted": True, "quarantined": []}
-    begins = chain.index(seen) + 1 if seen and covers == seen else 0
+    base = vault_copy.base(covers, seen, chain)
+    begins = chain.index(base) + 1 if base else 0
     before = (
-        vault_copy.before(clone, seen, chain[:begins]) if begins else vault_copy.Before(whole=True)
+        vault_copy.before(clone, base, chain, parents) if begins else vault_copy.Before(whole=True)
     )
-    held = vault_copy.write(clone, chain if before.whole else chain[begins:], parents, before)
+    refused = vault_copy.write(clone, chain if before.whole else chain[begins:], parents, before)
     if head != seen:
         runner(["update-ref", SEEN_REF, head, seen or "0" * len(head)], clone.bare, timeout=timeout)
-    return {"seen": head, "moved": head != seen, "retracted": False, "quarantined": held}
+    return {"seen": head, "moved": head != seen, "retracted": False, "quarantined": refused}
 
 
 def settle(
