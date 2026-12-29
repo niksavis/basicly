@@ -443,10 +443,6 @@ def main(argv: Sequence[str] | None = None) -> int:
 
 
 if __name__ == "__main__":
-    where = os.environ.get("GITHUB_REF_NAME", "")
-    if where.endswith(("-mixed", "-alone")):
-        os.environ["PROOF_PART"] = where.rsplit("-", 1)[-1]
-        os.environ["PROOF_RECORDS"] = "10000"
-        os.environ["PROOF_PLAIN"] = "1"
-    program = "release_claim_proof" if "PROOF_PART" in os.environ else "claim_split"
-    sys.exit(importlib.import_module(program).main())
+    import claim_split
+
+    sys.exit(claim_split.main())

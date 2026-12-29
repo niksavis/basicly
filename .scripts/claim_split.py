@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import importlib
 import json
 import os
 import statistics
@@ -15,6 +16,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import bulk_load
 import tracker_speed
 
+MIXED = False
 SPLIT = """
 import time
 awake = time.time()
@@ -174,6 +176,9 @@ def floor(bench: SplitBench, count: int, title: str, argv: list[str]) -> None:
 
 
 def main() -> int:
+    if MIXED:
+        os.environ |= {"PROOF_PART": "mixed", "PROOF_RECORDS": "10000", "PROOF_PLAIN": "1"}
+        return importlib.import_module("release_claim_proof").main()
     records = int(os.environ.get("SPLIT_RECORDS", "10000"))
     many = int(os.environ.get("SPLIT_SESSIONS", "50"))
     with tempfile.TemporaryDirectory(prefix="tracker-split-") as name:
