@@ -16,8 +16,8 @@ SPAN_PARTS = 3
 BAND = 5.0
 YOUNG_SHORT = 10
 YOUNG_LONG = 7
-START, STEADY, HOLD, FEWER, FINISH = "start", "steady", "hold", "fewer", "finish"
-ADVICE = (START, STEADY, HOLD, FEWER, FINISH)
+START, STEADY, FEWER, HOLD, FINISH = "start", "steady", "fewer", "hold", "finish"
+ADVICE = (START, STEADY, FEWER, HOLD, FINISH)
 RECENT = "last 30 min"
 AVERAGE = "window average"
 PAST_RESET = "past-reset"
@@ -51,6 +51,7 @@ class Decision:
     by: Pace | None = None
     binding: tuple[Pace, ...] = ()
     blocked: Pace | None = None
+    crowd: Pace | None = None
 
 
 def young_s(minutes: int) -> int:
@@ -149,7 +150,10 @@ def pace(window: Window, now: int, max_age_s: int, settings: Settings) -> Pace:
     stop = stop_at(long, settings)
     over = not long and projected is not None and projected > settings.target + BAND
     if long:
-        advice, by_speed = advise_long(used, projected, stop, settings), projected is not None
+        advice, by_speed = (
+            advise_long(used, projected, stop, settings),
+            projected is not None and used < stop,
+        )
     else:
         near = near_limit(window, last_burn(window, burn, settings), now, settings)
         advice = FINISH if near or used >= stop else advise_short(used, projected, settings)
@@ -181,9 +185,12 @@ def decide(paces: list[Pace], now: int, settings: Settings) -> Decision:
         return Decision()
     found = [(p.advice or START, p) for p in binding]
     found += [(least, p) for p in paces if (least := at_least(p, now, settings)) is not None]
-    advice, by = max(found, key=lambda pair: ADVICE.index(pair[0]))
+    advice, by = max(
+        found, key=lambda pair: (ADVICE.index(pair[0]), pair[0] == HOLD and pair[1].long)
+    )
     counted = tuple(p for _, p in found)
     blocked = next((p for p in paces if hidden(p, settings)), None)
     if advice == START and blocked is not None:
         return Decision(binding=counted, blocked=blocked)
-    return Decision(advice, by, counted)
+    crowd = next((p for p in (by, *counted) if p.over), None)
+    return Decision(advice, by, counted, crowd=crowd)

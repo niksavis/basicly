@@ -111,7 +111,7 @@ def keep_warm(host: str, resets_at: int, now: int) -> str:
 
 def ask(host: str, resets_at: int, now: int) -> str:
     run = command(host, resets_at)
-    start = "resume: if work is left for after the reset, save its state and "
+    start = "resume: if you stop with work left for after the reset, save its state and "
     if host == "claude":
         return (
             f'{start}plan one resume now: CronCreate with cron "{cron(resume_at(resets_at))}", '

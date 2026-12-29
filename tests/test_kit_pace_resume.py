@@ -158,7 +158,7 @@ def test_a_session_of_the_older_kit_still_gets_the_resume(machine: Machine) -> N
     kept = hook.place(machine.state, "claude", "one")
     kept.write_text('{"advice": "finish", "guard": {}, "checked_at": 1}', encoding="utf-8")
 
-    assert _hook(machine).startswith("Usage pace of claude: resume: if work is left")
+    assert _hook(machine).startswith("Usage pace of claude: resume: if you stop with work left")
 
 
 def test_a_weekly_stop_gets_no_resume(machine: Machine) -> None:

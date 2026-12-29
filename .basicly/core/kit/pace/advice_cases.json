@@ -387,6 +387,82 @@
       "advice": "fewer",
       "sessions_fit": null,
       "decided_by": 300
+    },
+    {
+      "name": "a week that must stop decides also when the 5-hour window fills too fast",
+      "windows": [
+        {
+          "minutes": 300,
+          "used_percent": 40.0,
+          "resets_at": 1798557200,
+          "read_at": 1798550000,
+          "readings": [
+            [1798548200, 23.0],
+            [1798550000, 40.0]
+          ]
+        },
+        {
+          "minutes": 10080,
+          "used_percent": 80.0,
+          "resets_at": 1798852400,
+          "read_at": 1798550000,
+          "readings": []
+        }
+      ],
+      "sessions": 1,
+      "advice": "hold",
+      "sessions_fit": 1,
+      "decided_by": 10080
+    },
+    {
+      "name": "the same with 5 sessions: the number that fits stays",
+      "windows": [
+        {
+          "minutes": 300,
+          "used_percent": 40.0,
+          "resets_at": 1798557200,
+          "read_at": 1798550000,
+          "readings": [
+            [1798548200, 20.0],
+            [1798550000, 40.0]
+          ]
+        },
+        {
+          "minutes": 10080,
+          "used_percent": 94.0,
+          "resets_at": 1798852400,
+          "read_at": 1798550000,
+          "readings": []
+        }
+      ],
+      "sessions": 5,
+      "advice": "hold",
+      "sessions_fit": 3,
+      "decided_by": 10080
+    },
+    {
+      "name": "both windows are at hold: the longer one decides",
+      "windows": [
+        {
+          "minutes": 300,
+          "used_percent": 91.0,
+          "resets_at": 1798557200,
+          "read_at": 1798550000,
+          "readings": [
+            [1798548200, 90.0],
+            [1798550000, 91.0]
+          ]
+        },
+        {
+          "minutes": 10080,
+          "used_percent": 93.0,
+          "resets_at": 1798852400,
+          "read_at": 1798550000,
+          "readings": []
+        }
+      ],
+      "advice": "hold",
+      "decided_by": 10080
     }
   ]
 }

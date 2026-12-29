@@ -53,11 +53,13 @@ def meaning(host: Host) -> str:
     chosen, by = host.decision, host.decision.by
     if chosen.advice is None or by is None:
         return UNKNOWN
-    if chosen.advice == plan.HOLD and by.long:
-        return HOLD_LONG
-    told = MEANING[chosen.advice]
-    crowded = by.over and chosen.advice in {plan.HOLD, plan.FEWER}
-    return f"{told}: {crowd(by, host.working)}" if crowded else told
+    weekly = chosen.advice == plan.HOLD and by.long
+    told = HOLD_LONG if weekly else MEANING[chosen.advice]
+    if chosen.crowd is None or chosen.advice == plan.FINISH:
+        return told
+    if weekly and (host.working == 1 or plan.sessions_fit(chosen.crowd, host.working) is None):
+        return told
+    return f"{told}: {crowd(chosen.crowd, host.working)}"
 
 
 def span(seconds: float) -> str:
@@ -201,7 +203,7 @@ def _host(host: Host, now: int) -> dict[str, Any]:
         "advice_basis": basis,
         "decided_by": label(by.window.minutes) if by is not None else None,
         "sessions_at_work": host.working or None,
-        "sessions_fit": plan.sessions_fit(by, host.working) if by is not None else None,
+        "sessions_fit": plan.sessions_fit(chosen.crowd, host.working) if chosen.crowd else None,
         "windows": [_window(p, host, now) for p in host.paces],
     }
 

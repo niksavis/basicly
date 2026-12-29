@@ -1,7 +1,7 @@
 # Pace kit
 
 **A limit must not stop the work before it is saved. This kit shows how fast each usage window
-fills and gives one advice: `start`, `hold` or `finish`.** The kit needs no basicly: only the
+fills and gives one advice: `start`, `steady`, `fewer`, `hold` or `finish`.** The kit needs no basicly: only the
 Python 3.14 standard library, no network, no subprocess and no credential file.
 
 ```console
@@ -34,7 +34,7 @@ The numbers in this example are invented.
 | `pin.py` | the version of the release that this kit came with |
 | `pace_settings.py` | the thresholds and the age limits |
 | `pace_config.py` | finds and reads the settings file |
-| `advice_cases.json` | readings with the advice that they must give |
+| `advice_cases.json` | readings with the advice that they must give; only a copy in a repository holds it |
 | `GUIDANCE.md` | the kit skill `usage-pace`, which `init` writes into each agent skill root |
 | `INSTRUCTION.md` | the always-on block that `--with-instructions` writes |
 
@@ -135,7 +135,7 @@ settings file gives one line on stderr.
 
 ## Go on after the reset
 
-**An agent that stops for the 5-hour window must plan its own resume.** At `hold` or `finish` the
+**An agent that stops for the 5-hour window must plan its own resume.** At `fewer`, `hold` or `finish` the
 hook line asks for it once per window, with the exact time and command. Without a hook,
 `resume --host claude` prints the same.
 
@@ -271,7 +271,9 @@ pairs of a time and a used percent, and each time is in seconds since 1970. `ses
 of sessions at work and `sessions_fit` the number that fits.
 
 The host gets one advice, the most careful one of the windows that count. The order is `start`,
-`steady`, `hold`, `fewer`, `finish`:
+`steady`, `fewer`, `hold`, `finish`. When two windows say `hold`, the longer one
+decides. When it decides `hold` and the 5-hour window fills too fast, the line also says how many of
+several sessions fit:
 
 - A window of at most one day always counts.
 - **The weekly guard:** a longer window counts from `weekly_guard` percent used on. Below that it

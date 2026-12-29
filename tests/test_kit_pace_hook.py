@@ -272,3 +272,23 @@ def test_the_text_names_how_many_of_the_sessions_at_work_fit(machine: Machine) -
     assert told in last and told in machine.show()
     found = machine.host("claude")
     assert (found["sessions_at_work"], found["sessions_fit"]) == (5, 1)
+
+
+def test_a_busy_5_hour_window_does_not_hide_the_hold_of_the_week(machine: Machine) -> None:
+    marks = [(NOW - 30 * 60, 20.0), (NOW, 40.0)]
+    machine.claude(window(40.0, NOW + 2 * HOUR, *marks), window(94.0, NOW + 3 * DAY))
+
+    first = _ask(machine, name="1")
+    last = [_ask(machine, name=name) for name in "2345"][-1]
+
+    told = "hold: complete the running task, start nothing new"
+    assert f"{told} (weekly: 94.0% used" in first
+    assert f"{told}: 3 of 5 sessions fit, the others end their item and rest" in last
+    assert machine.host("claude")["sessions_fit"] == 3
+
+
+def test_a_week_at_its_stop_does_not_say_that_the_limit_is_minutes_away(machine: Machine) -> None:
+    machine.claude(window(20.0, NOW + 2 * HOUR), window(95.0, NOW + 3 * DAY))
+
+    assert "finish" in machine.show() and "minutes away" not in machine.show()
+    assert machine.host("claude")["advice_basis"] == "used-percent"

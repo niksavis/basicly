@@ -1,7 +1,7 @@
 # basicly-pace
 
 **A limit must not stop the work before it is saved. This command shows how fast each usage
-window fills and gives one advice per host: `start`, `steady`, `hold`, `fewer` or `finish`.** It needs no `basicly`:
+window fills and gives one advice per host: `start`, `steady`, `fewer`, `hold` or `finish`.** It needs no `basicly`:
 standard library only, no third-party package, no network and no credential file.
 
 ```console

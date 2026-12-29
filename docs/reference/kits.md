@@ -225,7 +225,7 @@ with `--user`, or vendor the kit into that repository first.
 ## `basicly-pace`
 
 Shows how fast each usage window of the host fills, and gives one advice per host: `start`,
-`hold` or `finish`. It reads only numbers that the host wrote on this machine. It uses no
+`steady`, `fewer`, `hold` or `finish`. It reads only numbers that the host wrote on this machine. It uses no
 network and reads no credential file.
 
 | Command | Behaviour |

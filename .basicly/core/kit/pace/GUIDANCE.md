@@ -1,6 +1,6 @@
 ---
 name: usage-pace
-description: Read the pace of each usage window and one advice - start, steady, hold, fewer or finish - so that the work reaches the limit at the reset and not before it. Use when another task or agent may start, before a long task, when the user asks how much usage is left, or when a limit may stop the work before it is saved.
+description: Read the pace of each usage window and one advice - start, steady, fewer, hold or finish - so that the work reaches the limit at the reset and not before it. Use when another task or agent may start, before a long task, when the user asks how much usage is left, or when a limit may stop the work before it is saved.
 ---
 
 # Usage pace
@@ -22,8 +22,8 @@ python3 .basicly/kit/pace/cli.py resume --host claude   # how to go on after the
 | --- | --- |
 | `start` | One more session or helper fits. Take the next task. |
 | `steady` | The speed is right. Go on and take the next task. Start nothing beside it. |
-| `hold` | Go on with small tasks. Start no session or helper beside them. When a weekly window decides, complete the running task and start nothing new. |
 | `fewer` | Too many work at the same time. The line says how many sessions fit. When you work alone, go on without helpers and do not stop. Else the person or agent that gives out the work says who goes on. The others end their item and rest. |
+| `hold` | Go on with small tasks. Start no session or helper beside them. When a weekly window decides, complete the running task and start nothing new. |
 | `finish` | Save the work first: commit it, or write down its state and the next step. Then go on in small steps while percent is left, and save after each step. Start no session or helper. |
 | `unknown` | No window has a usable reading. Use the fix that the line names. Do not guess a number. |
 
