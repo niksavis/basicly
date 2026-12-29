@@ -1,16 +1,11 @@
 from __future__ import annotations
 
-import contextlib
-import functools
-import hashlib
 import importlib.util
 import json
-import os
-import re
 import sys
 from collections.abc import Callable, Iterator
 from pathlib import Path
-from typing import Any, NamedTuple
+from typing import Any
 
 _HERE = Path(__file__).resolve().parent
 
@@ -32,6 +27,7 @@ def _load(name: str) -> Any:
 
 vault_clone = _load("vault_clone")
 vault_fold = _load("vault_fold")
+vault_judge = _load("vault_judge")
 vault_seen = _load("vault_seen")
 
 _CONFIG = f'"kind": "{vault_fold.CONFIG}"'.encode()
@@ -40,52 +36,15 @@ _CHANGES = frozenset({vault_fold.CLAIM, vault_fold.TAKE, vault_fold.UNASSIGN, va
 
 _FEW = 5
 _ID = b'"id": "'
-_NAMES = ("id", "kind", "record")
-_checked: dict[Path, _Part] = {}
 _answers: dict[Path, tuple[tuple, dict[str, Any]]] = {}
+
+
+DamagedError = vault_judge.DamagedError
+BusyError = vault_judge.BusyError
 
 
 class _WholeError(Exception):
     pass
-
-
-class DamagedError(ValueError):
-    pass
-
-
-class _Part(NamedTuple):
-    size: int
-    lines: int
-    digest: str
-    formed: int = 0
-    rules: str = ""
-
-
-_NOTHING = _Part(0, 0, hashlib.sha256().hexdigest())
-
-
-def _some(value: bytes) -> bytes:
-    return rb"(?:" + value + rb"(?:, " + value + rb")*+)?+"
-
-
-@functools.cache
-def _line_form() -> re.Pattern[bytes]:
-    plain = rb'"[\x20\x21\x23-\x5b\x5d-\x7f]*+"'
-    text = rb'"(?:[\x20\x21\x23-\x5b\x5d-\x7f]++|\\(?:["\\/bfnrt]|u[0-9a-fA-F]{4}))*+"'
-    number = rb"-?(?:0|[1-9][0-9]{0,30}+)(?:\.[0-9]{1,30}+)?+(?:e[-+]?[0-9]{1,3}+)?+"
-    value = flat = text + rb"|" + number + rb"|true|false|null"
-    for _depth in range(2):
-        inner = rb"(?:" + value + rb")"
-        pairs, items = _some(plain + rb": " + inner), _some(inner)
-        value = flat + rb"|\{" + pairs + rb"\}|\[" + items + rb"\]"
-    known = rb'(?!"(?:id|kind|record)": (?!' + plain + rb"))"
-    pair = known + plain + rb": (?:" + value + rb")"
-    return re.compile(rb"(?:\{" + _some(pair) + rb"\}\n)*+")
-
-
-@functools.cache
-def _rules() -> str:
-    return hashlib.sha256(Path(__file__).read_bytes()).hexdigest()
 
 
 def _named(key: str, value: str) -> bytes:
@@ -148,140 +107,10 @@ def _events(raw: bytes, record: str) -> Iterator[dict[str, Any]]:
             yield event
 
 
-def _odd(line: bytes) -> None:
-    try:
-        event = json.loads(line.decode("ascii"))
-    except ValueError:
-        raise _WholeError from None
-    named = isinstance(event, dict) and all(isinstance(event.get(key, ""), str) for key in _NAMES)
-    if not named or (json.dumps(event, sort_keys=True) + "\n").encode() != line:
+def _lines(clone: Any, wait: float | None, locked: bool) -> bytes:
+    raw, good = vault_judge.lines(clone, wait=wait, locked=locked)
+    if good is None or not good.plain:
         raise _WholeError
-
-
-def _check(raw: bytes, start: int) -> None:
-    at = start
-    while at < len(raw):
-        good = _line_form().match(raw, at)
-        at = good.end() if good else at
-        end = raw.find(b"\n", at) + 1 or len(raw)
-        if at < len(raw):
-            _odd(raw[at:end])
-        at = end
-
-
-def _result(path: Path) -> _Part:
-    try:
-        held = json.loads(path.read_bytes())
-        size, lines, formed = (int(held[name]) for name in ("size", "lines", "formed"))
-        part = _Part(size, lines, str(held["digest"]), formed, str(held["rules"]))
-    except ValueError, TypeError, LookupError, OverflowError:
-        return _NOTHING
-    return part if part.size > 0 else _NOTHING
-
-
-def _stored(clone: Any) -> dict[str, _Part]:
-    while True:
-        paths = vault_clone.vault_shapes.checks(clone.folder)
-        found: dict[str, _Part] = {}
-        for path in paths:
-            with contextlib.suppress(OSError):
-                found[path.name] = _result(path)
-        if vault_clone.vault_shapes.checks(clone.folder) == paths:
-            return found
-
-
-def _file(clone: Any) -> int:
-    try:
-        return (clone.folder / vault_clone.EVENTS_NAME).stat().st_ino
-    except OSError:
-        return 0
-
-
-def _formed(part: _Part) -> int:
-    return part.formed if part.rules == _rules() else 0
-
-
-def _keep(clone: Any, part: _Part, stored: dict[str, _Part], file: int) -> None:
-    best = max(((held, "") for held in stored.values()), default=(_NOTHING, ""), key=_use)
-    if _use((part, ""))[:2] <= _use(best)[:2]:
-        return
-    path = clone.folder / f"{vault_clone.vault_shapes.CHECKED_NAME}.{os.urandom(16).hex()}"
-    try:
-        vault_clone.events._publish_text(path, json.dumps(part._asdict()))
-    except OSError as exc:
-        raise DamagedError(
-            f"cannot save the result of the check in {clone.folder}: {exc.strerror}; "
-            "free space or repair the rights of this folder, then run this command again"
-        ) from exc
-    if _file(clone) != file:
-        path.unlink(missing_ok=True)
-        return
-    with contextlib.suppress(OSError):
-        now = path.stat().st_mtime
-        vault_clone.vault_shapes.drop_left_checks(clone.folder, now)
-    for name, held in stored.items():
-        if held < part:
-            with contextlib.suppress(OSError):
-                (clone.folder / name).unlink(missing_ok=True)
-
-
-def _use(result: tuple[_Part, str]) -> tuple[int, int, _Part, str]:
-    part, name = result
-    return part.size, _formed(part), part, name
-
-
-def _good(clone: Any, raw: bytes, stored: set[_Part], seen: _Part) -> tuple[_Part, str]:
-    summed, start, view = hashlib.sha256(), _NOTHING, memoryview(raw)
-    at = 0
-    for part in sorted({*stored, seen}):
-        summed.update(view[at : part.size])
-        at = max(at, part.size)
-        if part.size <= len(raw) and summed.hexdigest() == part.digest:
-            start = max(start, part, key=lambda known: (_formed(known), known.size))
-        elif part in stored:
-            raise DamagedError(
-                "the local copy of the shared events lost or changed lines that it held; "
-                f"run fsck --repair --vault {clone.url}, then run this command again"
-            )
-    summed.update(view[at:])
-    return start, summed.hexdigest()
-
-
-def _raw(clone: Any) -> tuple[int, bytes]:
-    path = clone.folder / vault_clone.EVENTS_NAME
-    while True:
-        file = _file(clone)
-        raw = path.read_bytes() if path.exists() else b""
-        if _file(clone) == file:
-            return file, raw
-
-
-def _content(clone: Any, seen: _Part) -> tuple[int, bytes, dict[str, _Part], _Part, str]:
-    stored = _stored(clone)
-    while True:
-        file, raw = _raw(clone)
-        try:
-            return file, raw, stored, *_good(clone, raw, {*stored.values()}, seen)
-        except DamagedError:
-            newer = _stored(clone)
-            if stored.keys() <= newer.keys():
-                raise
-            stored = newer
-
-
-def _lines(clone: Any) -> bytes:
-    file, raw, stored, start, digest = _content(clone, _checked.get(clone.folder, _NOTHING))
-    lines = start.lines + raw.count(b"\n", start.size)
-    whole = _Part(len(raw), lines, digest, _formed(start), _rules())
-    names = clone.folder / vault_clone.VALID_NAME
-    try:
-        if whole.lines != (names.read_bytes().count(b"\n") if names.exists() else 0):
-            raise _WholeError
-        _check(raw, whole.formed)
-        whole = whole._replace(formed=whole.size)
-    finally:
-        _checked[clone.folder] = whole
-        _keep(clone, whole, stored, file)
     return raw
 
 
@@ -293,21 +122,28 @@ def _now(clone: Any, clock: Callable[[], float]) -> tuple:
     return vault_seen.identity(at) if vault_seen.settled(at.st_mtime_ns, clock) else ()
 
 
-def _read(clone: Any, record: str) -> Any:
+def _read(clone: Any, record: str, wait: float | None, locked: bool) -> Any:
     try:
-        return vault_fold.fold(_events(_lines(clone), record)).records.get(record)
+        return vault_fold.fold(_events(_lines(clone, wait, locked), record)).records.get(record)
     except _WholeError:
         return vault_fold.fold(vault_clone.valid_events(clone)).records.get(record)
 
 
-def state(clone: Any, record: str, clock: Callable[[], float] | None = None) -> Any:
+def state(
+    clone: Any,
+    record: str,
+    clock: Callable[[], float] | None = None,
+    *,
+    wait: float | None = None,
+    locked: bool = False,
+) -> Any:
     if clock is None:
-        return _read(clone, record)
+        return _read(clone, record, wait, locked)
     now = _now(clone, clock)
     then, answers = _answers.get(clone.folder, ((), {}))
     if not now or now != then:
         answers = {}
         _answers[clone.folder] = now, answers
     if record not in answers:
-        answers[record] = _read(clone, record)
+        answers[record] = _read(clone, record, wait, locked)
     return answers[record]
