@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import json
 import time
+from itertools import pairwise
 from pathlib import Path
 
 import pytest
@@ -63,7 +64,34 @@ def test_the_document_names_the_reset_and_the_local_cron_minute(machine: Machine
         "resets_at_utc": "2027-01-15T10:10:00Z",
         "resume_at": RESET,
         "cron": "10 10 15 1 *",
+        "keep_warm": [
+            {"at": NOW + 3000, "cron": "50 8 15 1 *"},
+            {"at": NOW + 6000, "cron": "40 9 15 1 *"},
+        ],
     }
+
+
+@pytest.mark.usefixtures("machine")
+@pytest.mark.parametrize("left_s", [60, 3000, 3300, 3301, 2 * HOUR, 5 * HOUR, 15 * HOUR])
+def test_a_resting_session_has_no_gap_that_lets_the_cache_end(left_s: int) -> None:
+    turns = resume.warm_turns("claude", NOW + left_s, NOW)
+    times = [NOW, *turns, resume.resume_at(NOW + left_s)]
+
+    assert all(late - early <= 55 * 60 for early, late in pairwise(times))
+    assert bool(turns) == (left_s > 55 * 60)
+
+
+def test_many_turns_cost_more_than_a_cold_start_and_are_not_named() -> None:
+    assert resume.warm_turns("claude", NOW + 20 * HOUR, NOW) == []
+    assert resume.warm_turns("codex", NOW + 2 * HOUR, NOW) == []
+
+
+def test_the_hook_line_names_the_turns_that_keep_the_cache_warm(machine: Machine) -> None:
+    machine.claude(five=window(96.0, RESET))
+    assert 'one CronCreate for each of "50 8 15 1 *", "40 9 15 1 *"' in _hook(machine)
+
+    machine.claude(five=window(96.0, NOW + 50 * 60))
+    assert "cache" not in resume.text(_look(machine)(NOW), NOW, Settings())
 
 
 @pytest.mark.parametrize(
@@ -130,7 +158,7 @@ def test_a_session_of_the_older_kit_still_gets_the_resume(machine: Machine) -> N
     kept = hook.place(machine.state, "claude", "one")
     kept.write_text('{"advice": "finish", "guard": {}, "checked_at": 1}', encoding="utf-8")
 
-    assert _hook(machine).startswith("Usage pace of claude: resume: if work is left")
+    assert _hook(machine).startswith("Usage pace of claude: resume: if you stop with work left")
 
 
 def test_a_weekly_stop_gets_no_resume(machine: Machine) -> None:

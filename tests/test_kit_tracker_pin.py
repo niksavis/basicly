@@ -80,11 +80,14 @@ def test_a_release_bump_moves_the_kit_version(tmp_path: Path) -> None:
     version_file = tmp_path / release.VERSION_FILE
     version_file.parent.mkdir(parents=True)
     version_file.write_text('__version__ = "1.2.3"\n', encoding="utf-8")
-    kit_file = tmp_path / release.KIT_VERSION_FILE
-    kit_file.parent.mkdir(parents=True)
-    kit_file.write_text('KIT_VERSION = "1.2.3"\n', encoding="utf-8")
+    kit_files = [tmp_path / name for name in release.KIT_VERSION_FILES]
+    for kit_file in kit_files:
+        kit_file.parent.mkdir(parents=True)
+        kit_file.write_text('KIT_VERSION = "1.2.3"\n', encoding="utf-8")
     plan = release.ReleasePlan(current_version="1.2.3", version="1.2.4", date="2026-09-25", pins=())
 
     release._bump_version_file(tmp_path, plan)
 
-    assert kit_file.read_text(encoding="utf-8") == 'KIT_VERSION = "1.2.4"\n'
+    assert [path.read_text(encoding="utf-8") for path in kit_files] == [
+        'KIT_VERSION = "1.2.4"\n'
+    ] * 2

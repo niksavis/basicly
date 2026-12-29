@@ -41,6 +41,25 @@ def test_init_shows_every_change_and_writes_nothing_without_yes(home: Home) -> N
     assert home.files() == before
 
 
+@pytest.mark.parametrize("held", ["0.81.7", None])
+def test_status_names_an_older_copy_and_the_command(home: Home, held: str | None) -> None:
+    home.put(SETTINGS)
+    assert home.verb("init", "--yes").returncode == 0
+    assert b"the same as this command" in home.verb("status").stdout
+    copy = home.root / ".local/share/basicly/pace/kit/pin.py"
+    if held is None:
+        copy.unlink()
+    else:
+        copy.write_text(f'KIT_VERSION = "{held}"\n', encoding="utf-8")
+
+    done = home.verb("status")
+
+    assert done.returncode == 1
+    shown = done.stdout.decode()
+    assert (held or "a version before 0.81.9") in shown
+    assert f"run 'basicly-pace init --host {home.host}'" in shown
+
+
 @pytest.mark.parametrize(
     "style",
     [

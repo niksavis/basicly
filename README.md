@@ -146,7 +146,7 @@ no dependencies. The packages need Python 3.14 or later, which `uv` installs whe
 | [`basicly-board`](packages/basicly-board) | a web page and an HTTP API for the tracker, on your own computer. It needs the tracker kit |
 | [`basicly-comments`](packages/basicly-comments) | a gate that refuses a prose comment in a code file, and a tool that removes such comments safely |
 | [`basicly-tier`](packages/basicly-tier) | a model tier (`low`, `medium`, `high`, `maximum`) that a subagent names instead of a model. The kit maps each tier to a model |
-| [`basicly-pace`](packages/basicly-pace) | the pace of each usage window of Claude Code and Codex, and one advice: start more work, hold, or finish and save |
+| [`basicly-pace`](packages/basicly-pace) | the pace of each usage window of Claude Code and Codex, and one advice: start more work, go on alone, use fewer sessions, hold, or finish and save |
 
 For example, to add the tracker:
 
