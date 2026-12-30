@@ -323,7 +323,7 @@ class Bench:
 
         def one(argv: tuple[str, ...], n: int) -> Ended:
             gate.wait()
-            return self.kit(*argv, session=f"agent-{n}" if argv[0] == "ready" else "")
+            return self.kit(*argv, session=f"agent-{n}")
 
         def sample() -> None:
             while not stop.wait(SAMPLE_EVERY_S):
@@ -446,6 +446,6 @@ def main(argv: Sequence[str] | None = None) -> int:
 
 
 if __name__ == "__main__":
-    import ready_proof
+    import proof
 
-    sys.exit(ready_proof.main())
+    proof.main()
