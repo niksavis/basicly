@@ -6,6 +6,35 @@ to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+This release makes single changes of a task faster when several agents share one big task list in a vault. While one agent changes a task, the other agents wait less.
+
+These changes no longer build the whole list again: start a task, change its type, give it an outside reference (`external_ref`), replace it by another task, unlink it, move it to another parent, and delete it. Each one now reads only the tasks that its checks need, and reads them before it takes the lock (basicly-rbrziwx).
+
+In one run on GitHub with 10,000 records in a vault, `update` with an outside reference took 0.24 s and held the lock for 0.006 s. The old way took 2.47 s and held the lock for 0.87 s in the same run. A start by a second agent took 0.31 s. We did not measure the other changes of this first group with 10,000 records.
+
+Some changes still read the whole list. With 10,000 records such a change takes 2 to 3 s and holds the lock for about 1 s:
+
+- a change that must look at more than 200 tasks, or at 12 or more levels of parents,
+- the start of a task that has children,
+- `create` or `child` with `--status in_progress`,
+- an outside reference that does not look like `gh-12` or a URL, for example one with a space,
+- `migrate-fields`,
+- a change in a repository with the setting `overseer_check`,
+- a change that finds a line in the vault in a form that the fast way does not know.
+
+The changes in this second list now wait up to 30 s for the lock. Before, they gave up after 5 s.
+
+Known faults in this version:
+
+- Two versions of the tracker on one computer can use different locks. When both change one vault at the same moment, two tasks can get the same outside reference. No event is lost. After the upgrade, use one version on the computer (basicly-n95qunm).
+- A Git call that takes too long can end `update` or `unassign` with a Python traceback. Run the command again (basicly-l2id55e).
+- When many claims run at once, a claim can seldom stop with exit 6 although no line is damaged. Claim again (basicly-l2id55e).
+- After a search, or after a killed command, the tracker can build the local copy again and not report lines that this copy had lost. The claim still uses the right lines (basicly-5eonif6).
+
+Two limits of our plan are not reached yet with 10,000 records. One write with its push takes about 0.6 s on GitHub, and the limit is 0.5 s. When 50 agents ask for the ready list at once, the last answer takes about 3.7 s, and the limit is 1 s.
+
+We tested this version on Linux, WSL included. We did not test it by hand on Windows or macOS.
+
 ## v0.81.10 - 2026-12-29
 
 Delta: v0.81.9..v0.81.10
