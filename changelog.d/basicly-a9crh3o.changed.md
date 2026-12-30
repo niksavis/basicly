@@ -1,1 +1,1 @@
-- When many calls of `basicly-tracker ready` with the same options run at once directly after a change, one call computes the list and the others use it. When that call hangs, another call waits about 30 seconds. Then it computes the list itself, or it ends with an error when the first call hangs while it builds the view or stores the list.
+- When many calls of `basicly-tracker ready` with the same options run at once directly after a change, one call computes the list and the others use it. When that call hangs, other calls can wait about 30 seconds or end with an error.
