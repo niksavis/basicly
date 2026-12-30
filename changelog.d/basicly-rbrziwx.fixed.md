@@ -1,1 +1,0 @@
-- Starting, retyping, replacing, unlinking and moving a record, and naming an outside reference, no longer rebuild the whole list of a shared project. With 10,000 records such a write now holds the lock for a moment, so other agents wait less. A record that has children or more than 200 relatives can still need the whole read (basicly-rbrziwx).
