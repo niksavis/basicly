@@ -477,13 +477,6 @@ different branches. `--mine` lists only the records you hold.
 python3 .basicly/kit/tracker/cli.py ready .basicly/ledger --limit 10
 ```
 
-`ready` alone, or with `--limit N`, stores its answer for at most 60 seconds in the folder `answers`
-of the state folder. It gives the stored answer only while each file and folder that the answer came
-from is unchanged, for the same words, folder and settings. A write, a fetch or a changed setting
-makes the next `ready` compute the list again. When that takes between 1 and 10 seconds, the command
-looks once more after it printed the list, and stores the answer for the others. `--mine`,
-`--all-projects` and `--limit=N` always compute the list.
-
 ### blocked
 
 Each record that is not ready, and what holds it. An `in_progress` record that no one holds

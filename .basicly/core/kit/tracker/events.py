@@ -56,7 +56,6 @@ def _load_sibling(file_name: str, module_name: str) -> ModuleType:
 ids = _load_sibling("ids.py", _IDS_MODULE_NAME)
 locking = _load_sibling("locking.py", "basicly_tracker_kit_locking")
 ledger_files = _load_sibling("ledger_files.py", "basicly_tracker_kit_ledger_files")
-wall_clock = ledger_files.wall_clock
 RECORDS_GUARD = "BASICLY_CI_NO_RECORDS"
 _GUARD_SOURCE = (
     _load_sibling("git_runner.py", "basicly_tracker_kit_git_runner")
@@ -1190,6 +1189,10 @@ def append_lines(path: Path, lines: Sequence[str]) -> None:
     with path.open("a", encoding="utf-8", newline="\n") as stream:
         for line in lines:
             stream.write(line + "\n")
+
+
+def wall_clock(clock: Callable[[], float] | None = None) -> Callable[[], float]:
+    return time.time if clock is None else clock
 
 
 def append(  # noqa: PLR0913 — every keyword is an injected dependency the kit may not read

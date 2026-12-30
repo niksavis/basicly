@@ -255,14 +255,14 @@ class Bench:
         self.running: set[int] = set()
         self.peak_kb = 0
 
-    def kit(self, verb: str, *argv: str, starter: Sequence[str] = ()) -> Ended:
+    def kit(self, verb: str, *argv: str, starter: Sequence[str] = (), session: str = "") -> Ended:
         kit = [sys.executable, str(self.cli), verb, ".basicly/ledger"]
         command = [*starter, *kit, *argv]
         started = time.monotonic()
         with subprocess.Popen(  # nosec B603
             command,
             cwd=self.code,
-            env=self.env,
+            env=self.env | ({"BASICLY_TRACKER_SESSION": session} if session else {}),
             stdout=subprocess.PIPE,
             stderr=subprocess.STDOUT,
             text=True,
@@ -321,9 +321,9 @@ class Bench:
     def at_once(self, calls: Sequence[tuple[str, ...]]) -> list[Ended]:
         gate, stop = threading.Barrier(len(calls)), threading.Event()
 
-        def one(argv: tuple[str, ...]) -> Ended:
+        def one(argv: tuple[str, ...], n: int) -> Ended:
             gate.wait()
-            return self.kit(*argv)
+            return self.kit(*argv, session=f"agent-{n}" if argv[0] == "ready" else "")
 
         def sample() -> None:
             while not stop.wait(SAMPLE_EVERY_S):
@@ -332,7 +332,7 @@ class Bench:
         watcher = threading.Thread(target=sample)
         watcher.start()
         with ThreadPoolExecutor(max_workers=len(calls)) as pool:
-            ended = list(pool.map(one, calls))
+            ended = list(pool.map(one, calls, range(len(calls))))
         stop.set()
         watcher.join()
         return ended
