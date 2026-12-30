@@ -49,7 +49,6 @@ _OWNER = re.compile(rb'^[^\n]*"record": "([^"]*)"', re.MULTILINE)
 _NAMED = re.compile(rb'"record": "([^"]+)"')
 _WRAPPER = re.compile(rb'"id": ("[0-9a-f]{32}")')
 _HEX = re.compile(rb'"[0-9a-f]{32}"')
-_ESCAPED = re.compile(rb"\\u00[2-7]")
 _ESCAPE = b"\\u00"
 _WITHDRAWN = f'"{events.WITHDRAWN_FROM}"'.encode()
 _FOLLOWS = b'"followup_of"'
@@ -293,7 +292,7 @@ def _proved(store: _Store, needs: Needs) -> _Found:
         wrappers |= _apart(block, wanted)
         if not fresh:
             continue
-        if _ESCAPE in block and _ESCAPED.search(block):
+        if _ESCAPE in block and vault_template.hides(block):
             raise _WholeError
         found.carried |= _carried(store, block)
         _gather(found, at, block, records, needs)

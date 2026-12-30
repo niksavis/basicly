@@ -300,6 +300,30 @@ def test_a_form_that_the_short_read_does_not_know_is_left_to_the_whole_read(
     assert _cut(tmp_path, clone, Needs(("acme-a1",))) is None
 
 
+SLASH = chr(92)
+
+
+@pytest.mark.parametrize("text", [ESCAPED_E, f"{SLASH}{ESCAPED_E}", f"C:{SLASH}u0065", chr(127)])
+def test_a_text_about_an_escaped_letter_is_left_to_the_short_read(
+    tmp_path: Path, bare: Path, text: str
+) -> None:
+    told = _ev("acme-c3", "comment", {"text": text}, 3)
+    clone, _folder = _seed(tmp_path, bare, _carry([*FAMILY, told]))
+
+    short = _short(tmp_path, clone, Needs(("acme-a1",)))
+
+    assert _state(short, "acme-a1") == _state(_whole(clone), "acme-a1")
+
+
+@pytest.mark.parametrize("slashes", range(1, 7))
+def test_a_letter_is_hidden_only_after_an_odd_number_of_backslashes(slashes: int) -> None:
+    raw = f'{{"record": "acm{SLASH * slashes}u0065-b2"}}'
+
+    hidden = json.loads(raw)["record"].endswith("e-b2")
+
+    assert vault_slice.vault_template.hides(raw.encode()) == hidden
+
+
 def _local(tmp_path: Path, **more: object) -> Path:
     folder = tmp_path / "local"
     folder.mkdir(exist_ok=True)

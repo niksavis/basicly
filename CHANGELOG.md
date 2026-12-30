@@ -6,6 +6,40 @@ to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## v0.81.10 - 2026-12-29
+
+Delta: v0.81.9..v0.81.10
+
+This release makes claims faster when many agents claim at once in a big task list. In one run on GitHub with 10,000 records in a vault, 50 sessions claimed 50 different tasks at once. The last answer came after 6.6 s. The limit that we set is 10 s. With 0.81.8 the same scenario took 18.5 s in another run (basicly-zs4jy6g).
+
+Before, each claim compared the whole local copy of the vault with Git. Now a command that builds or extends the copy stores a checksum of it, and a claim trusts the copy only when the checksum fits. A changed, shortened or replaced copy does not fit. The claim then compares the copy with Git as before. When lines are lost or changed, it stops with exit 6 and prints the repair command, `fsck --repair --vault URL`.
+
+Agents with version 0.81.6 or later and agents with this version can claim in one vault at the same time. A run on GitHub with 0.81.6 found one holder for each task and no missing event.
+
+A write with a vault no longer reads the whole list because some task holds a text about an escaped letter, such as a backslash with `u007f`. In our own list one such text made each comment take 2.1 to 3.1 s. After the repair three comments took 0.9 to 1.2 s (basicly-e0ggxc0).
+
+Two limits of our plan are not reached yet with 10,000 records. One write with its push takes about 0.6 s on GitHub, and the limit is 0.5 s. A write that reads the whole list, such as `update` with an outside reference (`external_ref`), takes about 1.7 to 2.1 s.
+
+Known faults in this version:
+
+- A Git call that takes too long can end `update` or `unassign` with a Python traceback. Run the command again (basicly-l2id55e).
+- When many claims run at once, a claim can seldom stop with exit 6 although no line is damaged. We saw it once in 1,506 claims. Claim again (basicly-l2id55e).
+- After a search, or after a killed command, the tracker can build the local copy again and not report lines that this copy had lost. The claim still uses the right lines (basicly-5eonif6).
+
+We tested this version on Linux, WSL included. We did not test it by hand on Windows or macOS.
+
+### Changed
+
+- With a vault, many claims at the same time end sooner. A command that writes the local copy now stores a checksum beside it, and a claim trusts the copy only with that checksum. Without it, the claim compares the copy with Git: right lines in another form are built again, and lost or changed lines stop the claim, which names `fsck --repair --vault URL`. (basicly-zs4jy6g)
+
+### Fixed
+
+- With a vault, a write no longer reads the whole list because some task holds a text about an escaped letter, such as a backslash with `u007f`. One such text in the shared list made the writes slow in each project of that list. (basicly-e0ggxc0)
+
+### Platform checks
+
+- macOS not declared in .github/workflows/compatibility.yml
+
 ## v0.81.9 - 2026-12-29
 
 Delta: v0.81.8..v0.81.9
