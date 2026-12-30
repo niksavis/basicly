@@ -73,7 +73,8 @@ def _throwaway_proof(
         if argv[0] == "uvx":
             (cwd / "kit.txt").write_text("new\n", encoding="utf-8")
             for part in ("hooks", "kit/tracker"):
-                shutil.copytree(CORE / part, cwd / ".basicly" / "core" / part)
+                kept = shutil.ignore_patterns("__pycache__")
+                shutil.copytree(CORE / part, cwd / ".basicly" / "core" / part, ignore=kept)
             if hook is not None:
                 target = cwd / ".git" / "hooks" / "pre-commit"
                 target.parent.mkdir(exist_ok=True)

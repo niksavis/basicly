@@ -249,6 +249,7 @@ class Bench:
             **bulk_load.child_env(os.environ),
             "HOME": str(root / "home"),
             "BASICLY_HOLDER": "Bench",
+            "BASICLY_TRACKER_SESSION": "starter",
             "BASICLY_TRACKER_STATE": str(self.state),
         }
         self.running: set[int] = set()
@@ -356,12 +357,14 @@ class Bench:
         told = [event for one in writes if one.code == 0 for event in _events(one.answer)]
         stored = self._stored(told)
         slow, slow_writes = self.slow_report()
+        start, started = claim_speed.start(self.kit, [sys.executable, "-c", HOLD])
         claims, claimed = self.claims()
-        asked = (first, *writes, *reads, *slow_writes, *claimed)
+        asked = (first, *writes, *reads, *slow_writes, started, *claimed)
         bad = next((one.answer[-400:] for one in asked if one.code), "")
         return {
             **asdict(size),
             **slow,
+            **start,
             **claims,
             "events": self.events,
             "first_ready_s": first.seconds,
