@@ -6,6 +6,40 @@ to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## v0.81.12 - 2026-12-30
+
+Delta: v0.81.11..v0.81.12
+
+This release helps when many agents ask for the ready list at the same moment, directly after a task changed. One call computes the list and the others use it. Before, each call computed the list itself (basicly-a9crh3o).
+
+We measured 50 calls at once on GitHub, directly after a change, with 10,000 records in a vault, five times for each version:
+
+- The last answer came after 5.6 s. With v0.81.11 it came after 16.4 s. Both are the middle value of five.
+- With v0.81.11, 23 of the 250 calls gave no list. The errors that we read named a lock that was busy for more than 5 s. With this version each call gave a list.
+- Each list that a call gave showed the last change, in both versions.
+
+One call alone is not faster. When no task changed since the last list, 50 calls at once take as long as before.
+
+Known faults in this version:
+
+- When a `ready` call is stopped but not ended while it computes the list, each later `ready` call with the same options takes 30 s longer. End the stopped process (basicly-mjcxpob).
+- Two versions of the tracker on one computer can use different locks. When both change one vault at the same moment, two tasks can get the same outside reference. No event is lost. After the upgrade, use one version on the computer (basicly-n95qunm).
+- A Git call that takes too long can end `update` or `unassign` with a Python traceback. Run the command again (basicly-l2id55e).
+- When many claims run at once, a claim can seldom stop with exit 6 although no line is damaged. Claim again (basicly-l2id55e).
+- After a search, or after a killed command, the tracker can build the local copy again and not report lines that this copy had lost. The claim still uses the right lines (basicly-5eonif6).
+
+Two limits of our plan are not reached yet with 10,000 records. One write with its push takes about 0.7 s on GitHub, and the limit is 0.5 s. When 50 agents ask for the ready list at once, the last answer takes about 4 s, and directly after a change about 5.6 s. The limit is 1 s.
+
+We tested this version on Linux, WSL included. We did not test it by hand on Windows or macOS.
+
+### Changed
+
+- When many calls of `basicly-tracker ready` with the same options run at once directly after a change, one call computes the list and the others use it. When that call hangs, other calls can wait about 30 seconds or end with an error. (basicly-a9crh3o)
+
+### Platform checks
+
+- macOS not declared in .github/workflows/compatibility.yml
+
 ## v0.81.11 - 2026-12-30
 
 Delta: v0.81.10..v0.81.11
