@@ -6,6 +6,10 @@ to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## v0.81.11 - 2026-12-30
+
+Delta: v0.81.10..v0.81.11
+
 This release makes single changes of a task faster when several agents share one big task list in a vault. While one agent changes a task, the other agents wait less.
 
 These changes no longer build the whole list again: start a task, change its type, give it an outside reference (`external_ref`), replace it by another task, unlink it, move it to another parent, and delete it. Each one now reads only the tasks that its checks need, and reads them before it takes the lock (basicly-rbrziwx).
@@ -34,6 +38,14 @@ Known faults in this version:
 Two limits of our plan are not reached yet with 10,000 records. One write with its push takes about 0.6 s on GitHub, and the limit is 0.5 s. When 50 agents ask for the ready list at once, the last answer takes about 3.7 s, and the limit is 1 s.
 
 We tested this version on Linux, WSL included. We did not test it by hand on Windows or macOS.
+
+### Fixed
+
+- Starting, retyping, replacing, unlinking and moving a record, and naming an outside reference, no longer rebuild the whole list of a shared project. With 10,000 records such a write now holds the lock for a moment, so other agents wait less. A record that has children or more than 200 relatives can still need the whole read (basicly-rbrziwx).
+
+### Platform checks
+
+- macOS not declared in .github/workflows/compatibility.yml
 
 ## v0.81.10 - 2026-12-29
 
