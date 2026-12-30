@@ -1,1 +1,0 @@
-- When many calls of `basicly-tracker ready` with the same options run at once directly after a change, one call computes the list and the others use it. When that call hangs, other calls can wait about 30 seconds or end with an error.

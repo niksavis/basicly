@@ -6,6 +6,10 @@ to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## v0.81.12 - 2026-12-30
+
+Delta: v0.81.11..v0.81.12
+
 This release helps when many agents ask for the ready list at the same moment, directly after a task changed. One call computes the list and the others use it. Before, each call computed the list itself (basicly-a9crh3o).
 
 We measured 50 calls at once on GitHub, directly after a change, with 10,000 records in a vault, five times for each version:
@@ -27,6 +31,14 @@ Known faults in this version:
 Two limits of our plan are not reached yet with 10,000 records. One write with its push takes about 0.7 s on GitHub, and the limit is 0.5 s. When 50 agents ask for the ready list at once, the last answer takes about 4 s, and directly after a change about 5.6 s. The limit is 1 s.
 
 We tested this version on Linux, WSL included. We did not test it by hand on Windows or macOS.
+
+### Changed
+
+- When many calls of `basicly-tracker ready` with the same options run at once directly after a change, one call computes the list and the others use it. When that call hangs, other calls can wait about 30 seconds or end with an error. (basicly-a9crh3o)
+
+### Platform checks
+
+- macOS not declared in .github/workflows/compatibility.yml
 
 ## v0.81.11 - 2026-12-30
 
