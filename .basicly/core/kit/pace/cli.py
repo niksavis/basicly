@@ -93,7 +93,7 @@ def gather(name: str, environ: Mapping[str, str], now: int, settings: Settings) 
         missing, fix = NO_LIMITS if files else NO_CODEX, FIX_CODEX
     limit = settings.age_limit(name)
     windows = pace_state.drop_left(by_length(found, now))
-    paces = [pace_plan.pace(w, now, limit, settings) for w in windows]
+    paces = pace_plan.paces(windows, now, limit, settings)
     decision = pace_plan.decide(paces, now, settings)
     if paces:
         missing = fix = ""

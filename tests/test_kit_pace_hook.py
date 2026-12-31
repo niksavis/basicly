@@ -43,7 +43,7 @@ def _five(machine: Machine, used: float, seven: dict[str, object] | None = None)
 
 
 SMALL = (
-    "go on with small tasks, start nothing beside them: "
+    "finish and save the running task first, then only small tasks, start nothing new: "
     "one session works, it goes on without helpers"
 )
 
@@ -77,7 +77,7 @@ def test_each_session_hears_the_same_change(machine: Machine) -> None:
 
     assert "hold" in _ask(machine, name="one")
     assert "1 of 2 sessions fits" in _ask(machine, name="two")
-    assert "hold: go on with small tasks" in _ask(machine, name="one")
+    assert "hold: finish and save the running task first" in _ask(machine, name="one")
     assert (_ask(machine, name="one"), _ask(machine, name="two")) == ("", "")
 
 
@@ -86,7 +86,8 @@ def test_the_weekly_guard_line_comes_once_for_each_weekly_window(machine: Machin
     assert _ask(machine) == ""
 
     _five(machine, 10.0, seven=window(50.0, NOW + DAY))
-    assert "the weekly window reached the weekly guard of 50% (weekly: 50.0% used" in _ask(machine)
+    effect = "so the week can now lower the target of the shorter window (weekly: 50.0% used"
+    assert f"the weekly window reached the weekly guard of 50%, {effect}" in _ask(machine)
     _five(machine, 10.0, seven=window(51.0, NOW + DAY + 5))
     assert _ask(machine) == ""
 
@@ -275,30 +276,34 @@ def test_the_text_names_how_many_of_the_sessions_at_work_fit(machine: Machine) -
     assert (found["sessions_at_work"], found["sessions_fit"]) == (5, 1)
 
 
-def test_a_busy_5_hour_window_does_not_hide_the_hold_of_the_week(machine: Machine) -> None:
+def test_a_week_near_its_stop_does_not_hide_that_the_5_hour_window_fills_too_fast(
+    machine: Machine,
+) -> None:
     marks = [(NOW - 30 * 60, 20.0), (NOW, 40.0)]
     machine.claude(window(40.0, NOW + 2 * HOUR, *marks), window(94.0, NOW + 3 * DAY))
 
     first = _ask(machine, name="1")
     last = [_ask(machine, name=name) for name in "2345"][-1]
 
-    told = "hold: complete the running task, start nothing new"
-    assert f"{told} (weekly: 94.0% used" in first
+    told = "fewer: too many work at the same time"
+    alone = "one session works, it goes on without helpers"
+    assert f"{told}: {alone} (5-hour: 40.0% used" in first
     assert f"{told}: 3 of 5 sessions fit, the others end their item and rest" in last
     assert machine.host("claude")["sessions_fit"] == 3
 
 
 def test_a_hold_that_moves_to_the_week_and_back_is_heard(machine: Machine) -> None:
-    small, stop = "go on with small tasks", "hold: complete the running task, start nothing new"
-    week = NOW + 2 * DAY
-    machine.claude(window(90.0, NOW + 2 * HOUR), window(63.0, week))
-    assert small in _ask(machine)
+    small, stop = "only small tasks", "hold: complete the running task, start nothing new"
+    week = window(93.0, NOW + 2 * DAY)
+    machine.claude(window(91.0, NOW + 2 * HOUR), week)
+    first = _ask(machine)
+    assert small in first and " (5-hour: 91.0% used" in first
 
-    machine.claude(window(92.0, NOW + 2 * HOUR), window(65.0, week))
-    assert f"{stop} (weekly: 65.0% used" in _ask(machine)
+    machine.claude(seven=week)
+    assert f"{stop} (weekly: 93.0% used" in _ask(machine)
     assert _ask(machine) == ""
 
-    machine.claude(window(92.0, NOW + 2 * HOUR), window(65.0, NOW + DAY))
+    machine.claude(window(92.0, NOW + 2 * HOUR), week)
     assert small in _ask(machine)
     assert _ask(machine) == ""
 

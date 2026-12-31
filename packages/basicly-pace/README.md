@@ -8,7 +8,7 @@ standard library only, no third-party package, no network and no credential file
 $ uvx --from git+https://github.com/niksavis/basicly@v0.81.12#subdirectory=packages/basicly-pace basicly-pace
 codex
   weekly: 70.0% used, burn 0.6%/h (window average), 98.0% at the reset 2026-12-18 11:08 UTC (in 2d00h), read 10m ago
-  advice: hold: complete the running task, start nothing new (decided by the weekly window)
+  advice: steady: go on and take the next task, start nothing beside it (decided by the weekly window)
 ```
 
 The numbers in this example are invented. `--json` prints the schema `basicly.pace.v1`.

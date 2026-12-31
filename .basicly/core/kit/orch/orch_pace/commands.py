@@ -13,7 +13,7 @@ from orch_lessons.log import RefusedError
 from orch_relay import record
 from orch_state import relay_guard, store
 
-from orch_pace import budget, context, costs, pace_notes, plan, share, snapshot
+from orch_pace import budget, context, costs, pace_notes, plan, share, snapshot, target
 
 Clock = Callable[[], int]
 MOMENTS = ("start", "done")
@@ -100,8 +100,9 @@ def show(
     five, seven = windows.get("five_hour"), windows.get("seven_day")
     advices: list[str] = []
     lines = [f"usage snapshots in {where}, fresh from: {', '.join(writers)}"]
+    goal = target.percent(five, seven, weekly_guard(root), now)
     if five is not None:
-        found = plan.pace("five_hour", five, now)
+        found = plan.pace("five_hour", five, now, goal)
         advices.append(found.advice)
         lines.append(plan.line(found, now, budget.short_burn(five, now)))
     hold = None
@@ -111,24 +112,26 @@ def show(
         stored = stored_stop(root, now)
         binds = used >= guard or stored is not None
         today = budget.today(seven, now, stored)
-        advice = budget.advise(used, today) if binds else budget.advise(used, None)
+        advice = budget.beside(used, today, stored)
         advices.append(advice)
         lines.append(budget.seven_line(seven, five, now, advice))
         lines.append(budget.today_line(today))
         lines.append(budget.guard_line(used, guard, binds, stored is not None))
+        orders = budget.orders_line(today, advice) if binds else None
+        lines += [orders] if orders else []
         hold = budget.sessions_hold(used, today, advice)
     lines.append(f"advice: {max(advices, key=plan.ADVICE.index, default='hold')}")
     if five is not None:
         count = working_count(cwd, environ)
-        lines.append(plan.target_line(five, now, count))
-        lines.append(plan.fit_line(five, now, count))
+        lines.append(plan.target_line(five, now, count, goal))
+        lines.append(plan.fit_line(five, now, count, goal))
         assumed = session_rate(root)
-        lines.append(hold or plan.sessions_line(five, now, count, assumed))
-        found = plan.pace("five_hour", five, now)
-        if not found.over and found.projected > plan.CLOSE_AT:
-            keep = plan.keep_count(five, now, count, assumed)
+        lines.append(hold or plan.sessions_line(five, now, count, assumed, goal))
+        found = plan.pace("five_hour", five, now, goal)
+        if not found.over and found.projected > goal:
+            keep = plan.keep_count(five, now, count, assumed, goal)
             ranks = priorities(cwd, tracker)
-            lines.append(plan.stop_line(found.projected, members(cwd, environ, ranks), keep))
+            lines.append(plan.stop_line(found.projected, members(cwd, environ, ranks), keep, goal))
     lines += context.lines(root)
     fetch = costs.once(cwd, environ)
     if five is not None:

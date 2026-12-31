@@ -130,6 +130,14 @@ def advise(used: float, found: Today | None) -> str:
     return "start"
 
 
+def beside(used: float, found: Today | None, stored: Stop | None) -> str:
+    if stored is not None:
+        return advise(used, found)
+    return max(
+        advise(used, None), "hold" if used >= plan.HOLD_AT else "start", key=plan.ADVICE.index
+    )
+
+
 def seven_line(seven: Window, five: Window | None, now: int, advice: str) -> str:
     used, resets = plan.number(seven, "used_percentage"), int(plan.number(seven, "resets_at"))
     found, active = active_rate(seven, five, now)
@@ -175,10 +183,28 @@ def sessions_hold(used: float, found: Today | None, advice: str) -> str | None:
     return f"sessions: no new session (seven_day at {used:.1f}%, today's stop {stop})"
 
 
+def orders_line(found: Today | None, advice: str) -> str | None:
+    if (
+        found is None
+        or advice == "close idle"
+        or advise(found.start + found.used, found) != "close idle"
+    ):
+        return None
+    return (
+        f"orders: seven_day is at or over today's stop {found.stop:.1f}%, so orch send --order and "
+        "orch start --role worker still refuse a new order"
+    )
+
+
 def guard_line(used: float, guard: float, binds: bool, owner: bool = False) -> str:
     if owner and used < guard:
         return (
             f"weekly guard: binds by the owner stop of the day (at {used:.1f}%, guard {guard:g}%)"
+        )
+    if binds and not owner:
+        return (
+            f"weekly guard: from {guard:g}% seven_day used the week can lower the five_hour target "
+            f"(at {used:.1f}%)"
         )
     if binds:
         return f"weekly guard: binds from {guard:g}% seven_day used; at {used:.1f}% the stop rules"

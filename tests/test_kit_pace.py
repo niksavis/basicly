@@ -29,7 +29,7 @@ def test_a_lone_weekly_window_decides_below_the_guard_and_a_short_one_takes_over
 ) -> None:
     weekly = limit(40.0, 10080, NOW + 5 * DAY)
     machine.rollout(event(NOW - 60, weekly))
-    assert machine.host("codex")["advice"] == "hold"
+    assert machine.host("codex")["advice"] == "fewer"
 
     machine.rollout(event(NOW - 60, limit(10.0, 300, NOW + 2 * HOUR), weekly))
     found = machine.host("codex")
@@ -39,9 +39,17 @@ def test_a_lone_weekly_window_decides_below_the_guard_and_a_short_one_takes_over
 
 
 @pytest.mark.parametrize(
-    ("used", "advice", "by"), [(49.0, "start", "5-hour"), (50.0, "hold", "weekly")]
+    ("used", "advice", "by"),
+    [
+        (49.0, "start", "5-hour"),
+        (50.0, "start", "5-hour"),
+        (89.9, "start", "5-hour"),
+        (90.0, "steady", "weekly"),
+        (94.9, "steady", "weekly"),
+        (95.0, "finish", "weekly"),
+    ],
 )
-def test_the_weekly_window_limits_the_advice_from_the_guard_on(
+def test_a_week_beside_a_slow_5_hour_window_never_says_hold(
     machine: Machine, used: float, advice: str, by: str
 ) -> None:
     machine.claude(window(10.0, NOW + 2 * HOUR), window(used, NOW + 5 * DAY))
@@ -66,7 +74,12 @@ def test_each_window_kind_has_its_own_finish_percent(
 
 @pytest.mark.parametrize(
     ("old", "advice", "by"),
-    [(40.0, "start", "5-hour"), (60.0, "hold", "weekly"), (97.0, "finish", "weekly")],
+    [
+        (40.0, "start", "5-hour"),
+        (60.0, "start", "5-hour"),
+        (93.0, "steady", "weekly"),
+        (97.0, "finish", "weekly"),
+    ],
 )
 def test_an_old_weekly_reading_can_only_make_the_advice_more_careful(
     machine: Machine, old: float, advice: str, by: str
@@ -77,6 +90,56 @@ def test_an_old_weekly_reading_can_only_make_the_advice_more_careful(
 
     assert (found["advice"], found["decided_by"]) == (advice, by)
     assert found["windows"][1]["used_percent"] is None
+
+
+@pytest.mark.parametrize(
+    ("days", "advice"), [(1.0, "start"), (2.0, "steady"), (4.0, "fewer"), (6.0, "fewer")]
+)
+def test_a_lone_week_is_judged_by_its_own_projection(
+    machine: Machine, days: float, advice: str
+) -> None:
+    machine.rollout(event(NOW - 60, limit(70.0, 10080, NOW + int(days * DAY))))
+
+    assert machine.host("codex")["advice"] == advice
+
+
+def _spent(machine: Machine, week: float, begun: float, read: int = NOW) -> dict[str, Any]:
+    five = window(50.0, NOW + 2 * HOUR, (NOW - 3 * HOUR, 0.0), (NOW, 50.0))
+    marks = [(NOW - 4 * HOUR, begun), (read, week)]
+    machine.claude(five, window(week, NOW + 4 * DAY, *marks, read=read))
+    return machine.host("claude")
+
+
+def test_the_target_falls_with_the_week_and_the_text_and_the_json_show_it(machine: Machine) -> None:
+    found = _spent(machine, 80.0, 70.0)
+
+    five, week = found["windows"]
+    fit = (4 * DAY + 3 * HOUR) / (5 * HOUR)
+    even = 30.0 * 100 / 20.0 / fit
+    assert five["target"] == {
+        "percent": pytest.approx(100 - (100 - even) * 0.4, abs=0.01),
+        "begun": 70.0,
+        "price": 20.0,
+        "fit": pytest.approx(fit, abs=0.01),
+        "full": 100.0,
+        "even": pytest.approx(even, abs=0.01),
+        "weight": 0.4,
+    }
+    assert week["target"] is None
+    assert (found["advice"], found["decided_by"]) == ("fewer", "5-hour")
+    assert f", target {five['target']['percent']:.1f}%, read " in machine.show()
+
+
+@pytest.mark.parametrize(
+    ("week", "begun", "read"), [(60.0, 49.0, NOW), (63.9, 60.0, NOW), (80.0, 70.0, NOW - 2 * HOUR)]
+)
+def test_the_target_stays_without_a_guarded_measured_and_recent_week(
+    machine: Machine, week: float, begun: float, read: int
+) -> None:
+    found = _spent(machine, week, begun, read)
+
+    assert found["windows"][0]["target"]["percent"] == 100.0
+    assert ", target " not in machine.show()
 
 
 def test_an_old_weekly_reading_past_the_guard_never_lets_the_advice_be_start(

@@ -170,7 +170,7 @@ def test_a_weekly_stop_gets_no_resume(machine: Machine) -> None:
 
 
 def test_a_hold_of_the_weekly_window_alone_gives_no_time(machine: Machine) -> None:
-    machine.claude(five=window(5.0, RESET), seven=window(92.0, NOW + DAY))
+    machine.claude(seven=window(92.0, NOW + DAY))
 
     assert "hold" in _hook(machine)
     assert _document(machine)["reason"] == "weekly-window"

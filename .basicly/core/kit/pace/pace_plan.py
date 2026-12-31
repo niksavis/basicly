@@ -13,7 +13,8 @@ RECENT_S = 1800
 MIN_SPAN_S = 900
 LEAST_S = HOUR_S
 SPAN_PARTS = 3
-BAND = 5.0
+LOW, HIGH = 0.95, 1.05
+COST_SHORT, COST_LONG = 30.0, 4.0
 YOUNG_SHORT = 10
 YOUNG_LONG = 7
 START, STEADY, FEWER, HOLD, FINISH = "start", "steady", "fewer", "hold", "finish"
@@ -28,6 +29,17 @@ TOO_YOUNG = "too-young"
 
 
 @dataclass(frozen=True)
+class Target:
+    percent: float
+    begun: float | None = None
+    price: float | None = None
+    fit: float | None = None
+    full: float | None = None
+    even: float | None = None
+    weight: float | None = None
+
+
+@dataclass(frozen=True)
 class Pace:
     window: Window
     used: float | None = None
@@ -39,6 +51,7 @@ class Pace:
     by_speed: bool = False
     allowed: float | None = None
     over: bool = False
+    goal: Target | None = None
 
     @property
     def long(self) -> bool:
@@ -104,12 +117,52 @@ def near_limit(window: Window, burn: float | None, now: int, settings: Settings)
     return left_s <= settings.save_s
 
 
-def advise_short(used: float, projected: float | None, settings: Settings) -> str:
+def at(readings: tuple[Reading, ...], moment: float, used: float) -> float:
+    before = [r[1] for r in readings if r[0] <= moment]
+    return before[-1] if before else readings[0][1] if readings else used
+
+
+def cost(short: Window, long: Window, start: float) -> float | None:
+    mine = [r for r in short.readings if r[0] >= start]
+    if not mine or not long.readings:
+        return None
+    rise = short.used - mine[0][1]
+    points = long.used - at(long.readings, mine[0][0], long.used)
+    return points * 100 / rise if rise >= COST_SHORT and points >= COST_LONG else None
+
+
+def target(short: Window, long: Window | None, settings: Settings) -> Target:
+    most = settings.target
+    if long is None or None in {short.minutes, short.resets_at, long.minutes, long.resets_at}:
+        return Target(most)
+    length = (short.minutes or 0) * 60
+    start = (short.resets_at or 0) - length
+    resets = long.resets_at or 0
+    if resets - (long.minutes or 0) * 60 > start:
+        return Target(most, 0.0)
+    begun = at(long.readings, start, long.used)
+    price = cost(short, long, start) if begun >= settings.weekly_guard else None
+    if price is None:
+        return Target(most, begun)
+    left, fit = 100 - begun, max(1.0, (resets - start) / length)
+    full, even = min(most, left * 100 / price), min(most, left * 100 / fit / price)
+    weight = (begun - settings.weekly_guard) / max(100 - settings.weekly_guard, 1.0)
+    return Target(full - (full - even) * weight, begun, price, fit, full, even, weight)
+
+
+def advise(used: float, projected: float | None, goal: float, settings: Settings) -> str:
     if used >= settings.hold:
         return HOLD
-    if projected is None or projected < settings.target - BAND:
+    level = used if projected is None else projected
+    if level < LOW * goal:
         return START
-    return FEWER if projected > settings.target + BAND else STEADY
+    return FEWER if level > HIGH * goal else STEADY
+
+
+def advise_beside(used: float, settings: Settings) -> str:
+    if used >= stop_at(True, settings):
+        return FINISH
+    return STEADY if used >= settings.hold else START
 
 
 def sessions_fit(p: Pace, working: int) -> int | None:
@@ -122,12 +175,6 @@ def room(p: Pace) -> float:
     return (p.allowed or 0.0) / p.burn if p.burn else 0.0
 
 
-def advise_long(used: float, projected: float | None, stop: float, settings: Settings) -> str:
-    if used >= stop:
-        return FINISH
-    return HOLD if max(used, projected or 0.0) >= settings.hold else START
-
-
 def unusable(window: Window, now: int, max_age_s: int) -> str | None:
     if window.resets_at is not None and window.resets_at <= now:
         return PAST_RESET
@@ -136,7 +183,34 @@ def unusable(window: Window, now: int, max_age_s: int) -> str | None:
     return OLD_READING if now - window.read_at > max_age_s else None
 
 
-def pace(window: Window, now: int, max_age_s: int, settings: Settings) -> Pace:
+def within_hour(window: Window, now: int) -> bool:
+    return now - window.read_at <= LEAST_S
+
+
+def leading(windows: list[Window], now: int, max_age_s: int) -> Window | None:
+    counted = []
+    for window in windows:
+        reason = unusable(window, now, max_age_s)
+        if is_long(window.minutes) and (
+            reason is None or (reason == OLD_READING and within_hour(window, now))
+        ):
+            counted.append(window)
+    return max(counted, key=lambda w: w.used, default=None)
+
+
+def paces(windows: list[Window], now: int, max_age_s: int, settings: Settings) -> list[Pace]:
+    long = leading(windows, now, max_age_s)
+    alone = all(is_long(w.minutes) for w in windows)
+    goals = [
+        (Target(settings.target) if alone else None)
+        if is_long(w.minutes)
+        else target(w, long, settings)
+        for w in windows
+    ]
+    return [pace(w, now, max_age_s, settings, goal) for w, goal in zip(windows, goals, strict=True)]
+
+
+def pace(window: Window, now: int, max_age_s: int, settings: Settings, goal: Target | None) -> Pace:
     reason = unusable(window, now, max_age_s)
     if reason is not None:
         return Pace(window, reason=reason)
@@ -149,35 +223,35 @@ def pace(window: Window, now: int, max_age_s: int, settings: Settings) -> Pace:
     else:
         hours = (window.resets_at - now) / HOUR_S
         projected = window.used + burn * hours
-        allowed = max(0.0, settings.target - window.used) / hours
+        allowed = max(0.0, goal.percent - window.used) / hours if goal else None
     used, long = window.used, is_long(window.minutes)
     stop = stop_at(long, settings)
-    over = not long and projected is not None and projected > settings.target + BAND
-    if long:
-        advice, by_speed = (
-            advise_long(used, projected, stop, settings),
-            projected is not None and used < stop,
-        )
-    else:
-        near = near_limit(window, last_burn(window, burn, settings), now, settings)
-        advice = FINISH if near or used >= stop else advise_short(used, projected, settings)
-        by_speed = near if used >= settings.hold else near or projected is not None
-        by_speed = by_speed and used < stop
-    return Pace(window, used, burn, basis, projected, advice, reason, by_speed, allowed, over)
+    if goal is None:
+        advice = advise_beside(used, settings)
+        return Pace(window, used, burn, basis, projected, advice, reason)
+    over = projected is not None and projected > HIGH * goal.percent
+    near = not long and near_limit(window, last_burn(window, burn, settings), now, settings)
+    advice = FINISH if near or used >= stop else advise(used, projected, goal.percent, settings)
+    by_speed = near if used >= settings.hold else near or projected is not None
+    by_speed = by_speed and used < stop
+    return Pace(window, used, burn, basis, projected, advice, reason, by_speed, allowed, over, goal)
 
 
 def at_least(p: Pace, now: int, settings: Settings) -> str | None:
-    recent = now - p.window.read_at <= LEAST_S
-    if p.reason != OLD_READING or p.window.resets_at is None or not recent:
+    if p.reason != OLD_READING or p.window.resets_at is None or not within_hour(p.window, now):
         return None
-    if p.window.used >= stop_at(p.long, settings):
-        return FINISH
-    return HOLD if p.long and p.window.used >= settings.weekly_guard else None
+    if p.long:
+        least = advise_beside(p.window.used, settings)
+        return None if least == START else least
+    return FINISH if p.window.used >= stop_at(False, settings) else None
 
 
-def hidden(p: Pace, settings: Settings) -> bool:
+def hidden(p: Pace, now: int, settings: Settings) -> bool:
     running = p.reason in {OLD_READING, CLOCK} and p.window.resets_at is not None
-    return running and (not p.long or p.window.used >= settings.weekly_guard)
+    if not running or not p.long:
+        return running
+    counts = p.reason == OLD_READING and within_hour(p.window, now)
+    return p.window.used >= settings.weekly_guard and not counts
 
 
 def decide(paces: list[Pace], now: int, settings: Settings) -> Decision:
@@ -189,11 +263,9 @@ def decide(paces: list[Pace], now: int, settings: Settings) -> Decision:
         return Decision()
     found = [(p.advice or START, p) for p in binding]
     found += [(least, p) for p in paces if (least := at_least(p, now, settings)) is not None]
-    advice, by = max(
-        found, key=lambda pair: (ADVICE.index(pair[0]), pair[0] == HOLD and pair[1].long)
-    )
+    advice, by = max(found, key=lambda pair: ADVICE.index(pair[0]))
     counted = tuple(p for _, p in found)
-    blocked = next((p for p in paces if hidden(p, settings)), None)
+    blocked = next((p for p in paces if hidden(p, now, settings)), None)
     if advice == START and blocked is not None:
         return Decision(binding=counted, blocked=blocked)
     crowd = min((p for p in counted if p.over), key=room, default=None)
