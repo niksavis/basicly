@@ -12,7 +12,7 @@ claude
   advice: start: one more session or helper fits (decided by the 5-hour window)
 codex
   weekly: 70.0% used, burn 0.6%/h (window average), 98.0% at the reset 2026-12-18 11:08 UTC (in 2d00h), read 10m ago
-  advice: hold: complete the running task, start nothing new (decided by the weekly window)
+  advice: steady: go on and take the next task, start nothing beside it (decided by the weekly window)
 ```
 
 The numbers in this example are invented.
@@ -114,12 +114,13 @@ hook events `UserPromptSubmit` and `PostToolUse` of Claude Code and Codex. It pr
 
 - The advice is not the one that this session heard last. A first `start` prints nothing.
 - The advice is `hold` as before, but now the weekly window decides it, or no longer decides it.
-  The two give different work.
+  The weekly window decides a `hold` only while no shorter window has a usable reading.
 - Fewer sessions fit than this session heard last. A larger number prints nothing.
-- A window longer than one day reaches `weekly_guard`. This comes once for each such window.
+- A window longer than one day reaches `weekly_guard`. This comes once for each such window. The
+  line says that the week can now lower the target of the shorter window.
 
 ```text
-Usage pace of claude: hold (before: start): go on with small tasks, start nothing beside them: 1 of 3 sessions fits, the others end their item and rest (5-hour: 91.0% used, 107.5% at the reset, resets 13:10 UTC (in 1h02m))
+Usage pace of claude: hold (before: start): finish and save the running task first, then only small tasks, start nothing new: 1 of 3 sessions fits, the others end their item and rest (5-hour: 91.0% used, 107.5% at the reset, resets 13:10 UTC (in 1h02m))
 ```
 
 A third line asks for one resume, see "Go on after the reset".
@@ -229,6 +230,29 @@ or too low. For this reason a longer window says `finish` only from its used per
 **The goal is `target` percent at the reset.** Work that is too slow leaves percent unused. Work
 that is too fast ends at the limit before the reset, and the sessions then wait.
 
+## The week lowers the target of the 5-hour window
+
+**From `weekly_guard` on, the week lowers the target of the shorter window. It gives no advice from
+its own projection.** The text then shows, for example, `target 87.8%`, and `target` in the JSON
+holds each number of this table. In the example, the 5-hour window went from 0 to 49 percent and the
+week from 57 to 64.
+
+| Number | Meaning | Example |
+| --- | --- | --- |
+| `begun` | the used percent of the week at the start of the short window | 57 |
+| `price` | the points of the week that one full short window costs: 7 x 100 / 49 | 14.3 |
+| `fit` | how many short windows fit from the start of this one to the reset of the week, at least 1 | 23.9 |
+| `full` | the target when this window can use all that is left of the week: (100 - `begun`) / `price`, at most `target` | 100 |
+| `even` | the target when each of these windows uses the same part: (100 - `begun`) / `fit` / `price`, at most `target` | 12.6 |
+| `weight` | how far the week is on its way from `weekly_guard` to 100: (57 - 50) / 50 | 0.14 |
+| `percent` | the target: `full` - (`full` - `even`) x `weight` | 87.8 |
+
+- **Without a measured price the target stays `target`.** The price needs a rise of 30 points of the
+  short window and 4 points of the week since the start of the short window.
+- The target also stays when the week started after the short window.
+- A weekly reading that is past the age limit and at most one hour old still counts here.
+- With several long windows, the one with the highest used percent counts.
+
 ## Turns that keep the cache warm
 
 **A session that rests for more than an hour starts cold, and that costs percent.** On a Claude
@@ -245,12 +269,14 @@ extra usage, these turns do not help: plan none. Codex gets no such time.
 | Advice | A window of at most one day | A longer window |
 | --- | --- | --- |
 | `finish` | the used percent is at or above `wrap_up`, or the window reaches `target` before its reset and within `save_s` | the used percent is at or above `weekly_stop` |
-| `hold` | the used percent is at or above `hold` | the used percent or the projection is at or above `hold` |
-| `fewer` | the projection is more than 5 percent above `target` | never |
-| `steady` | the projection is at most 5 percent below or above `target` | never |
-| `start` | else, also without a projection | else |
+| `hold` | the used percent is at or above `hold` | only without a shorter window: the used percent is at or above `hold` |
+| `fewer` | the projection is more than 5 percent of the target above it | only without a shorter window: the same |
+| `steady` | the projection is at most 5 percent of the target below or above it | without a shorter window: the same; beside one: the used percent is at or above `hold` |
+| `start` | else | else |
 
-The first row that is true decides.
+The first row that is true decides. The target is the lowered one of the section above. An account
+that has only a weekly window, as Codex can have, is judged by its own projection against `target`.
+Without a projection, the used percent is compared with the target.
 
 **`fewer` never means that all stop.** The line says how many sessions fit: the sessions at work
 times the allowed burn divided by the burn, rounded down and at least 1. The allowed burn is the
@@ -263,8 +289,8 @@ Each session reads the same line, so a person or one leading agent says who goes
 
 The time to `target` comes from the burn of the last `save_s` seconds, so it ends soon after all
 workers stop. When the readings of that time span less than a third of it, the burn of the table
-above takes its place. When the projection of a longer window is unknown, its used percent alone
-decides and the line says so.
+above takes its place. When the projection of a window is unknown, its used percent alone decides
+and the line says so.
 
 `finish` means: save the work first, then go on in small steps while percent is left.
 
@@ -274,19 +300,19 @@ pairs of a time and a used percent, and each time is in seconds since 1970. `ses
 of sessions at work and `sessions_fit` the number that fits.
 
 The host gets one advice, the most careful one of the windows that count. The order is `start`,
-`steady`, `fewer`, `hold`, `finish`. When two windows say `hold`, the longer one
-decides. When it decides `hold` and the 5-hour window fills too fast, the line also says how many of
-several sessions fit:
+`steady`, `fewer`, `hold`, `finish`. When two windows give the same advice, the shorter one decides:
 
 - A window of at most one day always counts.
-- **The weekly guard:** a longer window counts from `weekly_guard` percent used on. Below that it
-  is shown and does not change the advice.
+- **The weekly guard:** a longer window counts from `weekly_guard` percent used on. From there it can
+  lower the target of the shorter window, and it says `steady` from `hold` and `finish` from
+  `weekly_stop` on. Below the guard it is shown and does not change the advice.
 - When no shorter window has a usable reading, the longer window always counts.
 - **An old reading can make the advice more careful and never less.** When another window has a
   fresh reading, one that is past the age limit and at most one hour old still means `finish` at
-  `wrap_up` or `weekly_stop`, and `hold` for a longer window at `weekly_guard`.
-- **`start` needs a fresh reading of each window that counts.** Without one, `start` becomes
-  `unknown` until the next reading or the reset of that window.
+  `wrap_up` or `weekly_stop`, and `steady` for a longer window at `hold`.
+- **`start` needs a reading of each window that counts:** a fresh one, or for a longer window one that
+  is at most one hour old. Without one, `start` becomes `unknown` until the next reading or the reset
+  of that window.
 
 ## Settings
 
@@ -314,10 +340,10 @@ of 80, `finish` comes at 80 percent.
 
 | Setting | Default | Meaning |
 | --- | --- | --- |
-| `target` | 100 | the percent that the window can reach at the reset |
-| `hold` | 90 | the percent from which no more work starts: the used percent, for a longer window also the projection |
+| `target` | 100 | the percent that the window can reach at the reset. The week can lower it for a shorter window |
+| `hold` | 90 | the used percent from which no more work starts |
 | `wrap_up` | 95 | the used percent of a window of at most one day that means `finish` |
-| `weekly_guard` | 50 | the used percent from which a longer window counts |
+| `weekly_guard` | 50 | the used percent from which a longer window counts and can lower the target of a shorter one |
 | `weekly_stop` | 95 | the used percent of a longer window that means `finish` |
 | `save_s` | 900 | the seconds that an agent needs to save its work before the limit. 15 minutes are an assumption, not a measurement |
 | `max_age_s` | 600 | the age in seconds after which a reading of Claude Code is unknown |

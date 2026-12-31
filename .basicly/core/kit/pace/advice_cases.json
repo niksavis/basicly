@@ -218,8 +218,8 @@
           "readings": []
         }
       ],
-      "advice": "hold",
-      "decided_by": 10080
+      "advice": "start",
+      "decided_by": 300
     },
     {
       "name": "a week above its guard whose projection stays below hold",
@@ -410,9 +410,9 @@
         }
       ],
       "sessions": 1,
-      "advice": "hold",
+      "advice": "fewer",
       "sessions_fit": 1,
-      "decided_by": 10080
+      "decided_by": 300
     },
     {
       "name": "the same with 5 sessions: the number that fits stays",
@@ -436,9 +436,9 @@
         }
       ],
       "sessions": 5,
-      "advice": "hold",
+      "advice": "fewer",
       "sessions_fit": 3,
-      "decided_by": 10080
+      "decided_by": 300
     },
     {
       "name": "both windows are at hold: the longer one decides",
@@ -462,7 +462,35 @@
         }
       ],
       "advice": "hold",
-      "decided_by": 10080
+      "decided_by": 300
+    },
+    {
+      "name": "49 percent at 14.2 percent per hour, 1.3 h to the reset, the week went from 57 to 64",
+      "windows": [
+        {
+          "minutes": 300,
+          "used_percent": 49.0,
+          "resets_at": 1798554680,
+          "read_at": 1798550000,
+          "readings": [
+            [1798536680, 0.0],
+            [1798548200, 41.9],
+            [1798550000, 49.0]
+          ]
+        },
+        {
+          "minutes": 10080,
+          "used_percent": 64.0,
+          "resets_at": 1798966880,
+          "read_at": 1798550000,
+          "readings": [
+            [1798514000, 57.0],
+            [1798550000, 64.0]
+          ]
+        }
+      ],
+      "advice": "start",
+      "decided_by": 300
     }
   ]
 }

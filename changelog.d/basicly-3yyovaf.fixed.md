@@ -1,0 +1,1 @@
+- The pace kit no longer says `hold` from the projection of the week while the 5-hour window has room. From 50% on, the week lowers the target of the 5-hour window, and `show` and the hook name that target. `orch pace` uses the same target. `orch send --order` still refuses a new order at the stop of the day.

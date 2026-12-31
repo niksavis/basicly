@@ -16,6 +16,7 @@ FIT_TO_S = 1800
 MIN_SPAN_S = 900
 MIN_ELAPSED_S = {"five_hour": 30 * 60, "seven_day": 24 * HOUR_S}
 HOLD_AT = 90.0
+HOLD_PART = 0.9
 CLOSE_AT = 100.0
 USED_CLOSE_AT = 95.0
 ADVICE = ("start", "hold", "close idle")
@@ -66,22 +67,30 @@ def rate(name: str, window: Window, now: int) -> tuple[float | None, str]:
     return None, UNKNOWN
 
 
-def advise(used: float, projected: float) -> str:
-    if projected >= CLOSE_AT or used >= USED_CLOSE_AT:
+def advise(used: float, projected: float, goal: float = CLOSE_AT) -> str:
+    if projected >= goal or used >= USED_CLOSE_AT:
         return "close idle"
-    if projected >= HOLD_AT:
+    if projected >= HOLD_PART * goal:
         return "hold"
     return "start"
 
 
-def pace(name: str, window: Window, now: int) -> Pace:
+def pace(name: str, window: Window, now: int, goal: float = CLOSE_AT) -> Pace:
     used, resets, read = (number(window, k) for k in ("used_percentage", "resets_at", "read_at"))
     if resets <= now:
         return Pace(name, 0.0, int(resets), int(read), None, UNKNOWN, 0.0, "start", True)
     found, basis = rate(name, window, now)
     projected = used + (found or 0.0) * (resets - now) / HOUR_S
     return Pace(
-        name, used, int(resets), int(read), found, basis, projected, advise(used, projected), False
+        name,
+        used,
+        int(resets),
+        int(read),
+        found,
+        basis,
+        projected,
+        advise(used, projected, goal),
+        False,
     )
 
 
@@ -93,8 +102,10 @@ class Fit:
     count: int
 
 
-def measure(window: Window, now: int, working: int) -> tuple[Fit | None, str]:
-    used, resets = number(window, "used_percentage"), number(window, "resets_at")
+def measure(
+    window: Window, now: int, working: int, goal: float = CLOSE_AT
+) -> tuple[Fit | None, str]:
+    resets = number(window, "resets_at")
     if resets <= now:
         return None, "the window reset and has no reading yet"
     if working < 1:
@@ -106,21 +117,21 @@ def measure(window: Window, now: int, working: int) -> tuple[Fit | None, str]:
     burn = (recent[-1][1] - recent[0][1]) * HOUR_S / taken
     if burn <= 0:
         return None, "no use measured in the last readings"
-    needed = (CLOSE_AT - used) * HOUR_S / (resets - now)
+    needed = needed_rate(window, now, goal)
     basis = f"burn {burn:.1f}%/h over the last {int(taken // 60)} min with {working} working"
     return Fit(needed, burn, working, int(needed * working // burn)), basis
 
 
-def fit(window: Window, now: int, working: int) -> tuple[int | None, str]:
-    found, basis = measure(window, now, working)
+def fit(window: Window, now: int, working: int, goal: float = CLOSE_AT) -> tuple[int | None, str]:
+    found, basis = measure(window, now, working, goal)
     return (found.count if found else None), basis
 
 
-def needed_rate(window: Window, now: int) -> float:
+def needed_rate(window: Window, now: int, goal: float = CLOSE_AT) -> float:
     used, resets = number(window, "used_percentage"), number(window, "resets_at")
     if resets <= now:
         return CLOSE_AT * HOUR_S / LENGTH_S["five_hour"]
-    return (CLOSE_AT - used) * HOUR_S / (resets - now)
+    return max(0.0, goal - used) * HOUR_S / (resets - now)
 
 
 def _verb(count: int, working: int) -> str:
@@ -132,15 +143,17 @@ def _verb(count: int, working: int) -> str:
     return f"start none; let {-change} of {working} finish"
 
 
-def sessions_line(window: Window, now: int, working: int, assumed: float) -> str:
-    found, basis = measure(window, now, working)
+def sessions_line(
+    window: Window, now: int, working: int, assumed: float, goal: float = CLOSE_AT
+) -> str:
+    found, basis = measure(window, now, working, goal)
     if found is not None:
         return (
             f"sessions: {_verb(found.count, found.working)} (needed {found.needed:.1f}%/h until "
             f"the reset, {found.burn / found.working:.1f}%/h per working session, "
             f"{found.working} working, {found.count} fit)"
         )
-    needed = needed_rate(window, now)
+    needed = needed_rate(window, now, goal)
     count = int(needed // assumed)
     return (
         f"sessions: {_verb(count, working)} (assumed {assumed:g}%/h per session from config; "
@@ -149,19 +162,24 @@ def sessions_line(window: Window, now: int, working: int, assumed: float) -> str
     )
 
 
-def target_line(window: Window, now: int, working: int) -> str:
-    found = pace("five_hour", window, now)
-    head = f"five_hour target: {CLOSE_AT:.0f}% at the reset"
+def _percent(goal: float) -> str:
+    return f"{goal:.0f}%" if goal == CLOSE_AT else f"{goal:.1f}%"
+
+
+def target_line(window: Window, now: int, working: int, goal: float = CLOSE_AT) -> str:
+    found = pace("five_hour", window, now, goal)
+    lowered = "" if goal == CLOSE_AT else " (lowered by the week)"
+    head = f"five_hour target: {_percent(goal)}{lowered} at the reset"
     if found.over:
         return f"{head}; the window reset and has no reading yet; start"
     state = (
         "under target"
-        if found.projected < HOLD_AT
+        if found.projected < HOLD_PART * goal
         else "over target"
-        if found.projected > CLOSE_AT
+        if found.projected > goal
         else "at target"
     )
-    count, basis = fit(window, now, working)
+    count, basis = fit(window, now, working, goal)
     noun = "session reaches" if count == 1 else "sessions reach"
     reach = f"{count} working {noun} it" if count is not None else "sessions unknown"
     return (
@@ -170,8 +188,8 @@ def target_line(window: Window, now: int, working: int) -> str:
     )
 
 
-def fit_line(window: Window, now: int, working: int) -> str:
-    count, basis = fit(window, now, working)
+def fit_line(window: Window, now: int, working: int, goal: float = CLOSE_AT) -> str:
+    count, basis = fit(window, now, working, goal)
     if count is None:
         return f"fit: unknown ({basis})"
     noun = "session fits" if count == 1 else "sessions fit"
@@ -189,9 +207,11 @@ class Member:
     item: str = ""
 
 
-def keep_count(window: Window, now: int, working: int, assumed: float) -> int:
-    found, _ = measure(window, now, working)
-    return found.count if found is not None else int(needed_rate(window, now) // assumed)
+def keep_count(
+    window: Window, now: int, working: int, assumed: float, goal: float = CLOSE_AT
+) -> int:
+    found, _ = measure(window, now, working, goal)
+    return found.count if found is not None else int(needed_rate(window, now, goal) // assumed)
 
 
 def stop_list(members: list[Member], keep: int) -> list[Member]:
@@ -210,9 +230,9 @@ def _named(member: Member) -> str:
     return f"{member.name} ({rank}{' ' + member.item if member.item else ''})"
 
 
-def stop_line(projected: float, members: list[Member], keep: int) -> str:
+def stop_line(projected: float, members: list[Member], keep: int, goal: float = CLOSE_AT) -> str:
     chosen = stop_list(members, keep)
-    head = f"stop: projected {projected:.1f}% at the reset is over {CLOSE_AT:.0f}%"
+    head = f"stop: projected {projected:.1f}% at the reset is over {_percent(goal)}"
     if not chosen:
         return f"{head}; no session to stop ({len(members)} live, {keep} fit)"
     return (

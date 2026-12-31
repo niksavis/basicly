@@ -11,7 +11,7 @@ from typing import TYPE_CHECKING, Any
 import pace_plan as plan
 import pace_resume
 import pace_state
-from pace_text import by_week, fit, meaning, when
+from pace_text import aim, by_week, fit, meaning, when
 from pace_windows import CYCLE_APART_S, label
 
 if TYPE_CHECKING:
@@ -29,6 +29,7 @@ KEEP_S = 8 * 24 * 3600
 WAIT_S = 1.0
 STALE_S = 10
 AT_WORK_S = 900
+LOWERS = ", so the week can now lower the target of the shorter window"
 
 Memory = dict[str, Any]
 
@@ -65,7 +66,7 @@ def waits(memory: Memory, event: str, now: int) -> bool:
 def state(p: Pace, now: int) -> str:
     used = f"{label(p.window.minutes)}: {p.window.used:.1f}% used"
     if p.projected is not None:
-        used += f", {p.projected:.1f}% at the reset"
+        used += f", {p.projected:.1f}% at the reset{aim(p)}"
     resets = p.window.resets_at
     return used if resets is None else f"{used}, resets {when(resets, now)}"
 
@@ -80,6 +81,8 @@ def is_new(p: Pace, kept: Memory) -> bool:
 def guard(host: Host, seen: object, now: int, settings: Settings) -> tuple[list[str], Memory]:
     kept = dict(seen) if isinstance(seen, dict) else {}
     parts = []
+    beside = any(p.used is not None and not p.long for p in host.paces)
+    effect = LOWERS if beside else ""
     for p in host.paces:
         if not p.long or p.used is None:
             continue
@@ -89,7 +92,7 @@ def guard(host: Host, seen: object, now: int, settings: Settings) -> tuple[list[
             continue
         if is_new(p, kept):
             at = f"reached the weekly guard of {settings.weekly_guard:g}%"
-            parts.append(f"the {label(p.window.minutes)} window {at} ({state(p, now)})")
+            parts.append(f"the {label(p.window.minutes)} window {at}{effect} ({state(p, now)})")
         kept[name] = p.window.resets_at or kept.get(name) or 0
     return parts, kept
 

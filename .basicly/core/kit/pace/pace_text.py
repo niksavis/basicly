@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import asdict, dataclass
 from datetime import UTC, datetime
 from typing import TYPE_CHECKING, Any
 
@@ -17,7 +17,7 @@ DAY_S = 24 * 3600
 MEANING = {
     plan.START: "one more session or helper fits",
     plan.STEADY: "go on and take the next task, start nothing beside it",
-    plan.HOLD: "go on with small tasks, start nothing beside them",
+    plan.HOLD: "finish and save the running task first, then only small tasks, start nothing new",
     plan.FEWER: "too many work at the same time",
     plan.FINISH: "save the work first, then go on in small steps while percent is left",
 }
@@ -115,6 +115,12 @@ def repair(p: Pace, host: str) -> str:
     return "correct the clock of this machine" if p.reason == plan.CLOCK else REFRESH[host]
 
 
+def aim(p: Pace) -> str:
+    if p.goal is None or p.goal.price is None:
+        return ""
+    return f", target {p.goal.percent:.1f}%"
+
+
 def window_line(p: Pace, host: Host, now: int) -> str:
     head = f"  {label(p.window.minutes)}: "
     reason = why(p, now, host.max_age_s)
@@ -128,7 +134,7 @@ def window_line(p: Pace, host: Host, now: int) -> str:
     reset = when(p.window.resets_at, now)
     if p.projected is None:
         return f"{start}at the reset {UNKNOWN} ({reason}), resets {reset}, {read}"
-    return f"{start}{p.projected:.1f}% at the reset {reset}, {read}"
+    return f"{start}{p.projected:.1f}% at the reset {reset}{aim(p)}, {read}"
 
 
 def no_advice(decision: Decision) -> str:
@@ -176,6 +182,10 @@ def _rounded(value: float | None) -> float | None:
     return None if value is None else round(value, 2)
 
 
+def _target(p: Pace) -> dict[str, float | None] | None:
+    return None if p.goal is None else {k: _rounded(v) for k, v in asdict(p.goal).items()}
+
+
 def _window(p: Pace, host: Host, now: int) -> dict[str, Any]:
     state = UNKNOWN if p.used is None else "used-only" if p.projected is None else "projected"
     return {
@@ -189,6 +199,7 @@ def _window(p: Pace, host: Host, now: int) -> dict[str, Any]:
         "burn_percent_per_hour": _rounded(p.burn),
         "burn_basis": p.basis,
         "projected_percent": _rounded(p.projected),
+        "target": _target(p),
         "resets_at": p.window.resets_at,
         "read_at": p.window.read_at,
         "advice": p.advice,

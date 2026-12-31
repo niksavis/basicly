@@ -9,12 +9,16 @@ from pathlib import Path
 
 import pytest
 
+from tests.pace_machine import Settings
+from tests.pace_machine import cli as pace_cli
+
 PACKAGE = Path(__file__).resolve().parent.parent / ".basicly" / "core" / "kit" / "orch"
 sys.path.insert(0, str(PACKAGE))
 
 snapshot = importlib.import_module("orch_pace.snapshot")
 plan = importlib.import_module("orch_pace.plan")
 budget = importlib.import_module("orch_pace.budget")
+target = importlib.import_module("orch_pace.target")
 commands = importlib.import_module("orch_pace.commands")
 log = importlib.import_module("orch_lessons.log")
 
@@ -222,12 +226,82 @@ def test_under_the_weekly_guard_the_budget_stop_does_not_hold_sessions(tmp_path:
     assert "five_hour target: 100% at the reset" in shown and "(under target)" in shown
 
 
-def test_at_the_configured_weekly_guard_the_budget_stop_holds_sessions(tmp_path: Path) -> None:
-    shown = _shown(tmp_path, _pace_store(tmp_path, {commands.WEEKLY_GUARD: 30}, 31.0, 20.0))
+def test_past_the_weekly_guard_the_budget_stop_holds_no_session_but_names_the_refusal(
+    tmp_path: Path,
+) -> None:
+    env = _pace_store(tmp_path, {commands.WEEKLY_GUARD: 30}, 31.0, 20.0)
+    shown = _shown(tmp_path, env)
 
-    assert "weekly guard: binds from 30% seven_day used; at 31.0% the stop rules" in shown
-    assert "\nadvice: close idle\n" in shown
-    assert "\nsessions: no new session (seven_day at 31.0%, today's stop " in shown
+    guard = "from 30% seven_day used the week can lower the five_hour target (at 31.0%)"
+    assert f"weekly guard: {guard}" in shown
+    assert "\nadvice: start\n" in shown
+    assert "\nsessions: start 12 more (assumed 5%/h per session from config;" in shown
+    refuses = "so orch send --order and orch start --role worker still refuse a new order"
+    line, refused = commands.order_stop(env, NOW, tmp_path)
+    assert refused and line.endswith("orch pace advice: close idle")
+    assert f"orders: seven_day is at or over today's stop 28.2%, {refuses}" in shown
+
+
+@pytest.mark.parametrize(
+    ("used", "advice", "sessions"),
+    [
+        (89.9, "start", "start 12 more"),
+        (90.0, "hold", "no new session (seven_day at 90.0%"),
+        (94.9, "hold", "no new session (seven_day at 94.9%"),
+        (95.0, "close idle", "no new session (seven_day at 95.0%"),
+    ],
+)
+def test_a_nearly_full_week_starts_no_session_and_a_full_one_closes_idle(
+    tmp_path: Path, used: float, advice: str, sessions: str
+) -> None:
+    shown = _shown(tmp_path, _pace_store(tmp_path, {}, used, 1.0))
+
+    assert f"\nadvice: {advice}\n" in shown
+    assert f"\nsessions: {sessions}" in shown
+
+
+def _lowered(tmp_path: Path, five: dict[str, object], seven: dict[str, object]) -> str:
+    env = _pace_store(tmp_path, {}, 60.0, 1.0)
+    path = tmp_path / "statusline.json"
+    document = json.loads(path.read_text(encoding="utf-8"))
+    document["windows"] = {"five_hour": five, "seven_day": seven}
+    path.write_text(json.dumps(document), encoding="utf-8")
+    return _shown(tmp_path, env)
+
+
+def test_the_week_lowers_the_five_hour_target_and_the_sessions_that_fit(tmp_path: Path) -> None:
+    start = NOW - 3 * plan.HOUR_S
+    marks = [[start, 0.0], [NOW - 1800, 46.0], [NOW - 900, 48.0], [NOW, 50.0]]
+    five = window(50.0, marks, NOW + 2 * plan.HOUR_S)
+    seven = window(80.0, [[start - 60, 70.0], [NOW, 80.0]], NOW + 4 * budget.DAY_S)
+
+    shown = _lowered(tmp_path, five, seven)
+
+    even = 30.0 * 100 / 20.0 / (99 / 5)
+    goal = 100.0 - (100.0 - even) * 0.4
+    assert goal == pytest.approx(63.03, abs=0.01)
+    assert "five_hour target: 63.0% (lowered by the week) at the reset" in shown
+    assert "projected 66.0% (over target)" in shown and "\nadvice: close idle\n" in shown
+    assert "\nsessions: start 1 more (assumed 5%/h per session from config; needed 6.5%/h" in shown
+    assert "\nstop: projected 66.0% at the reset is over 63.0%" in shown
+
+
+@pytest.mark.parametrize("spent", [0.0, 3.0, 10.0, 20.0])
+@pytest.mark.parametrize("begun", [49.0, 50.0, 57.0, 70.0, 80.0])
+def test_orch_pace_has_the_same_target_as_the_pace_kit(begun: float, spent: float) -> None:
+    start, resets, week = NOW - 3 * plan.HOUR_S, NOW + 2 * plan.HOUR_S, NOW + 3 * budget.DAY_S
+    fives, sevens = [[start, 0.0], [NOW, 50.0]], [[start - 60, begun], [NOW, begun + spent]]
+    pace_kit = pace_cli.pace_plan
+    short = pace_kit.Window(300, 50.0, resets, NOW, tuple((at, used) for at, used in fives))
+    long = pace_kit.Window(
+        10080, begun + spent, week, NOW, tuple((at, used) for at, used in sevens)
+    )
+    five, seven = window(50.0, fives, resets), window(begun + spent, sevens, week)
+
+    found = target.percent(five, seven, 50.0, NOW)
+
+    assert found == pytest.approx(pace_kit.target(short, long, Settings()).percent)
+    assert (found < 100.0) == (begun > 50.0 and spent >= 4.0)
 
 
 def test_an_owner_stop_of_the_day_holds_sessions_under_the_weekly_guard(tmp_path: Path) -> None:
