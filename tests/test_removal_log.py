@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import sys
 from datetime import datetime
 from pathlib import Path
 
@@ -111,6 +112,23 @@ def test_a_leftover_with_no_readable_maker_is_removed_and_logged_without_one(
     assert not folder.exists()
     assert entry["made_by"] == ""
     assert entry["trigger"] == ""
+
+
+@pytest.mark.skipif(sys.platform == "win32", reason="a symlink needs a privilege on Windows")
+def test_a_linked_owner_file_names_no_maker(tmp_path: Path) -> None:
+    repo = make_repo(tmp_path)
+    made = cleanup_registry.Owner("preserved", lane="gone")
+    folder = cleanup_registry.make(repo.main, cleanup_registry.PRESERVED, "n3", made)
+    outside = tmp_path / "outside"
+    outside.write_text("outside-word\n", encoding="utf-8")
+    (folder / "manifest.owner").symlink_to(outside)
+
+    lane_prune.prune(repo.main, {}, records=no_records, closed=_none)
+
+    [entry] = _entries(repo.main)
+    assert not folder.exists()
+    assert outside.exists()
+    assert entry["made_by"] == ""
 
 
 def test_basicly_cleanup_logs_each_lane_it_deletes_and_names_the_log(

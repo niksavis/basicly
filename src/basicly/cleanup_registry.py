@@ -4,6 +4,7 @@ import argparse
 import json
 import re
 import shutil
+import stat
 import uuid
 from collections.abc import Callable, Iterable
 from dataclasses import asdict, dataclass
@@ -161,9 +162,12 @@ def prune(
 def _made_by(common: Path, entry: Entry) -> str:
     if _outside(common, entry):
         return ""
+    manifest = common / entry.path / MANIFEST
     try:
-        found = lane_owner.owner(common / entry.path / MANIFEST)
-    except ValueError:
+        if not stat.S_ISREG(manifest.with_suffix(lane_owner.SUFFIX).lstat().st_mode):
+            return ""
+        found = lane_owner.owner(manifest)
+    except OSError, ValueError:
         return ""
     return found if lane_owner.SAFE.fullmatch(found) else ""
 
