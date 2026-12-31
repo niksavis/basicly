@@ -6,6 +6,10 @@ to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## v0.82.0 - 2026-12-31
+
+Delta: v0.81.12..v0.82.0
+
 This release helps agents that work in a repository with basicly to go on without a wrong stop, and stops one kind of test run that they should not start.
 
 - A project can now protect a test suite that starts with a program of its own, such as `python3 scripts/run_tests.py`. Set `test_run = true` on its check in `basicly.toml`, with `modes = ["full"]`. When an agent then starts this command on a workstation, the local test guard refuses it and names the check. `basicly verify` and CI run the check as before (basicly-1gya320).
@@ -24,6 +28,24 @@ Known limits:
 - The known faults of v0.81.12 are still there. They touch the tracker. The notes of v0.81.12 describe each one, with what to do where something helps (basicly-mjcxpob, basicly-n95qunm, basicly-l2id55e, basicly-5eonif6).
 
 We tested this version on Linux, WSL included. We did not test it on Windows or macOS.
+
+### Added
+
+- The local test guard now knows a test suite that starts with a program of your own. Set `test_run = true` on its full-mode check under `[[verify.checks]]`. The guard then refuses this command when an agent starts it on a workstation, and the refusal names the check. It compares the words one by one, so another spelling passes, also one test file after the command. (basicly-1gya320)
+
+### Changed
+
+- The removal log says more about each cleanup. When a pull starts the cleanup through the post-merge hook, `trigger` names the hook. `made_by` names the session that made a saved leftover, when that session is known. The output of `basicly worktree prune-merged` now lists the removed folders last, so the kept ones do not hide them. (basicly-2yqkrlp)
+
+### Fixed
+
+- The pace kit no longer says `hold` from the projection of the week while the 5-hour window has room. From 50% on, the week lowers the target of the 5-hour window, and `show` and the hook name that target. `orch pace` uses the same target. `orch send --order` still refuses a new order at the stop of the day. (basicly-3yyovaf)
+
+- The skill `worktree-isolation` now says how to work in a lane of `basicly worktree create`: by its path, and never with the Claude Code tool `EnterWorktree`, which asks a person for permission there and stops the session. The text of `basicly worktree bg-isolation` says the same. (basicly-h7c75b0)
+
+### Platform checks
+
+- macOS not declared in .github/workflows/compatibility.yml
 
 ## v0.81.12 - 2026-12-30
 
