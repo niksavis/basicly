@@ -57,7 +57,6 @@ class Pace:
     allowed: float | None = None
     over: bool = False
     goal: Target | None = None
-    measured: bool = False
 
     @property
     def long(self) -> bool:
@@ -213,12 +212,13 @@ def paces(windows: list[Window], now: int, max_age_s: int, settings: Settings) -
         else target(w, long, settings)
         for w in windows
     ]
-    prices = [
-        goal.price
+    costs = [
+        goal.price is not None and rate(w, now)[0] is not None
         for w, goal in zip(windows, goals, strict=True)
         if goal and not is_long(w.minutes) and unusable(w, now, max_age_s) is None
     ]
-    measured = bool(prices) and None not in prices
+    recent = long is not None and unusable(long, now, max_age_s) is None
+    measured = recent and bool(costs) and all(costs)
     return [
         pace(w, now, max_age_s, settings, goal or Beside(measured and w is long))
         for w, goal in zip(windows, goals, strict=True)
@@ -234,8 +234,7 @@ def pace(
 ) -> Pace:
     reason = unusable(window, now, max_age_s)
     if reason is not None:
-        measured = isinstance(goal, Beside) and goal.measured
-        return Pace(window, reason=reason, measured=measured)
+        return Pace(window, reason=reason)
     burn, basis = rate(window, now)
     projected = allowed = None
     if window.resets_at is None:
@@ -263,7 +262,7 @@ def at_least(p: Pace, now: int, settings: Settings) -> str | None:
     if p.reason != OLD_READING or not within_hour(p.window, now):
         return None
     if p.long:
-        least = advise_beside(p.window.used, p.measured, settings)
+        least = advise_beside(p.window.used, False, settings)
         return None if least == START else least
     ended = p.window.resets_at is not None and p.window.used >= stop_at(False, settings)
     return FINISH if ended else None

@@ -39,6 +39,8 @@ def lowered(
     cost = price(five, seven, start)
     if cost is None:
         return plan.CLOSE_AT, False
+    recent = now - plan.number(seven, "read_at") <= plan.STALE_S
+    measured = recent and plan.rate("five_hour", five, now)[0] is not None
     left, fit = 100 - begun, max(1.0, (resets - start) / FIVE_S)
     full, even = min(100.0, left * 100 / cost), min(100.0, left * 100 / fit / cost)
-    return full - (full - even) * (begun - guard) / max(100 - guard, 1.0), True
+    return full - (full - even) * (begun - guard) / max(100 - guard, 1.0), measured

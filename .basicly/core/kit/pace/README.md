@@ -271,7 +271,7 @@ extra usage, these turns do not help: plan none. Codex gets no such time.
 | `finish` | the used percent is at or above `wrap_up`, or the window reaches `target` before its reset and within `save_s` | the used percent is at or above `weekly_stop` |
 | `hold` | the used percent is at or above `hold` | only without a shorter window: the used percent is at or above `hold` |
 | `fewer` | the projection is more than 5 percent of the target above it | only without a shorter window: the same |
-| `steady` | the projection is at most 5 percent of the target below or above it | without a shorter window: the same; beside one: the used percent is at or above `hold` and no `price` is measured |
+| `steady` | the projection is at most 5 percent of the target below or above it | without a shorter window: the same; beside one: the used percent is at or above `hold`, except with a measured `price` as the weekly guard below says |
 | `start` | else | else |
 
 The first row that is true decides. The target is the lowered one of the section above. An account
@@ -305,14 +305,13 @@ The host gets one advice, the most careful one of the windows that count. The or
 - A window of at most one day always counts.
 - **The weekly guard:** a longer window counts from `weekly_guard` percent used on. From there it can
   lower the target of the shorter window, and it says `finish` from `weekly_stop` on. From `hold` on
-  it says `steady`, except when each shorter window with a usable reading has a measured `price`.
-  Then the lowered target alone decides. Below the guard the longer window is shown and does not
-  change the advice.
+  it says `steady`. The longer window with the highest used percent is exempt from that `steady` when
+  its own reading is fresh and each shorter window with a usable reading has a measured `price` and a
+  known burn. Below the guard the longer window is shown and does not change the advice.
 - When no shorter window has a usable reading, the longer window always counts.
 - **An old reading can make the advice more careful and never less.** When another window has a
   fresh reading, one that is past the age limit and at most one hour old still means `finish` at
-  `wrap_up` or `weekly_stop`, and `steady` for a longer window at `hold` without a
-  measured `price`.
+  `wrap_up` or `weekly_stop`, and `steady` for a longer window at `hold`.
 - **`start` needs a reading of each window that counts:** a fresh one, or for a longer window one that
   is at most one hour old. Without one, `start` becomes `unknown` until the next reading or the reset
   of that window.

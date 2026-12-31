@@ -1,1 +1,1 @@
-- `orch send --order` and `orch start --role worker` no longer refuse a new order at the computed stop of the day. They refuse at 95% of the week and at a stop that a person set for the day. `orch pace` no longer prints the `orders:` line, because the two now agree.
+- `orch send --order` and `orch start --role worker` no longer refuse a new order at the computed stop of the day. They refuse at 95% of the week and at a stop that a person set for the day. `orch pace` no longer prints the `orders:` line, because its advice for the week now matches the refusal.
