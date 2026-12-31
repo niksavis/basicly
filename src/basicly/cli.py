@@ -3052,7 +3052,7 @@ def cmd_consumer_proof(args: argparse.Namespace) -> int:
     for line in consumer_proof.time_lines(result):
         print(line)
     for item in consumer_proof.consumer_results(result):
-        why = "" if item.get("passed") else consumer_proof.failure(item)
+        why = consumer_proof.reason(item)
         print(
             f"{'pass' if item.get('passed') else 'FAIL'}: {item.get('name')}"
             + (f": {why}" if why else "")

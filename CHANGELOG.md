@@ -6,6 +6,276 @@ to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## v0.81.12 - 2026-12-30
+
+Delta: v0.81.11..v0.81.12
+
+This release helps when many agents ask for the ready list at the same moment, directly after a task changed. One call computes the list and the others use it. Before, each call computed the list itself (basicly-a9crh3o).
+
+We measured 50 calls at once on GitHub, directly after a change, with 10,000 records in a vault, five times for each version:
+
+- The last answer came after 5.6 s. With v0.81.11 it came after 16.4 s. Both are the middle value of five.
+- With v0.81.11, 23 of the 250 calls gave no list. The errors that we read named a lock that was busy for more than 5 s. With this version each call gave a list.
+- Each list that a call gave showed the last change, in both versions.
+
+One call alone is not faster. When no task changed since the last list, 50 calls at once take as long as before.
+
+Known faults in this version:
+
+- When a `ready` call is stopped but not ended while it computes the list, each later `ready` call with the same options takes 30 s longer. End the stopped process (basicly-mjcxpob).
+- Two versions of the tracker on one computer can use different locks. When both change one vault at the same moment, two tasks can get the same outside reference. No event is lost. After the upgrade, use one version on the computer (basicly-n95qunm).
+- A Git call that takes too long can end `update` or `unassign` with a Python traceback. Run the command again (basicly-l2id55e).
+- When many claims run at once, a claim can seldom stop with exit 6 although no line is damaged. Claim again (basicly-l2id55e).
+- After a search, or after a killed command, the tracker can build the local copy again and not report lines that this copy had lost. The claim still uses the right lines (basicly-5eonif6).
+
+Two limits of our plan are not reached yet with 10,000 records. One write with its push takes about 0.7 s on GitHub, and the limit is 0.5 s. When 50 agents ask for the ready list at once, the last answer takes about 4 s, and directly after a change about 5.6 s. The limit is 1 s.
+
+We tested this version on Linux, WSL included. We did not test it by hand on Windows or macOS.
+
+### Changed
+
+- When many calls of `basicly-tracker ready` with the same options run at once directly after a change, one call computes the list and the others use it. When that call hangs, other calls can wait about 30 seconds or end with an error. (basicly-a9crh3o)
+
+### Platform checks
+
+- macOS not declared in .github/workflows/compatibility.yml
+
+## v0.81.11 - 2026-12-30
+
+Delta: v0.81.10..v0.81.11
+
+This release makes single changes of a task faster when several agents share one big task list in a vault. While one agent changes a task, the other agents wait less.
+
+These changes no longer build the whole list again: start a task, change its type, give it an outside reference (`external_ref`), replace it by another task, unlink it, move it to another parent, and delete it. Each one now reads only the tasks that its checks need, and reads them before it takes the lock (basicly-rbrziwx).
+
+In one run on GitHub with 10,000 records in a vault, `update` with an outside reference took 0.24 s and held the lock for 0.006 s. The old way took 2.47 s and held the lock for 0.87 s in the same run. A start by a second agent took 0.31 s. We did not measure the other changes of this first group with 10,000 records.
+
+Some changes still read the whole list. With 10,000 records such a change takes 2 to 3 s and holds the lock for about 1 s:
+
+- a change that must look at more than 200 tasks, or at 12 or more levels of parents,
+- the start of a task that has children,
+- `create` or `child` with `--status in_progress`,
+- an outside reference that does not look like `gh-12` or a URL, for example one with a space,
+- `migrate-fields`,
+- a change in a repository with the setting `overseer_check`,
+- a change that finds a line in the vault in a form that the fast way does not know.
+
+The changes in this second list now wait up to 30 s for the lock. Before, they gave up after 5 s.
+
+Known faults in this version:
+
+- Two versions of the tracker on one computer can use different locks. When both change one vault at the same moment, two tasks can get the same outside reference. No event is lost. After the upgrade, use one version on the computer (basicly-n95qunm).
+- A Git call that takes too long can end `update` or `unassign` with a Python traceback. Run the command again (basicly-l2id55e).
+- When many claims run at once, a claim can seldom stop with exit 6 although no line is damaged. Claim again (basicly-l2id55e).
+- After a search, or after a killed command, the tracker can build the local copy again and not report lines that this copy had lost. The claim still uses the right lines (basicly-5eonif6).
+
+Two limits of our plan are not reached yet with 10,000 records. One write with its push takes about 0.6 s on GitHub, and the limit is 0.5 s. When 50 agents ask for the ready list at once, the last answer takes about 3.7 s, and the limit is 1 s.
+
+We tested this version on Linux, WSL included. We did not test it by hand on Windows or macOS.
+
+### Fixed
+
+- Starting, retyping, replacing, unlinking and moving a record, and naming an outside reference, no longer rebuild the whole list of a shared project. With 10,000 records such a write now holds the lock for a moment, so other agents wait less. A record that has children or more than 200 relatives can still need the whole read (basicly-rbrziwx).
+
+### Platform checks
+
+- macOS not declared in .github/workflows/compatibility.yml
+
+## v0.81.10 - 2026-12-29
+
+Delta: v0.81.9..v0.81.10
+
+This release makes claims faster when many agents claim at once in a big task list. In one run on GitHub with 10,000 records in a vault, 50 sessions claimed 50 different tasks at once. The last answer came after 6.6 s. The limit that we set is 10 s. With 0.81.8 the same scenario took 18.5 s in another run (basicly-zs4jy6g).
+
+Before, each claim compared the whole local copy of the vault with Git. Now a command that builds or extends the copy stores a checksum of it, and a claim trusts the copy only when the checksum fits. A changed, shortened or replaced copy does not fit. The claim then compares the copy with Git as before. When lines are lost or changed, it stops with exit 6 and prints the repair command, `fsck --repair --vault URL`.
+
+Agents with version 0.81.6 or later and agents with this version can claim in one vault at the same time. A run on GitHub with 0.81.6 found one holder for each task and no missing event.
+
+A write with a vault no longer reads the whole list because some task holds a text about an escaped letter, such as a backslash with `u007f`. In our own list one such text made each comment take 2.1 to 3.1 s. After the repair three comments took 0.9 to 1.2 s (basicly-e0ggxc0).
+
+Two limits of our plan are not reached yet with 10,000 records. One write with its push takes about 0.6 s on GitHub, and the limit is 0.5 s. A write that reads the whole list, such as `update` with an outside reference (`external_ref`), takes about 1.7 to 2.1 s.
+
+Known faults in this version:
+
+- A Git call that takes too long can end `update` or `unassign` with a Python traceback. Run the command again (basicly-l2id55e).
+- When many claims run at once, a claim can seldom stop with exit 6 although no line is damaged. We saw it once in 1,506 claims. Claim again (basicly-l2id55e).
+- After a search, or after a killed command, the tracker can build the local copy again and not report lines that this copy had lost. The claim still uses the right lines (basicly-5eonif6).
+
+We tested this version on Linux, WSL included. We did not test it by hand on Windows or macOS.
+
+### Changed
+
+- With a vault, many claims at the same time end sooner. A command that writes the local copy now stores a checksum beside it, and a claim trusts the copy only with that checksum. Without it, the claim compares the copy with Git: right lines in another form are built again, and lost or changed lines stop the claim, which names `fsck --repair --vault URL`. (basicly-zs4jy6g)
+
+### Fixed
+
+- With a vault, a write no longer reads the whole list because some task holds a text about an escaped letter, such as a backslash with `u007f`. One such text in the shared list made the writes slow in each project of that list. (basicly-e0ggxc0)
+
+### Platform checks
+
+- macOS not declared in .github/workflows/compatibility.yml
+
+## v0.81.9 - 2026-12-29
+
+Delta: v0.81.8..v0.81.9
+
+This release repairs the pace kit, `basicly-pace`. Before, it told workers to stop while a 5-hour window still had room, so percent was lost. Now it aims at 100 percent at the reset. For a window of at most one day it compares what is left with the use of the last 30 minutes, and gives one of five words (basicly-a17uujc).
+
+- `start`: at this speed less than 95 percent is used at the reset, or the window is too young for a measured speed. One more session or helper fits.
+- `steady`: 95 to 105 percent. Go on and start nothing beside it.
+- `fewer`: more than 105 percent. The line says how many of the working sessions fit, at least one. A session that works alone goes on without helpers.
+- `hold`: 90 percent is used. Go on with small tasks.
+- `finish`: 95 percent is used, or the limit is less than 15 minutes away and comes before the reset. Save first, then go on in small steps.
+
+The weekly window keeps its rule: at its guard it can still say `hold`, also while the 5-hour window says `fewer`. `basicly-pace resume --host claude` now names short turns, 50 minutes apart, when the resume is more than about 55 minutes away. They keep the prompt cache of a resting session warm. `basicly-pace status --host claude` says when the installed copy is older than the command.
+
+What you do after the upgrade, on each computer:
+
+```sh
+uv tool install 'git+https://github.com/niksavis/basicly@v0.81.9#subdirectory=packages/basicly-pace'
+basicly-pace init --host claude
+```
+
+The hook runs from an installed copy, and only `init` renews that copy. For Codex, run `basicly-pace init --host codex`. Do both when you use both. Without a terminal, add `--yes`. In a repository that holds its own copy of the kit, run `basicly-pace update`, with `--with-instructions` when you use its always-on text. A script that reads the advice gets two new words, `steady` and `fewer`.
+
+Known limits: at `fewer`, each session reads the same line, and a person or the leading agent decides which session rests. After a session stops, its use still counts for up to 30 minutes, so the hook can send more sessions to rest than necessary, and the window then ends below 100 percent. Without a fresh reading of the weekly window, the kit can still say `steady` (basicly-sf28qib). Helpers, other computers and sessions without the hook are not counted. A resting session that takes a turn to keep its cache warm counts as working for 15 minutes. The kit cannot see how long the prompt cache of a session lives. Its times fit a cache of 60 minutes. The advice can change often when the projection is near 95 or 105 percent.
+
+This release is tested on Linux, WSL included. Windows and macOS are not tested by hand.
+
+### Fixed
+
+- `basicly-pace` now aims at 100 percent at the reset. For a window of at most one day it compares the burn of the last 30 minutes with the percent left. New advice: `steady` (start nothing beside it) and `fewer` (how many sessions fit). `finish` now means: save first, then go on in small steps. `resume` names short turns that keep the cache warm. `status` names an older copy. (basicly-a17uujc)
+
+### Platform checks
+
+- macOS not declared in .github/workflows/compatibility.yml
+
+## v0.81.8 - 2026-12-29
+
+Delta: v0.81.7..v0.81.8
+
+This release lets `basicly worktree cleanup` remove a finished lane without a hand. A lane is a Git worktree that basicly made. When the commits of the lane are on `origin/main` and its folder is clean, the command now removes it without `--force`, also when a lock is left over (basicly-c3bkw7a). A left-over lock is the lock of basicly without lane metadata, or on Linux the lock of a Claude Code session whose process ended. Before, such a lane stayed, also with `--force`. In most containers basicly cannot prove that a session ended, so that lock stays there.
+
+What changes for your lanes after the upgrade:
+
+- On Linux, a lane stays while another process works in its folder, also with `--force`. The message names the process. End it, then run the cleanup again.
+- Without `--force`, a lane stays when another worktree lies inside its folder. The message gives the command that removes the inner worktree, with the unlock step when it is locked.
+- A lock that is not from basicly and not from an ended Claude Code session stays, also with `--force`. `basicly worktree cleanup` gives its reason and the unlock command. The lock that basicly sets on each new lane does not protect the lane from basicly.
+- `basicly worktree cleanup` now also removes the folder of a clean lane with a left-over lock that is not merged. Without `--force`, it keeps the branch.
+
+`--force` discards the unsaved work and the unmerged commits of a lane. It now does this also when the lock of the lane is left over. Use it only for a lane that you want to lose.
+
+Known limits: basicly sees working processes only on Linux, and only those of the same computer or container. On WSL it does not see Windows programs. A process that only has a file of the lane open does not count. The printed command for an inner worktree also deletes its ignored files and its commits that no branch holds, so read what is in it first. A lane is still no safe place for work that exists nowhere else. When you moved the folder of a worktree or its disk is not mounted, basicly can drop its staged files and its commits that no branch holds (basicly-m6q54g8). Ignored files such as `.env` or notes can go with a finished lane. Push work, or copy it out of the lane, as soon as you want to keep it.
+
+This release is tested on Linux, WSL included. Windows and macOS are not tested by hand.
+
+### Fixed
+
+- `basicly worktree cleanup` removes a merged, clean lane without `--force` when its lock is left over from basicly or from an ended Claude Code session. Such a lock no longer stops `--force`. On Linux, `worktree cleanup`, `prune`, `prune-merged` and `basicly cleanup` keep a lane in which another process works, and name it. A lock from another source stays, and `worktree cleanup` gives the unlock command. (basicly-c3bkw7a)
+
+### Platform checks
+
+- macOS not declared in .github/workflows/compatibility.yml
+
+## v0.81.7 - 2026-12-26
+
+Delta: v0.81.6..v0.81.7
+
+This release makes the task list fast when it is big. The numbers are for a vault with 10,000 records, measured in six runs on GitHub with the code of this release. A write without a push takes 0.27 to 0.36 s, not about 3 s, and 50 writes at once are all stored after 5.1 to 7.1 s (basicly-p9fipan.66270). One claim takes 0.72 to 1.04 s, not about 3 s. When 50 sessions claim at once, the last answer comes after 17 to 22 s, and exactly one session holds a task that all of them want (basicly-3zz2mt4). Cleanup also keeps the work of a stopped rebase, merge or cherry-pick (basicly-c2xqzvq).
+
+What you notice after the upgrade: the answer of a write names its push in `push` and `push_s`. The files of the vault keep their form, so 0.81.6 and 0.81.7 can use one vault at the same time, and you can upgrade the computers in any order. In a test with 25 sessions of each version and 2,000 records, no claim was lost and no task had two holders. When many sessions write at once, 0.81.6 can still refuse a write after it waited 5 s or 30 s for a lock. It says so and stores nothing. Run the write again, or upgrade that computer. While a git operation is stopped in any worktree, `basicly worktree cleanup` without `--force` and the sweeps delete no branch and name that worktree. Finish or abort the operation, then run the cleanup again.
+
+Limits that this release does not reach yet (basicly-p9fipan.50076):
+
+- A write that also pushes, about one in 180 s, takes 0.59 to 0.74 s. One of three earlier runs took 1.9 s. The limit is 0.5 s.
+- A start by update, retype, outside reference, supersede, `undep`, `reparent`, delete and migrate take 1.5 to 2.6 s, measured with the outside reference. The limit is 0.5 s. For about 0.8 to 1.3 s of this time, other writes wait.
+- The ready list takes 3.6 to 4.8 s while 50 sessions read it. The limit is 1.0 s.
+- The last of 50 different claims at once is done after 11.8 to 20.4 s. The target is 10 s.
+
+One claim alone is not safely below its target of 1.0 s yet: two of the six runs took 1.02 and 1.04 s.
+
+Known limit: a lane is still no safe place for work that exists nowhere else. basicly can remove a lane with such work, also when `git status` in the lane is clean. For example, `basicly worktree prune` removes a finished lane together with the files that `.gitignore` hides, and keeps no copy of them. When the folder of a worktree was moved or its disk is not mounted, basicly can drop its staged files and its commits that no branch holds (basicly-m6q54g8). Push work, or copy it out of the lane, as soon as you want to keep it.
+
+This release is tested on Linux, WSL included. Windows and macOS are not tested by hand. No text of this release was tested with a real Codex session.
+
+### Changed
+
+- With a vault, a claim reads only the lines of its task. With 10,000 records one claim takes about 1 s, not 3 s, and the last of 50 claims at once is done after about 20 s. The first valid claim still wins, and each other session still gets the name of the holder. (basicly-3zz2mt4)
+
+- With a vault, most tracker writes read only the lines they need: about 0.3 s, not 3 s, with 10,000 records. A start by update, retype, outside reference, supersede, `undep`, `reparent`, delete and migrate still take about 2 s. An answer names a push in `push` and `push_s`; such a write, about one in 180 s, can take over 0.5 s. A ready list with 50 readers takes about 4 s. (basicly-p9fipan.66270)
+
+### Fixed
+
+- While a rebase, `git am`, merge, cherry-pick, revert or bisect is stopped in any worktree of the repository, a sweep of merged lanes now deletes no branch, and `basicly worktree cleanup` without `--force` keeps the lane with it. Before, a stopped rebase could lose its autostash edit or its branch, because `git status` did not show it. (basicly-c2xqzvq)
+
+### Platform checks
+
+- macOS not declared in .github/workflows/compatibility.yml
+
+## v0.81.6 - 2026-12-26
+
+Delta: v0.81.5..v0.81.6
+
+This release makes cleanup keep more work that `git status` does not show. `basicly worktree cleanup` without `--force` and the sweep of merged lanes now keep a lane in which a submodule was checked out, and a lane with an edit of a file marked `assume-unchanged` or `skip-worktree` (basicly-qog1f26). Nine skills and two agents work when you copy them into a repository without basicly; five of these skills changed for this (basicly-bqdlxl9). Copy `swarm` together with `council`, `hill-climb` and `root-cause`, because these three use its scripts. The skill `cli-tools` names six more tools and no longer names `sd`, `xh` and `typos` (basicly-5rj8ssb).
+
+What you notice after the upgrade: cleanup keeps more lanes and says why. A lane in which a submodule was checked out stays until you remove it yourself. First push what you want to keep, also from the submodule. `git add` and `git commit -a` leave out an edit of a file marked `assume-unchanged` or `skip-worktree`, and do not always say so. `git ls-files -v` marks such a file with a small letter or with `S`. Copy it out of the lane. Then, when the lane is on its own branch, `basicly worktree cleanup NAME --force` removes the lane and its local branch, unless another lane is based on that branch. It keeps no copy of what is still in the folder, and none of commits that you did not push. When `basicly worktree prune` would otherwise remove such a lane, it keeps the lane, reports it as failed and exits with code 1.
+
+Known limit: a lane is still no safe place for work that exists nowhere else. basicly can remove a lane with such work, also when `git status` in the lane is clean. For example, `basicly worktree prune` removes a finished lane together with the files that `.gitignore` hides, and keeps no copy of them. This is not new in this release.
+
+Known issue, older than this release: basicly can delete the work of a stopped operation (basicly-c2xqzvq). This holds for a rebase, `git am`, merge, cherry-pick, revert or bisect that is stopped in any worktree of the repository. basicly can delete the branch that the operation needs. It can also remove a merged lane with a stopped rebase, together with the edit that `--autostash` saved. `git status` does not show that edit.
+
+The safe way: do not leave such an operation stopped. Finish or abort it in every worktree before a cleanup. basicly also cleans up on its own, for example after a `git pull` in the main checkout. Commit an edit before you start a rebase, and do not leave it to `--autostash`.
+
+One manual step in the repository `terminal`: this release takes the guides `sd.md`, `typos.md` and `xh.md` out of the skill `cli-tools`, and `terminal` carries a copy of that skill. So the first commit after the upgrade stops there. Run `uv run python .scripts/bundle_cli_tools_skill.py`, then `git add -A terminal_setup/templates/cli-tools`, and commit again.
+
+What to do: push work, or copy it out of the lane, as soon as you want to keep it. Do not wait for the merge or the cleanup. The same holds for every other worktree of the repository when its folder was moved or its disk is not mounted: basicly can then drop its staged files and its commits that no branch holds (basicly-m6q54g8).
+
+This release is tested on Linux, WSL included. Windows and macOS are not tested. No text of this release was tested with a real Codex session.
+
+### Changed
+
+- The skill `cli-tools` names six more tools: `gh`, `gitleaks`, `hyperfine`, `duckdb`, `podman` and `actionlint`. Its table no longer names `sd`, `xh` and `typos`; `sed` replaces text and `curl` calls an HTTP API. It also shows two short forms for a search in long lines and for the structure of a large code file. (basicly-5rj8ssb)
+
+- `basicly consumer-proof --throwaway-vault` can run one manual step that a consumer declares in `[release.consumers.hook_repair]`. It runs only after the exact refusal that the consumer names, and only for the files that it lists. Then the whole hook must pass. The result names the step and the files. (basicly-erl0fqd)
+
+- Nine skills (`swarm`, `council`, `hill-climb`, `falsify-first`, `root-cause`, `blast-radius`, `test-discipline`, `plain-english`, `interface-facts`) and the agents `reviewer` and `researcher` work when you copy them into a repository without basicly. Copy `swarm` together with `council`, `hill-climb` and `root-cause`, because these three use its scripts. Where they name another basicly agent, they also name a general-purpose agent to use without it. (basicly-bqdlxl9)
+
+### Fixed
+
+- `basicly worktree cleanup` without `--force` keeps a lane in which a submodule was checked out, as `git worktree remove` does. It also keeps a lane with an edit of a file marked `assume-unchanged` or `skip-worktree`. `git status` does not show such work, and before, the cleanup deleted it. (basicly-qog1f26)
+
+### Platform checks
+
+- macOS not declared in .github/workflows/compatibility.yml
+
+## v0.81.5 - 2026-12-25
+
+Delta: v0.81.4..v0.81.5
+
+This release makes cleanup keep more branches. `basicly worktree cleanup` without `--force` now deletes the branch of a lane only when the history of the base holds its last commit. Before, it also deleted an unmerged branch when a later commit had removed the content of its commits. The base is its copy on `origin`, so push the base first (basicly-mp7d44b). The Stop hook asks for a review as before. It now also says what a session does when its role may not start agents (basicly-jnxt0tx).
+
+What you notice after the upgrade: `basicly worktree cleanup` now keeps a branch that landed by a squash or a rebase, because the base does not hold its last commit. `basicly worktree prune` and the close of its record can still delete that branch. Read it with the `git log -p` command from the message, and add `-m` to see the changes of a merge commit. When you need none of it, `basicly worktree cleanup NAME --force` removes the local branch. The branch on `origin` stays. `--force` also discards everything that is still in the folder of the lane, without a copy.
+
+Known limit: a lane is no safe place for work that exists nowhere else. When basicly removes a lane, it can delete such work, also when `git status` in the lane is clean. For example, `basicly worktree cleanup` can remove a lane whose submodule holds a commit that was never pushed. Other commands, the close of a record and a `git pull` in the main checkout can remove a lane too. This is not new in this release.
+
+What to do: push work, or copy it out of the lane, as soon as you want to keep it. Do not wait for the merge or the cleanup. Push the commits of a submodule to the remote of that submodule. Before each `basicly worktree cleanup`, and always before `--force`, run `git status` and `git log` in each submodule of the lane, also in nested ones. The same holds for every other worktree of the repository when its folder was moved or its disk is not mounted: basicly can then drop its staged files and its commits that no branch holds (basicly-qog1f26 and basicly-m6q54g8).
+
+A smaller limit: when `origin/HEAD` names an old default branch, cleanup can delete the local copy of the real one. The branch on `origin` stays, and `git remote set-head origin --auto` corrects the name (basicly-m6q54g8).
+
+This release is tested on Linux, WSL included. Windows and macOS are not tested. The new text of the Stop hook was not tested with a real Codex session.
+
+### Changed
+
+- The Stop hook asks for a reviewer as before, and now names a second way. A session whose role guard forbids agents asks the session that directs it for a review by a worker, and reports that no reviewer ran until one has. (basicly-jnxt0tx)
+
+### Fixed
+
+- `basicly worktree cleanup` without `--force` deletes a lane branch only when the base holds its last commit. The base is its copy on `origin`, so push it first. A branch that landed by a squash or a rebase now stays, and `basicly worktree cleanup NAME --force` removes the local one. (basicly-mp7d44b)
+
+### Platform checks
+
+- macOS not declared in .github/workflows/compatibility.yml
+
 ## v0.81.4 - 2026-12-25
 
 Delta: v0.81.3..v0.81.4

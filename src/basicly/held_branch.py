@@ -4,8 +4,9 @@ from collections.abc import Callable
 from pathlib import Path
 from typing import TYPE_CHECKING, NamedTuple
 
+from . import lane_lock, stopped_git
 from .checkout import git, registered_worktrees
-from .remote_branches import REMOTE, proof
+from .landed import REMOTE, base_of, commit_at, judge
 
 if TYPE_CHECKING:
     from .worktree_contents import RemovalVerdict
@@ -16,53 +17,61 @@ class Held(NamedTuple):
     base: str
 
 
-def _commit(main: Path, ref: str) -> str:
-    found = git(["rev-parse", "--verify", "--quiet", f"{ref}^{{commit}}"], cwd=main, check=False)
-    return found.stdout.strip() if found.returncode == 0 else ""
+def _proof(main: Path, base: str) -> tuple[str, str, str]:
+    on_origin = f"{REMOTE}/{base.removeprefix(f'{REMOTE}/')}"
+    if sha := commit_at(main, f"refs/remotes/{on_origin}"):
+        return on_origin, sha, ""
+    if git(["remote", "get-url", REMOTE], cwd=main, check=False).returncode == 0:
+        return on_origin, "", f"{on_origin} is not known here"
+    sha = commit_at(main, f"refs/heads/{base}")
+    return base, sha, "" if sha else f"its base {base} names no branch"
 
 
-def _bases(main: Path, base: str) -> dict[str, str]:
-    refs = {base: f"refs/heads/{base}", f"{REMOTE}/{base}": f"refs/remotes/{REMOTE}/{base}"}
-    return {shown: sha for shown, ref in refs.items() if (sha := _commit(main, ref))}
+def _unpushed(main: Path, head: str, base: str) -> str:
+    name = base.removeprefix(f"{REMOTE}/")
+    return name if judge(main, head, f"refs/heads/{name}", name).held else ""
 
 
-def unlanded_paths(main: Path, base: str, branch: str) -> tuple[str, ...] | None:
+def holding_base(main: Path, branch: str, base: str | None) -> tuple[str, str]:
+    if not base:
+        attached = git(["symbolic-ref", "--quiet", "--short", "HEAD"], cwd=main, check=False)
+        base = attached.stdout.strip()
+    head = commit_at(main, f"refs/heads/{branch}")
+    read = f"read it with git log -p {head[:12]}"
+    if not base:
+        lack = "no lane record names its base, and the main checkout is on no branch"
+        return "", f"{lack}; {read}"
+    shown, sha, lack = _proof(main, base)
+    verdict = judge(main, head, sha, shown)
+    if not lack and verdict.held:
+        return shown, ""
+    why = f"{lack}; {read}" if lack else verdict.why
+    name = _unpushed(main, head, base)
+    return "", f"{why}; {name} holds it" if name else why
 
-    base, branch = (
-        _commit(main, f"refs/heads/{ref}") or _commit(main, ref) for ref in (base, branch)
-    )
-    if not base or not branch:
-        return None
-    fork = git(["merge-base", base, branch], cwd=main, check=False)
-    if fork.returncode != 0 or not fork.stdout.strip():
-        return None
-    touched = git(
-        ["diff", "--no-renames", "--name-only", fork.stdout.strip(), branch], cwd=main, check=False
-    )
-    against = git(["diff", "--no-renames", "--name-only", branch, base], cwd=main, check=False)
-    if touched.returncode != 0 or against.returncode != 0:
-        return None
-    changed = {line for line in touched.stdout.splitlines() if line.strip()}
-    differs = {line for line in against.stdout.splitlines() if line.strip()}
-    return tuple(sorted(changed & differs))
+
+def next_step(main: Path, branch: str, base: str) -> str:
+    if _in_use(main, branch):
+        return ""
+    forced = "when you need none of it, clean up again with --force"
+    name = _unpushed(main, f"refs/heads/{branch}", base)
+    if not name or git(["remote", "get-url", REMOTE], cwd=main, check=False).returncode != 0:
+        return forced
+    tracked = f"refs/remotes/{REMOTE}/{name}"
+    fetch = "" if commit_at(main, tracked) else f", run git fetch {REMOTE} {name}:{tracked}"
+    return f"push {name}{fetch} and clean up again; {forced}"
 
 
 def _unlanded(main: Path, held: str, base: str | None) -> str:
-    bases = _bases(main, base) if base else {}
+    base = base or ""
+    refs = {base: f"refs/heads/{base}", f"{REMOTE}/{base}": f"refs/remotes/{REMOTE}/{base}"}
+    bases = {shown: sha for shown, ref in refs.items() if (sha := commit_at(main, ref))}
     if not bases:
         return f"the base {base!r} of its lane names no branch"
-    reason = ""
-    for shown, landed in bases.items():
-        missing = unlanded_paths(main, landed, f"refs/heads/{held}")
-        if missing == ():
-            return ""
-        reason = (
-            f"it could not be compared with {shown}"
-            if missing is None
-            else f"{shown} does not hold {len(missing)} path(s) it changed, so it is not merged: "
-            f"{', '.join(missing)}"
-        )
-    return reason
+    found = [judge(main, f"refs/heads/{held}", sha, shown) for shown, sha in bases.items()]
+    if any(verdict.missing == () for verdict in found):
+        return ""
+    return found[-1].why
 
 
 def prove(
@@ -84,20 +93,31 @@ def prove(
         reason = f"its tree is not clean:\n{verdict.holds}"
     if reason or not held or not base:
         shown = f"its registered branch is {held!r}" if held else "it holds no branch"
-        raise SystemExit(f"cleanup refuses {worktree}: {shown}, expected {branch!r}, and {reason}")
+        locked = lane_lock.refusal(main, worktree, branch)
+        also = f"\nworktree {worktree.name!r} is {locked}" if locked else ""
+        raise SystemExit(
+            f"cleanup refuses {worktree}: {shown}, expected {branch!r}, and {reason}{also}"
+        )
     return Held(held, base)
 
 
-def _unheld(main: Path, head: str, landed: str) -> str:
-    kind = proof(main, head, landed)
-    if kind == "ancestor":
-        return ""
-    merges = git(
-        ["rev-list", "--merges", "--max-count=1", head, f"^{landed}"], cwd=main, check=False
-    )
-    if merges.returncode != 0 or merges.stdout.strip():
-        return f"not its merge commit {merges.stdout.strip()[:12]}"
-    return "" if kind else "not each of its commits"
+def _in_use(main: Path, branch: str) -> str:
+    if branch in registered_worktrees(main).values():
+        return "another folder uses it"
+    return stopped_git.stopped(main)
+
+
+def delete_proved(main: Path, branch: str, proved: str) -> str:
+    if needed := base_of(main, branch):
+        return needed
+    if used := _in_use(main, branch):
+        return used
+    command = ["update-ref", "--no-deref", "-d", f"refs/heads/{branch}", proved]
+    gone = git(command, cwd=main, check=False)
+    if gone.returncode != 0:
+        return (gone.stderr or gone.stdout).strip() or f"git ended with {gone.returncode}"
+    git(["config", "--remove-section", f"branch.{branch}"], cwd=main, check=False)
+    return ""
 
 
 def _claimed(main: Path, branch: str, prefix: str, owned: set[str]) -> str:
@@ -107,22 +127,17 @@ def _claimed(main: Path, branch: str, prefix: str, owned: set[str]) -> str:
         return f"it does not start with {prefix}"
     if branch in registered_worktrees(main).values():
         return "another folder uses it"
-    return ""
+    return base_of(main, branch)
 
 
 def reclaim(main: Path, held: Held, prefix: str, owned: set[str]) -> str:
     kept = f"kept branch {held.branch}"
     if claim := _claimed(main, held.branch, prefix, owned):
         return f"{kept}: {claim}"
-    ref = f"refs/heads/{held.branch}"
-    head = _commit(main, ref)
-    lacks = {shown: _unheld(main, head, sha) for shown, sha in _bases(main, held.base).items()}
-    holder = next((shown for shown, lack in lacks.items() if not lack), "")
-    if not head or not holder:
-        said = "; ".join(f"{shown} holds its content, but {lack}" for shown, lack in lacks.items())
-        return f"{kept}: {said or f'{held.base} names no branch'}"
-    gone = git(["update-ref", "--no-deref", "-d", ref, head], cwd=main, check=False)
-    if gone.returncode != 0:
-        return f"{kept}: git refused to delete it: {(gone.stderr or gone.stdout).strip()}"
-    git(["config", "--remove-section", f"branch.{held.branch}"], cwd=main, check=False)
-    return f"deleted branch {held.branch} (was {head[:12]}): {holder} holds its commits"
+    head = commit_at(main, f"refs/heads/{held.branch}")
+    holder, lack = holding_base(main, held.branch, held.base)
+    if lack:
+        return f"{kept}: {lack}"
+    if refused := delete_proved(main, held.branch, head):
+        return f"{kept}: git refused to delete it: {refused}"
+    return f"deleted branch {held.branch} (was {head[:12]}): {holder} holds its work"

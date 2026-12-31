@@ -66,6 +66,11 @@ def make_lane(main: Path, name: str, owner: str | None = SESSION) -> tuple[Path,
 
 
 def land(main: Path, head: str) -> None:
+    git(["merge", "-q", "--no-ff", "-m", "land", head], cwd=main)
+    git(["push", "-q", "origin", "main"], cwd=main)
+
+
+def land_a_copy(main: Path, head: str) -> None:
     git(["cherry-pick", "-x", head], cwd=main)
     git(["push", "-q", "origin", "main"], cwd=main)
 

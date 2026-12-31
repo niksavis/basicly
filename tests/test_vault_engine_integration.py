@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 from pathlib import Path
+from typing import Any
 
 import pytest
 
@@ -79,6 +80,42 @@ def test_a_missing_vault_event_still_refuses_an_engine_receipt(
     assert _history(root) == before
     shown = _report(_kit(root, "show", LEDGER, record))
     assert not any(row["text"] == payload["text"] for row in shown.get("comment_log", []))
+
+
+@pytest.mark.parametrize("path", ["append", "create"])
+def test_an_engine_write_sees_a_write_that_landed_before_its_lock(
+    tmp_path: Path, bare: Path, monkeypatch: pytest.MonkeyPatch, path: str
+) -> None:
+    root = _frozen(tmp_path, bare)
+    record = _create(root, "A record with two writers")
+    admission, others = owned_write._write_admission, []
+
+    def and_another_write(repo_root: Path) -> tuple[Any, Path, Any, Any]:
+        admitted = admission(repo_root)
+        _run(root, "comment", LEDGER, record, "--text", "from beside")
+        others.append(_run(root, "create", LEDGER, "--title", "beside")["record"])
+        return admitted
+
+    monkeypatch.setattr(owned_write, "_write_admission", and_another_write)
+    events = owned_store.kit(root).events
+    seen = []
+    fold = events.fold
+
+    def noting(found: Any) -> Any:
+        seen.append({event.record for event in found})
+        return fold(found)
+
+    monkeypatch.setattr(events, "fold", noting)
+
+    if path == "append":
+        _stamped, landed = owned_write.append(root, ["comments", "add", record, "from the engine"])
+        shown = _run(root, "show", LEDGER, record)["comment_log"]
+        assert {row["text"] for row in shown} >= {"from beside", "from the engine"}
+        assert landed[0].seq == max(row["seq"] for row in shown)
+        assert len({row["seq"] for row in shown}) == len(shown)
+    else:
+        owned_write.create(root, ["create", "--title", "from the engine"])
+        assert set(others) <= seen[0]
 
 
 @pytest.mark.parametrize(

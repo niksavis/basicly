@@ -27,6 +27,7 @@ def test_an_unchanged_validated_head_preserves_the_cached_files(
         original(path, text, **options)
 
     monkeypatch.setattr(vault_clone, "durable", durable)
+    monkeypatch.setattr(vault_clone.vault_copy, "durable", durable)
     shown = _fetch(clone)
 
     assert shown["fetched"] is True

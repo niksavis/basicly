@@ -4,6 +4,7 @@ import hashlib
 import importlib.util
 import json
 import sys
+import zlib
 from collections.abc import Callable, Iterable
 from pathlib import Path
 from typing import Any
@@ -30,6 +31,9 @@ events = _load("events.py", "basicly_tracker_kit_events")
 vault_clone = _load("vault_clone.py", "basicly_tracker_kit_vault_clone")
 
 STORE_NAME = "ready.json"
+TURN_NAME = "answer.{}.lock"
+TURNS = 16
+WAIT_S = 30.0
 STORE_FORMAT = "1"
 OTHERS = 3
 VIEW_FILES = (
@@ -37,21 +41,26 @@ VIEW_FILES = (
     "events.py",
     "git_runner.py",
     "ids.py",
+    "lazily.py",
     "ledger_files.py",
     "locking.py",
     "ready_store.py",
     "redact.py",
     "snapshot.py",
     "templates.py",
+    "vault_chain.py",
     "vault_clone.py",
     "vault_config.py",
+    "vault_copy.py",
     "vault_fold.py",
     "vault_grow.py",
     "vault_lists.py",
     "vault_pending.py",
     "vault_personal.py",
     "vault_queue.py",
+    "vault_seen.py",
     "vault_shapes.py",
+    "vault_sum.py",
     "vault_template.py",
     "vault_trouble.py",
     "vault_view.py",
@@ -111,15 +120,35 @@ def stored(ledger: Path, marker_name: str, asked: object, compute: Callable[[], 
     marker = ledger / marker_name
     if not marker.is_file():
         return compute()
-    with events.LedgerLock(ledger):
+    with events.LedgerLock(ledger, timeout_s=WAIT_S):
         held_base = base(marker)
     if not held_base:
         return compute()
     wanted = json.dumps(asked, sort_keys=True)
     store = ledger / STORE_NAME
-    hit = answers(store, held_base).get(held_base, {}).get(wanted)
-    if isinstance(hit, dict):
+    hit = _hit(store, held_base, wanted)
+    if hit is not None:
         return hit
+    turn = events.LedgerLock(ledger, timeout_s=WAIT_S)
+    turn.path = ledger / TURN_NAME.format(zlib.crc32(wanted.encode()) % TURNS)
+    try:
+        turn.acquire()
+    except OSError, events.LedgerError:
+        return compute()
+    try:
+        hit = _hit(store, held_base, wanted)
+        return _computed(marker, held_base, wanted, compute) if hit is None else hit
+    finally:
+        turn.release()
+
+
+def _hit(store: Path, held_base: str, wanted: str) -> Result | None:
+    hit = answers(store, held_base).get(held_base, {}).get(wanted)
+    return hit if isinstance(hit, dict) else None
+
+
+def _computed(marker: Path, held_base: str, wanted: str, compute: Callable[[], Result]) -> Result:
+    ledger, store = marker.parent, marker.parent / STORE_NAME
     result = compute()
     try:
         with events.LedgerLock(ledger):

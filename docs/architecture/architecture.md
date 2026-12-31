@@ -698,8 +698,8 @@ Measured from the projected files, and regenerated and gated on every commit:
 
 | Surface | size | cap | headroom | lines | line cap |
 | --- | --- | --- | --- | --- | --- |
-| `.claude/CLAUDE.md` (claude) | 88 bytes | 6144 | 6056 | 4 | 200 |
-| `AGENTS.md` (codex) | 4857 bytes | 6144 | 1287 | 70 | 320 |
+| `.claude/CLAUDE.md` (claude) | 89 bytes | 6144 | 6055 | 4 | 200 |
+| `AGENTS.md` (codex) | 4858 bytes | 6144 | 1286 | 70 | 320 |
 
 <!-- docs-claims:end always-on-sizes -->
 
@@ -1481,7 +1481,7 @@ styles. The always-on size of each profile, measured from this repository's proj
 
 | Profile | families | `.claude/CLAUDE.md` | `AGENTS.md` |
 | --- | --- | --- | --- |
-| `full` | instructions, skills, output-styles, agents, hooks, tier, tracker, permissions | 88 bytes | 4857 bytes |
+| `full` | instructions, skills, output-styles, agents, hooks, tier, tracker, permissions | 89 bytes | 4858 bytes |
 | `gates-only` | hooks, tier, tracker, permissions | 0 bytes | 0 bytes |
 
 <!-- docs-claims:end profile-sizes -->
@@ -3733,7 +3733,7 @@ it in a tier.
 
 <!-- docs-claims:begin layering-contract -->
 
-The 67 tiers hold 191 modules and group into 9 bands. Every band may import every band below
+The 67 tiers hold 195 modules and group into 9 bands. Every band may import every band below
 it, and nothing above it. Every count here is derived from `.importlinter`. The band
 *boundaries* are not: 9 bands over the tier stack is an editorial reading the contract does not
 carry, so they are declared in `.scripts/docs_claim_layers.py` and the counts are derived
@@ -3749,7 +3749,7 @@ flowchart TB
   b6["6 · projection — 18<br/>loader · planner · renderers · skills · agents · hooks · permissions"]
   b7["7 · records and telemetry — 20<br/>run_record · artifact_record · lens_review · spend_calibration"]
   b8["8 · tracker seam — 11<br/>owned_store · mirror · dispatch_phase"]
-  b9["9 · leaf data and pure helpers — 59<br/>integrity · schema · redact · roles · read_cost · ui · stemmer"]
+  b9["9 · leaf data and pure helpers — 63<br/>integrity · schema · redact · roles · read_cost · ui · stemmer"]
 
   b1 --> b2 --> b3 --> b4 --> b5 --> b6 --> b7 --> b8 --> b9
   b3 -.->|"declared exemption:<br/>policy imports decisions"| b3

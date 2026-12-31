@@ -39,7 +39,14 @@ def _load(name: str, file_name: str) -> ModuleType:
     return module
 
 
+def _loaded_now(module: ModuleType) -> None:
+    for used in list(vars(module).values()):
+        if isinstance(used, ModuleType):
+            getattr(used, "__file__", None)
+
+
 cli = _load("tracker_cli_vault_cli_wiring", "cli.py")
+_loaded_now(cli.vault_cli)
 vault_write = cli.commands.vault_write
 events = cli.events
 vault_claim = vault_write.vault_claim

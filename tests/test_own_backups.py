@@ -14,6 +14,7 @@ from tests.own_cleanup_fixture import (
     commit,
     install_ledger,
     land,
+    land_a_copy,
     make_lane,
     make_repo,
     verdict,
@@ -103,6 +104,24 @@ def _deliver_by_merge_commit(main: Path, name: str) -> None:
 def _listed(main: Path, tmp_path: Path, bundle: Path) -> list[str]:
     lines = cleanup(main, tmp_path / "home", backups=True, dry_run=True)
     return [line for line in lines if line.startswith(f"backup {bundle.name}")]
+
+
+def test_backups_lists_a_lane_and_its_bundle_that_landed_as_a_copy_and_deletes_neither(
+    main, tmp_path
+):
+    path, head = lane_of_record(main, "feat-9")
+    land_a_copy(main, head)
+    bundle = _bundle(main, tmp_path / "home", "feat-9")
+
+    lines = cleanup(main, tmp_path / "home", backups=True, dry_run=True)
+
+    assert verdict(lines, "feat-9").endswith(": delete a merged copy of the change")
+    assert [line for line in lines if line.startswith(f"backup {bundle.name}")] == [
+        f"backup {bundle.name} at {head[:12]}: delete"
+    ]
+    with pytest.raises(SystemExit, match="deletes nothing"):
+        cleanup(main, tmp_path / "home", backups=True)
+    assert path.exists() and bundle.exists() and branch_exists(main, "feat-9")
 
 
 def test_backups_lists_the_bundle_of_a_lane_delivered_by_a_merge_commit(main, tmp_path):

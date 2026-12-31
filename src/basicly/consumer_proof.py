@@ -198,12 +198,14 @@ def prove(clone: Path, consumer: Consumer, wheel: str, tools: Tools) -> dict[str
             ],
         )
     if passed and tools.throwaway:
-        passed = consumer_proof_hook.prove(clone, vault_url(clone), step)
+        passed = consumer_proof_hook.prove(clone, vault_url(clone), step, consumer.hook_repair)
     for argv in consumer.ci if passed else ():
         if not step("ci", [wheel if a == WHEEL else a for a in argv]):
             passed = False
             break
-    return {"name": consumer.name, "passed": passed, "steps": steps}
+    repaired = any(s["step"] == consumer_proof_hook.REPAIR for s in steps)
+    manual = consumer.hook_repair.shown() if consumer.hook_repair and repaired else ""
+    return {"name": consumer.name, "passed": passed, "steps": steps, "manual_step": manual}
 
 
 def failure(item: dict[str, object]) -> str:
@@ -217,6 +219,10 @@ def failure(item: dict[str, object]) -> str:
         return ""
     last = failed[-1]
     return str(last.get("error") or f"step {last.get('step')} exited {last.get('exit')}")
+
+
+def reason(item: dict[str, object]) -> str:
+    return str(item.get("manual_step") or "") if item.get("passed") else failure(item)
 
 
 def timings(item: dict[str, object], folder: Path, wheel: Path) -> list[str]:

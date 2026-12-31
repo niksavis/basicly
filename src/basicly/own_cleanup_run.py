@@ -11,14 +11,17 @@ from pathlib import Path
 
 from . import (
     handover_claims,
+    held_branch,
     lane_hooks,
     lane_lock,
     lane_owner,
+    lane_unseen,
     lefthook_binary,
     own_backups,
     own_cleanup,
     remote_branches,
     removal_log,
+    stopped_git,
     tracker,
     worktree,
     worktree_preservation,
@@ -27,8 +30,8 @@ from .checkout import git, git_common_dir, main_checkout
 from .own_cleanup import Context, Item
 
 KNOWN_LIMIT = (
-    "known limit: a live session is seen only through the worktree lock "
-    "and the working folder in the orch session store"
+    "known limit: a live session is seen through the worktree lock and the working folder "
+    "in the orch session store, and on Linux also through the working folder of each process"
 )
 NO_SESSION = (
     "basicly cleanup needs the session id: run it inside an agent session, "
@@ -135,22 +138,21 @@ def _entry(item: Item, bundles: Mapping[str, str]) -> str:
 
 
 def _drop_branch(main: Path, item: Item) -> str:
+    if stopped := stopped_git.stopped(main):
+        return stopped
     ref = f"refs/heads/{item.branch}"
     used = git(["for-each-ref", "--format=%(worktreepath)", ref], cwd=main, check=False)
     if used.returncode != 0 or used.stdout.strip():
         return "another worktree has it checked out, or git could not tell"
-    gone = git(["update-ref", "-d", ref, item.head], cwd=main, check=False)
-    if gone.returncode != 0:
-        return f"git did not delete it at {item.head}: {(gone.stderr or gone.stdout).strip()}"
-    git(["config", "--remove-section", f"branch.{item.branch}"], cwd=main, check=False)
-    return ""
+    refused = held_branch.delete_proved(main, item.branch, item.head)
+    return f"git did not delete it at {item.head}: {refused}" if refused else ""
 
 
 def _drop_remote(main: Path, item: Item, lane: worktree.Session | None) -> str:
     pushed = remote_branches.remote_head(main, item.branch)
     if pushed and pushed != item.head:
         return f"it is at {pushed}, not at the proved commit"
-    return remote_branches.reclaim(main, item.branch, lane, worktree.unlanded_paths)
+    return remote_branches.reclaim(main, item.branch, lane)
 
 
 def _remove(ctx: Context, item: Item) -> str:
@@ -166,8 +168,7 @@ def _remove(ctx: Context, item: Item) -> str:
             done = git(["worktree", "remove", item.path], cwd=ctx.main, check=False)
         if done.returncode != 0:
             return (done.stderr or done.stdout).strip()
-    lane_lock.release_missing(ctx.main, path, item.branch)
-    git(["worktree", "prune"], cwd=ctx.main, check=False)
+    lane_unseen.forget_missing(ctx.main, [(path, item.branch)])
     if (ctx.main / "lefthook.yml").exists():
         note = worktree.refresh_hooks(ctx.main)
         if note.startswith(lane_hooks.LEFT):

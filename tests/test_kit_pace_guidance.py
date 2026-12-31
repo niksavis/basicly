@@ -4,7 +4,7 @@ import pytest
 
 from tests.pace_machine import KIT, cli
 
-ADVICE = (cli.pace_plan.START, cli.pace_plan.HOLD, cli.pace_plan.FINISH, "unknown")
+ADVICE = (*cli.pace_plan.ADVICE, "unknown")
 
 
 @pytest.mark.parametrize("name", ["GUIDANCE.md", "INSTRUCTION.md"])

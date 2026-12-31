@@ -16,6 +16,7 @@ from tests.own_cleanup_fixture import (
     commit,
     install_ledger,
     land,
+    land_a_copy,
     make_lane,
     make_repo,
     verdict,
@@ -113,7 +114,7 @@ def test_refuses_a_lane_whose_only_unlanded_work_is_a_merge_resolution(main, tmp
     path, head = make_lane(main, "lane")
     first = commit(main, "main-side.txt")
     git(["push", "-q", "origin", "main"], cwd=main)
-    land(main, head)
+    land_a_copy(main, head)
     git(["merge", "-q", "--no-commit", "--no-ff", first], cwd=path)
     (path / "resolution.txt").write_text("resolved", encoding="utf-8")
     git(["add", "resolution.txt"], cwd=path)
@@ -137,4 +138,4 @@ def test_refuses_a_lane_an_open_record_names_in_its_text(main, ledger, tmp_path)
 @pytest.mark.usefixtures("ledger")
 def test_dry_run_names_the_known_limit_of_the_live_check(main, tmp_path):
     lines = cleanup(main, tmp_path / "home", dry_run=True)
-    assert any(line.startswith("known limit: a live session is seen only") for line in lines)
+    assert any(line.startswith("known limit: a live session is seen through") for line in lines)

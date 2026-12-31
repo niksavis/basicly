@@ -1,7 +1,7 @@
 [project]
 name = "basicly-pace"
 version = "0.1.0"
-description = "Show the pace of each usage window and one advice: start, hold or finish"
+description = "Show the pace of each usage window and one advice: start, steady, fewer, hold or finish"
 readme = "README.md"
 requires-python = ">=3.14"
 dependencies = []
