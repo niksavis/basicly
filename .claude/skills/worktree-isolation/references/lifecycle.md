@@ -17,7 +17,7 @@
    It never reads or copies dotenv files. Names must be one portable path component.
    Failed provisioning retains the checkout, branch and session: inspect them, preserve any work, then use `cleanup` before recreating the lane.
    It refuses when `[worktree].concurrency` is reached. Read the configured value.
-2. **Work.** Do the change in the worktree. Its hooks gate each commit as on the main checkout.
+2. **Work.** Do the change in the worktree by its path. Its hooks gate each commit as on the main checkout.
 3. **Deliver.** Push the branch, open a pull request and merge it with `gh pr merge` once CI is green on its head.
    `basicly worktree merge` no longer lands a lane; it refuses and names this route.
 4. **Clean up.** `cleanup` removes the worktree, prunes the registry, and deletes `harness/<name>` when it is merged.
@@ -58,6 +58,8 @@ basicly worktree bg-isolation
 ```
 
 The command writes the committed `.claude/settings.json`, so it asks for consent. `--yes` gives that consent.
+
+With that setting a session needs no `EnterWorktree` call. Work in the sibling worktree by its path. `EnterWorktree` on a folder outside `.claude/worktrees` asks a person for permission, and a session with no person beside it waits there.
 
 Codex and Copilot have no equivalent setting.
 

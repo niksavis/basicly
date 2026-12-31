@@ -18,7 +18,7 @@ basicly worktree cleanup NAME                         # remove the worktree and 
 ```
 
 1. **Create** the worktree when the work will commit. A plain `git worktree add ../REPO.worktrees/NAME -b BRANCH` leaves the hooks and environments missing, so it suits read-only work only.
-2. **Work and commit** inside the worktree.
+2. **Work and commit by the path of the worktree:** `git -C ../REPO.worktrees/NAME`, `cd ../REPO.worktrees/NAME && COMMAND`, and absolute paths for file edits. Never call the Claude Code tool `EnterWorktree` on it. The folder is outside `.claude/worktrees`, so Claude Code asks a person for permission and the session stops until the answer comes.
 3. **Deliver by pull request.** Push the branch, open a pull request and merge it once CI is green on its head.
 4. **Clean up.** Without `--force`, cleanup refuses uncommitted changes and keeps an unmerged branch.
 

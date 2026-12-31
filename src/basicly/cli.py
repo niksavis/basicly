@@ -4531,7 +4531,8 @@ def _cmd_worktree_bg_isolation(args: argparse.Namespace) -> int:
     print(
         "Claude Code's worktree.bgIsolation guard forces background agents into "
         ".claude/worktrees/ before editing, which conflicts with basicly's sibling "
-        "<repo>.worktrees/ isolation (EnterWorktree cannot target a sibling path).\n"
+        "<repo>.worktrees/ isolation (EnterWorktree asks a person before it enters a "
+        "sibling path; work there by path).\n"
         "To run the harness under Claude Code it must be 'none' — the harness isolates "
         "itself.\n"
         f"  current: {shown}\n"
