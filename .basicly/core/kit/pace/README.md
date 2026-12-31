@@ -305,9 +305,9 @@ The host gets one advice, the most careful one of the windows that count. The or
 - A window of at most one day always counts.
 - **The weekly guard:** a longer window counts from `weekly_guard` percent used on. From there it can
   lower the target of the shorter window, and it says `finish` from `weekly_stop` on. From `hold` on
-  it says `steady`, except when its own reading is fresh and each shorter window with a usable
-  reading has a measured `price` and a projection. Then the lowered target alone decides. Below the
-  guard the longer window is shown and does not change the advice.
+  it says `steady`. The longer window with the highest used percent is exempt from that `steady` when
+  its own reading is fresh and each shorter window with a usable reading has a measured `price` and a
+  known burn. Below the guard the longer window is shown and does not change the advice.
 - When no shorter window has a usable reading, the longer window always counts.
 - **An old reading can make the advice more careful and never less.** When another window has a
   fresh reading, one that is past the age limit and at most one hour old still means `finish` at
