@@ -228,7 +228,8 @@ def stop_gate(command: str, args: argparse.Namespace, cwd: Path, environ: dict[s
             command,
             args,
             cwd,
-            f"{command} refuses a new order: seven_day is at or over today's stop ({line}). "
+            f"{command} refuses a new order: seven_day is at 95% used or more, or at or over a "
+            f"stop that a person set for today ({line}). "
             "Run orch pace; only the repair of a red CI run or a stop order passes: add "
             f"--purpose repair|stop --purpose-record ID, at most {goal_gate.DAILY} times a day",
         )

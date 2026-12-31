@@ -117,8 +117,6 @@ def show(
         lines.append(budget.seven_line(seven, five, now, advice))
         lines.append(budget.today_line(today))
         lines.append(budget.guard_line(used, guard, binds, stored is not None))
-        orders = budget.orders_line(today, advice) if binds else None
-        lines += [orders] if orders else []
         hold = budget.sessions_hold(used, today, advice)
     lines.append(f"advice: {max(advices, key=plan.ADVICE.index, default='hold')}")
     if five is not None:
@@ -152,8 +150,8 @@ def order_stop(environ: dict[str, str], now: int, cwd: Path) -> tuple[str, bool]
     used = plan.number(seven, "used_percentage")
     stored = stored_stop(root, now)
     today = budget.today(seven, now, stored)
-    binds = used >= weekly_guard(root) or stored is not None
-    advice = budget.advise(used, today if binds else None)
+    _, measured = target.lowered(windows.get("five_hour"), seven, weekly_guard(root), now)
+    advice = budget.beside(used, today, stored, measured)
     return f"{budget.today_line(today)}; orch pace advice: {advice}", advice == "close idle"
 
 
