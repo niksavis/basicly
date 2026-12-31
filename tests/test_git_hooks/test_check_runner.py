@@ -82,6 +82,16 @@ def test_a_push_key_that_is_not_a_boolean_is_refused(tmp_path: Path) -> None:
         module.load_checks(tmp_path, "push")
 
 
+def test_the_engine_refuses_a_test_run_key_that_is_not_a_boolean(tmp_path: Path) -> None:
+    entry = '[[verify.checks]]\nname = "suite"\ncommand = ["true"]\nmodes = ["full"]\ntest_run = '
+    _write_config(tmp_path, entry + "true\n")
+    assert [check.name for check in load_verify_config(tmp_path).checks] == ["suite"]
+    _write_config(tmp_path, entry + '"yes"\n')
+
+    with pytest.raises(ValueError, match="'test_run' must be true or false"):
+        load_verify_config(tmp_path)
+
+
 def test_the_engine_reads_the_push_key_into_the_check(tmp_path: Path) -> None:
     _write_config(
         tmp_path,
