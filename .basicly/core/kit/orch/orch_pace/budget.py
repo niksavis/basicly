@@ -182,19 +182,6 @@ def sessions_hold(used: float, found: Today | None, advice: str) -> str | None:
     return f"sessions: no new session (seven_day at {used:.1f}%, today's stop {stop})"
 
 
-def orders_line(found: Today | None, advice: str) -> str | None:
-    if (
-        found is None
-        or advice == "close idle"
-        or advise(found.start + found.used, found) != "close idle"
-    ):
-        return None
-    return (
-        f"orders: seven_day is at or over today's stop {found.stop:.1f}%, so orch send --order and "
-        "orch start --role worker still refuse a new order"
-    )
-
-
 def guard_line(used: float, guard: float, binds: bool, owner: bool = False) -> str:
     if owner and used < guard:
         return (

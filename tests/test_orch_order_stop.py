@@ -5,6 +5,7 @@ from pathlib import Path
 
 import pytest
 
+from tests import test_orch_pace_budget as week
 from tests.test_orch_goal import (
     DAY,
     NOW,
@@ -32,15 +33,16 @@ def notes(monkeypatch: pytest.MonkeyPatch) -> list[dict[str, object]]:
     return fake_tracker(monkeypatch)
 
 
-def _usage(repo: Path, used: float, stop: float) -> None:
+def _usage(repo: Path, used: float, stop: float | None, rise: float = 2.0) -> None:
     now = int(NOW.timestamp())
-    config = {"stops": {DAY: {"percent": stop, "source": "owner 2026-11-29 18:00 UTC"}}}
+    owner = {DAY: {"percent": stop, "source": "owner 2026-11-29 18:00 UTC"}}
+    config = {"stops": owner if stop is not None else {}}
     (repo / ".orchestrator" / pace.PACE_CONFIG).write_text(json.dumps(config), encoding="utf-8")
     seven = {
         "used_percentage": used,
         "resets_at": now + 4 * 86400,
         "read_at": now,
-        "readings": [[now - 19 * 3600, used - 2.0], [now, used]],
+        "readings": [[now - 19 * 3600, used - rise], [now, used]],
     }
     five = {
         "used_percentage": 40.0,
@@ -73,12 +75,45 @@ def test_a_new_order_at_today_s_stop_is_refused_and_names_orch_pace(
 
     with pytest.raises(
         log.RefusedError,
-        match=rf"{command} refuses a new order: seven_day is at or over today's stop "
-        r"\(.*stop at 88\.0%.*\)\. Run orch pace",
+        match=rf"{command} refuses a new order: seven_day is at 95% used or more, or at or over a "
+        r"stop that a person set for today \(.*stop at 88\.0%.*\)\. Run orch pace",
     ):
         cli.run(argv, repo, SESSION)
 
     assert len(notes) == 1 and not ran.exists()
+
+
+@pytest.mark.parametrize("command", ["orch send --order", "orch start --role worker"])
+@pytest.mark.parametrize(("used", "refused"), [(94.9, False), (95.0, True)])
+def test_without_a_stop_of_a_person_only_a_full_week_refuses_a_new_order(
+    repo: Path, notes: list[dict[str, object]], command: str, used: float, refused: bool
+) -> None:
+    _goal(notes)
+    _usage(repo, used, None, 20.0)
+    _session_adapter(repo)
+    argv = list(SEND) if command.startswith("orch send") else _start(repo)
+
+    if refused:
+        with pytest.raises(log.RefusedError, match=rf"{command} refuses a new order"):
+            cli.run(argv, repo, SESSION)
+    else:
+        assert cli.run(argv, repo, SESSION) == 0
+
+
+@pytest.mark.parametrize("stop", [None, 60, 86, 100])
+@pytest.mark.parametrize("used", [49.0, 60.0, 85.0, 90.0, 94.9, 95.0])
+def test_the_order_commands_name_the_advice_that_orch_pace_gives_for_the_week(
+    tmp_path: Path, used: float, stop: int | None
+) -> None:
+    config = {"stops": {week.DAY: {"percent": stop, "source": week.OWNER}}} if stop else {}
+    env = week._pace_store(tmp_path, config, used, 20.0)
+    shown = week._shown(tmp_path, env).split("\n")[2]
+
+    line, refused = pace.order_stop(env, week.NOW, tmp_path)
+
+    assert shown.startswith("seven_day: used")
+    assert line.rsplit(": ", 1)[1] == shown.rsplit("; ", 1)[1]
+    assert refused == (used >= 95.0 or (stop is not None and used >= stop))
 
 
 def test_a_stop_order_at_today_s_stop_passes_as_an_exempt_use(

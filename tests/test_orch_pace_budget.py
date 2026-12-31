@@ -226,7 +226,7 @@ def test_under_the_weekly_guard_the_budget_stop_does_not_hold_sessions(tmp_path:
     assert "five_hour target: 100% at the reset" in shown and "(under target)" in shown
 
 
-def test_past_the_weekly_guard_the_budget_stop_holds_no_session_but_names_the_refusal(
+def test_past_the_weekly_guard_the_budget_stop_holds_no_session_and_refuses_no_order(
     tmp_path: Path,
 ) -> None:
     env = _pace_store(tmp_path, {commands.WEEKLY_GUARD: 30}, 31.0, 20.0)
@@ -236,10 +236,9 @@ def test_past_the_weekly_guard_the_budget_stop_holds_no_session_but_names_the_re
     assert f"weekly guard: {guard}" in shown
     assert "\nadvice: start\n" in shown
     assert "\nsessions: start 12 more (assumed 5%/h per session from config;" in shown
-    refuses = "so orch send --order and orch start --role worker still refuse a new order"
     line, refused = commands.order_stop(env, NOW, tmp_path)
-    assert refused and line.endswith("orch pace advice: close idle")
-    assert f"orders: seven_day is at or over today's stop 28.2%, {refuses}" in shown
+    assert not refused and line.endswith("orch pace advice: start")
+    assert "stop at 28.2% (budget stop), over daily budget" in line and "\norders:" not in shown
 
 
 @pytest.mark.parametrize(
