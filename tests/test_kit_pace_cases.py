@@ -11,6 +11,7 @@ from tests.pace_machine import KIT, Settings, cli
 plan = cli.pace_plan
 SHARED = json.loads((KIT / "advice_cases.json").read_text(encoding="utf-8"))
 NOW = SHARED["now"]
+HOUR = 3600
 
 
 def _window(given: dict[str, Any]) -> Any:
@@ -53,6 +54,43 @@ def test_the_case_of_49_percent_has_the_target_that_the_week_allows() -> None:
     assert five.goal.percent == pytest.approx(full - (full - even) * weight)
     assert five.goal.percent == pytest.approx(87.76, abs=0.01)
     assert (week.advice, week.goal) == ("start", None)
+
+
+def _measured(resets: int, used: float, age: int) -> tuple[list[Any], Any]:
+    settings, start = Settings(), resets - 5 * HOUR
+    fives, sevens = ((start, 0.0), (NOW - 1800, 40.0), (NOW, 41.0)), ((start - 60, 86.0),)
+    short = plan.Window(300, 41.0, resets, NOW, fives)
+    week = plan.Window(10080, used, NOW + 6 * HOUR, NOW - age, sevens)
+    return plan.paces([short, week], NOW, settings.max_age_s, settings), settings
+
+
+@pytest.mark.parametrize(("old", "advice"), [(89.0, "start"), (93.0, "steady"), (97.0, "finish")])
+def test_an_old_weekly_reading_without_a_reset_time_counts_for_one_hour(
+    old: float, advice: str
+) -> None:
+    used = Settings()
+    short = plan.Window(300, 10.0, NOW + 2 * HOUR, NOW, ())
+    week = plan.Window(10080, old, None, NOW - 30 * 60, ())
+
+    paces = plan.paces([short, week], NOW, used.max_age_s, used)
+
+    assert plan.decide(paces, NOW, used).advice == advice
+
+
+@pytest.mark.parametrize(("used", "advice"), [(93.0, "start"), (95.0, "finish")])
+@pytest.mark.parametrize("age", [0, 30 * 60])
+def test_a_measured_cost_lets_the_lowered_target_decide_until_the_weekly_stop(
+    age: int, used: float, advice: str
+) -> None:
+    paces, settings = _measured(NOW + HOUR, used, age)
+
+    assert plan.decide(paces, NOW, settings).advice == advice
+
+
+def test_a_cost_of_a_5_hour_window_that_is_over_is_not_measured_for_the_week() -> None:
+    paces, settings = _measured(NOW - 60, 93.0, 0)
+
+    assert plan.decide(paces, NOW, settings).advice == "steady"
 
 
 def test_the_shared_file_names_the_default_settings() -> None:

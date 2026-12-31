@@ -25,18 +25,20 @@ def price(five: Window, seven: Window, start: float) -> float | None:
     return points * 100 / rise if rise >= COST_SHORT and points >= COST_LONG else None
 
 
-def percent(five: Window | None, seven: Window | None, guard: float, now: int) -> float:
+def lowered(
+    five: Window | None, seven: Window | None, guard: float, now: int
+) -> tuple[float, bool]:
     if five is None or seven is None or not plan.readings(seven):
-        return plan.CLOSE_AT
+        return plan.CLOSE_AT, False
     start = plan.number(five, "resets_at") - FIVE_S
     resets = plan.number(seven, "resets_at")
     begun = _at(plan.readings(seven), start)
     over = min(start + FIVE_S, resets) <= now
     if over or resets - WEEK_S > start or begun < guard:
-        return plan.CLOSE_AT
+        return plan.CLOSE_AT, False
     cost = price(five, seven, start)
     if cost is None:
-        return plan.CLOSE_AT
+        return plan.CLOSE_AT, False
     left, fit = 100 - begun, max(1.0, (resets - start) / FIVE_S)
     full, even = min(100.0, left * 100 / cost), min(100.0, left * 100 / fit / cost)
-    return full - (full - even) * (begun - guard) / max(100 - guard, 1.0)
+    return full - (full - even) * (begun - guard) / max(100 - guard, 1.0), True

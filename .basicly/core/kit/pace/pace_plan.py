@@ -40,6 +40,11 @@ class Target:
 
 
 @dataclass(frozen=True)
+class Beside:
+    measured: bool = False
+
+
+@dataclass(frozen=True)
 class Pace:
     window: Window
     used: float | None = None
@@ -52,6 +57,7 @@ class Pace:
     allowed: float | None = None
     over: bool = False
     goal: Target | None = None
+    measured: bool = False
 
     @property
     def long(self) -> bool:
@@ -159,10 +165,10 @@ def advise(used: float, projected: float | None, goal: float, settings: Settings
     return FEWER if level > HIGH * goal else STEADY
 
 
-def advise_beside(used: float, settings: Settings) -> str:
+def advise_beside(used: float, measured: bool, settings: Settings) -> str:
     if used >= stop_at(True, settings):
         return FINISH
-    return STEADY if used >= settings.hold else START
+    return STEADY if used >= settings.hold and not measured else START
 
 
 def sessions_fit(p: Pace, working: int) -> int | None:
@@ -207,13 +213,29 @@ def paces(windows: list[Window], now: int, max_age_s: int, settings: Settings) -
         else target(w, long, settings)
         for w in windows
     ]
-    return [pace(w, now, max_age_s, settings, goal) for w, goal in zip(windows, goals, strict=True)]
+    prices = [
+        goal.price
+        for w, goal in zip(windows, goals, strict=True)
+        if goal and not is_long(w.minutes) and unusable(w, now, max_age_s) is None
+    ]
+    measured = bool(prices) and None not in prices
+    return [
+        pace(w, now, max_age_s, settings, goal or Beside(measured and w is long))
+        for w, goal in zip(windows, goals, strict=True)
+    ]
 
 
-def pace(window: Window, now: int, max_age_s: int, settings: Settings, goal: Target | None) -> Pace:
+def pace(
+    window: Window,
+    now: int,
+    max_age_s: int,
+    settings: Settings,
+    goal: Target | Beside,
+) -> Pace:
     reason = unusable(window, now, max_age_s)
     if reason is not None:
-        return Pace(window, reason=reason)
+        measured = isinstance(goal, Beside) and goal.measured
+        return Pace(window, reason=reason, measured=measured)
     burn, basis = rate(window, now)
     projected = allowed = None
     if window.resets_at is None:
@@ -223,11 +245,11 @@ def pace(window: Window, now: int, max_age_s: int, settings: Settings, goal: Tar
     else:
         hours = (window.resets_at - now) / HOUR_S
         projected = window.used + burn * hours
-        allowed = max(0.0, goal.percent - window.used) / hours if goal else None
+        allowed = max(0.0, goal.percent - window.used) / hours if isinstance(goal, Target) else None
     used, long = window.used, is_long(window.minutes)
     stop = stop_at(long, settings)
-    if goal is None:
-        advice = advise_beside(used, settings)
+    if isinstance(goal, Beside):
+        advice = advise_beside(used, goal.measured, settings)
         return Pace(window, used, burn, basis, projected, advice, reason)
     over = projected is not None and projected > HIGH * goal.percent
     near = not long and near_limit(window, last_burn(window, burn, settings), now, settings)
@@ -238,12 +260,13 @@ def pace(window: Window, now: int, max_age_s: int, settings: Settings, goal: Tar
 
 
 def at_least(p: Pace, now: int, settings: Settings) -> str | None:
-    if p.reason != OLD_READING or p.window.resets_at is None or not within_hour(p.window, now):
+    if p.reason != OLD_READING or not within_hour(p.window, now):
         return None
     if p.long:
-        least = advise_beside(p.window.used, settings)
+        least = advise_beside(p.window.used, p.measured, settings)
         return None if least == START else least
-    return FINISH if p.window.used >= stop_at(False, settings) else None
+    ended = p.window.resets_at is not None and p.window.used >= stop_at(False, settings)
+    return FINISH if ended else None
 
 
 def hidden(p: Pace, now: int, settings: Settings) -> bool:

@@ -1,0 +1,1 @@
+- From 90 percent of the week on, the pace kit can say `start` again beside a 5-hour window. It does so when the cost of a full 5-hour window is measured in that window and the projection is under the lowered target. Without a measured cost it says `steady`. `orch pace` uses the same condition for its `hold`.
