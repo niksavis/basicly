@@ -491,6 +491,62 @@
       ],
       "advice": "start",
       "decided_by": 300
+    },
+    {
+      "name": "the week at 92.4 percent, up from 88: the cost is measured and leaves room",
+      "windows": [
+        {
+          "minutes": 300,
+          "used_percent": 32.0,
+          "resets_at": 1798551800,
+          "read_at": 1798550000,
+          "readings": [
+            [1798533800, 0.0],
+            [1798548200, 28.4],
+            [1798550000, 32.0]
+          ]
+        },
+        {
+          "minutes": 10080,
+          "used_percent": 92.4,
+          "resets_at": 1798593200,
+          "read_at": 1798550000,
+          "readings": [
+            [1798533740, 88.0],
+            [1798550000, 92.4]
+          ]
+        }
+      ],
+      "advice": "start",
+      "decided_by": 300
+    },
+    {
+      "name": "the week at 92.4 percent, up from 88.5: too small a rise to measure the cost",
+      "windows": [
+        {
+          "minutes": 300,
+          "used_percent": 32.0,
+          "resets_at": 1798551800,
+          "read_at": 1798550000,
+          "readings": [
+            [1798533800, 0.0],
+            [1798548200, 28.4],
+            [1798550000, 32.0]
+          ]
+        },
+        {
+          "minutes": 10080,
+          "used_percent": 92.4,
+          "resets_at": 1798593200,
+          "read_at": 1798550000,
+          "readings": [
+            [1798533740, 88.5],
+            [1798550000, 92.4]
+          ]
+        }
+      ],
+      "advice": "steady",
+      "decided_by": 10080
     }
   ]
 }

@@ -298,10 +298,42 @@ def test_orch_pace_has_the_same_target_as_the_pace_kit(begun: float, spent: floa
     )
     five, seven = window(50.0, fives, resets), window(begun + spent, sevens, week)
 
-    found = target.percent(five, seven, 50.0, NOW)
+    found, measured = target.lowered(five, seven, 50.0, NOW)
 
     assert found == pytest.approx(pace_kit.target(short, long, Settings()).percent)
     assert (found < 100.0) == (begun > 50.0 and spent >= 4.0)
+    assert measured == (begun >= 50.0 and spent >= 4.0)
+
+
+@pytest.mark.parametrize(
+    ("begun", "used", "advice"),
+    [(88.0, 92.4, "start"), (88.5, 92.4, "hold"), (90.0, 95.0, "close idle")],
+)
+def test_a_nearly_full_week_leaves_room_only_with_a_measured_cost(
+    tmp_path: Path, begun: float, used: float, advice: str
+) -> None:
+    resets = NOW + 1800
+    start = resets - 5 * plan.HOUR_S
+    five = window(32.0, [[start, 0.0], [NOW - 3600, 26.0], [NOW, 32.0]], resets)
+    seven = window(used, [[start - 60, begun], [NOW, used]], NOW + 12 * plan.HOUR_S)
+
+    shown = _lowered(tmp_path, five, seven)
+
+    assert f"\nadvice: {advice}\n" in shown
+    assert ("sessions: no new session" in shown) == (advice != "start")
+
+
+@pytest.mark.parametrize(("since", "age"), [(600, 0), (270 * 60, 700)])
+def test_the_week_holds_without_a_burn_or_with_an_old_reading_of_the_week(
+    tmp_path: Path, since: int, age: int
+) -> None:
+    start = NOW - since
+    five = window(32.0, [[start, 0.0], [NOW, 32.0]], start + 5 * plan.HOUR_S)
+    seven = window(92.4, [[start - 60, 88.0], [NOW - age, 92.4]], NOW + 12 * plan.HOUR_S)
+
+    shown = _lowered(tmp_path, five, seven | {"read_at": NOW - age})
+
+    assert "\nadvice: hold\n" in shown
 
 
 def test_an_owner_stop_of_the_day_holds_sessions_under_the_weekly_guard(tmp_path: Path) -> None:

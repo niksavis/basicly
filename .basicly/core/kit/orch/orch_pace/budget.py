@@ -130,12 +130,11 @@ def advise(used: float, found: Today | None) -> str:
     return "start"
 
 
-def beside(used: float, found: Today | None, stored: Stop | None) -> str:
+def beside(used: float, found: Today | None, stored: Stop | None, measured: bool) -> str:
     if stored is not None:
         return advise(used, found)
-    return max(
-        advise(used, None), "hold" if used >= plan.HOLD_AT else "start", key=plan.ADVICE.index
-    )
+    least = "hold" if used >= plan.HOLD_AT and not measured else "start"
+    return max(advise(used, None), least, key=plan.ADVICE.index)
 
 
 def seven_line(seven: Window, five: Window | None, now: int, advice: str) -> str:

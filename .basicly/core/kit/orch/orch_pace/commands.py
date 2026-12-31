@@ -100,7 +100,7 @@ def show(
     five, seven = windows.get("five_hour"), windows.get("seven_day")
     advices: list[str] = []
     lines = [f"usage snapshots in {where}, fresh from: {', '.join(writers)}"]
-    goal = target.percent(five, seven, weekly_guard(root), now)
+    goal, measured = target.lowered(five, seven, weekly_guard(root), now)
     if five is not None:
         found = plan.pace("five_hour", five, now, goal)
         advices.append(found.advice)
@@ -112,7 +112,7 @@ def show(
         stored = stored_stop(root, now)
         binds = used >= guard or stored is not None
         today = budget.today(seven, now, stored)
-        advice = budget.beside(used, today, stored)
+        advice = budget.beside(used, today, stored, measured)
         advices.append(advice)
         lines.append(budget.seven_line(seven, five, now, advice))
         lines.append(budget.today_line(today))
