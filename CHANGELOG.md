@@ -6,6 +6,47 @@ to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## v0.82.0 - 2026-12-31
+
+Delta: v0.81.12..v0.82.0
+
+This release helps agents that work in a repository with basicly to go on without a wrong stop, and stops one kind of test run that they should not start.
+
+- A project can now protect a test suite that starts with a program of its own, such as `python3 scripts/run_tests.py`. Set `test_run = true` on its check in `basicly.toml`, with `modes = ["full"]`. When an agent then starts this command on a workstation, the local test guard refuses it and names the check. `basicly verify` and CI run the check as before (basicly-1gya320).
+- The skill `worktree-isolation` now tells an agent to work in a lane of `basicly worktree create` by its path. Before, an agent could call the Claude Code tool `EnterWorktree` on the lane. Claude Code then asked a person for permission, and the session stopped until the answer came (basicly-h7c75b0).
+- When a `git pull` removes old saved folders of merged lanes, the log now names the pull hook and the session that made each folder. The output names each removed folder and its age at the end. What a pull removes did not change, and `docs/how-to/run-parallel-lanes.md` now says it: folders of every session that are 7 days old, when the lane folder is gone and no unmerged branch of the lane is left (basicly-2yqkrlp).
+- The pace kit no longer says `hold` because the week, projected to its reset, fills too fast. When 50% of the weekly limit was used at the start of the 5-hour window, the week can lower the target of that window. `show` and the hook name the target. Beside a 5-hour window, the week itself now says `steady` from 90% used, not `hold`, and `finish` from 95% as before. The text of `hold` now says to finish and save the running task first. A host that has only a weekly window now gets `start`, `steady` or `fewer` from the projection, and `hold` from 90% used (basicly-3yyovaf).
+- `orch pace` uses the same target for the 5-hour window. When the week reaches the stop of the day that `orch pace` computed, it no longer says `close idle`. It says `hold` from 90% of the week used and `close idle` from 95%. A stop of the day that you set yourself works as before. `orch send --order` still refuses a new order at the stop of the day, from 50% of the week used on or when you set the stop (basicly-3yyovaf).
+
+What you do after the upgrade: nothing, unless your test suite starts with a program of its own. Then add the key. An older version of basicly refuses a configuration file with this key, so upgrade each clone and the CI first.
+
+Known limits:
+
+- The test guard compares the words of the command one by one. A variable or a known program before it, such as `uv run`, and the number of workers at the end make no difference. Almost every other spelling runs. `docs/how-to/wire-up-the-verify-gate.md` shows what it reads.
+- The log names the session that made a folder only when that session is known.
+- The pace kit lowers the target only after it measured the price of a 5-hour window in points of the week. Until then the target stays as you set it.
+- The known faults of v0.81.12 are still there. They touch the tracker. The notes of v0.81.12 describe each one, with what to do where something helps (basicly-mjcxpob, basicly-n95qunm, basicly-l2id55e, basicly-5eonif6).
+
+We tested this version on Linux, WSL included. We did not test it on Windows or macOS.
+
+### Added
+
+- The local test guard now knows a test suite that starts with a program of your own. Set `test_run = true` on its full-mode check under `[[verify.checks]]`. The guard then refuses this command when an agent starts it on a workstation, and the refusal names the check. It compares the words one by one, so another spelling passes, also one test file after the command. (basicly-1gya320)
+
+### Changed
+
+- The removal log says more about each cleanup. When a pull starts the cleanup through the post-merge hook, `trigger` names the hook. `made_by` names the session that made a saved leftover, when that session is known. The output of `basicly worktree prune-merged` now lists the removed folders last, so the kept ones do not hide them. (basicly-2yqkrlp)
+
+### Fixed
+
+- The pace kit no longer says `hold` from the projection of the week while the 5-hour window has room. From 50% on, the week lowers the target of the 5-hour window, and `show` and the hook name that target. `orch pace` uses the same target. `orch send --order` still refuses a new order at the stop of the day. (basicly-3yyovaf)
+
+- The skill `worktree-isolation` now says how to work in a lane of `basicly worktree create`: by its path, and never with the Claude Code tool `EnterWorktree`, which asks a person for permission there and stops the session. The text of `basicly worktree bg-isolation` says the same. (basicly-h7c75b0)
+
+### Platform checks
+
+- macOS not declared in .github/workflows/compatibility.yml
+
 ## v0.81.12 - 2026-12-30
 
 Delta: v0.81.11..v0.81.12

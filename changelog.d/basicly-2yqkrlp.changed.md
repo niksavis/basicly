@@ -1,1 +1,0 @@
-- The removal log says more about each cleanup. When a pull starts the cleanup through the post-merge hook, `trigger` names the hook. `made_by` names the session that made a saved leftover, when that session is known. The output of `basicly worktree prune-merged` now lists the removed folders last, so the kept ones do not hide them. (basicly-2yqkrlp)

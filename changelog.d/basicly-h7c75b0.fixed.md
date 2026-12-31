@@ -1,1 +1,0 @@
-- The skill `worktree-isolation` now says how to work in a lane of `basicly worktree create`: by its path, and never with the Claude Code tool `EnterWorktree`, which asks a person for permission there and stops the session. The text of `basicly worktree bg-isolation` says the same.
