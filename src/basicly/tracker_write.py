@@ -74,8 +74,8 @@ def _cleanup_after_close() -> None:
         if common is None:
             return
         done = own_cleanup.closed_records(cwd)
-        remover = removal_log.remover(CLOSE_COMMAND)
-        for line in cleanup_registry.prune(common, done, lambda _name: LANE_WAITS, remover=remover):
+        cause = removal_log.Cause(removal_log.remover(CLOSE_COMMAND))
+        for line in cleanup_registry.prune(common, done, lambda _name: LANE_WAITS, cause=cause):
             ui.say(line)
 
 

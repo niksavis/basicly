@@ -6,13 +6,14 @@ import os
 import shutil
 import subprocess
 import sys
+from dataclasses import asdict
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from types import SimpleNamespace
 
 import pytest
 
-from basicly import cleanup_registry, lane_prune, tracker_write
+from basicly import cleanup_registry, lane_owner, lane_prune, removal_log, tracker_write
 from basicly.checkout import git_common_dir
 from tests.flipped_tracker import seed_records
 from tests.lane_prune_fixture import Repo, git, make_repo, no_records
@@ -228,12 +229,7 @@ def test_an_archive_of_a_live_lane_is_kept(tmp_path: Path) -> None:
     assert folder.exists()
 
 
-def test_git_pull_runs_the_cleanup_with_no_agent_delete_call(tmp_path: Path) -> None:
-    repo = make_repo(tmp_path)
-    lane = repo.lane("z5-hook")
-    folder = scratch(repo, "acme-done")
-    seed_records(repo.main, [{"id": "acme-done", "status": "closed", "title": "done"}])
-    repo.land("z5-hook")
+def _pull_with_the_hook(repo: Repo, session: str) -> str:
     hook = repo.main / ".git" / "hooks" / "post-merge"
     hook.write_text(
         f"#!/bin/sh\nexec '{Path(sys.executable).as_posix()}' '{HOOK.as_posix()}'\n",
@@ -244,6 +240,7 @@ def test_git_pull_runs_the_cleanup_with_no_agent_delete_call(tmp_path: Path) -> 
     engine = shutil.which("basicly")
     assert engine, "the test needs the basicly engine on PATH"
     env = {**os.environ, "PATH": f"{Path(engine).parent}{os.pathsep}{os.environ['PATH']}"}
+    env["BASICLY_TRACKER_SESSION"] = session
 
     done = subprocess.run(
         ["git", "pull", "--ff-only"],
@@ -256,6 +253,61 @@ def test_git_pull_runs_the_cleanup_with_no_agent_delete_call(tmp_path: Path) -> 
 
     output = done.stdout + done.stderr
     assert done.returncode == 0, output
+    return output
+
+
+def _aged(repo: Repo, name: str, days: float) -> Path:
+    folder = preserved(repo, name)
+    common = git_common_dir(repo.main)
+    [entry] = [e for e in cleanup_registry.entries(common) if e.path.endswith(f"/{name}-1")]
+    created = (datetime.now(UTC) - timedelta(days=days)).isoformat()
+    line = json.dumps({**asdict(entry), "created": created})
+    with (common / cleanup_registry.FILE).open("a", encoding="utf-8") as registry:
+        registry.write(f"{line}\n")
+    return folder
+
+
+def test_a_pull_names_each_removed_leftover_last_and_logs_the_hook_and_its_maker(
+    tmp_path: Path,
+) -> None:
+    repo = make_repo(tmp_path)
+    repo.lane("z7-hook")
+    known = _aged(repo, "y1-known", 8.5)
+    lane_owner.record(known / "manifest.json", {"BASICLY_TRACKER_SESSION": "maker"})
+    _aged(repo, "y2-unknown", 9.5)
+    fresh = _aged(repo, "y3-fresh", 1.5)
+    seed_records(repo.main, [{"id": "acme-done", "status": "closed", "title": "done"}])
+    repo.land("z7-hook")
+
+    output = _pull_with_the_hook(repo, "puller")
+
+    shown = [line for line in output.splitlines() if "cleanup: " in line]
+    assert shown[-4:-1] == [
+        "lane cleanup: removed z7-hook (merged, clean, no record found)",
+        f"{PREFIX}: removed basicly-preserved/y1-known-1 (preserved, age 8.5 days)",
+        f"{PREFIX}: removed basicly-preserved/y2-unknown-1 (preserved, age 9.5 days)",
+    ]
+    assert shown[-1].startswith("lane cleanup: removals logged to ")
+    assert not known.exists()
+    assert fresh.exists()
+    log = removal_log.location(git_common_dir(repo.main)).read_text(encoding="utf-8")
+    logged = [json.loads(line) for line in log.splitlines()]
+    assert [(e["path"].split("/")[-1], e["trigger"], e["made_by"]) for e in logged] == [
+        ("z7-hook", "post-merge hook", ""),
+        ("y1-known-1", "post-merge hook", "maker"),
+        ("y2-unknown-1", "post-merge hook", ""),
+    ]
+
+
+def test_git_pull_runs_the_cleanup_with_no_agent_delete_call(tmp_path: Path) -> None:
+    repo = make_repo(tmp_path)
+    lane = repo.lane("z5-hook")
+    folder = scratch(repo, "acme-done")
+    seed_records(repo.main, [{"id": "acme-done", "status": "closed", "title": "done"}])
+    repo.land("z5-hook")
+
+    output = _pull_with_the_hook(repo, "puller")
+
     assert "lane cleanup: removed z5-hook" in output
     assert f"{PREFIX}: removed basicly-scratch/acme-done-1" in output
     assert not lane.exists()

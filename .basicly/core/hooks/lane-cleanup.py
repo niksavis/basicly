@@ -12,6 +12,7 @@ from typing import Any
 ENGINE = ["basicly", "worktree", "prune-merged"]
 FOLD = ["tracker", "fold"]
 TIMEOUT_S = 120
+TRIGGER = {"BASICLY_CLEANUP_TRIGGER": "post-merge hook"}
 
 
 def _engine_pin() -> Any:
@@ -60,6 +61,7 @@ def main() -> int:
         done = subprocess.run(  # nosec B603
             argv,
             cwd=root,
+            env={**os.environ, **TRIGGER},
             capture_output=True,
             text=True,
             encoding="utf-8",

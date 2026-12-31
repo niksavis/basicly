@@ -4,14 +4,12 @@ import argparse
 import json
 from datetime import datetime
 from pathlib import Path
-from typing import TYPE_CHECKING
 
-from basicly import cleanup_registry, lane_prune
+import pytest
+
+from basicly import cleanup_registry, lane_prune, removal_log
 from tests import own_cleanup_fixture as own
 from tests.lane_prune_fixture import git, make_repo, no_records
-
-if TYPE_CHECKING:
-    import pytest
 
 LOG = "basicly-removals.jsonl"
 
@@ -23,6 +21,10 @@ def _common(main: Path) -> Path:
 def _entries(main: Path) -> list[dict[str, str]]:
     text = (_common(main) / LOG).read_text(encoding="utf-8")
     return [json.loads(line) for line in text.splitlines()]
+
+
+def _none(_main: Path) -> set[str]:
+    return set()
 
 
 def test_prune_merged_logs_the_removed_lane_with_its_branch_commit_time_and_remover(
@@ -78,7 +80,10 @@ def test_a_registry_removal_after_a_record_close_is_logged_with_its_remover(
     cleanup_registry.make(repo.main, cleanup_registry.SCRATCH, "n1", owner)
 
     cleanup_registry.prune(
-        _common(repo.main), {"r-1"}, lambda _name: "", remover="basicly tracker write close"
+        _common(repo.main),
+        {"r-1"},
+        lambda _name: "",
+        cause=removal_log.Cause("basicly tracker write close"),
     )
 
     [entry] = _entries(repo.main)
@@ -87,6 +92,25 @@ def test_a_registry_removal_after_a_record_close_is_logged_with_its_remover(
     assert entry["remover"] == "basicly tracker write close"
     assert entry["branch"] == ""
     assert entry["commit"] == ""
+
+
+@pytest.mark.parametrize("owner", [b"", b"two words\n", b"\xff\xfe\n"])
+def test_a_leftover_with_no_readable_maker_is_removed_and_logged_without_one(
+    tmp_path: Path, owner: bytes
+) -> None:
+    repo = make_repo(tmp_path)
+    made = cleanup_registry.Owner("preserved", lane="gone")
+    folder = cleanup_registry.make(repo.main, cleanup_registry.PRESERVED, "n2", made)
+    (folder / "manifest.owner").write_bytes(owner)
+
+    lane_prune.prune(
+        repo.main, {removal_log.TRIGGER_ENV: "some other text"}, records=no_records, closed=_none
+    )
+
+    [entry] = _entries(repo.main)
+    assert not folder.exists()
+    assert entry["made_by"] == ""
+    assert entry["trigger"] == ""
 
 
 def test_basicly_cleanup_logs_each_lane_it_deletes_and_names_the_log(
