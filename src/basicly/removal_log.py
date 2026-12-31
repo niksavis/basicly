@@ -12,6 +12,8 @@ from .lane_owner import session_id
 FILE = "basicly-removals.jsonl"
 UNKNOWN = "unknown"
 MISSED = "the removal log was not written"
+TRIGGER_ENV = "BASICLY_CLEANUP_TRIGGER"
+TRIGGERS = ("post-merge hook",)
 
 
 @dataclass(frozen=True)
@@ -22,11 +24,27 @@ class Removal:
     commit: str = ""
     remover: str = ""
     branch_deleted: bool = False
+    trigger: str = ""
+    made_by: str = ""
+
+
+@dataclass(frozen=True)
+class Cause:
+    remover: str = ""
+    trigger: str = ""
+
+
+NO_CAUSE = Cause()
 
 
 def remover(command: str, environ: Mapping[str, str] = os.environ) -> str:
     session = session_id(environ)
     return f"{command} session {session}" if session else command
+
+
+def trigger(environ: Mapping[str, str]) -> str:
+    found = environ.get(TRIGGER_ENV, "")
+    return found if found in TRIGGERS else ""
 
 
 def location(common: Path) -> Path:
@@ -60,6 +78,8 @@ def write(common: Path, removal: Removal) -> Path:
         "branch_deleted": removal.branch_deleted,
         "commit": removal.commit,
         "remover": removal.remover or UNKNOWN,
+        "trigger": removal.trigger,
+        "made_by": removal.made_by,
     }
     target = location(common)
     with target.open("a", encoding="utf-8") as out:

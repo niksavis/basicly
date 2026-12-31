@@ -25,6 +25,7 @@ CLEANUP_COMMAND = "basicly worktree cleanup"
 FAILURES = (SystemExit, OSError, ValueError, RuntimeError, subprocess.SubprocessError)
 SUBJECT_IDS = re.compile(r"\(([^()]*)\)\s*$")
 OWN_COMMITS = 200
+REMOVED = re.compile(rf"(?:{PREFIX}|{cleanup_registry.PREFIX}): removed ")
 ORDINARY = re.compile(
     r": kept [^:]+: (?:not merged into |no commits of its own yet$|a live session works in it: "
     r"|not clean: git status --porcelain lists "
@@ -168,7 +169,9 @@ def prune(
             git_common_dir(main),
             done,
             lambda name: lane_reason(main, name, ref, chain, ctx),
-            remover=removal_log.remover(COMMAND, environ),
+            cause=removal_log.Cause(
+                removal_log.remover(COMMAND, environ), removal_log.trigger(environ)
+            ),
         )
     return lines
 
@@ -182,6 +185,7 @@ def logged(main: Path, lane: worktree.Session, head: str, environ: Mapping[str, 
             commit=head,
             remover=removal_log.remover(COMMAND, environ),
             branch_deleted=not own_cleanup.branch_head(main, lane.branch),
+            trigger=removal_log.trigger(environ),
         )
         removal_log.write(git_common_dir(main), removal)
     except OSError as exc:
@@ -315,8 +319,9 @@ def cmd_sweep(args: argparse.Namespace, main: Path, environ: Mapping[str, str]) 
 
 def cmd_prune(_args: argparse.Namespace, main: Path, environ: Mapping[str, str]) -> int:
     lines = prune(main, environ)
-    for line in lines:
+    removed = [line for line in lines if REMOVED.match(line)]
+    for line in [line for line in lines if line not in removed] + removed:
         print(line)
-    if any(": removed " in line for line in lines):
+    if removed:
         print(f"{PREFIX}: removals logged to {removal_log.location(git_common_dir(main))}")
     return 0

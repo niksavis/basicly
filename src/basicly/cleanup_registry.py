@@ -4,13 +4,14 @@ import argparse
 import json
 import re
 import shutil
+import stat
 import uuid
 from collections.abc import Callable, Iterable
 from dataclasses import asdict, dataclass
 from datetime import UTC, datetime, timedelta
 from pathlib import Path, PurePosixPath
 
-from . import removal_log
+from . import lane_owner, removal_log
 from .checkout import git_common_dir
 
 FILE = "basicly-cleanup.jsonl"
@@ -20,6 +21,7 @@ ROOTS = (PRESERVED, SCRATCH)
 PREFIX = "registry cleanup"
 NAME = re.compile(r"[A-Za-z0-9][A-Za-z0-9._-]{0,127}")
 PRESERVED_DAYS = 7
+MANIFEST = "manifest.json"
 
 type LaneReason = Callable[[str], str]
 
@@ -136,7 +138,7 @@ def prune(
     closed: Iterable[str],
     lane_reason: LaneReason,
     now: datetime | None = None,
-    remover: str = "",
+    cause: removal_log.Cause = removal_log.NO_CAUSE,
 ) -> list[str]:
     moment = now or datetime.now(UTC)
     ids = set(closed)
@@ -147,18 +149,39 @@ def prune(
     lines: list[str] = []
     for entry in found:
         try:
+            made_by = _made_by(common, entry)
             line = _settle(common, entry, ids, lane_reason, moment)
             if line.startswith(f"{PREFIX}: removed "):
-                line += _logged(common, entry, remover)
+                line += _logged(common, entry, cause, made_by)
             lines.append(line)
         except (OSError, ValueError, RuntimeError) as exc:
             lines.append(f"{PREFIX}: kept {entry.path}: could not remove it: {exc}")
     return lines
 
 
-def _logged(common: Path, entry: Entry, remover: str) -> str:
+def _made_by(common: Path, entry: Entry) -> str:
+    if _outside(common, entry):
+        return ""
+    manifest = common / entry.path / MANIFEST
     try:
-        removal_log.write(common, removal_log.Removal(entry.kind, entry.path, remover=remover))
+        if not stat.S_ISREG(manifest.with_suffix(lane_owner.SUFFIX).lstat().st_mode):
+            return ""
+        found = lane_owner.owner(manifest)
+    except OSError, ValueError:
+        return ""
+    return found if lane_owner.SAFE.fullmatch(found) else ""
+
+
+def _logged(common: Path, entry: Entry, cause: removal_log.Cause, made_by: str) -> str:
+    removal = removal_log.Removal(
+        entry.kind,
+        entry.path,
+        remover=cause.remover,
+        trigger=cause.trigger,
+        made_by=made_by,
+    )
+    try:
+        removal_log.write(common, removal)
     except OSError as exc:
         return f"; could not log it: {exc}"
     return ""
